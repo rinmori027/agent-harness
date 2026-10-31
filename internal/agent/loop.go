@@ -30,6 +30,9 @@ type Loop struct {
 	Executor         ToolExecutor
 	Tools            []ToolSpec
 	Limits           Limits
+	// Checkpoint commits the complete continuation before another external call.
+	// A failed commit stops execution; callers must not infer commit from the error.
+	Checkpoint func(context.Context, Continuation) error
 }
 
 // Run 在正常完成或预算耗尽时返回空错误，调用方必须检查退出原因。
@@ -38,6 +41,13 @@ type Loop struct {
 // 调用计数仅覆盖本次运行，不包含初始历史。
 // 每次请求前追加宿主预算通知，剩余模型调用次数包含即将发起的本次调用。
 func (l Loop) Run(ctx context.Context, initial []Message) (result Result, err error) {
+	if l.Checkpoint != nil {
+		return l.runContinuation(ctx, l.initialContinuation(initial), false)
+	}
+	return l.runLegacy(ctx, initial)
+}
+
+func (l Loop) runLegacy(ctx context.Context, initial []Message) (result Result, err error) {
 	result = Result{Messages: cloneMessages(initial)}
 	ctx, loopSpan, traceErr := trace.Start(ctx, "agent", LoopInput{Initial: initial, Tools: l.Tools, Limits: l.Limits, CompletionPolicy: l.CompletionPolicy, ModelName: l.ModelName})
 	if traceErr != nil {

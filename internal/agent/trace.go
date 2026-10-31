@@ -74,6 +74,8 @@ type LoopInput struct {
 	Tools            []ToolSpec
 	Limits           Limits
 	CompletionPolicy CompletionPolicy
+	Resumable        bool          `json:",omitempty"`
+	Continuation     *Continuation `json:",omitempty"`
 }
 type LoopOutput struct {
 	Result       Result
@@ -324,7 +326,18 @@ func ReplayRecording(ctx context.Context, r Recording) (Result, error) {
 	if l.replayBoundary != nil {
 		runCtx = context.WithValue(c, replayStopKey{}, p.boundary)
 	}
-	result, runErr := l.Run(runCtx, r.Input.Initial)
+	var result Result
+	var runErr error
+	if r.Input.Resumable {
+		l.Checkpoint = func(context.Context, Continuation) error { return nil }
+		if r.Input.Continuation != nil {
+			result, runErr = l.Resume(runCtx, *r.Input.Continuation)
+		} else {
+			result, runErr = l.Run(runCtx, r.Input.Initial)
+		}
+	} else {
+		result, runErr = l.Run(runCtx, r.Input.Initial)
+	}
 	if p.fault != nil {
 		return result, p.fault
 	}

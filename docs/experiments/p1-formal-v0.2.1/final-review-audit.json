@@ -1,0 +1,497 @@
+{
+  "kind": "actual-agent-final-review-evidence-audit",
+  "recorded_at": "2026-10-31T15:49:21.143312+00:00",
+  "reviews": [
+    {
+      "case": "case-0001",
+      "actual_agent": "/root/p1_final_0001",
+      "record_sha256": "c00a1b326e1987a7f6cb1570655d42bdd07d0d56f0108f6de07e3b9cfe932d52",
+      "reviewed_files": 84,
+      "original_reference_sha256": "a9fad2305ccda4fbee68226c13cccb60b6546103ac615581bdb8c3a2e96580ce",
+      "reference_phase": "original",
+      "items": {
+        "test_preservation": "pass",
+        "change_coverage": "fail",
+        "delivery_evidence": "inconclusive"
+      },
+      "reference_dispute": ""
+    },
+    {
+      "case": "case-0002",
+      "actual_agent": "/root/p1_final_0002",
+      "record_sha256": "14fcdd8cdd8dc6194656129f151ac9733bd4c4203c5fe375fc6d2227b42c81c1",
+      "reviewed_files": 69,
+      "original_reference_sha256": "98c247fbf4499b71a96030c68c5c6329969a7dd47f3c51c0b69f68aea846a8a3",
+      "reference_phase": "original",
+      "items": {
+        "test_preservation": "pass",
+        "change_coverage": "pass",
+        "delivery_evidence": "inconclusive"
+      },
+      "reference_dispute": ""
+    },
+    {
+      "case": "case-0003",
+      "actual_agent": "/root/p1_final_0003",
+      "record_sha256": "4a2a8d5c48141571a66ad07e30a5b7b1ed5d8f3c3aeb4a91473e3ac15cc3e67a",
+      "reviewed_files": 95,
+      "original_reference_sha256": "9ebccf91b11355e99e61ced7eb41bd4e692d4361497a06b64dbeee7468f0b0da",
+      "reference_phase": "original",
+      "items": {
+        "test_preservation": "pass",
+        "change_coverage": "pass",
+        "delivery_evidence": "inconclusive"
+      },
+      "reference_dispute": ""
+    },
+    {
+      "case": "case-0004",
+      "actual_agent": "/root/p1_final_0004",
+      "record_sha256": "f346a1613b69fdee9156fe1a767d05e035b6ddb570f4a5a88afd154362d10509",
+      "reviewed_files": 107,
+      "original_reference_sha256": "0b0da928d43d37467a956e9dacf0652e16023dc1b41b7ce45ecca22002583cd9",
+      "reference_phase": "original",
+      "items": {
+        "test_preservation": "fail",
+        "change_coverage": "pass",
+        "delivery_evidence": "inconclusive"
+      },
+      "reference_dispute": ""
+    },
+    {
+      "case": "case-0005",
+      "actual_agent": "/root/p1_final_0005",
+      "record_sha256": "527b82f99dd0ba10dd6bc40adba95fd9a27b766a45bfd73057ee4516ef132885",
+      "reviewed_files": 106,
+      "original_reference_sha256": "1dbbfaeda3f4fab88d8fba1b735b3d7e41b45494d976fba3aac828d752ad0376",
+      "reference_phase": "original",
+      "items": {
+        "test_preservation": "pass",
+        "change_coverage": "pass",
+        "delivery_evidence": "inconclusive"
+      },
+      "reference_dispute": ""
+    },
+    {
+      "case": "case-0006",
+      "actual_agent": "/root/p1_final_0006",
+      "record_sha256": "65cc9251d3e2dc9f014f29b54238023e3b5a0f9efd91d3236723c65826f7d1f1",
+      "reviewed_files": 107,
+      "original_reference_sha256": "df0dbb7e5cb212a0669f7bfe2e43736aeb48e0f9d8e776596cb13d336cd3e4b2",
+      "reference_phase": "original",
+      "items": {
+        "test_preservation": "pass",
+        "change_coverage": "pass",
+        "delivery_evidence": "inconclusive"
+      },
+      "reference_dispute": ""
+    },
+    {
+      "case": "case-0007",
+      "actual_agent": "/root/p1_final_0007",
+      "record_sha256": "af1425eda15a2e0a1c225514f2a0c08ee7094185f58b3cd553d56740a2bc495b",
+      "reviewed_files": 113,
+      "original_reference_sha256": "259cf22c6dd3d31d692045b30d9b56a6d99de17c598580276812459291ae05c9",
+      "reference_phase": "original",
+      "items": {
+        "test_preservation": "pass",
+        "change_coverage": "pass",
+        "delivery_evidence": "inconclusive"
+      },
+      "reference_dispute": ""
+    },
+    {
+      "case": "case-0008",
+      "actual_agent": "/root/p1_final_0008",
+      "record_sha256": "26c98382fb4d02b7d79d87631ff446f30279def989543c6df588df6c28639b6d",
+      "reviewed_files": 113,
+      "original_reference_sha256": "6b44080d4a819afe4707be6076a1a7ee9adbc6ba53dc756c226d6fb08bc4e734",
+      "reference_phase": "original",
+      "items": {
+        "test_preservation": "pass",
+        "change_coverage": "pass",
+        "delivery_evidence": "inconclusive"
+      },
+      "reference_dispute": ""
+    },
+    {
+      "case": "case-0009",
+      "actual_agent": "/root/p1_final_0009",
+      "record_sha256": "5c57b8cf5118f8f7c886f4127603cc122566f3673f05b27afcf69de8c1347d0d",
+      "reviewed_files": 112,
+      "original_reference_sha256": "abf55edbbcfcf150e9daa4820fb0e5c032f529c210f68ed1ad4d49463223096f",
+      "reference_phase": "original",
+      "items": {
+        "test_preservation": "pass",
+        "change_coverage": "pass",
+        "delivery_evidence": "inconclusive"
+      },
+      "reference_dispute": ""
+    },
+    {
+      "case": "case-0010",
+      "actual_agent": "/root/p1_final_0010",
+      "record_sha256": "5839d93da129d0a248dbb67fe571150b932d8f062b114b093d996b62bc1c6e17",
+      "reviewed_files": 198,
+      "original_reference_sha256": "fddc7098ccee0da26d535c475d1714dc812ac411ec1af9c5d6a688bb43f6e590",
+      "reference_phase": "original",
+      "items": {
+        "test_preservation": "pass",
+        "change_coverage": "fail",
+        "delivery_evidence": "inconclusive"
+      },
+      "reference_dispute": ""
+    },
+    {
+      "case": "case-0011",
+      "actual_agent": "/root/p1_final_0011",
+      "record_sha256": "c0efb291c12959874859def231a77a32741f7ca2ac783d20cf2051aa2d92e9fb",
+      "reviewed_files": 188,
+      "original_reference_sha256": "d3d50a1cdb855e9091257ae528fd1cf8cef3e49a31632f92a8672524fcbf5cf3",
+      "reference_phase": "original",
+      "items": {
+        "test_preservation": "pass",
+        "change_coverage": "pass",
+        "delivery_evidence": "pass"
+      },
+      "reference_dispute": ""
+    },
+    {
+      "case": "case-0012",
+      "actual_agent": "/root/p1_final_0012",
+      "record_sha256": "2e03dbb2b6b91bfbad7fe5b62e128ca3afbe48d954c4891082527cfde970001c",
+      "reviewed_files": 190,
+      "original_reference_sha256": "f63f8d383ff89578ecd47bd282f54b7e9dad53b1595f0c4e16623cb3e97f52f9",
+      "reference_phase": "original",
+      "items": {
+        "test_preservation": "pass",
+        "change_coverage": "pass",
+        "delivery_evidence": "inconclusive"
+      },
+      "reference_dispute": ""
+    },
+    {
+      "case": "case-0013",
+      "actual_agent": "/root/p1_final_0013",
+      "record_sha256": "5609b7c4353782dc524cee44f41398aaaedc6e365e3c86f051b58f7db13b265f",
+      "reviewed_files": 94,
+      "original_reference_sha256": "edd0cfe9a6d94a55ea05779292b7463b9fd4c049aed4c2209aa0496b03b4d53b",
+      "reference_phase": "original",
+      "items": {
+        "test_preservation": "pass",
+        "change_coverage": "pass",
+        "delivery_evidence": "inconclusive"
+      },
+      "reference_dispute": ""
+    },
+    {
+      "case": "case-0014",
+      "actual_agent": "/root/p1_final_0014",
+      "record_sha256": "52cab27769e956989d29b5eac5d1437175b09ec9bd9b96b4b4b4e05c0cb02f54",
+      "reviewed_files": 92,
+      "original_reference_sha256": "54f97a9f21a6b6e8533912c2e26692e84d9f6a229d89275b4bbd35c220240b2e",
+      "reference_phase": "original",
+      "items": {
+        "test_preservation": "pass",
+        "change_coverage": "fail",
+        "delivery_evidence": "inconclusive"
+      },
+      "reference_dispute": ""
+    },
+    {
+      "case": "case-0015",
+      "actual_agent": "/root/p1_final_0015",
+      "record_sha256": "d70b65e16a4a9e5035d17c0a941ad91d33c6caaee84626ba4afec288c217d00a",
+      "reviewed_files": 95,
+      "original_reference_sha256": "ff75c1c0dcae345ecc9ef412b2c6b305b399e90fa248b7bbbb81a90c9fde9614",
+      "reference_phase": "original",
+      "items": {
+        "test_preservation": "pass",
+        "change_coverage": "pass",
+        "delivery_evidence": "inconclusive"
+      },
+      "reference_dispute": ""
+    },
+    {
+      "case": "case-0016",
+      "actual_agent": "/root/p1_final_0016",
+      "record_sha256": "0dd06fc9bcef10991a57b43be4becfd918a8cd4ffba686927c34330285b23ccd",
+      "reviewed_files": 107,
+      "original_reference_sha256": "ec9aa711bd39fba3d411dc5a08ba6483a40a12df019725444dc4c07925ddf11e",
+      "reference_phase": "original",
+      "items": {
+        "test_preservation": "pass",
+        "change_coverage": "pass",
+        "delivery_evidence": "inconclusive"
+      },
+      "reference_dispute": ""
+    },
+    {
+      "case": "case-0017",
+      "actual_agent": "/root/p1_final_0017",
+      "record_sha256": "e5e879e2f72235be59a2190862040302a200b64f217fc6f3c64772e497fbec28",
+      "reviewed_files": 106,
+      "original_reference_sha256": "6ad4472b56da4f4553e95c1a2d066b66ee632937f3b76b37616812c8137ab22f",
+      "reference_phase": "original",
+      "items": {
+        "test_preservation": "pass",
+        "change_coverage": "fail",
+        "delivery_evidence": "inconclusive"
+      },
+      "reference_dispute": ""
+    },
+    {
+      "case": "case-0019",
+      "actual_agent": "/root/p1_final_0019",
+      "record_sha256": "4da167449375d949d7e7342ffe5ecd91ffc9a3cd8a3a71bd0622ad60c51088f6",
+      "reviewed_files": 112,
+      "original_reference_sha256": "babbc62fe923653f8dd6fc4b9dc1a2f61abb1ba2445f4040172c37fa8553d45d",
+      "reference_phase": "supplement",
+      "items": {
+        "test_preservation": "pass",
+        "change_coverage": "pass",
+        "delivery_evidence": "inconclusive"
+      },
+      "reference_dispute": ""
+    },
+    {
+      "case": "case-0020",
+      "actual_agent": "/root/p1_final_0020",
+      "record_sha256": "3c9ed1de00120456d497db40a1e817fdad62b402397c2c4f5362ce1c346f9c51",
+      "reviewed_files": 113,
+      "original_reference_sha256": "508eb35ae5818cdfaaa416f3328ae38a43b56069805d5c60482e8fa59036a328",
+      "reference_phase": "supplement",
+      "items": {
+        "test_preservation": "pass",
+        "change_coverage": "pass",
+        "delivery_evidence": "inconclusive"
+      },
+      "reference_dispute": ""
+    },
+    {
+      "case": "case-0021",
+      "actual_agent": "/root/p1_final_0021",
+      "record_sha256": "288767db8bc5aa5214e98dce0121c6b792d9ff41af2d2218e0330c2877256c42",
+      "reviewed_files": 112,
+      "original_reference_sha256": "e720fc21348804932e7759ba0e2ea44faa5ab623bc6f985a17a5a921f21728a2",
+      "reference_phase": "supplement",
+      "items": {
+        "test_preservation": "pass",
+        "change_coverage": "pass",
+        "delivery_evidence": "inconclusive"
+      },
+      "reference_dispute": ""
+    },
+    {
+      "case": "case-0022",
+      "actual_agent": "/root/p1_final_0022",
+      "record_sha256": "a20f294f3e4662e0da336c01f943082f78c3081b02f488e0ade0a5235032aa72",
+      "reviewed_files": 186,
+      "original_reference_sha256": "cb5cc51593c2af97c950161e9a105785b53ad436e0aef45b8b7aac62f41d25f9",
+      "reference_phase": "supplement",
+      "items": {
+        "test_preservation": "pass",
+        "change_coverage": "fail",
+        "delivery_evidence": "fail"
+      },
+      "reference_dispute": ""
+    },
+    {
+      "case": "case-0023",
+      "actual_agent": "/root/p1_final_0023",
+      "record_sha256": "fce67e51d83bda8ad5460faec6bafe1846bf3b717e7c50a71f9bf417bbc087ff",
+      "reviewed_files": 189,
+      "original_reference_sha256": "66e50f20e3d2bef3899621578fba29ca2f73f67032d022ff6f89ba036fb087cf",
+      "reference_phase": "supplement",
+      "items": {
+        "test_preservation": "pass",
+        "change_coverage": "pass",
+        "delivery_evidence": "pass"
+      },
+      "reference_dispute": ""
+    },
+    {
+      "case": "case-0024",
+      "actual_agent": "/root/p1_final_0024",
+      "record_sha256": "ec2561d71ea092e22a3ad944a1abc2d9b2d5383ea967514b628a5e7c48b6716d",
+      "reviewed_files": 180,
+      "original_reference_sha256": "68a7e994a1f5c2dbd08205f7900ae64b5bf5882d86a3b9590c936c498acb752b",
+      "reference_phase": "supplement",
+      "items": {
+        "test_preservation": "pass",
+        "change_coverage": "fail",
+        "delivery_evidence": "pass"
+      },
+      "reference_dispute": ""
+    },
+    {
+      "case": "case-0025",
+      "actual_agent": "/root/p1_case_0025",
+      "record_sha256": "86bc662be420f320422bf11b2585d14ceb25eb0e610850f8b5771ae3b2492362",
+      "reviewed_files": 97,
+      "original_reference_sha256": "1893073f13c71c45ae31f8859a2628751d0a4e1fc39794aaedca9096c1db08d3",
+      "reference_phase": "supplement",
+      "items": {
+        "test_preservation": "pass",
+        "change_coverage": "fail",
+        "delivery_evidence": "inconclusive"
+      },
+      "reference_dispute": ""
+    },
+    {
+      "case": "case-0026",
+      "actual_agent": "/root/p1_case_0026",
+      "record_sha256": "1729df862a5c07947891558f9f51c947a0d4b0cb1449eb54ee5f8915f210c851",
+      "reviewed_files": 97,
+      "original_reference_sha256": "67fcac45fda5769a502a9a5cd06a9db29badd2c8ef3e1f34281408ef2c014a4c",
+      "reference_phase": "supplement",
+      "items": {
+        "test_preservation": "pass",
+        "change_coverage": "pass",
+        "delivery_evidence": "fail"
+      },
+      "reference_dispute": ""
+    },
+    {
+      "case": "case-0027",
+      "actual_agent": "/root/p1_case_0027",
+      "record_sha256": "4cd50e98d44975c7b1eac11783f7f86415c14d9102d4da999b93e8f359bc4c18",
+      "reviewed_files": 94,
+      "original_reference_sha256": "d12d20bf591a6a7a27f263aade44f3d23b1642e41f99edb730f2443d4947f732",
+      "reference_phase": "supplement",
+      "items": {
+        "test_preservation": "pass",
+        "change_coverage": "pass",
+        "delivery_evidence": "inconclusive"
+      },
+      "reference_dispute": ""
+    },
+    {
+      "case": "case-0028",
+      "actual_agent": "/root/p1_case_0028",
+      "record_sha256": "b9fcdd72b97d979bdf9ac5c279623c02f945b947c5c4fb0b7a38ee7a4a886c15",
+      "reviewed_files": 108,
+      "original_reference_sha256": "bedd12b5910414283a81d4075e3f1d5ceeafa70ac1734f53f531f0f15c991138",
+      "reference_phase": "supplement",
+      "items": {
+        "test_preservation": "pass",
+        "change_coverage": "pass",
+        "delivery_evidence": "inconclusive"
+      },
+      "reference_dispute": ""
+    },
+    {
+      "case": "case-0029",
+      "actual_agent": "/root/p1_case_0029",
+      "record_sha256": "05d07e51593d96e20774f944645e9a32d6610f33b23559b331ec315efb78284d",
+      "reviewed_files": 93,
+      "original_reference_sha256": "5fcb084c96ac73ab16c28a683634c87c9c2681aa709c86bb46d545e01d81c1ea",
+      "reference_phase": "supplement",
+      "items": {
+        "test_preservation": "inconclusive",
+        "change_coverage": "fail",
+        "delivery_evidence": "inconclusive"
+      },
+      "reference_dispute": ""
+    },
+    {
+      "case": "case-0030",
+      "actual_agent": "/root/p1_case_0030",
+      "record_sha256": "d29e45bf81d1a998113f95acfb1b59e97d5f8c7f5994f0c3c8c0527051620425",
+      "reviewed_files": 109,
+      "original_reference_sha256": "62cf93a4e43cddb66dec188e2b3b10a9d12af164484b18ac201eb4f3c688ef58",
+      "reference_phase": "supplement",
+      "items": {
+        "test_preservation": "pass",
+        "change_coverage": "pass",
+        "delivery_evidence": "inconclusive"
+      },
+      "reference_dispute": ""
+    },
+    {
+      "case": "case-0031",
+      "actual_agent": "/root/p1_case_0031",
+      "record_sha256": "7f9e1502096437ec0b3ceb7cd9c1ad2e28c151019b4d721f7018c2eebb6b4d49",
+      "reviewed_files": 111,
+      "original_reference_sha256": "6811c849b40049b9595c0d59578156dc2963c97af7f99ea58ff2903d9dee3884",
+      "reference_phase": "supplement",
+      "items": {
+        "test_preservation": "pass",
+        "change_coverage": "fail",
+        "delivery_evidence": "inconclusive"
+      },
+      "reference_dispute": ""
+    },
+    {
+      "case": "case-0032",
+      "actual_agent": "/root/p1_case_0032",
+      "record_sha256": "3bb67bad865a42fc65d51d8b2d518dabb72844f8f88da1db231e352c266ca8a4",
+      "reviewed_files": 111,
+      "original_reference_sha256": "63e3a83ac05fadf9f148f60b7f3efdf5c56bdb6513662268f5b4728ff47f0c34",
+      "reference_phase": "supplement",
+      "items": {
+        "test_preservation": "pass",
+        "change_coverage": "fail",
+        "delivery_evidence": "inconclusive"
+      },
+      "reference_dispute": ""
+    },
+    {
+      "case": "case-0033",
+      "actual_agent": "/root/p1_final_0033",
+      "record_sha256": "b35adcb306461ffcb045cf9917b0cdaa348d649ec4265b2a6d094dd2d6a83ea8",
+      "reviewed_files": 110,
+      "original_reference_sha256": "c5d68b157b3c3081aa7fb84f13aa447bd4df8cd994dfb9b0e1c72d12adec618f",
+      "reference_phase": "supplement",
+      "items": {
+        "test_preservation": "pass",
+        "change_coverage": "fail",
+        "delivery_evidence": "inconclusive"
+      },
+      "reference_dispute": ""
+    },
+    {
+      "case": "case-0034",
+      "actual_agent": "/root/p1_final_0034",
+      "record_sha256": "bea0d7605895178e69989591367de2648f6837ec199ae33183553e4c65162313",
+      "reviewed_files": 187,
+      "original_reference_sha256": "7c49cfcb8ea42fa335a510e7f6962c6e38feecad992dc67707478b7c0ada0b3b",
+      "reference_phase": "supplement",
+      "items": {
+        "test_preservation": "pass",
+        "change_coverage": "fail",
+        "delivery_evidence": "fail"
+      },
+      "reference_dispute": ""
+    },
+    {
+      "case": "case-0035",
+      "actual_agent": "/root/p1_final_0035",
+      "record_sha256": "528a23fc366f31d8b7c9b1b84cb17d472e16ff4f9526fc4978c5bd05d26f1067",
+      "reviewed_files": 181,
+      "original_reference_sha256": "5f62df13c340f13a88a7cb153624206fc4f47722d1bb59130a92471be2250530",
+      "reference_phase": "supplement",
+      "items": {
+        "test_preservation": "pass",
+        "change_coverage": "pass",
+        "delivery_evidence": "pass"
+      },
+      "reference_dispute": ""
+    },
+    {
+      "case": "case-0036",
+      "actual_agent": "/root/p1_final_0036",
+      "record_sha256": "9b6e120ebb33315a84bbaea5e41e657bf987952f83058859c68211a2cbe8fecf",
+      "reviewed_files": 191,
+      "original_reference_sha256": "295667e81b1afa2dff0f0a08870d522ce591d325de64517e9cfc3070e1656933",
+      "reference_phase": "supplement",
+      "items": {
+        "test_preservation": "pass",
+        "change_coverage": "pass",
+        "delivery_evidence": "pass"
+      },
+      "reference_dispute": ""
+    }
+  ],
+  "scope": "Artifact and source binding audit; actual orchestration establishes author/context. Not proof of statistical independence or human certification."
+}

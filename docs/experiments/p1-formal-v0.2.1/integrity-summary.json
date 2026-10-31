@@ -1,0 +1,32 @@
+{
+  "kind": "final-freeze-resource-and-history-integrity-summary",
+  "recorded_at": "2026-10-31T15:48:01.530114+00:00",
+  "frozen_source": "e4ef0c7761e3028160cba949512663c361c420c8",
+  "frozen_protocol_sha256": "f67baaec53b8914bd7388d02b805abf375d3d78f94a1736ec861f2c13486efab",
+  "frozen_binary_sha256": "b2ed91708e43f94b6b2a736aff03cbcbf6177ad1799d772acd1c29817ffea87b",
+  "frozen_material_check_passed": true,
+  "original_history_unchanged": {
+    "execution.json": "8d24723229b794f8fa001d558bc9a869df4fbe2308d4b77c277e88e041461492",
+    "references-execution.json": "9c586338eff7cd6bdc0e7748d05f9041ed23a39e0725d30c491d2880d0bfc489",
+    "budget/budget.json": "ea0f21225ca3e5aa4f16a1bdb184ca9e68afe700b970aba85dd9cbe023286cea"
+  },
+  "reference_supplement_exit_code": 0,
+  "supplement_reference_rows": 18,
+  "live_resource_reconciliation": {
+    "p1-formal-v0.2.0-2026-10-31": {
+      "stopped": true,
+      "registered_commands": 690
+    },
+    "p1-reference-supplement-v0.2.1-2026-10-31": {
+      "stopped": true,
+      "registered_commands": 199
+    }
+  },
+  "original_missing_runtime_cleanup_witness": {
+    "command_id": "bb984fe35b59797cb24c75b3c69aea10",
+    "disposition": "exact exited owned container manually inspected, logs preserved, removed by exact ID; separate operator record; original runtime witness never fabricated",
+    "manual_record_sha256": "60beff4d6aa448a3671b3ab39912eddbf1aa0e76e80c5e7987dd190c0e4e4339"
+  },
+  "full_resource_audit_sha256": "45cfc1c58d894ce6e91c23fb06ca6fb2c55d1354929ae179476cebde61c53b4a",
+  "note": "Stopped is a real read-only Docker identity/labels/mounts/engine check, not inference from phase marker. Final source/receipt/result authentication is separate from candidate semantic truth."
+}

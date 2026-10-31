@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"time"
@@ -32,15 +33,14 @@ type SpendingAuthorization struct {
 	Reason             string         `json:"reason"`
 }
 
-// ValidateTaskReviews requires one accepted, fully attributed record per task.
-// The caller remains responsible for obtaining genuine human review rather
-// than substituting an assistant's observations or fabricated attestations.
+// ValidateTaskReviews requires one attributed decision per task under its
+// frozen review policy. Agent records are distinct from legacy human receipts.
 func ValidateTaskReviews(p Protocol, reviews []TaskReview) error {
 	if err := p.Validate(); err != nil {
 		return err
 	}
 	if len(reviews) != len(p.Tasks) {
-		return errors.New("every frozen task requires one actual accepted human review")
+		return errors.New("every frozen task requires an accepted review under its declared policy")
 	}
 	seen := map[string]bool{}
 	for _, review := range reviews {
@@ -49,7 +49,14 @@ func ValidateTaskReviews(p Protocol, reviews []TaskReview) error {
 			return errors.New("task review differs from frozen task pins or repeats a task")
 		}
 		if review.Decision != "accepted" || !attributed(review.Reviewer, review.Relationship, review.Reason) || !evidencePresent(review.Evidence) {
-			return fmt.Errorf("%s requires an accepted human review with attribution, evidence and reason", task.ID)
+			return fmt.Errorf("%s requires an accepted review with attribution, evidence and reason", task.ID)
+		}
+		if p.ReviewPolicy == IndependentAgentReview {
+			if review.ActorKind != "agent" || !filepath.IsLocal(review.RecordPath) || !digestOK(review.RecordSHA256) {
+				return errors.New("agent review policy requires explicit actor and bound review record")
+			}
+		} else if review.ActorKind != "" && review.ActorKind != "human" {
+			return errors.New("legacy human review policy cannot consume agent attestations")
 		}
 		if err := actualRecordTime(review.RecordedAt); err != nil {
 			return fmt.Errorf("%s review: %w", task.ID, err)
@@ -123,6 +130,13 @@ func CheckLaunch(ctx context.Context, freezeDir, projectDir, binaryPath string, 
 	}
 	if err = ValidateTaskReviews(p, reviews); err != nil {
 		return manifest, err
+	}
+	if p.ReviewPolicy == IndependentAgentReview {
+		for _, review := range reviews {
+			if err = CheckMethodReview(projectDir, review); err != nil {
+				return manifest, err
+			}
+		}
 	}
 	if err = ValidateSpendingAuthorization(p, manifest, a); err != nil {
 		return manifest, err

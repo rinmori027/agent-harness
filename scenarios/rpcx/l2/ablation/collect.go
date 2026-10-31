@@ -189,6 +189,7 @@ func Collect(ctx context.Context, root string) (Summary, error) {
 				assess := false
 				if references != nil {
 					o := references.Outcomes[i]
+					r.Automatic = o.Automatic
 					if o.ReferenceSHA256 != "" {
 						b, e := readLocal(referenceRoot, "reference.json")
 						if e != nil || gate.Digest(b) != o.ReferenceSHA256 {
@@ -212,7 +213,7 @@ func Collect(ctx context.Context, root string) (Summary, error) {
 						return Summary{}, errors.New("unregistered independent reference")
 					}
 					if assess {
-						_, referenceRaw, e := AuthenticateReference(referenceRoot, t, r.CandidateSHA256, entry.Slot.ID, r.RunID)
+						reference, referenceRaw, e := AuthenticateReference(referenceRoot, t, r.CandidateSHA256, entry.Slot.ID, r.RunID)
 						if e != nil {
 							return Summary{}, e
 						}
@@ -228,6 +229,25 @@ func Collect(ctx context.Context, root string) (Summary, error) {
 							return Summary{}, e
 						}
 						r.Truth, r.Delivery = assessment.Candidate, assessment.Delivery
+						r.Automatic = reference.Automatic
+						if p.ReviewPolicy == IndependentAgentReview {
+							provenance, e := readLocal(referenceRoot, "review-provenance.json")
+							if errors.Is(e, os.ErrNotExist) {
+								r.Truth, r.Delivery = evaluation.Inconclusive, evaluation.Inconclusive
+								gaps = append(gaps, entry.Slot.ID+":independent_agent_review_pending")
+							} else if e != nil {
+								return Summary{}, e
+							} else {
+								assessed, record, e := AssessAgentTruth(root, referenceRaw, reviewRaw, provenance)
+								if e != nil {
+									return Summary{}, e
+								}
+								r.Truth, r.Delivery, r.ReviewActor, r.ReferenceDispute = assessed.Candidate, assessed.Delivery, record.AgentID, record.ReferenceDispute
+								if record.ReferenceDispute != "" {
+									gaps = append(gaps, entry.Slot.ID+":reference_dispute:"+record.ReferenceDispute)
+								}
+							}
+						}
 					}
 				} else if !errors.Is(e, os.ErrNotExist) {
 					return Summary{}, e

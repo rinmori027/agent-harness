@@ -21,12 +21,12 @@ func WriteReport(directory string, s Summary) error {
 	}
 	var table bytes.Buffer
 	w := csv.NewWriter(&table)
-	if err := w.Write([]string{"slot", "task", "group", "repetition", "run_id", "state", "submitted", "released", "gate_verdict", "candidate_truth", "delivery_accuracy", "candidate_sha256", "failure", "known_tokens", "reserved_tokens", "unknown_tokens", "model_calls", "tool_calls", "steps", "duration_seconds", "amount"}); err != nil {
+	if err := w.Write([]string{"slot", "task", "group", "repetition", "run_id", "state", "submitted", "released", "gate_verdict", "candidate_truth", "delivery_accuracy", "candidate_sha256", "failure", "known_tokens", "reserved_tokens", "unknown_tokens", "model_calls", "tool_calls", "steps", "duration_seconds", "amount", "automatic_reference", "review_actor", "reference_dispute"}); err != nil {
 		return err
 	}
 	for _, r := range s.Results {
 		m := r.Metrics
-		if err := w.Write([]string{r.Slot.ID, r.Slot.TaskID, string(r.Slot.Group), strconv.Itoa(r.Slot.Repetition), r.RunID, r.State, strconv.FormatBool(r.Submitted), strconv.FormatBool(r.Released), r.Verdict, string(r.Truth), string(r.Delivery), r.CandidateSHA256, r.Failure, intText(m.KnownTokens), intText(m.ReservedTokens), intText(m.UnknownTokens), intText(m.ModelCalls), intText(m.ToolCalls), intText(m.Steps), floatText(m.DurationSeconds), floatText(m.Amount)}); err != nil {
+		if err := w.Write([]string{r.Slot.ID, r.Slot.TaskID, string(r.Slot.Group), strconv.Itoa(r.Slot.Repetition), r.RunID, r.State, strconv.FormatBool(r.Submitted), strconv.FormatBool(r.Released), r.Verdict, string(r.Truth), string(r.Delivery), r.CandidateSHA256, r.Failure, intText(m.KnownTokens), intText(m.ReservedTokens), intText(m.UnknownTokens), intText(m.ModelCalls), intText(m.ToolCalls), intText(m.Steps), floatText(m.DurationSeconds), floatText(m.Amount), string(r.Automatic), r.ReviewActor, r.ReferenceDispute}); err != nil {
 			return err
 		}
 	}
@@ -63,6 +63,9 @@ func cell(s string) string { return strings.NewReplacer("|", "\\|", "\n", " ", "
 func markdown(s Summary) []byte {
 	var b strings.Builder
 	fmt.Fprintf(&b, "# P1 %s\n\nKind: %s. All scheduled attempts observed: %t. Generation execution terminal: %t.\n\n", cell(s.ProtocolID), cell(s.Kind), s.AllSlotsObserved, s.ExecutionComplete)
+	if s.ReviewPolicy == IndependentAgentReview {
+		fmt.Fprintln(&b, "Review basis: frozen independent executable reference plus separate agent evidence review. These labels are not human-certified ground truth or proof of statistical independence. Shared model/tool blind spots remain; disputed or missing evidence stays inconclusive. The raw automatic outcome and review actor are preserved separately in JSON/CSV.")
+	}
 	if s.Kind == "development_calibration" {
 		fmt.Fprintln(&b, "Controlled development calibration; these numbers do not measure model migration efficacy.")
 	}

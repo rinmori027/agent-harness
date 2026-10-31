@@ -20,6 +20,7 @@ func ratio(n, d int) Ratio {
 // synthesizes missing rows as unknown, never as successful or zero-cost runs.
 func Summarize(p Protocol, observations []Result) (Summary, error) {
 	out := Summary{ProtocolID: p.ID, Price: p.Price, Kind: p.Kind, AllSlotsObserved: true, Groups: map[Group]Aggregate{}, Tasks: map[string]map[Group]Aggregate{}}
+	out.ReviewPolicy = p.ReviewPolicy
 	if err := p.Validate(); err != nil {
 		return out, err
 	}

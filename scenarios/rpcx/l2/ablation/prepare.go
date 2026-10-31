@@ -9,9 +9,12 @@ import (
 	"github.com/secacy/agent-harness/scenarios/rpcx/runner"
 )
 
-// TaskReview is filled by an actual person after inspecting the public inputs
-// and independent reference. Empty templates never authorize a formal run.
+// TaskReview records the actual reviewer and evidence source. An agent review
+// is never represented as human review; pending templates cannot launch a run.
 type TaskReview struct {
+	ActorKind    string   `json:"actor_kind,omitempty"`
+	RecordPath   string   `json:"record_path,omitempty"`
+	RecordSHA256 string   `json:"record_sha256,omitempty"`
 	Task         Task     `json:"task"`
 	Reviewer     string   `json:"reviewer"`
 	Relationship string   `json:"relationship"`

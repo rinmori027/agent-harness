@@ -23,6 +23,9 @@ func TestAblationPrepareNeedsNoProviderAndCannotLaunchDraft(t *testing.T) {
 	if code := run(context.Background(), []string{"ablation", "prepare", "--project", root, "--output", out}, &stdout, &stderr); code != 0 {
 		t.Fatalf("prepare %d: %s", code, stderr.String())
 	}
+	if strings.Contains(stdout.String(), "human review") {
+		t.Fatal("new agent policy still asks the user to perform mandatory human review")
+	}
 	raw, err := os.ReadFile(filepath.Join(out, "protocol.draft.json"))
 	if err != nil {
 		t.Fatal(err)

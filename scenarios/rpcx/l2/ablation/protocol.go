@@ -15,6 +15,8 @@ import (
 
 var identifier = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_-]{0,127}$`)
 
+const IndependentAgentReview = "reference-and-independent-agent-v1"
+
 // Decode rejects ambiguous documents, misspelled options and trailing values.
 func Decode(data []byte, out any) error {
 	d := json.NewDecoder(bytes.NewReader(data))
@@ -52,6 +54,12 @@ func Schedule(tasks []Task, repetitions int) []Slot {
 // Validate checks a protocol that is ready to freeze. Human review, source
 // inventory and spending authorization are verified separately at launch.
 func (p Protocol) Validate() error {
+	if p.ReviewPolicy != "" && p.ReviewPolicy != IndependentAgentReview {
+		return errors.New("unsupported review policy")
+	}
+	if p.ReviewPolicy == IndependentAgentReview && p.Kind != "formal" {
+		return errors.New("independent agent review policy requires a formal experiment; calibration uses its separate receipt")
+	}
 	if p.SchemaVersion != 1 || !identifier.MatchString(p.ID) || (p.Kind != "formal" && p.Kind != "development_calibration") {
 		return errors.New("unsupported P1 protocol identity or kind")
 	}

@@ -43,6 +43,7 @@ func freezeTestSource(t *testing.T) string {
 func freezeTestRequest(t *testing.T) FreezeRequest {
 	t.Helper()
 	p := runnableProtocol(t)
+	p.ReviewPolicy = "" // Preserve coverage of archived v0.1 human-review records.
 	raw := []byte(`{"object":"list","data":[{"id":"frozen-model","context_window":90,"max_output_tokens":20,"input_modalities":["text"],"output_modalities":["text"]}]}`)
 	p.Model = budget.Profile{Provider: "deepseek", Endpoint: "https://provider.example/chat/completions", Model: "frozen-model", ContextTokens: 90, MaxOutputTokens: 10, SourceSHA256: gate.Digest(raw), VerifiedAt: time.Date(2026, 10, 31, 0, 0, 0, 0, time.UTC)}
 	p.Price = &Price{Currency: "USD", Source: "https://provider.example/pricing", RecordedAt: "2026-10-31T00:00:00Z", InputPerMillion: 1, CachedInputPerMillion: .1, OutputPerMillion: 3}

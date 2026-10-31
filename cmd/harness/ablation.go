@@ -67,7 +67,7 @@ func runAblation(ctx context.Context, args []string, stdout, stderr io.Writer) i
 	}
 	fmt.Fprintln(stdout, "P1", mode, *output)
 	if mode == "prepare" {
-		fmt.Fprintln(stdout, "Draft only: model/engine identity, source freeze, spending authorization and human review remain required.")
+		fmt.Fprintln(stdout, "Draft only: model/engine identity, source freeze, spending authorization and independent method review remain required.")
 	}
 	return 0
 }

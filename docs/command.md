@@ -106,13 +106,13 @@ go test -race -timeout 20m ./internal/trace ./internal/agent ./internal/budget .
 
 ## P1 实验准备与汇总
 
-生成四仓、三组、三次重复的草案、实际初始提示/工具清单和待填人工复核模板。输出目录必须不存在；此入口不读取模型凭证、不查询供应商或启动 Docker。
+生成四仓、三组、三次重复的草案、实际初始提示/工具清单和方法复核模板。v0.2 默认使用自动参考＋独立智能体复核，人工仅处理歧义或争议。输出目录必须不存在；此入口不读取模型凭证、不查询供应商或启动 Docker。
 
 ```sh
 go run ./cmd/harness ablation prepare --output runs/p1-preparation
 ```
 
-`protocol.draft.json` 故意留空待测的模型能力来源和 Docker 引擎身份，不能作为已冻结或获准付费的协议。`generation-definitions.json` 可检查 A 的最小任务信息及 B/C 相同的完整生成配置；动态预算通知按同一 `final-response-v1` 策略生成。`task-reviews.template.json` 默认四项 pending，复核依据见[人工复核材料](worklog/2026-10-31-p1-truth-review.md)。
+`protocol.draft.json` 故意留空待测的模型能力来源和 Docker 引擎身份，不能作为已冻结或获准付费的协议。`generation-definitions.json` 可检查 A 的最小任务信息及 B/C 相同的完整生成配置；动态预算通知按同一 `final-response-v1` 策略生成。`task-reviews.template.json` 默认四项 pending，实际方法记录由独立审查者按[新复核口径](experiments/p1-baseline-v0.2.0/protocol.md)产生，助手整理绑定记录，不要求用户填写 JSON。
 
 查询供应商同源 `/models` 元数据和本机 Docker 身份，不发送模型生成请求。该命令需要环境中的 `DEEPSEEK_API_KEY`，不在输出中保存密钥；模型元数据、声明上界及原始响应保存到新目录。
 
@@ -127,14 +127,14 @@ go build -trimpath -o runs/p1-harness ./cmd/harness
 runs/p1-harness ablation freeze --probe runs/p1-probe --output runs/p1-freeze
 ```
 
-冻结目录中的 `task-reviews.template.json` 与 `authorization.template.json` 默认 pending，不能执行。实际人完成逐仓复核且模型/费用上限获明确授权后，另存完整记录并按冻结清单启动一次预定批次：
+冻结目录中的 `task-reviews.template.json` 与 `authorization.template.json` 默认 pending，不能执行。独立智能体完成逐仓方法复核且模型/费用上限获明确授权后，宿主整理真实记录并按冻结清单启动一次预定批次。方法记录包含 `actor_kind=agent`、实际 reviewer、原始 `record_path` / SHA、完整 Task pins 及证据，启动还会重读原始审查记录和被审读的源文件：
 
 ```sh
 runs/p1-harness ablation run --freeze runs/p1-freeze --reviews <actual-task-reviews.json> --authorization <actual-spending-authorization.json> --output <new-experiment-root>
 runs/p1-harness ablation reference --freeze runs/p1-freeze --experiment <experiment-root>
 ```
 
-启动核对冻结字节、真实 Docker engine/image/resources、当前模型声明及全部预算授权，之后串行执行预定项；不自动重试。参考命令不读取模型凭证，在新的独占参考目录评测所有固定候选，包括未放行和未正常提交者。实际人工复核写入每候选参考目录的 `review.json` 后可重新只读汇总；缺复核保持未知。字段校验只能认证记录结构与绑定，不能证明填写者身份或实际完成了复核。
+启动核对冻结字节、真实 Docker engine/image/resources、当前模型声明及全部预算授权，之后串行执行预定项；不自动重试。参考命令不读取模型凭证，在新的独占参考目录评测所有固定候选，包括未放行和未正常提交者。每候选的独立智能体复核保存为 `review.json` 及 `review-provenance.json`，后者绑定 agent、上下文说明、原文摘要和实际审读候选文件；缺复核保持未知。原自动结果独立保存；仅因参考支持范围失败且缺少规范反例时记 `reference_dispute`，主结论为 unknown。字段校验不能证明作者身份或统计独立性，真实性依据实际编排记录，不将 agent 来源冒充人工。
 
 已有实验可只读核对 trace、预算、固定候选与独立参考，再输出 JSON、CSV、Markdown：
 

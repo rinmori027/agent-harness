@@ -21,6 +21,7 @@ const (
 )
 
 type Protocol struct {
+	ReviewPolicy       string                   `json:"review_policy,omitempty"`
 	SchemaVersion      int                      `json:"schema_version"`
 	ID                 string                   `json:"id"`
 	Kind               string                   `json:"kind"` // formal or development_calibration
@@ -74,17 +75,20 @@ type Price struct {
 // Result is a verified observation for one scheduled slot. Missing observations
 // remain explicit not_started rows when summarized; they never reduce N.
 type Result struct {
-	Slot            Slot              `json:"slot"`
-	RunID           string            `json:"run_id,omitempty"`
-	State           string            `json:"state"`
-	Submitted       bool              `json:"submitted"`
-	Released        bool              `json:"released"`
-	Verdict         string            `json:"verdict,omitempty"`
-	Failure         string            `json:"failure,omitempty"`
-	CandidateSHA256 string            `json:"candidate_sha256,omitempty"`
-	Truth           evaluation.Status `json:"truth"`
-	Delivery        evaluation.Status `json:"delivery"`
-	Metrics         Measurements      `json:"metrics"`
+	Automatic        evaluation.Status `json:"automatic_reference,omitempty"`
+	ReviewActor      string            `json:"review_actor,omitempty"`
+	ReferenceDispute string            `json:"reference_dispute,omitempty"`
+	Slot             Slot              `json:"slot"`
+	RunID            string            `json:"run_id,omitempty"`
+	State            string            `json:"state"`
+	Submitted        bool              `json:"submitted"`
+	Released         bool              `json:"released"`
+	Verdict          string            `json:"verdict,omitempty"`
+	Failure          string            `json:"failure,omitempty"`
+	CandidateSHA256  string            `json:"candidate_sha256,omitempty"`
+	Truth            evaluation.Status `json:"truth"`
+	Delivery         evaluation.Status `json:"delivery"`
+	Metrics          Measurements      `json:"metrics"`
 }
 
 type Measurements struct {
@@ -139,6 +143,7 @@ type Aggregate struct {
 }
 
 type Summary struct {
+	ReviewPolicy      string                         `json:"review_policy,omitempty"`
 	ProtocolSHA256    string                         `json:"protocol_sha256,omitempty"`
 	Price             *Price                         `json:"price"`
 	ProtocolID        string                         `json:"protocol_id"`

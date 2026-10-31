@@ -13,10 +13,12 @@
 ## 核心机制测试
 
 ```sh
-env GOPROXY=off GOSUMDB=off GOWORK=off GOTOOLCHAIN=local GOFLAGS=-mod=readonly go test ./internal/agent ./internal/budget ./internal/recovery ./internal/execution ./cmd/harness
+env GOPROXY=off GOSUMDB=off GOWORK=off GOTOOLCHAIN=local GOFLAGS=-mod=readonly go test ./internal/agent ./internal/budget ./internal/recovery ./internal/stepresume ./internal/execution ./cmd/harness
 ```
 
 默认不访问真实模型或开启真实 Docker 集成；部分测试启动本机模拟 HTTP 服务或自有辅助进程。修改其他模块时测试对应包，场景专项验收见各模块 README 和[阶段命令参考](archive/command.md)。
+
+较广的源码回归可使用 `go test ./cmd/... ./internal/... ./scenarios/... ./scripts/...`。本地 `runs/` 含历史候选、临时驱动与归档源码，直接运行 `go test ./...` 会把这些材料纳入搜索，不能作为源码回归命令。
 
 ## 单任务入口
 
@@ -74,7 +76,7 @@ runs/harness audit --campaign /absolute/path/to/campaign --output /absolute/path
 - 旧交付包复验：[历史演示](archive/DEMO.md)，归档和 `runs/` 不随 Git 提供。
 - 场景校准、故障测试及完整参数：[阶段命令参考](archive/command.md)，使用前核对对应代码和材料。
 
-step resume 尚无可用命令；原恢复 API 是整代重跑。
+step resume 已有 [Go API](../internal/stepresume/README.md)，尚无可用 CLI；原恢复 API 是整代重跑。
 
 
 ## 离线回放与失败归因

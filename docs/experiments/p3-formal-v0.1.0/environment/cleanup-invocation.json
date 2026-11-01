@@ -1,0 +1,6 @@
+{
+  "at": "2026-11-01T17:21:55.764005+00:00",
+  "source_sha256": "fa78cf6baa76f9bbb01c0604f7d534098ad804bb33c6b20a8b725f4d7ae0d360",
+  "host": "/Users/can/src/golang/agent-harness-new/runs/p3-formal-v0.1.0-2026-11-02/miniflux-03/host",
+  "scope": "post-terminal exact-owner cleanup only; original failed audit not overwritten; no generation/model/session resume"
+}

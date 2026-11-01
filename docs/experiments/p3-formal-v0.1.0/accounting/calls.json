@@ -1,0 +1,1955 @@
+[
+  {
+    "slot": "miniflux-01",
+    "campaign_id": "step-223db4f1fa6f4adfe73eb95679fdebdc",
+    "id": "call-1",
+    "target_id": "task",
+    "run_id": "run-000001",
+    "input_sha256": "9099953f1edb743343b5d4944d755c0bc5fee89036f3b95937a8b6345c387e81",
+    "reserved_tokens": 1050624,
+    "state": "settled",
+    "usage": {
+      "InputTokens": 880,
+      "OutputTokens": 106,
+      "TotalTokens": 986,
+      "CacheHitTokens": 0,
+      "CacheMissTokens": 880
+    },
+    "outcome": "reply",
+    "created_at": "2026-11-01T16:58:03.280444Z",
+    "updated_at": "2026-11-01T16:58:04.41077Z"
+  },
+  {
+    "slot": "miniflux-01",
+    "campaign_id": "step-223db4f1fa6f4adfe73eb95679fdebdc",
+    "id": "call-2",
+    "target_id": "task",
+    "run_id": "run-000001",
+    "input_sha256": "91d674131fac2bf0f8fd5e7ab039ea750bc5968f8b36a3cbec9c93e7db680e6f",
+    "reserved_tokens": 1050624,
+    "state": "settled",
+    "usage": {
+      "InputTokens": 1505,
+      "OutputTokens": 83,
+      "TotalTokens": 1588,
+      "CacheHitTokens": 896,
+      "CacheMissTokens": 609
+    },
+    "outcome": "reply",
+    "created_at": "2026-11-01T16:58:04.686942Z",
+    "updated_at": "2026-11-01T16:58:05.760681Z"
+  },
+  {
+    "slot": "miniflux-01",
+    "campaign_id": "step-223db4f1fa6f4adfe73eb95679fdebdc",
+    "id": "call-3",
+    "target_id": "task",
+    "run_id": "run-000001",
+    "input_sha256": "51e468ba2121bb8c089e220e4f6328ca47e2bccfc5b0b8d02b05652f56cb9436",
+    "reserved_tokens": 1050624,
+    "state": "settled",
+    "usage": {
+      "InputTokens": 1798,
+      "OutputTokens": 108,
+      "TotalTokens": 1906,
+      "CacheHitTokens": 1536,
+      "CacheMissTokens": 262
+    },
+    "outcome": "reply",
+    "created_at": "2026-11-01T16:58:16.569137Z",
+    "updated_at": "2026-11-01T16:58:17.587137Z"
+  },
+  {
+    "slot": "miniflux-01",
+    "campaign_id": "step-223db4f1fa6f4adfe73eb95679fdebdc",
+    "id": "call-4",
+    "target_id": "task",
+    "run_id": "run-000001",
+    "input_sha256": "ced3d17f6d0a219382cbc4891572fae9d95260b9d54fe28cfe4314f8e6e565f1",
+    "reserved_tokens": 1050624,
+    "state": "settled",
+    "usage": {
+      "InputTokens": 2012,
+      "OutputTokens": 173,
+      "TotalTokens": 2185,
+      "CacheHitTokens": 1792,
+      "CacheMissTokens": 220
+    },
+    "outcome": "reply",
+    "created_at": "2026-11-01T16:58:17.852874Z",
+    "updated_at": "2026-11-01T16:58:19.044083Z"
+  },
+  {
+    "slot": "miniflux-01",
+    "campaign_id": "step-223db4f1fa6f4adfe73eb95679fdebdc",
+    "id": "call-5",
+    "target_id": "task",
+    "run_id": "run-000001",
+    "input_sha256": "b8d4854d89dd6d533668ae1aa277e2056b4bf240a87f39b3d13c0c3cca134921",
+    "reserved_tokens": 1050624,
+    "state": "settled",
+    "usage": {
+      "InputTokens": 4458,
+      "OutputTokens": 159,
+      "TotalTokens": 4617,
+      "CacheHitTokens": 2176,
+      "CacheMissTokens": 2282
+    },
+    "outcome": "reply",
+    "created_at": "2026-11-01T16:58:19.388029Z",
+    "updated_at": "2026-11-01T16:58:20.875668Z"
+  },
+  {
+    "slot": "miniflux-01",
+    "campaign_id": "step-223db4f1fa6f4adfe73eb95679fdebdc",
+    "id": "call-6",
+    "target_id": "task",
+    "run_id": "run-000001",
+    "input_sha256": "302830dca1d03f3da1e2e106216732756434a5675bde58016ccf279ac9f3ef9d",
+    "reserved_tokens": 1050624,
+    "state": "settled",
+    "usage": {
+      "InputTokens": 6190,
+      "OutputTokens": 67,
+      "TotalTokens": 6257,
+      "CacheHitTokens": 4608,
+      "CacheMissTokens": 1582
+    },
+    "outcome": "reply",
+    "created_at": "2026-11-01T16:58:21.221541Z",
+    "updated_at": "2026-11-01T16:58:21.970105Z"
+  },
+  {
+    "slot": "miniflux-01",
+    "campaign_id": "step-223db4f1fa6f4adfe73eb95679fdebdc",
+    "id": "call-7",
+    "target_id": "task",
+    "run_id": "run-000001",
+    "input_sha256": "2f260b3067777a663dbbbf928d81f74ca1bc26656844513c3abe33bd14157e0b",
+    "reserved_tokens": 1050624,
+    "state": "settled",
+    "usage": {
+      "InputTokens": 6995,
+      "OutputTokens": 105,
+      "TotalTokens": 7100,
+      "CacheHitTokens": 6144,
+      "CacheMissTokens": 851
+    },
+    "outcome": "reply",
+    "created_at": "2026-11-01T16:58:22.152785Z",
+    "updated_at": "2026-11-01T16:58:23.284542Z"
+  },
+  {
+    "slot": "miniflux-01",
+    "campaign_id": "step-223db4f1fa6f4adfe73eb95679fdebdc",
+    "id": "call-8",
+    "target_id": "task",
+    "run_id": "run-000001",
+    "input_sha256": "2de2a57e89a1aa1c339f0c9789fe827f97e06e58564426db2c77de7aa6fbe483",
+    "reserved_tokens": 1050624,
+    "state": "settled",
+    "usage": {
+      "InputTokens": 7172,
+      "OutputTokens": 735,
+      "TotalTokens": 7907,
+      "CacheHitTokens": 6912,
+      "CacheMissTokens": 260
+    },
+    "outcome": "reply",
+    "created_at": "2026-11-01T16:58:23.465619Z",
+    "updated_at": "2026-11-01T16:58:26.492961Z"
+  },
+  {
+    "slot": "miniflux-01",
+    "campaign_id": "step-223db4f1fa6f4adfe73eb95679fdebdc",
+    "id": "call-9",
+    "target_id": "task",
+    "run_id": "run-000001",
+    "input_sha256": "721ad640c2a969770123647bf7b0527338aac146cbef3ad90afb2674dbd99e9b",
+    "reserved_tokens": 1050624,
+    "state": "settled",
+    "usage": {
+      "InputTokens": 7979,
+      "OutputTokens": 362,
+      "TotalTokens": 8341,
+      "CacheHitTokens": 7808,
+      "CacheMissTokens": 171
+    },
+    "outcome": "reply",
+    "created_at": "2026-11-01T16:58:26.673751Z",
+    "updated_at": "2026-11-01T16:58:28.993942Z"
+  },
+  {
+    "slot": "miniflux-01",
+    "campaign_id": "step-223db4f1fa6f4adfe73eb95679fdebdc",
+    "id": "call-10",
+    "target_id": "task",
+    "run_id": "run-000001",
+    "input_sha256": "6bbeba4685ebd17ddd50002727ff63560a3d2599596cbf8f110cbe5bb9d50a7b",
+    "reserved_tokens": 1050624,
+    "state": "settled",
+    "usage": {
+      "InputTokens": 8428,
+      "OutputTokens": 335,
+      "TotalTokens": 8763,
+      "CacheHitTokens": 8192,
+      "CacheMissTokens": 236
+    },
+    "outcome": "reply",
+    "created_at": "2026-11-01T16:58:29.273959Z",
+    "updated_at": "2026-11-01T16:58:31.817074Z"
+  },
+  {
+    "slot": "miniflux-01",
+    "campaign_id": "step-223db4f1fa6f4adfe73eb95679fdebdc",
+    "id": "call-11",
+    "target_id": "task",
+    "run_id": "run-000001",
+    "input_sha256": "7e6e9d7d66e8fe91431543df5cfc6a9686d61e69ef122ba18d46f242f326858f",
+    "reserved_tokens": 1050624,
+    "state": "settled",
+    "usage": {
+      "InputTokens": 8850,
+      "OutputTokens": 37,
+      "TotalTokens": 8887,
+      "CacheHitTokens": 8704,
+      "CacheMissTokens": 146
+    },
+    "outcome": "reply",
+    "created_at": "2026-11-01T16:58:32.106973Z",
+    "updated_at": "2026-11-01T16:58:33.003165Z"
+  },
+  {
+    "slot": "miniflux-01",
+    "campaign_id": "step-223db4f1fa6f4adfe73eb95679fdebdc",
+    "id": "call-12",
+    "target_id": "task",
+    "run_id": "run-000001",
+    "input_sha256": "9531538a9a4217b0e8c96583c123c16578ef5f2a6752707f59d52070a9d2d881",
+    "reserved_tokens": 1050624,
+    "state": "settled",
+    "usage": {
+      "InputTokens": 9046,
+      "OutputTokens": 174,
+      "TotalTokens": 9220,
+      "CacheHitTokens": 8832,
+      "CacheMissTokens": 214
+    },
+    "outcome": "reply",
+    "created_at": "2026-11-01T16:58:43.745391Z",
+    "updated_at": "2026-11-01T16:58:45.155588Z"
+  },
+  {
+    "slot": "miniflux-01",
+    "campaign_id": "step-223db4f1fa6f4adfe73eb95679fdebdc",
+    "id": "call-13",
+    "target_id": "task",
+    "run_id": "run-000001",
+    "input_sha256": "3d20f70a8a03b11ffc55c19648a043ce7e0ff33e6df90acb2226bd0c2017a341",
+    "reserved_tokens": 1050624,
+    "state": "settled",
+    "usage": {
+      "InputTokens": 9949,
+      "OutputTokens": 507,
+      "TotalTokens": 10456,
+      "CacheHitTokens": 9216,
+      "CacheMissTokens": 733
+    },
+    "outcome": "reply",
+    "created_at": "2026-11-01T16:58:45.442424Z",
+    "updated_at": "2026-11-01T16:58:49.407638Z"
+  },
+  {
+    "slot": "remark42-01",
+    "campaign_id": "step-70a9f9b84cc1b47578d382c629b46ebc",
+    "id": "call-1",
+    "target_id": "task",
+    "run_id": "run-000001",
+    "input_sha256": "9099953f1edb743343b5d4944d755c0bc5fee89036f3b95937a8b6345c387e81",
+    "reserved_tokens": 1050624,
+    "state": "settled",
+    "usage": {
+      "InputTokens": 880,
+      "OutputTokens": 98,
+      "TotalTokens": 978,
+      "CacheHitTokens": 640,
+      "CacheMissTokens": 240
+    },
+    "outcome": "reply",
+    "created_at": "2026-11-01T16:58:52.022697Z",
+    "updated_at": "2026-11-01T16:58:53.341749Z"
+  },
+  {
+    "slot": "remark42-01",
+    "campaign_id": "step-70a9f9b84cc1b47578d382c629b46ebc",
+    "id": "call-2",
+    "target_id": "task",
+    "run_id": "run-000001",
+    "input_sha256": "a6bc88981a978d57040996fee427748c04dd6987ead0af265d754e3edb505a3f",
+    "reserved_tokens": 1050624,
+    "state": "settled",
+    "usage": {
+      "InputTokens": 1492,
+      "OutputTokens": 193,
+      "TotalTokens": 1685,
+      "CacheHitTokens": 896,
+      "CacheMissTokens": 596
+    },
+    "outcome": "reply",
+    "created_at": "2026-11-01T16:58:53.641614Z",
+    "updated_at": "2026-11-01T16:58:54.772638Z"
+  },
+  {
+    "slot": "remark42-01",
+    "campaign_id": "step-70a9f9b84cc1b47578d382c629b46ebc",
+    "id": "call-3",
+    "target_id": "task",
+    "run_id": "run-000001",
+    "input_sha256": "c80efd993b0fc496a02916065f290bee735321fba36ba41ff465c6c527237fc6",
+    "reserved_tokens": 1050624,
+    "state": "settled",
+    "usage": {
+      "InputTokens": 1942,
+      "OutputTokens": 169,
+      "TotalTokens": 2111,
+      "CacheHitTokens": 1664,
+      "CacheMissTokens": 278
+    },
+    "outcome": "reply",
+    "created_at": "2026-11-01T16:58:55.286755Z",
+    "updated_at": "2026-11-01T16:58:56.479723Z"
+  },
+  {
+    "slot": "remark42-01",
+    "campaign_id": "step-70a9f9b84cc1b47578d382c629b46ebc",
+    "id": "call-4",
+    "target_id": "task",
+    "run_id": "run-000001",
+    "input_sha256": "51e382951f3ec5c548e3e51c1b912d0340e8f1ffe31d1e61fac5b13fc9827bf4",
+    "reserved_tokens": 1050624,
+    "state": "settled",
+    "usage": {
+      "InputTokens": 3104,
+      "OutputTokens": 157,
+      "TotalTokens": 3261,
+      "CacheHitTokens": 2048,
+      "CacheMissTokens": 1056
+    },
+    "outcome": "reply",
+    "created_at": "2026-11-01T16:58:56.901699Z",
+    "updated_at": "2026-11-01T16:58:58.021756Z"
+  },
+  {
+    "slot": "remark42-01",
+    "campaign_id": "step-70a9f9b84cc1b47578d382c629b46ebc",
+    "id": "call-5",
+    "target_id": "task",
+    "run_id": "run-000001",
+    "input_sha256": "48c1a832408e05452018ce9614b367dca5964cceced9ec884c8b927012036faa",
+    "reserved_tokens": 1050624,
+    "state": "settled",
+    "usage": {
+      "InputTokens": 4103,
+      "OutputTokens": 164,
+      "TotalTokens": 4267,
+      "CacheHitTokens": 3200,
+      "CacheMissTokens": 903
+    },
+    "outcome": "reply",
+    "created_at": "2026-11-01T16:58:58.467559Z",
+    "updated_at": "2026-11-01T16:58:59.695921Z"
+  },
+  {
+    "slot": "remark42-01",
+    "campaign_id": "step-70a9f9b84cc1b47578d382c629b46ebc",
+    "id": "call-6",
+    "target_id": "task",
+    "run_id": "run-000001",
+    "input_sha256": "1bb14b1d8afdcf76f7c525328d52db668e54c434839677228d09ef48a1e79574",
+    "reserved_tokens": 1050624,
+    "state": "settled",
+    "usage": {
+      "InputTokens": 7133,
+      "OutputTokens": 109,
+      "TotalTokens": 7242,
+      "CacheHitTokens": 4224,
+      "CacheMissTokens": 2909
+    },
+    "outcome": "reply",
+    "created_at": "2026-11-01T16:59:00.138745Z",
+    "updated_at": "2026-11-01T16:59:01.455968Z"
+  },
+  {
+    "slot": "remark42-01",
+    "campaign_id": "step-70a9f9b84cc1b47578d382c629b46ebc",
+    "id": "call-7",
+    "target_id": "task",
+    "run_id": "run-000001",
+    "input_sha256": "91c6ed938625c23defcc88aea6e53aae5bc1acb2fb817854b6b6bf42648d3a82",
+    "reserved_tokens": 1050624,
+    "state": "settled",
+    "usage": {
+      "InputTokens": 8202,
+      "OutputTokens": 94,
+      "TotalTokens": 8296,
+      "CacheHitTokens": 7168,
+      "CacheMissTokens": 1034
+    },
+    "outcome": "reply",
+    "created_at": "2026-11-01T16:59:01.780098Z",
+    "updated_at": "2026-11-01T16:59:02.904973Z"
+  },
+  {
+    "slot": "remark42-01",
+    "campaign_id": "step-70a9f9b84cc1b47578d382c629b46ebc",
+    "id": "call-8",
+    "target_id": "task",
+    "run_id": "run-000001",
+    "input_sha256": "9f368afd66d95c1f6df1cd25b4287398bbefe57cc74268a14a572e79157a1886",
+    "reserved_tokens": 1050624,
+    "state": "settled",
+    "usage": {
+      "InputTokens": 8368,
+      "OutputTokens": 682,
+      "TotalTokens": 9050,
+      "CacheHitTokens": 8192,
+      "CacheMissTokens": 176
+    },
+    "outcome": "reply",
+    "created_at": "2026-11-01T16:59:03.115756Z",
+    "updated_at": "2026-11-01T16:59:06.142Z"
+  },
+  {
+    "slot": "remark42-01",
+    "campaign_id": "step-70a9f9b84cc1b47578d382c629b46ebc",
+    "id": "call-9",
+    "target_id": "task",
+    "run_id": "run-000001",
+    "input_sha256": "1fdc80f5e3321713029208ec93c52d062a7da33b2e8c555045f3ac11954abcde",
+    "reserved_tokens": 1050624,
+    "state": "settled",
+    "usage": {
+      "InputTokens": 9122,
+      "OutputTokens": 37,
+      "TotalTokens": 9159,
+      "CacheHitTokens": 8960,
+      "CacheMissTokens": 162
+    },
+    "outcome": "reply",
+    "created_at": "2026-11-01T16:59:06.346975Z",
+    "updated_at": "2026-11-01T16:59:07.172155Z"
+  },
+  {
+    "slot": "remark42-01",
+    "campaign_id": "step-70a9f9b84cc1b47578d382c629b46ebc",
+    "id": "call-10",
+    "target_id": "task",
+    "run_id": "run-000001",
+    "input_sha256": "d1389e29015ddd2bcd34a9485f6358848b2ce7b66b62637ba5cf39ccbbe5b3fa",
+    "reserved_tokens": 1050624,
+    "state": "settled",
+    "usage": {
+      "InputTokens": 9251,
+      "OutputTokens": 274,
+      "TotalTokens": 9525,
+      "CacheHitTokens": 9088,
+      "CacheMissTokens": 163
+    },
+    "outcome": "reply",
+    "created_at": "2026-11-01T16:59:17.200433Z",
+    "updated_at": "2026-11-01T16:59:19.636723Z"
+  },
+  {
+    "slot": "shiori-01",
+    "campaign_id": "step-3922a41505760c870685dcd5e66e0ddb",
+    "id": "call-1",
+    "target_id": "task",
+    "run_id": "run-000001",
+    "input_sha256": "204a0b340436527e2672b40f1861dbcfab907b3222883ecc37fdfbecbbcbff80",
+    "reserved_tokens": 1050624,
+    "state": "settled",
+    "usage": {
+      "InputTokens": 892,
+      "OutputTokens": 98,
+      "TotalTokens": 990,
+      "CacheHitTokens": 128,
+      "CacheMissTokens": 764
+    },
+    "outcome": "reply",
+    "created_at": "2026-11-01T16:59:23.266375Z",
+    "updated_at": "2026-11-01T16:59:24.406632Z"
+  },
+  {
+    "slot": "shiori-01",
+    "campaign_id": "step-3922a41505760c870685dcd5e66e0ddb",
+    "id": "call-2",
+    "target_id": "task",
+    "run_id": "run-000001",
+    "input_sha256": "146b67de60db8508f0209e0be2253435506017fac5adb0f76560ab1f23cfbab5",
+    "reserved_tokens": 1050624,
+    "state": "settled",
+    "usage": {
+      "InputTokens": 1561,
+      "OutputTokens": 104,
+      "TotalTokens": 1665,
+      "CacheHitTokens": 896,
+      "CacheMissTokens": 665
+    },
+    "outcome": "reply",
+    "created_at": "2026-11-01T16:59:24.678539Z",
+    "updated_at": "2026-11-01T16:59:25.798677Z"
+  },
+  {
+    "slot": "shiori-01",
+    "campaign_id": "step-3922a41505760c870685dcd5e66e0ddb",
+    "id": "call-3",
+    "target_id": "task",
+    "run_id": "run-000001",
+    "input_sha256": "5b6998366eb09c815b73b103396d0bba4866f6d82c607f581cf8416f69b39a67",
+    "reserved_tokens": 1050624,
+    "state": "settled",
+    "usage": {
+      "InputTokens": 2373,
+      "OutputTokens": 102,
+      "TotalTokens": 2475,
+      "CacheHitTokens": 1664,
+      "CacheMissTokens": 709
+    },
+    "outcome": "reply",
+    "created_at": "2026-11-01T16:59:26.15483Z",
+    "updated_at": "2026-11-01T16:59:27.281792Z"
+  },
+  {
+    "slot": "shiori-01",
+    "campaign_id": "step-3922a41505760c870685dcd5e66e0ddb",
+    "id": "call-4",
+    "target_id": "task",
+    "run_id": "run-000001",
+    "input_sha256": "4c33f3267709cd7c77ce93034b5132b04cb0df69d96e634312e7618727bb914c",
+    "reserved_tokens": 1050624,
+    "state": "settled",
+    "usage": {
+      "InputTokens": 2581,
+      "OutputTokens": 107,
+      "TotalTokens": 2688,
+      "CacheHitTokens": 2432,
+      "CacheMissTokens": 149
+    },
+    "outcome": "reply",
+    "created_at": "2026-11-01T16:59:27.647004Z",
+    "updated_at": "2026-11-01T16:59:28.666038Z"
+  },
+  {
+    "slot": "shiori-01",
+    "campaign_id": "step-3922a41505760c870685dcd5e66e0ddb",
+    "id": "call-5",
+    "target_id": "task",
+    "run_id": "run-000001",
+    "input_sha256": "870d13c53af56e67ffa214c5484d5cc7f68c07bba125ceb613b3e33480bd51ae",
+    "reserved_tokens": 1050624,
+    "state": "settled",
+    "usage": {
+      "InputTokens": 3553,
+      "OutputTokens": 108,
+      "TotalTokens": 3661,
+      "CacheHitTokens": 2688,
+      "CacheMissTokens": 865
+    },
+    "outcome": "reply",
+    "created_at": "2026-11-01T16:59:28.958927Z",
+    "updated_at": "2026-11-01T16:59:30.29897Z"
+  },
+  {
+    "slot": "shiori-01",
+    "campaign_id": "step-3922a41505760c870685dcd5e66e0ddb",
+    "id": "call-6",
+    "target_id": "task",
+    "run_id": "run-000001",
+    "input_sha256": "d9ad3e97d3849e3473977702ceacad0953f9717a936984089d0d4c0f0da88d9d",
+    "reserved_tokens": 1050624,
+    "state": "settled",
+    "usage": {
+      "InputTokens": 4396,
+      "OutputTokens": 108,
+      "TotalTokens": 4504,
+      "CacheHitTokens": 3584,
+      "CacheMissTokens": 812
+    },
+    "outcome": "reply",
+    "created_at": "2026-11-01T16:59:30.58691Z",
+    "updated_at": "2026-11-01T16:59:31.664107Z"
+  },
+  {
+    "slot": "shiori-01",
+    "campaign_id": "step-3922a41505760c870685dcd5e66e0ddb",
+    "id": "call-7",
+    "target_id": "task",
+    "run_id": "run-000001",
+    "input_sha256": "997f3de1c44507790d2d0272853ccfc78a24abdc95973a1968bddc246b909bb6",
+    "reserved_tokens": 1050624,
+    "state": "settled",
+    "usage": {
+      "InputTokens": 6094,
+      "OutputTokens": 108,
+      "TotalTokens": 6202,
+      "CacheHitTokens": 4480,
+      "CacheMissTokens": 1614
+    },
+    "outcome": "reply",
+    "created_at": "2026-11-01T16:59:31.994885Z",
+    "updated_at": "2026-11-01T16:59:33.17207Z"
+  },
+  {
+    "slot": "shiori-01",
+    "campaign_id": "step-3922a41505760c870685dcd5e66e0ddb",
+    "id": "call-8",
+    "target_id": "task",
+    "run_id": "run-000001",
+    "input_sha256": "8fd7b5cfb35f627a4ba01a589c01827173a8ce49ccde0c17796be78ea4d1c9f4",
+    "reserved_tokens": 1050624,
+    "state": "settled",
+    "usage": {
+      "InputTokens": 7318,
+      "OutputTokens": 535,
+      "TotalTokens": 7853,
+      "CacheHitTokens": 6144,
+      "CacheMissTokens": 1174
+    },
+    "outcome": "reply",
+    "created_at": "2026-11-01T16:59:33.509039Z",
+    "updated_at": "2026-11-01T16:59:35.834589Z"
+  },
+  {
+    "slot": "shiori-01",
+    "campaign_id": "step-3922a41505760c870685dcd5e66e0ddb",
+    "id": "call-9",
+    "target_id": "task",
+    "run_id": "run-000001",
+    "input_sha256": "91d74c8dbc084c592d506d9600adbb1ae80e7e6f0fc54459afc3bd790fde2610",
+    "reserved_tokens": 1050624,
+    "state": "settled",
+    "usage": {
+      "InputTokens": 7970,
+      "OutputTokens": 58,
+      "TotalTokens": 8028,
+      "CacheHitTokens": 7808,
+      "CacheMissTokens": 162
+    },
+    "outcome": "reply",
+    "created_at": "2026-11-01T16:59:36.284692Z",
+    "updated_at": "2026-11-01T16:59:37.271156Z"
+  },
+  {
+    "slot": "shiori-01",
+    "campaign_id": "step-3922a41505760c870685dcd5e66e0ddb",
+    "id": "call-10",
+    "target_id": "task",
+    "run_id": "run-000001",
+    "input_sha256": "8cc85a73d672771bcf8e025675cd83366843a789365a0508b17cb527460edbea",
+    "reserved_tokens": 1050624,
+    "state": "settled",
+    "usage": {
+      "InputTokens": 8457,
+      "OutputTokens": 37,
+      "TotalTokens": 8494,
+      "CacheHitTokens": 7936,
+      "CacheMissTokens": 521
+    },
+    "outcome": "reply",
+    "created_at": "2026-11-01T16:59:37.453712Z",
+    "updated_at": "2026-11-01T16:59:38.383934Z"
+  },
+  {
+    "slot": "shiori-01",
+    "campaign_id": "step-3922a41505760c870685dcd5e66e0ddb",
+    "id": "call-11",
+    "target_id": "task",
+    "run_id": "run-000001",
+    "input_sha256": "94246d308c10e48a01ab44b016e44d644a012a76cfbad92d7a66bbf7088821e2",
+    "reserved_tokens": 1050624,
+    "state": "settled",
+    "usage": {
+      "InputTokens": 8638,
+      "OutputTokens": 359,
+      "TotalTokens": 8997,
+      "CacheHitTokens": 8448,
+      "CacheMissTokens": 190
+    },
+    "outcome": "reply",
+    "created_at": "2026-11-01T16:59:49.756019Z",
+    "updated_at": "2026-11-01T16:59:52.846562Z"
+  },
+  {
+    "slot": "miniflux-02",
+    "campaign_id": "step-ef1160260b678fd0251be156da971bea",
+    "id": "call-1",
+    "target_id": "task",
+    "run_id": "run-000001",
+    "input_sha256": "9099953f1edb743343b5d4944d755c0bc5fee89036f3b95937a8b6345c387e81",
+    "reserved_tokens": 1050624,
+    "state": "settled",
+    "usage": {
+      "InputTokens": 880,
+      "OutputTokens": 105,
+      "TotalTokens": 985,
+      "CacheHitTokens": 640,
+      "CacheMissTokens": 240
+    },
+    "outcome": "reply",
+    "created_at": "2026-11-01T16:59:54.840573Z",
+    "updated_at": "2026-11-01T16:59:55.646562Z"
+  },
+  {
+    "slot": "miniflux-02",
+    "campaign_id": "step-ef1160260b678fd0251be156da971bea",
+    "id": "call-2",
+    "target_id": "task",
+    "run_id": "run-000001",
+    "input_sha256": "1a6542c51a82bafe29c3a12de79e0c5c585263bfd471e271d6beaf1dd83b8746",
+    "reserved_tokens": 1050624,
+    "state": "settled",
+    "usage": {
+      "InputTokens": 1505,
+      "OutputTokens": 100,
+      "TotalTokens": 1605,
+      "CacheHitTokens": 896,
+      "CacheMissTokens": 609
+    },
+    "outcome": "reply",
+    "created_at": "2026-11-01T16:59:55.910426Z",
+    "updated_at": "2026-11-01T16:59:56.812502Z"
+  },
+  {
+    "slot": "miniflux-02",
+    "campaign_id": "step-ef1160260b678fd0251be156da971bea",
+    "id": "call-3",
+    "target_id": "task",
+    "run_id": "run-000001",
+    "input_sha256": "04372b52f11050a3b7af295b42b01ef63aae8b98e94bf3972ff2e829eb6399ab",
+    "reserved_tokens": 1050624,
+    "state": "settled",
+    "usage": {
+      "InputTokens": 1704,
+      "OutputTokens": 149,
+      "TotalTokens": 1853,
+      "CacheHitTokens": 1536,
+      "CacheMissTokens": 168
+    },
+    "outcome": "reply",
+    "created_at": "2026-11-01T16:59:57.078269Z",
+    "updated_at": "2026-11-01T16:59:58.04556Z"
+  },
+  {
+    "slot": "miniflux-02",
+    "campaign_id": "step-ef1160260b678fd0251be156da971bea",
+    "id": "call-4",
+    "target_id": "task",
+    "run_id": "run-000001",
+    "input_sha256": "7f9a961291fe7a73061e37cc31555ab952f6f2c37cb0a938b65eaba89c14698e",
+    "reserved_tokens": 1050624,
+    "state": "settled",
+    "usage": {
+      "InputTokens": 2374,
+      "OutputTokens": 70,
+      "TotalTokens": 2444,
+      "CacheHitTokens": 1792,
+      "CacheMissTokens": 582
+    },
+    "outcome": "reply",
+    "created_at": "2026-11-01T16:59:58.38338Z",
+    "updated_at": "2026-11-01T16:59:59.546333Z"
+  },
+  {
+    "slot": "miniflux-02",
+    "campaign_id": "step-ef1160260b678fd0251be156da971bea",
+    "id": "call-5",
+    "target_id": "task",
+    "run_id": "run-000001",
+    "input_sha256": "309ad36cbeca63ded20ddb04a5f71ba84fa9c1e73d50c4426efc688fc9a136f2",
+    "reserved_tokens": 1050624,
+    "state": "settled",
+    "usage": {
+      "InputTokens": 2742,
+      "OutputTokens": 61,
+      "TotalTokens": 2803,
+      "CacheHitTokens": 2432,
+      "CacheMissTokens": 310
+    },
+    "outcome": "reply",
+    "created_at": "2026-11-01T16:59:59.734335Z",
+    "updated_at": "2026-11-01T17:00:00.624946Z"
+  },
+  {
+    "slot": "miniflux-02",
+    "campaign_id": "step-ef1160260b678fd0251be156da971bea",
+    "id": "call-6",
+    "target_id": "task",
+    "run_id": "run-000001",
+    "input_sha256": "b74a20c08c44705294500dcee9e43efb84b8fa4024dc47c5a8f067938ef19cbc",
+    "reserved_tokens": 1050624,
+    "state": "settled",
+    "usage": {
+      "InputTokens": 2886,
+      "OutputTokens": 124,
+      "TotalTokens": 3010,
+      "CacheHitTokens": 2688,
+      "CacheMissTokens": 198
+    },
+    "outcome": "reply",
+    "created_at": "2026-11-01T17:00:00.797716Z",
+    "updated_at": "2026-11-01T17:00:03.653806Z"
+  },
+  {
+    "slot": "miniflux-02",
+    "campaign_id": "step-ef1160260b678fd0251be156da971bea",
+    "id": "call-7",
+    "target_id": "task",
+    "run_id": "run-000001",
+    "input_sha256": "dcfef4f98f90758f0c89f337d93b81f53b7911a1b725e39b042ef4d5c6bbf1cf",
+    "reserved_tokens": 1050624,
+    "state": "settled",
+    "usage": {
+      "InputTokens": 4889,
+      "OutputTokens": 118,
+      "TotalTokens": 5007,
+      "CacheHitTokens": 2944,
+      "CacheMissTokens": 1945
+    },
+    "outcome": "reply",
+    "created_at": "2026-11-01T17:00:03.908657Z",
+    "updated_at": "2026-11-01T17:00:05.12716Z"
+  },
+  {
+    "slot": "miniflux-02",
+    "campaign_id": "step-ef1160260b678fd0251be156da971bea",
+    "id": "call-8",
+    "target_id": "task",
+    "run_id": "run-000001",
+    "input_sha256": "13c33b0e664fb6b474fd0bc421e9618a504c44f773762143e84c8b63d1f46270",
+    "reserved_tokens": 1050624,
+    "state": "settled",
+    "usage": {
+      "InputTokens": 6401,
+      "OutputTokens": 157,
+      "TotalTokens": 6558,
+      "CacheHitTokens": 4992,
+      "CacheMissTokens": 1409
+    },
+    "outcome": "reply",
+    "created_at": "2026-11-01T17:00:05.387978Z",
+    "updated_at": "2026-11-01T17:00:06.745848Z"
+  },
+  {
+    "slot": "miniflux-02",
+    "campaign_id": "step-ef1160260b678fd0251be156da971bea",
+    "id": "call-9",
+    "target_id": "task",
+    "run_id": "run-000001",
+    "input_sha256": "f940a13ce3b545cf5eea14b299175278224527d0c8d0f9f1573d3aae054b4497",
+    "reserved_tokens": 1050624,
+    "state": "settled",
+    "usage": {
+      "InputTokens": 7500,
+      "OutputTokens": 118,
+      "TotalTokens": 7618,
+      "CacheHitTokens": 6528,
+      "CacheMissTokens": 972
+    },
+    "outcome": "reply",
+    "created_at": "2026-11-01T17:00:07.097877Z",
+    "updated_at": "2026-11-01T17:00:08.345519Z"
+  },
+  {
+    "slot": "miniflux-02",
+    "campaign_id": "step-ef1160260b678fd0251be156da971bea",
+    "id": "call-10",
+    "target_id": "task",
+    "run_id": "run-000001",
+    "input_sha256": "eee3666ca42a8d72a48f169c933fbd4f81671b58b0b22564f6be0548760bb15c",
+    "reserved_tokens": 1050624,
+    "state": "settled",
+    "usage": {
+      "InputTokens": 7791,
+      "OutputTokens": 55,
+      "TotalTokens": 7846,
+      "CacheHitTokens": 7552,
+      "CacheMissTokens": 239
+    },
+    "outcome": "reply",
+    "created_at": "2026-11-01T17:00:08.578402Z",
+    "updated_at": "2026-11-01T17:00:09.633174Z"
+  },
+  {
+    "slot": "miniflux-02",
+    "campaign_id": "step-ef1160260b678fd0251be156da971bea",
+    "id": "call-11",
+    "target_id": "task",
+    "run_id": "run-000001",
+    "input_sha256": "c3a7da3c860a7bd9611e8a13790815c252570517d9e216ba636d2375cb425b04",
+    "reserved_tokens": 1050624,
+    "state": "settled",
+    "usage": {
+      "InputTokens": 9972,
+      "OutputTokens": 835,
+      "TotalTokens": 10807,
+      "CacheHitTokens": 7808,
+      "CacheMissTokens": 2164
+    },
+    "outcome": "reply",
+    "created_at": "2026-11-01T17:00:09.812233Z",
+    "updated_at": "2026-11-01T17:00:13.238726Z"
+  },
+  {
+    "slot": "miniflux-02",
+    "campaign_id": "step-ef1160260b678fd0251be156da971bea",
+    "id": "call-12",
+    "target_id": "task",
+    "run_id": "run-000001",
+    "input_sha256": "638d59cac08dda68a7f21e9b3fecb8bcd04de1789ac78e6666153792073e5fba",
+    "reserved_tokens": 1050624,
+    "state": "settled",
+    "usage": {
+      "InputTokens": 10894,
+      "OutputTokens": 428,
+      "TotalTokens": 11322,
+      "CacheHitTokens": 10752,
+      "CacheMissTokens": 142
+    },
+    "outcome": "reply",
+    "created_at": "2026-11-01T17:00:13.502114Z",
+    "updated_at": "2026-11-01T17:00:15.94208Z"
+  },
+  {
+    "slot": "miniflux-02",
+    "campaign_id": "step-ef1160260b678fd0251be156da971bea",
+    "id": "call-13",
+    "target_id": "task",
+    "run_id": "run-000001",
+    "input_sha256": "e653b1313a3fe950d8a0ab41f901778dba4951ad58f4c24f1332c8dc2dcb8945",
+    "reserved_tokens": 1050624,
+    "state": "settled",
+    "usage": {
+      "InputTokens": 11409,
+      "OutputTokens": 167,
+      "TotalTokens": 11576,
+      "CacheHitTokens": 11264,
+      "CacheMissTokens": 145
+    },
+    "outcome": "reply",
+    "created_at": "2026-11-01T17:00:16.217845Z",
+    "updated_at": "2026-11-01T17:00:17.482362Z"
+  },
+  {
+    "slot": "miniflux-02",
+    "campaign_id": "step-ef1160260b678fd0251be156da971bea",
+    "id": "call-14",
+    "target_id": "task",
+    "run_id": "run-000001",
+    "input_sha256": "d778276b2833a2de18dcdc1c58aa72b901d1fcd40743e2444c096f23141373bc",
+    "reserved_tokens": 1050624,
+    "state": "settled",
+    "usage": {
+      "InputTokens": 11648,
+      "OutputTokens": 37,
+      "TotalTokens": 11685,
+      "CacheHitTokens": 11392,
+      "CacheMissTokens": 256
+    },
+    "outcome": "reply",
+    "created_at": "2026-11-01T17:00:17.664272Z",
+    "updated_at": "2026-11-01T17:00:18.742123Z"
+  },
+  {
+    "slot": "miniflux-02",
+    "campaign_id": "step-ef1160260b678fd0251be156da971bea",
+    "id": "call-15",
+    "target_id": "task",
+    "run_id": "run-000001",
+    "input_sha256": "6bd12b93898c09f0713c80c738458f34d2f4930cb95fd0f71004f2c67049dfb3",
+    "reserved_tokens": 1050624,
+    "state": "settled",
+    "usage": {
+      "InputTokens": 11754,
+      "OutputTokens": 37,
+      "TotalTokens": 11791,
+      "CacheHitTokens": 11520,
+      "CacheMissTokens": 234
+    },
+    "outcome": "reply",
+    "created_at": "2026-11-01T17:00:26.845704Z",
+    "updated_at": "2026-11-01T17:00:27.960587Z"
+  },
+  {
+    "slot": "miniflux-02",
+    "campaign_id": "step-ef1160260b678fd0251be156da971bea",
+    "id": "call-16",
+    "target_id": "task",
+    "run_id": "run-000001",
+    "input_sha256": "db298822f88b23e990ee5eb29615a8973c23aad07f5399d1c11a363959015838",
+    "reserved_tokens": 1050624,
+    "state": "settled",
+    "usage": {
+      "InputTokens": 11950,
+      "OutputTokens": 99,
+      "TotalTokens": 12049,
+      "CacheHitTokens": 11776,
+      "CacheMissTokens": 174
+    },
+    "outcome": "reply",
+    "created_at": "2026-11-01T17:00:38.208507Z",
+    "updated_at": "2026-11-01T17:00:39.46617Z"
+  },
+  {
+    "slot": "miniflux-02",
+    "campaign_id": "step-ef1160260b678fd0251be156da971bea",
+    "id": "call-17",
+    "target_id": "task",
+    "run_id": "run-000001",
+    "input_sha256": "090ccac0ae40b3cd0f40099cd773a96759f2ec0fdc995f3e57ff933a2c74ea94",
+    "reserved_tokens": 1050624,
+    "state": "settled",
+    "usage": {
+      "InputTokens": 12522,
+      "OutputTokens": 516,
+      "TotalTokens": 13038,
+      "CacheHitTokens": 12032,
+      "CacheMissTokens": 490
+    },
+    "outcome": "reply",
+    "created_at": "2026-11-01T17:00:39.651091Z",
+    "updated_at": "2026-11-01T17:00:43.40337Z"
+  },
+  {
+    "slot": "remark42-02",
+    "campaign_id": "step-bd7f2f7c2ac5a74e778338dc68eb19d0",
+    "id": "call-1",
+    "target_id": "task",
+    "run_id": "run-000001",
+    "input_sha256": "9099953f1edb743343b5d4944d755c0bc5fee89036f3b95937a8b6345c387e81",
+    "reserved_tokens": 1050624,
+    "state": "settled",
+    "usage": {
+      "InputTokens": 880,
+      "OutputTokens": 108,
+      "TotalTokens": 988,
+      "CacheHitTokens": 640,
+      "CacheMissTokens": 240
+    },
+    "outcome": "reply",
+    "created_at": "2026-11-01T17:00:45.586206Z",
+    "updated_at": "2026-11-01T17:00:47.106447Z"
+  },
+  {
+    "slot": "remark42-02",
+    "campaign_id": "step-bd7f2f7c2ac5a74e778338dc68eb19d0",
+    "id": "call-2",
+    "target_id": "task",
+    "run_id": "run-000001",
+    "input_sha256": "919d18d1a732f652a73bcac5b26dfbcdfad07dc1aaaf885e1406f441b6ae3789",
+    "reserved_tokens": 1050624,
+    "state": "settled",
+    "usage": {
+      "InputTokens": 1501,
+      "OutputTokens": 147,
+      "TotalTokens": 1648,
+      "CacheHitTokens": 896,
+      "CacheMissTokens": 605
+    },
+    "outcome": "reply",
+    "created_at": "2026-11-01T17:00:47.423464Z",
+    "updated_at": "2026-11-01T17:00:48.711343Z"
+  },
+  {
+    "slot": "remark42-02",
+    "campaign_id": "step-bd7f2f7c2ac5a74e778338dc68eb19d0",
+    "id": "call-3",
+    "target_id": "task",
+    "run_id": "run-000001",
+    "input_sha256": "44a7cc7e0cee6920acd605ba7bcb11afab6aaf1af1ef8f11235a7fda34f7746a",
+    "reserved_tokens": 1050624,
+    "state": "settled",
+    "usage": {
+      "InputTokens": 1772,
+      "OutputTokens": 107,
+      "TotalTokens": 1879,
+      "CacheHitTokens": 1536,
+      "CacheMissTokens": 236
+    },
+    "outcome": "reply",
+    "created_at": "2026-11-01T17:00:49.117159Z",
+    "updated_at": "2026-11-01T17:00:50.386089Z"
+  },
+  {
+    "slot": "remark42-02",
+    "campaign_id": "step-bd7f2f7c2ac5a74e778338dc68eb19d0",
+    "id": "call-4",
+    "target_id": "task",
+    "run_id": "run-000001",
+    "input_sha256": "71db2a4cdd1438a4f8d0f178f6c60117dd46513e435bcd90b37a07cbf2d11515",
+    "reserved_tokens": 1050624,
+    "state": "settled",
+    "usage": {
+      "InputTokens": 2744,
+      "OutputTokens": 200,
+      "TotalTokens": 2944,
+      "CacheHitTokens": 1792,
+      "CacheMissTokens": 952
+    },
+    "outcome": "reply",
+    "created_at": "2026-11-01T17:00:50.68592Z",
+    "updated_at": "2026-11-01T17:00:51.791574Z"
+  },
+  {
+    "slot": "remark42-02",
+    "campaign_id": "step-bd7f2f7c2ac5a74e778338dc68eb19d0",
+    "id": "call-5",
+    "target_id": "task",
+    "run_id": "run-000001",
+    "input_sha256": "f00f1410af19ad97be447ac44298146b06f67587354726e9c878f9d2806bdacb",
+    "reserved_tokens": 1050624,
+    "state": "settled",
+    "usage": {
+      "InputTokens": 3825,
+      "OutputTokens": 55,
+      "TotalTokens": 3880,
+      "CacheHitTokens": 2944,
+      "CacheMissTokens": 881
+    },
+    "outcome": "reply",
+    "created_at": "2026-11-01T17:00:52.300655Z",
+    "updated_at": "2026-11-01T17:00:53.326008Z"
+  },
+  {
+    "slot": "remark42-02",
+    "campaign_id": "step-bd7f2f7c2ac5a74e778338dc68eb19d0",
+    "id": "call-6",
+    "target_id": "task",
+    "run_id": "run-000001",
+    "input_sha256": "b6d58b5881f27577f6bd65e661f192c190bcb68face7b99d56a51936f3bc8d73",
+    "reserved_tokens": 1050624,
+    "state": "settled",
+    "usage": {
+      "InputTokens": 3947,
+      "OutputTokens": 56,
+      "TotalTokens": 4003,
+      "CacheHitTokens": 3712,
+      "CacheMissTokens": 235
+    },
+    "outcome": "reply",
+    "created_at": "2026-11-01T17:00:53.503131Z",
+    "updated_at": "2026-11-01T17:00:54.670242Z"
+  },
+  {
+    "slot": "remark42-02",
+    "campaign_id": "step-bd7f2f7c2ac5a74e778338dc68eb19d0",
+    "id": "call-7",
+    "target_id": "task",
+    "run_id": "run-000001",
+    "input_sha256": "95b00f2f59ce45a74485fee06655c272d45df377f63787a8644522d600e9ede6",
+    "reserved_tokens": 1050624,
+    "state": "settled",
+    "usage": {
+      "InputTokens": 4092,
+      "OutputTokens": 110,
+      "TotalTokens": 4202,
+      "CacheHitTokens": 3840,
+      "CacheMissTokens": 252
+    },
+    "outcome": "reply",
+    "created_at": "2026-11-01T17:00:54.876985Z",
+    "updated_at": "2026-11-01T17:00:56.163869Z"
+  },
+  {
+    "slot": "remark42-02",
+    "campaign_id": "step-bd7f2f7c2ac5a74e778338dc68eb19d0",
+    "id": "call-8",
+    "target_id": "task",
+    "run_id": "run-000001",
+    "input_sha256": "f6c57688751171074fb094c44c6795326ff0cac93a01b37938b2de59bdf7a09b",
+    "reserved_tokens": 1050624,
+    "state": "settled",
+    "usage": {
+      "InputTokens": 5012,
+      "OutputTokens": 112,
+      "TotalTokens": 5124,
+      "CacheHitTokens": 4096,
+      "CacheMissTokens": 916
+    },
+    "outcome": "reply",
+    "created_at": "2026-11-01T17:00:56.490738Z",
+    "updated_at": "2026-11-01T17:00:57.955057Z"
+  },
+  {
+    "slot": "remark42-02",
+    "campaign_id": "step-bd7f2f7c2ac5a74e778338dc68eb19d0",
+    "id": "call-9",
+    "target_id": "task",
+    "run_id": "run-000001",
+    "input_sha256": "9259c0977f22f0c4d1071318be1af0c46f851dddec7707fa0c4280c9f524a9d9",
+    "reserved_tokens": 1050624,
+    "state": "settled",
+    "usage": {
+      "InputTokens": 7127,
+      "OutputTokens": 134,
+      "TotalTokens": 7261,
+      "CacheHitTokens": 5120,
+      "CacheMissTokens": 2007
+    },
+    "outcome": "reply",
+    "created_at": "2026-11-01T17:00:58.270846Z",
+    "updated_at": "2026-11-01T17:00:59.558725Z"
+  },
+  {
+    "slot": "remark42-02",
+    "campaign_id": "step-bd7f2f7c2ac5a74e778338dc68eb19d0",
+    "id": "call-10",
+    "target_id": "task",
+    "run_id": "run-000001",
+    "input_sha256": "466e932ea6ecca54057fd95670b2b2a0b2d3f03c2b2ac6a6bc9d17280a15cc61",
+    "reserved_tokens": 1050624,
+    "state": "settled",
+    "usage": {
+      "InputTokens": 8007,
+      "OutputTokens": 95,
+      "TotalTokens": 8102,
+      "CacheHitTokens": 7168,
+      "CacheMissTokens": 839
+    },
+    "outcome": "reply",
+    "created_at": "2026-11-01T17:00:59.829753Z",
+    "updated_at": "2026-11-01T17:01:01.146793Z"
+  },
+  {
+    "slot": "remark42-02",
+    "campaign_id": "step-bd7f2f7c2ac5a74e778338dc68eb19d0",
+    "id": "call-11",
+    "target_id": "task",
+    "run_id": "run-000001",
+    "input_sha256": "c022b71b5a64a2830379f1f395d39a5136d1fafdeb6676625bb31c9eafd76452",
+    "reserved_tokens": 1050624,
+    "state": "settled",
+    "usage": {
+      "InputTokens": 8493,
+      "OutputTokens": 507,
+      "TotalTokens": 9000,
+      "CacheHitTokens": 8064,
+      "CacheMissTokens": 429
+    },
+    "outcome": "reply",
+    "created_at": "2026-11-01T17:01:01.380843Z",
+    "updated_at": "2026-11-01T17:01:03.695602Z"
+  },
+  {
+    "slot": "remark42-02",
+    "campaign_id": "step-bd7f2f7c2ac5a74e778338dc68eb19d0",
+    "id": "call-12",
+    "target_id": "task",
+    "run_id": "run-000001",
+    "input_sha256": "8dece0ce980a7837a274573aba0e49cdcb723c828c629229aacc69ff650fe562",
+    "reserved_tokens": 1050624,
+    "state": "settled",
+    "usage": {
+      "InputTokens": 9087,
+      "OutputTokens": 273,
+      "TotalTokens": 9360,
+      "CacheHitTokens": 8832,
+      "CacheMissTokens": 255
+    },
+    "outcome": "reply",
+    "created_at": "2026-11-01T17:01:03.984476Z",
+    "updated_at": "2026-11-01T17:01:05.769708Z"
+  },
+  {
+    "slot": "remark42-02",
+    "campaign_id": "step-bd7f2f7c2ac5a74e778338dc68eb19d0",
+    "id": "call-13",
+    "target_id": "task",
+    "run_id": "run-000001",
+    "input_sha256": "17b12c5704e658f2430e65ee03b040f7ac6a4a2d4d4c51abfe769a5af7e837b6",
+    "reserved_tokens": 1050624,
+    "state": "settled",
+    "usage": {
+      "InputTokens": 9455,
+      "OutputTokens": 184,
+      "TotalTokens": 9639,
+      "CacheHitTokens": 9216,
+      "CacheMissTokens": 239
+    },
+    "outcome": "reply",
+    "created_at": "2026-11-01T17:01:06.07875Z",
+    "updated_at": "2026-11-01T17:01:08.139718Z"
+  },
+  {
+    "slot": "remark42-02",
+    "campaign_id": "step-bd7f2f7c2ac5a74e778338dc68eb19d0",
+    "id": "call-14",
+    "target_id": "task",
+    "run_id": "run-000001",
+    "input_sha256": "aafa17022bb56b22a5aeece109b7b99546d50e228630266461b4d8629bb817aa",
+    "reserved_tokens": 1050624,
+    "state": "settled",
+    "usage": {
+      "InputTokens": 9719,
+      "OutputTokens": 105,
+      "TotalTokens": 9824,
+      "CacheHitTokens": 9472,
+      "CacheMissTokens": 247
+    },
+    "outcome": "reply",
+    "created_at": "2026-11-01T17:01:08.346331Z",
+    "updated_at": "2026-11-01T17:01:09.481Z"
+  },
+  {
+    "slot": "remark42-02",
+    "campaign_id": "step-bd7f2f7c2ac5a74e778338dc68eb19d0",
+    "id": "call-15",
+    "target_id": "task",
+    "run_id": "run-000001",
+    "input_sha256": "5d38a4cbae72a319da39b4c63c565ff40049513271a57c4cca7fed89a41dbb4b",
+    "reserved_tokens": 1050624,
+    "state": "settled",
+    "usage": {
+      "InputTokens": 10345,
+      "OutputTokens": 217,
+      "TotalTokens": 10562,
+      "CacheHitTokens": 9728,
+      "CacheMissTokens": 617
+    },
+    "outcome": "reply",
+    "created_at": "2026-11-01T17:01:09.808773Z",
+    "updated_at": "2026-11-01T17:01:11.507114Z"
+  },
+  {
+    "slot": "remark42-02",
+    "campaign_id": "step-bd7f2f7c2ac5a74e778338dc68eb19d0",
+    "id": "call-16",
+    "target_id": "task",
+    "run_id": "run-000001",
+    "input_sha256": "f8400c4cb487ee4e5a5df8c7f3197180f994f0b9107158a07b36002e55994f0b",
+    "reserved_tokens": 1050624,
+    "state": "settled",
+    "usage": {
+      "InputTokens": 10649,
+      "OutputTokens": 191,
+      "TotalTokens": 10840,
+      "CacheHitTokens": 10496,
+      "CacheMissTokens": 153
+    },
+    "outcome": "reply",
+    "created_at": "2026-11-01T17:01:11.828981Z",
+    "updated_at": "2026-11-01T17:01:13.48334Z"
+  },
+  {
+    "slot": "remark42-02",
+    "campaign_id": "step-bd7f2f7c2ac5a74e778338dc68eb19d0",
+    "id": "call-17",
+    "target_id": "task",
+    "run_id": "run-000001",
+    "input_sha256": "5de8021cbfc487e407bb97010ec49ed7135f7b69138b852164cb36c579fb95f3",
+    "reserved_tokens": 1050624,
+    "state": "settled",
+    "usage": {
+      "InputTokens": 10988,
+      "OutputTokens": 37,
+      "TotalTokens": 11025,
+      "CacheHitTokens": 10752,
+      "CacheMissTokens": 236
+    },
+    "outcome": "reply",
+    "created_at": "2026-11-01T17:01:13.803379Z",
+    "updated_at": "2026-11-01T17:01:14.697592Z"
+  },
+  {
+    "slot": "remark42-02",
+    "campaign_id": "step-bd7f2f7c2ac5a74e778338dc68eb19d0",
+    "id": "call-18",
+    "target_id": "task",
+    "run_id": "run-000001",
+    "input_sha256": "1497a9eaaebab3bbf067ff29cd5f9e258cf1b08d86de71f8f0e900630b13dee7",
+    "reserved_tokens": 1050624,
+    "state": "settled",
+    "usage": {
+      "InputTokens": 11191,
+      "OutputTokens": 139,
+      "TotalTokens": 11330,
+      "CacheHitTokens": 11008,
+      "CacheMissTokens": 183
+    },
+    "outcome": "reply",
+    "created_at": "2026-11-01T17:01:15.775249Z",
+    "updated_at": "2026-11-01T17:01:17.122565Z"
+  },
+  {
+    "slot": "remark42-02",
+    "campaign_id": "step-bd7f2f7c2ac5a74e778338dc68eb19d0",
+    "id": "call-19",
+    "target_id": "task",
+    "run_id": "run-000001",
+    "input_sha256": "315cc00c283593f10e985f35ca97424bfe77db53e10f446f265d61f2ebd7c6cd",
+    "reserved_tokens": 1050624,
+    "state": "settled",
+    "usage": {
+      "InputTokens": 11461,
+      "OutputTokens": 155,
+      "TotalTokens": 11616,
+      "CacheHitTokens": 11264,
+      "CacheMissTokens": 197
+    },
+    "outcome": "reply",
+    "created_at": "2026-11-01T17:01:18.016389Z",
+    "updated_at": "2026-11-01T17:01:19.408576Z"
+  },
+  {
+    "slot": "remark42-02",
+    "campaign_id": "step-bd7f2f7c2ac5a74e778338dc68eb19d0",
+    "id": "call-20",
+    "target_id": "task",
+    "run_id": "run-000001",
+    "input_sha256": "25b39da8f6d84c6a9b3b5182a4f7176b261cd707b8936ddec269ab238f57901f",
+    "reserved_tokens": 1050624,
+    "state": "settled",
+    "usage": {
+      "InputTokens": 11144,
+      "OutputTokens": 649,
+      "TotalTokens": 11793,
+      "CacheHitTokens": 0,
+      "CacheMissTokens": 11144
+    },
+    "outcome": "reply",
+    "created_at": "2026-11-01T17:01:19.73151Z",
+    "updated_at": "2026-11-01T17:01:24.404979Z"
+  },
+  {
+    "slot": "shiori-02",
+    "campaign_id": "step-2f38157562fe7504a22b8ba4023517ab",
+    "id": "call-1",
+    "target_id": "task",
+    "run_id": "run-000001",
+    "input_sha256": "204a0b340436527e2672b40f1861dbcfab907b3222883ecc37fdfbecbbcbff80",
+    "reserved_tokens": 1050624,
+    "state": "settled",
+    "usage": {
+      "InputTokens": 892,
+      "OutputTokens": 110,
+      "TotalTokens": 1002,
+      "CacheHitTokens": 640,
+      "CacheMissTokens": 252
+    },
+    "outcome": "reply",
+    "created_at": "2026-11-01T17:01:28.664501Z",
+    "updated_at": "2026-11-01T17:01:29.931481Z"
+  },
+  {
+    "slot": "shiori-02",
+    "campaign_id": "step-2f38157562fe7504a22b8ba4023517ab",
+    "id": "call-2",
+    "target_id": "task",
+    "run_id": "run-000001",
+    "input_sha256": "976879e5fab0918ae05f59e2f40075c7404b4c2d9660346e29558d14695e0ec2",
+    "reserved_tokens": 1050624,
+    "state": "settled",
+    "usage": {
+      "InputTokens": 1573,
+      "OutputTokens": 104,
+      "TotalTokens": 1677,
+      "CacheHitTokens": 896,
+      "CacheMissTokens": 677
+    },
+    "outcome": "reply",
+    "created_at": "2026-11-01T17:01:30.266738Z",
+    "updated_at": "2026-11-01T17:01:31.302309Z"
+  },
+  {
+    "slot": "shiori-02",
+    "campaign_id": "step-2f38157562fe7504a22b8ba4023517ab",
+    "id": "call-3",
+    "target_id": "task",
+    "run_id": "run-000001",
+    "input_sha256": "c9178e28571c771744e15c654e96052f37af9060eeec3ef39aacdb18b2c89efb",
+    "reserved_tokens": 1050624,
+    "state": "settled",
+    "usage": {
+      "InputTokens": 2385,
+      "OutputTokens": 103,
+      "TotalTokens": 2488,
+      "CacheHitTokens": 1664,
+      "CacheMissTokens": 721
+    },
+    "outcome": "reply",
+    "created_at": "2026-11-01T17:01:31.622932Z",
+    "updated_at": "2026-11-01T17:01:32.727767Z"
+  },
+  {
+    "slot": "shiori-02",
+    "campaign_id": "step-2f38157562fe7504a22b8ba4023517ab",
+    "id": "call-4",
+    "target_id": "task",
+    "run_id": "run-000001",
+    "input_sha256": "eda0f3304d450e463bb0f2fcf29f4c670362005de0213e4498222208bfba7974",
+    "reserved_tokens": 1050624,
+    "state": "settled",
+    "usage": {
+      "InputTokens": 2591,
+      "OutputTokens": 108,
+      "TotalTokens": 2699,
+      "CacheHitTokens": 2432,
+      "CacheMissTokens": 159
+    },
+    "outcome": "reply",
+    "created_at": "2026-11-01T17:01:33.043615Z",
+    "updated_at": "2026-11-01T17:01:34.115797Z"
+  },
+  {
+    "slot": "shiori-02",
+    "campaign_id": "step-2f38157562fe7504a22b8ba4023517ab",
+    "id": "call-5",
+    "target_id": "task",
+    "run_id": "run-000001",
+    "input_sha256": "64067a31cd8415b9bf6ca210908fe33fa6c6f24f0604a19521e70fc8fc7af8bd",
+    "reserved_tokens": 1050624,
+    "state": "settled",
+    "usage": {
+      "InputTokens": 3596,
+      "OutputTokens": 106,
+      "TotalTokens": 3702,
+      "CacheHitTokens": 2688,
+      "CacheMissTokens": 908
+    },
+    "outcome": "reply",
+    "created_at": "2026-11-01T17:01:34.432851Z",
+    "updated_at": "2026-11-01T17:01:35.530948Z"
+  },
+  {
+    "slot": "shiori-02",
+    "campaign_id": "step-2f38157562fe7504a22b8ba4023517ab",
+    "id": "call-6",
+    "target_id": "task",
+    "run_id": "run-000001",
+    "input_sha256": "f196d932b6105ddcac43cb3c18d093d9bf793898818b4000a174913bedbc3794",
+    "reserved_tokens": 1050624,
+    "state": "settled",
+    "usage": {
+      "InputTokens": 4441,
+      "OutputTokens": 107,
+      "TotalTokens": 4548,
+      "CacheHitTokens": 3584,
+      "CacheMissTokens": 857
+    },
+    "outcome": "reply",
+    "created_at": "2026-11-01T17:01:35.844832Z",
+    "updated_at": "2026-11-01T17:01:37.095638Z"
+  },
+  {
+    "slot": "shiori-02",
+    "campaign_id": "step-2f38157562fe7504a22b8ba4023517ab",
+    "id": "call-7",
+    "target_id": "task",
+    "run_id": "run-000001",
+    "input_sha256": "f7a02d7778c6444d6a73fda9a72877119c2345a5269ca646ec542888b535de32",
+    "reserved_tokens": 1050624,
+    "state": "settled",
+    "usage": {
+      "InputTokens": 4643,
+      "OutputTokens": 108,
+      "TotalTokens": 4751,
+      "CacheHitTokens": 4480,
+      "CacheMissTokens": 163
+    },
+    "outcome": "reply",
+    "created_at": "2026-11-01T17:01:37.409359Z",
+    "updated_at": "2026-11-01T17:01:38.67431Z"
+  },
+  {
+    "slot": "shiori-02",
+    "campaign_id": "step-2f38157562fe7504a22b8ba4023517ab",
+    "id": "call-8",
+    "target_id": "task",
+    "run_id": "run-000001",
+    "input_sha256": "01687b77b783f4491ec485f2af4f82abedb9bc86ff1616b5aa52fc0ecd707799",
+    "reserved_tokens": 1050624,
+    "state": "settled",
+    "usage": {
+      "InputTokens": 5486,
+      "OutputTokens": 106,
+      "TotalTokens": 5592,
+      "CacheHitTokens": 4736,
+      "CacheMissTokens": 750
+    },
+    "outcome": "reply",
+    "created_at": "2026-11-01T17:01:38.996215Z",
+    "updated_at": "2026-11-01T17:01:40.104571Z"
+  },
+  {
+    "slot": "shiori-02",
+    "campaign_id": "step-2f38157562fe7504a22b8ba4023517ab",
+    "id": "call-9",
+    "target_id": "task",
+    "run_id": "run-000001",
+    "input_sha256": "1b66e390d71be16854d192f7a6ae6436014cf8dc44552e1b987fd7a0c5b83d0d",
+    "reserved_tokens": 1050624,
+    "state": "settled",
+    "usage": {
+      "InputTokens": 7139,
+      "OutputTokens": 144,
+      "TotalTokens": 7283,
+      "CacheHitTokens": 5504,
+      "CacheMissTokens": 1635
+    },
+    "outcome": "reply",
+    "created_at": "2026-11-01T17:01:40.415536Z",
+    "updated_at": "2026-11-01T17:01:41.902617Z"
+  },
+  {
+    "slot": "shiori-02",
+    "campaign_id": "step-2f38157562fe7504a22b8ba4023517ab",
+    "id": "call-10",
+    "target_id": "task",
+    "run_id": "run-000001",
+    "input_sha256": "15fff520b4d76d2d0467b7fe1bbf1fe7da6c4e7adb93711611adf60f7a5c1de5",
+    "reserved_tokens": 1050624,
+    "state": "settled",
+    "usage": {
+      "InputTokens": 7849,
+      "OutputTokens": 115,
+      "TotalTokens": 7964,
+      "CacheHitTokens": 7168,
+      "CacheMissTokens": 681
+    },
+    "outcome": "reply",
+    "created_at": "2026-11-01T17:01:42.197808Z",
+    "updated_at": "2026-11-01T17:01:43.536594Z"
+  },
+  {
+    "slot": "shiori-02",
+    "campaign_id": "step-2f38157562fe7504a22b8ba4023517ab",
+    "id": "call-11",
+    "target_id": "task",
+    "run_id": "run-000001",
+    "input_sha256": "11d2e48ea03f0709f34945760e853e0df23ff1736cfc7f50d91bf1304c8d04f4",
+    "reserved_tokens": 1050624,
+    "state": "settled",
+    "usage": {
+      "InputTokens": 8117,
+      "OutputTokens": 786,
+      "TotalTokens": 8903,
+      "CacheHitTokens": 7936,
+      "CacheMissTokens": 181
+    },
+    "outcome": "reply",
+    "created_at": "2026-11-01T17:01:43.858498Z",
+    "updated_at": "2026-11-01T17:01:47.210608Z"
+  },
+  {
+    "slot": "shiori-02",
+    "campaign_id": "step-2f38157562fe7504a22b8ba4023517ab",
+    "id": "call-12",
+    "target_id": "task",
+    "run_id": "run-000001",
+    "input_sha256": "adb54c9d540b67bf7f3058a13ddaa392d971d10fdddd189d399fc0fff47f84b6",
+    "reserved_tokens": 1050624,
+    "state": "settled",
+    "usage": {
+      "InputTokens": 8990,
+      "OutputTokens": 95,
+      "TotalTokens": 9085,
+      "CacheHitTokens": 8832,
+      "CacheMissTokens": 158
+    },
+    "outcome": "reply",
+    "created_at": "2026-11-01T17:01:47.5616Z",
+    "updated_at": "2026-11-01T17:01:48.599497Z"
+  },
+  {
+    "slot": "shiori-02",
+    "campaign_id": "step-2f38157562fe7504a22b8ba4023517ab",
+    "id": "call-13",
+    "target_id": "task",
+    "run_id": "run-000001",
+    "input_sha256": "0f63970de697ff88f2585a9414178ae219849bc42cfe48493dda0b1b516f3bb6",
+    "reserved_tokens": 1050624,
+    "state": "settled",
+    "usage": {
+      "InputTokens": 9726,
+      "OutputTokens": 116,
+      "TotalTokens": 9842,
+      "CacheHitTokens": 8960,
+      "CacheMissTokens": 766
+    },
+    "outcome": "reply",
+    "created_at": "2026-11-01T17:01:59.647885Z",
+    "updated_at": "2026-11-01T17:02:00.688806Z"
+  },
+  {
+    "slot": "shiori-02",
+    "campaign_id": "step-2f38157562fe7504a22b8ba4023517ab",
+    "id": "call-14",
+    "target_id": "task",
+    "run_id": "run-000001",
+    "input_sha256": "2745c64237a5b5320ea9d8afdcc336b3a3e829d6a25ff9d3ff08317916d10dc4",
+    "reserved_tokens": 1050624,
+    "state": "unknown",
+    "outcome": "model_error",
+    "created_at": "2026-11-01T17:02:09.406128Z",
+    "updated_at": "2026-11-01T17:17:27.417229Z"
+  },
+  {
+    "slot": "miniflux-03",
+    "campaign_id": "step-c0758efb06d3ae9176a92003937780bd",
+    "id": "call-1",
+    "target_id": "task",
+    "run_id": "run-000001",
+    "input_sha256": "9099953f1edb743343b5d4944d755c0bc5fee89036f3b95937a8b6345c387e81",
+    "reserved_tokens": 1050624,
+    "state": "settled",
+    "usage": {
+      "InputTokens": 880,
+      "OutputTokens": 153,
+      "TotalTokens": 1033,
+      "CacheHitTokens": 640,
+      "CacheMissTokens": 240
+    },
+    "outcome": "reply",
+    "created_at": "2026-11-01T17:17:29.488237Z",
+    "updated_at": "2026-11-01T17:17:30.727479Z"
+  },
+  {
+    "slot": "miniflux-03",
+    "campaign_id": "step-c0758efb06d3ae9176a92003937780bd",
+    "id": "call-2",
+    "target_id": "task",
+    "run_id": "run-000001",
+    "input_sha256": "b4211542dd63669c9ca3fa042bd2ae0338a463f48815ae0453eccfe9ec008320",
+    "reserved_tokens": 1050624,
+    "state": "settled",
+    "usage": {
+      "InputTokens": 1563,
+      "OutputTokens": 147,
+      "TotalTokens": 1710,
+      "CacheHitTokens": 1024,
+      "CacheMissTokens": 539
+    },
+    "outcome": "reply",
+    "created_at": "2026-11-01T17:17:31.08947Z",
+    "updated_at": "2026-11-01T17:17:32.525332Z"
+  },
+  {
+    "slot": "miniflux-03",
+    "campaign_id": "step-c0758efb06d3ae9176a92003937780bd",
+    "id": "call-3",
+    "target_id": "task",
+    "run_id": "run-000001",
+    "input_sha256": "046898804d7effaca34eb50d00aecf03f83a10ed4eecb1ee65ec2604a80c80d9",
+    "reserved_tokens": 1050624,
+    "state": "settled",
+    "usage": {
+      "InputTokens": 1860,
+      "OutputTokens": 165,
+      "TotalTokens": 2025,
+      "CacheHitTokens": 1664,
+      "CacheMissTokens": 196
+    },
+    "outcome": "reply",
+    "created_at": "2026-11-01T17:17:32.873313Z",
+    "updated_at": "2026-11-01T17:17:34.170345Z"
+  },
+  {
+    "slot": "miniflux-03",
+    "campaign_id": "step-c0758efb06d3ae9176a92003937780bd",
+    "id": "call-4",
+    "target_id": "task",
+    "run_id": "run-000001",
+    "input_sha256": "af06661ae6411ee2c55ae8489a6871c80e8495e0f55699acab4311454e6fd2fa",
+    "reserved_tokens": 1050624,
+    "state": "settled",
+    "usage": {
+      "InputTokens": 2332,
+      "OutputTokens": 159,
+      "TotalTokens": 2491,
+      "CacheHitTokens": 1920,
+      "CacheMissTokens": 412
+    },
+    "outcome": "reply",
+    "created_at": "2026-11-01T17:17:34.49929Z",
+    "updated_at": "2026-11-01T17:17:35.796473Z"
+  },
+  {
+    "slot": "miniflux-03",
+    "campaign_id": "step-c0758efb06d3ae9176a92003937780bd",
+    "id": "call-5",
+    "target_id": "task",
+    "run_id": "run-000001",
+    "input_sha256": "4f149bdb47497ee71fc8ee68f4ff657ce8893cdb547fc295fc5e03eca653fab2",
+    "reserved_tokens": 1050624,
+    "state": "settled",
+    "usage": {
+      "InputTokens": 3382,
+      "OutputTokens": 124,
+      "TotalTokens": 3506,
+      "CacheHitTokens": 2432,
+      "CacheMissTokens": 950
+    },
+    "outcome": "reply",
+    "created_at": "2026-11-01T17:17:36.15342Z",
+    "updated_at": "2026-11-01T17:17:37.338732Z"
+  },
+  {
+    "slot": "miniflux-03",
+    "campaign_id": "step-c0758efb06d3ae9176a92003937780bd",
+    "id": "call-6",
+    "target_id": "task",
+    "run_id": "run-000001",
+    "input_sha256": "3205bf62105581fc544f59c2f395e4f71af37ead35369a703eccc492d179d7ab",
+    "reserved_tokens": 1050624,
+    "state": "settled",
+    "usage": {
+      "InputTokens": 5385,
+      "OutputTokens": 168,
+      "TotalTokens": 5553,
+      "CacheHitTokens": 3456,
+      "CacheMissTokens": 1929
+    },
+    "outcome": "reply",
+    "created_at": "2026-11-01T17:17:37.612643Z",
+    "updated_at": "2026-11-01T17:17:39.008328Z"
+  },
+  {
+    "slot": "miniflux-03",
+    "campaign_id": "step-c0758efb06d3ae9176a92003937780bd",
+    "id": "call-7",
+    "target_id": "task",
+    "run_id": "run-000001",
+    "input_sha256": "fc2444d91cae55e4a323d67fdb8b33c2dbc583a03a0d06a887fb1b019ccbbd7c",
+    "reserved_tokens": 1050624,
+    "state": "settled",
+    "usage": {
+      "InputTokens": 7393,
+      "OutputTokens": 133,
+      "TotalTokens": 7526,
+      "CacheHitTokens": 5504,
+      "CacheMissTokens": 1889
+    },
+    "outcome": "reply",
+    "created_at": "2026-11-01T17:17:39.372209Z",
+    "updated_at": "2026-11-01T17:17:41.081484Z"
+  },
+  {
+    "slot": "miniflux-03",
+    "campaign_id": "step-c0758efb06d3ae9176a92003937780bd",
+    "id": "call-8",
+    "target_id": "task",
+    "run_id": "run-000001",
+    "input_sha256": "9f04384ba0c0965264ab73f199eda93daa9abb4a3d41efdff1867c5dd8c7bb1e",
+    "reserved_tokens": 1050624,
+    "state": "settled",
+    "usage": {
+      "InputTokens": 7799,
+      "OutputTokens": 806,
+      "TotalTokens": 8605,
+      "CacheHitTokens": 7424,
+      "CacheMissTokens": 375
+    },
+    "outcome": "reply",
+    "created_at": "2026-11-01T17:17:41.363351Z",
+    "updated_at": "2026-11-01T17:17:44.872518Z"
+  },
+  {
+    "slot": "miniflux-03",
+    "campaign_id": "step-c0758efb06d3ae9176a92003937780bd",
+    "id": "call-9",
+    "target_id": "task",
+    "run_id": "run-000001",
+    "input_sha256": "fe8624a6c61de3a0bb44cd294229de2b5311a2770470af947086e8c93b63cfb6",
+    "reserved_tokens": 1050624,
+    "state": "settled",
+    "usage": {
+      "InputTokens": 8677,
+      "OutputTokens": 262,
+      "TotalTokens": 8939,
+      "CacheHitTokens": 8448,
+      "CacheMissTokens": 229
+    },
+    "outcome": "reply",
+    "created_at": "2026-11-01T17:17:45.0664Z",
+    "updated_at": "2026-11-01T17:17:46.578199Z"
+  },
+  {
+    "slot": "miniflux-03",
+    "campaign_id": "step-c0758efb06d3ae9176a92003937780bd",
+    "id": "call-10",
+    "target_id": "task",
+    "run_id": "run-000001",
+    "input_sha256": "e9d6761a26e83414a13fe27a8532b3d0cd0d32357767f22585db225bece0b7b1",
+    "reserved_tokens": 1050624,
+    "state": "settled",
+    "usage": {
+      "InputTokens": 9011,
+      "OutputTokens": 295,
+      "TotalTokens": 9306,
+      "CacheHitTokens": 8832,
+      "CacheMissTokens": 179
+    },
+    "outcome": "reply",
+    "created_at": "2026-11-01T17:17:46.732115Z",
+    "updated_at": "2026-11-01T17:17:49.347851Z"
+  },
+  {
+    "slot": "miniflux-03",
+    "campaign_id": "step-c0758efb06d3ae9176a92003937780bd",
+    "id": "call-11",
+    "target_id": "task",
+    "run_id": "run-000001",
+    "input_sha256": "0b2c3a0199f6ac9b84cdd22ca9a5f3d2209ee8bc771ff4f0917ff757e8b707a7",
+    "reserved_tokens": 1050624,
+    "state": "settled",
+    "usage": {
+      "InputTokens": 9378,
+      "OutputTokens": 254,
+      "TotalTokens": 9632,
+      "CacheHitTokens": 9216,
+      "CacheMissTokens": 162
+    },
+    "outcome": "reply",
+    "created_at": "2026-11-01T17:17:49.544825Z",
+    "updated_at": "2026-11-01T17:17:51.76234Z"
+  },
+  {
+    "slot": "miniflux-03",
+    "campaign_id": "step-c0758efb06d3ae9176a92003937780bd",
+    "id": "call-12",
+    "target_id": "task",
+    "run_id": "run-000001",
+    "input_sha256": "1f82af32c4a2df0c983c6eb9c4336a5f2ad09fc068775580430256ff76f051de",
+    "reserved_tokens": 1050624,
+    "state": "settled",
+    "usage": {
+      "InputTokens": 9704,
+      "OutputTokens": 94,
+      "TotalTokens": 9798,
+      "CacheHitTokens": 9472,
+      "CacheMissTokens": 232
+    },
+    "outcome": "reply",
+    "created_at": "2026-11-01T17:17:51.958149Z",
+    "updated_at": "2026-11-01T17:17:53.019078Z"
+  },
+  {
+    "slot": "miniflux-03",
+    "campaign_id": "step-c0758efb06d3ae9176a92003937780bd",
+    "id": "call-13",
+    "target_id": "task",
+    "run_id": "run-000001",
+    "input_sha256": "efd59b77e8e85c84ac6ee55dcb4e056b46481fa089bfff109ef4c1ed090a1aac",
+    "reserved_tokens": 1050624,
+    "state": "settled",
+    "usage": {
+      "InputTokens": 9870,
+      "OutputTokens": 37,
+      "TotalTokens": 9907,
+      "CacheHitTokens": 9728,
+      "CacheMissTokens": 142
+    },
+    "outcome": "reply",
+    "created_at": "2026-11-01T17:17:53.213091Z",
+    "updated_at": "2026-11-01T17:17:54.110656Z"
+  }
+]

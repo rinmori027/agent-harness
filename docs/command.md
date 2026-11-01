@@ -107,6 +107,25 @@ runs/harness-step step --config examples/step-session.json --resume --cleanup-re
 输入/只读材料、二进制、原模型配置或执行环境漂移会拒绝恢复。当前模型重验采用完整 metadata 响应摘要一致的保守口径，因此无关字段变化也可能阻塞；重验另存证据，不覆盖原 Profile 时间。不要在中断后重编译覆盖原二进制，也不要调整 deadline 或预算来重试原 session。具体状态、部分发布和无法自动恢复的边界见 [stepresume](../internal/stepresume/README.md)；旧 [recovery](../internal/recovery/README.md) API 仍是整代重跑。
 
 
+## P2 故障实验与只读核算
+
+[受控协议](experiments/p2-faults-v0.1.0/protocol.md)定义24组三臂实验。源码检查和校准通过后，先提交、编译固定驱动，再按协议冻结与运行；正常 `go test` 不执行正式批次。
+
+```sh
+go test ./internal/stepresume -run '^TestP2(Restart|DriverCalibration|LiveTransportCalibration)' -count=1
+HARNESS_DOCKER_TEST=1 go test ./internal/stepresume -run '^TestP2DockerDriverCalibration$' -count=1
+go test -c -o runs/p2-driver-v0.1.0 ./internal/stepresume
+```
+
+对已完成批次使用**同一冻结驱动**，将审计写到来源之外的新目录；它不运行模型/工具或清理容器：
+
+```sh
+HARNESS_P2_AUDIT=/absolute/completed-run HARNESS_P2_AUDIT_OUTPUT=/absolute/new-audit runs/p2-driver-v0.1.0 -test.run '^TestP2Audit$' -test.timeout=10m
+python3 -B scripts/p2-report.py --run /absolute/completed-run --audit /absolute/new-audit --output /absolute/new-report
+```
+
+独立Python核算保留固定分母、逐调用账目与来源摘要，未提供实时Go审计时不会标组合验收通过。真实模型补充使用[单独六臂提案](experiments/p2-live-v0.1.0-proposal.md)，需要新增模型/费用明确授权；受控模型数据不能替代真实token或费用证据。
+
 ## 离线回放与失败归因
 
 新 Runner Run 自动写入 `trace.jsonl`。回放只读现存材料，使用记录的模型/工具结果驱动生产循环，验证输入与预算并重新聚合质量判定；不调用模型、不执行仓库命令，不需要 Docker 或密钥。

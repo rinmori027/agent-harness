@@ -34,6 +34,12 @@ Loop 的 continuation 工作单元已实现：支持批次中间及已完成状�
 
 真实子进程强杀已验证 LLM 在途、结算后回复未提交、工具写入后结果未提交、检查点暂存，以及批次中间已完成工具不重跑。恢复再次遭遇模型中断会保留两份未知占用；新代在首个检查点前中断也不会退款。终态检查点已提交而终态收据未发布时，只补收据，不激活新账本或伪造原 trace 的结束事件。正常及恢复完成 trace 可离线回放。
 
-`go test -race ./internal/stepresume` 通过；测试还覆盖工作区内容/权限漂移、活资源、无幂等依据的外部工具、错误预算来源、预算耗尽、重复终态读取、JSON 残缺/重复键，以及快照边界。源码较广回归第一次出现 CLI 批次与本地检查两个超时；对应失败用例串行重跑通过，其余回归仍在运行。曾误用 `go test ./...` 纳入本地忽略的历史 `runs/`，已停止该进程树并将正确源码范围写入命令文档，未修改历史材料。
+`go test -race ./internal/stepresume` 通过；测试还覆盖工作区内容/权限漂移、活资源、无幂等依据的外部工具、错误预算来源、预算耗尽、重复终态读取、JSON 残缺/重复键，以及快照边界。源码较广回归 `go test ./cmd/... ./internal/... ./scenarios/... ./scripts/...` 已结束，除 CLI 批次与本地检查两个超时失败外其余包通过（runner 564.919 秒）。对应失败用例以 `go test -p 1 ./cmd/harness ./internal/repotools -run 'TestBatchCommandUsesDiscoveredProfileBeforeGeneration|TestLocalCheckOutputLimitAndDeadline' -count=1` 串行重跑通过，不宣称第一次广泛回归全绿。曾误用 `go test ./...` 纳入本地忽略的历史 `runs/`，已停止该进程树并将正确源码范围写入命令文档，未修改历史材料。
 
-目前资源检查和幂等证明由可信宿主提供，尚未接入 CLI/Docker 宿主适配。工作区恢复两个 rename 之间崩溃导致路径缺失、激活不完整或首个检查点前失败，均保守拒绝并保留材料。本轮开发强杀检查不计作正式冻结实验。下一步是贯通实际宿主入口、冻结六类故障与三臂对照，再执行不少于 20 组并报告收益与限制；尚无 P2 验收结论。
+已接入独立 `harness step --config ... [--check|--resume] [--cleanup-resources]`，没有给旧 Runner/Campaign 添加隐式模式。宿主与 session 按 root→session 顺序持锁；绑定当前二进制、初始请求、只读材料、原模型能力和实际 Docker 身份。恢复时重新查询能力，保留原 Profile 时间与来源，完整 metadata 变化会拒绝。`--check` 无密钥、网络、执行或输出副作用；示例工作区与命令已提供。
+
+CLI 的 HTTP 模拟测试及 race 检查通过；真实 CLI 子进程在第二个模型请求在途时被强杀后，恢复保留原工具结果和 116 个测试 token 的未知占用，累计 3 次准入、24 已知 token，不重跑已完成工具。真实 Docker CLI 检查 `HARNESS_DOCKER_TEST=1 go test ./cmd/harness -run '^TestStepDockerGoCheckIntegration$' -count=1 -v` 通过：受保护测试检查候选文件，登记容器已回收，实时只读核对静止。终态重入的显式资源请求也在原双锁内执行并留审计，不激活新模型或账本。
+
+检查点观察点细分为临时记录半写、文件同步后、名字发布后、父目录同步后，以及 head 完整提交。已真实强杀验证 `checkpoint_partial`、`checkpoint_published`、`head_staged`、`head_published`：前三者继续依照旧 head，后者采用完整新 head；未把暂存或孤立记录升级为有效状态。这是同一宿主存活期间的进程崩溃证据，不证明整机掉电行为。
+
+工作区恢复两个 rename 之间崩溃导致路径缺失、激活不完整或首个检查点前失败，仍保守拒绝并保留材料；外部工具的幂等依据仍由可信宿主提供。本轮开发强杀检查不计作正式冻结实验。下一步是冻结六类故障与三臂对照、实现保留累计预算的整代重跑对照，再执行不少于 20 组并报告收益与限制；尚无 P2 验收结论。

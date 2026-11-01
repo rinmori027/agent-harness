@@ -83,7 +83,7 @@ func mkdir(path string) error {
 
 // publish commits only complete, synced JSON. If directory sync fails after the
 // rename, the caller must stop: the file may already be visible on disk.
-func publish(path string, v any, replace bool, staged func()) error {
+func publish(path string, v any, replace bool, observe func(string)) error {
 	b, err := json.MarshalIndent(v, "", "  ")
 	if err != nil {
 		return err
@@ -100,14 +100,24 @@ func publish(path string, v any, replace bool, staged func()) error {
 	if err = f.Chmod(0600); err != nil {
 		return errors.Join(err, f.Close())
 	}
-	if _, err = f.Write(append(b, '\n')); err != nil {
+	b = append(b, '\n')
+	// The host can observe a genuinely incomplete temporary record for process
+	// fault injection. Neither chunk is authoritative until publication + head.
+	cut := len(b) / 2
+	if _, err = f.Write(b[:cut]); err != nil {
+		return errors.Join(err, f.Close())
+	}
+	if observe != nil {
+		observe("partial")
+	}
+	if _, err = f.Write(b[cut:]); err != nil {
 		return errors.Join(err, f.Close())
 	}
 	if err = errors.Join(f.Sync(), f.Close()); err != nil {
 		return err
 	}
-	if staged != nil {
-		staged()
+	if observe != nil {
+		observe("staged")
 	}
 	if replace {
 		err = os.Rename(name, path)
@@ -122,5 +132,14 @@ func publish(path string, v any, replace bool, staged func()) error {
 	if err != nil {
 		return fmt.Errorf("publish %s: %w", filepath.Base(path), err)
 	}
-	return syncDir(filepath.Dir(path))
+	if observe != nil {
+		observe("published")
+	}
+	if err = syncDir(filepath.Dir(path)); err != nil {
+		return err
+	}
+	if observe != nil {
+		observe("durable")
+	}
+	return nil
 }

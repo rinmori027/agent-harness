@@ -26,7 +26,7 @@ env GOPROXY=off GOSUMDB=off GOWORK=off GOTOOLCHAIN=local GOFLAGS=-mod=readonly g
 go run ./cmd/harness --help
 ```
 
-当前支持单任务、`batch`、`audit`、`replay`、`failures`。单任务生成读取终端中的 `DEEPSEEK_API_KEY`、`DEEPSEEK_MODEL`，不会自动加载 `.env`；默认使用 Docker。可用参数以 `--help` 为准。
+当前支持单任务、`step`、`batch`、`audit`、`replay`、`failures`。单任务生成读取终端中的 `DEEPSEEK_API_KEY`、`DEEPSEEK_MODEL`，不会自动加载 `.env`；默认使用 Docker。可用参数以 `--help` 为准。
 
 ## 受预算约束的批次入口
 
@@ -76,7 +76,35 @@ runs/harness audit --campaign /absolute/path/to/campaign --output /absolute/path
 - 旧交付包复验：[历史演示](archive/DEMO.md)，归档和 `runs/` 不随 Git 提供。
 - 场景校准、故障测试及完整参数：[阶段命令参考](archive/command.md)，使用前核对对应代码和材料。
 
-step resume 已有 [Go API](../internal/stepresume/README.md)，尚无可用 CLI；原恢复 API 是整代重跑。
+## Step 生成与恢复
+
+`step` 使用已有独立工作区；配置示例见 [step-session.json](../examples/step-session.json)。示例工作区故意尚未满足测试，任务只需修改 `hello.txt`，保留受保护的 Go 测试。先复制工作区：
+
+```sh
+mkdir -p runs
+cp -R examples/step-workspace runs/step-workspace
+go build -o runs/harness-step ./cmd/harness
+runs/harness-step step --config examples/step-session.json --check
+```
+
+`--check` 不读密钥、不联网、不创建输出或运行容器，只核对本地结构和材料；它不证明当前模型能力或资源静止。相对路径按配置文件所在目录解析。运行前填写实际模型/额度、未来的绝对 `deadline` 和全新的 `root_directory`；示例不是已授权的付费实验协议。
+
+实际生成读取 `DEEPSEEK_API_KEY`，查询模型能力并受累计预算约束地发起生成；启用 `go_check` 时仅支持预先准备的固定 Docker 镜像。仅文件工具可设置 `execution.go_check=false`。
+
+```sh
+runs/harness-step step --config examples/step-session.json
+```
+
+原写者已停止后，使用同一份配置和同一二进制恢复。必要时允许精确清理该 session 的已登记 Docker 资源：
+
+```sh
+runs/harness-step step --config examples/step-session.json --resume
+runs/harness-step step --config examples/step-session.json --resume --cleanup-resources
+```
+
+恢复从已提交的工具位置继续，保留已知及未知占用和原绝对期限；预算耗尽正确停止。具有终态收据时重入只返回历史结果，不重新生成。输出位于 `root_directory/session`，宿主描述符、原模型能力材料、重验证据及资源收据在其父目录。
+
+输入/只读材料、二进制、原模型配置或执行环境漂移会拒绝恢复。当前模型重验采用完整 metadata 响应摘要一致的保守口径，因此无关字段变化也可能阻塞；重验另存证据，不覆盖原 Profile 时间。不要在中断后重编译覆盖原二进制，也不要调整 deadline 或预算来重试原 session。具体状态、部分发布和无法自动恢复的边界见 [stepresume](../internal/stepresume/README.md)；旧 [recovery](../internal/recovery/README.md) API 仍是整代重跑。
 
 
 ## 离线回放与失败归因

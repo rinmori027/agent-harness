@@ -1,6 +1,6 @@
 # Step session
 
-本包把生产 `agent.Loop` 的 continuation 与工作区快照、最新预算账本、配置版本和执行资源检查绑定。它提供 `Start` / `Resume` Go API；尚未接入现有单任务或 Campaign CLI。旧 [recovery](../recovery/README.md) 的整 Run 重跑协议保持独立。
+本包把生产 `agent.Loop` 的 continuation 与工作区快照、最新预算账本、配置版本和执行资源检查绑定。它提供 `Start` / `Resume` Go API；命令入口为独立的 [`harness step`](../../docs/command.md#step-生成与恢复)，宿主绑定模型能力、二进制、输入和 Docker 归属。旧单任务/Campaign 与 [recovery](../recovery/README.md) 的整 Run 重跑协议保持独立。
 
 ## 宿主职责与执行
 
@@ -20,7 +20,7 @@
 
 恢复从最新一代的磁盘账本继承，逐代核验来源与 seed，不用较旧 step 锚点覆盖账本。已结算调用保持原状；在途预留转为未知占用。新模型请求使用新 Run / call 身份，并消耗新的调用和 token 额度。遗失的尝试仍消耗 Loop 上限，恢复不延长原 deadline。
 
-有完整 `result.json` 的返回是终态，包括模型/工具返回错误、预算耗尽和取消；重复 `Resume` 只读核验并返回该历史结果。没有终态收据的真实进程中断才进入恢复；发布不完整且无法证明来源时停止，不退回旧代重新执行。
+有完整 `result.json` 的返回是终态，包括模型/工具返回错误、预算耗尽和取消；重复 `Resume` 核验并返回该历史结果，不激活模型或账本。终态重入仍在原锁内检查当前执行资源；宿主的显式清理请求可以通过该检查器处理并保留审计。没有终态收据的真实进程中断才进入恢复；发布不完整且无法证明来源时停止，不退回旧代重新执行。
 
 ## 工具副作用与限制
 

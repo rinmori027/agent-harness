@@ -38,6 +38,9 @@ type ResourceEvidence struct {
 }
 
 type Event struct {
+	// Kind is checkpoint_/head_ followed by partial, staged (file synced),
+	// published (name visible), or durable (parent synced). checkpoint_committed
+	// additionally means that the complete head publication returned success.
 	Kind       string
 	Generation int
 	Sequence   int
@@ -295,6 +298,13 @@ func Resume(ctx context.Context, c Config) (agent.Result, error) {
 		}
 	}
 	s.generation = len(entries)
+	// Reentry still checks live resources under the writer lock. A host may
+	// explicitly request exact owned cleanup here even when a result receipt
+	// already exists; the agent and its budget are never reactivated for that.
+	e, err := s.resources(ctx)
+	if err != nil {
+		return agent.Result{}, err
+	}
 	var latest receipt
 	if err = readRecord(s.genPath(s.generation, "result.json"), &latest); err == nil {
 		if latest.Version != 1 || latest.Generation != s.generation || latest.IdentitySHA256 != digest(id) || budget.ValidateSnapshot(latest.Budget) != nil {
@@ -334,10 +344,6 @@ func Resume(ctx context.Context, c Config) (agent.Result, error) {
 	}
 	if !id.Deadline.After(time.Now()) {
 		return agent.Result{}, context.DeadlineExceeded
-	}
-	e, err := s.resources(ctx)
-	if err != nil {
-		return agent.Result{}, err
 	}
 	if err = s.loadCheckpoint(); err != nil {
 		return agent.Result{}, err
@@ -577,10 +583,10 @@ func (s *session) save(ctx context.Context, c agent.Continuation) error {
 		return err
 	}
 	path := s.path("checkpoints", digest(next)+".json")
-	if err = publish(path, next, false, func() { s.event("checkpoint_staged", next.Sequence) }); err != nil {
+	if err = publish(path, next, false, func(stage string) { s.event("checkpoint_"+stage, next.Sequence) }); err != nil {
 		return err
 	}
-	if err = publish(s.path("head.json"), head{1, next.Sequence, digest(next)}, true, nil); err != nil {
+	if err = publish(s.path("head.json"), head{1, next.Sequence, digest(next)}, true, func(stage string) { s.event("head_"+stage, next.Sequence) }); err != nil {
 		return err
 	}
 	s.last = next

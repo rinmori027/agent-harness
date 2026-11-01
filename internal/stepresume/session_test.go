@@ -87,6 +87,9 @@ func fixtureConfig(t *testing.T, root, fault string, deadline time.Time) Config 
 	if fault != "" {
 		c.Observe = func(e Event) {
 			var h head
+			if e.Sequence == 5 && e.Kind == fault {
+				fixtureBlock(root)
+			}
 			if e.Kind == "checkpoint_staged" {
 				// Inspect the synced pending file, not a guessed call index.
 				paths, _ := filepath.Glob(filepath.Join(c.Directory, "checkpoints", ".step-pending-*"))
@@ -250,7 +253,7 @@ func killFixture(t *testing.T, root, fault string, deadline time.Time) {
 }
 
 func TestSessionCrashAndResume(t *testing.T) {
-	for _, fault := range []string{"model_inflight", "model_settled", "tool_execute", "checkpoint_write", "process_kill"} {
+	for _, fault := range []string{"model_inflight", "model_settled", "tool_execute", "checkpoint_write", "process_kill", "checkpoint_partial", "checkpoint_published", "head_staged", "head_published"} {
 		t.Run(fault, func(t *testing.T) {
 			root, deadline := newFixture(t)
 			killFixture(t, root, fault, deadline)
@@ -296,7 +299,7 @@ func TestSessionCrashAndResume(t *testing.T) {
 					t.Fatalf("lost model attempt: %d", r.ModelCalls)
 				}
 			}
-			if fault == "tool_execute" || fault == "checkpoint_write" {
+			if fault == "tool_execute" || fault == "checkpoint_write" || fault == "checkpoint_partial" || fault == "checkpoint_published" || fault == "head_staged" {
 				if r.ToolCalls != 4 {
 					t.Fatalf("lost tool attempt: %d", r.ToolCalls)
 				}

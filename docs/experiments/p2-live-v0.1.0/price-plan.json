@@ -1,0 +1,11 @@
+{
+  "model": "deepseek-flash",
+  "max_admitted_calls": 48,
+  "max_cumulative_tokens": 8680000,
+  "peak_input_per_million_usd": 0.3,
+  "peak_output_per_million_usd": 1.2,
+  "frozen_price_upper_usd": 10.416,
+  "requested_authorization_usd": 11,
+  "source": "https://api-docs.deepseek.com/quick_start/pricing/",
+  "note": "Fresh authorization required; P1 grant is not carried over. Upper estimate applies frozen peak prices to all cumulative tokens; provider invoice and host/agent costs are separate. Price changes require rechecking before launch."
+}

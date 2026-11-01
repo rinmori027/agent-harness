@@ -1,0 +1,26 @@
+# P3 实验宿主
+
+本目录是独立评测接线，生产 `cmd/harness`、`internal`、rpcx Runner/profile/规则保持 `p2-complete`。样本、分母和边界见 [P3 登记](../../docs/experiments/p3-unseen-v0.1.0/selection.md)。工具不是完整系统的新仓适配层，也没有新增迁移门禁。
+
+构建：`go build -o runs/p3-eval-v0.1.0 ./scripts/p3-eval`。
+
+- `snapshot <directory>`：复用既有 step 快照，返回包含权限/目录的树摘要、逐文件 SHA 和大小；拒绝链接/特殊文件，不输出源码。
+- `admission <target.json> <proposed-output>`：先核对 Target 描述是否合法，再实际调用冻结 `runner.ValidateTarget`。不支持是正常 JSON 结果，不能把格式错误冒充支持边界证据。
+- `check --config <request.json> --output <new-absolute-directory>`：固定已有 Docker Executor，断网、2 CPU、2 GiB、128 pids、原镜像，执行 build 或 `go test -json`，保存请求、原 stdout/stderr、结果、拥有者注册表及锁内的实时资源核对。正常测试失败仍落报告且宿主返回 0；判定读取 `report.json.passed`。宿主/资源错误非零；不存在的终态报告保持未知。输入树在执行前后必须一致。配置为 `workspace`（绝对路径）、`read_only_dirs`（依赖根）、`kind`（build/test）、`timeout_seconds`（1–300）；总截止包括输入捕获和后端初始化。
+- `resources <stopped-step-host-root>`：持原宿主/会话锁，只读核对 Docker 后端及原拥有者注册表，实时检查资源已停止。绝不恢复 agent、准入或清理未知资源。
+- `audit-budget <ledger.json>`：调用既有账本完整性核验，输出合法账本，供独立报告器复算；不创建或恢复账本。
+- `discover --model <name> --max-output-tokens <limit> --output <new-directory>`：仅同源模型能力 GET，保存原始元数据与 Profile。密钥从环境读，未调用生成 API。
+
+`scripts/p3-run.py` 是一次性九槽位生成调度器。正式协议尚未冻结时不能执行。`--check --freeze <freeze.json> --freeze-sha256 <sha>` 只核验本地冻结材料，不读凭证或调用模型。它检查源码/二进制/原始准备材料、独立方法复核、隐藏参考、输入字节及权限、固定顺序和预算。执行必须提供与本轮协议摘要、模型和具体额度绑定的用户授权回执，不沿用历史额度。
+
+调度器每槽位复制独立输入并固定绝对截止；先发布命令意图，再启动原二进制，保留开始/终止收据及日志。没有重试/恢复入口。数据不支持、配置拒绝、未启动和未知均保留；中断、元数据漂移或资源无法确认时停止余下派发。元数据在免费预检与 runtime 内部 GET 之间仍可能变化，运行后发现即记录偏离并停止余下项，不宣称能固定供应商内部版本。
+
+验证只用合成材料：
+
+```sh
+go test -race ./scripts/p3-eval
+python3 -B -m unittest discover -s scripts -p test_p3_run.py -v
+HARNESS_DOCKER_TEST=1 go test ./scripts/p3-eval -run '^TestP3DockerReference' -count=1 -v
+```
+
+Docker 对照真实执行一次错误测试和一次正确测试，核对失败反例、输入不变及容器停止；超时对照用模拟 Docker 命令验证初始化也受总截止约束。Python 对照核对九槽位、独立副本、不支持/资源未知的分母保留、授权先于密钥及派发、原子的新证据路径、真实子进程失败/超时；不请求远端模型。

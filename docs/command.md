@@ -161,6 +161,32 @@ go test -race -timeout 20m ./internal/trace ./internal/agent ./internal/budget .
 
 包括自有辅助进程强杀后的记录读取，默认不访问模型或开启 Docker 集成。五个历史 Run 的路径、复验结果与数据限制见 [P0 离线验收](experiments/2026-10-31-p0-offline-replay.md)；原 `runs/` 材料不随 Git 提供。
 
+## P3 未见样本评测准备
+
+选仓、九槽位和被测边界见 [P3 登记](experiments/p3-unseen-v0.1.0/selection.md)，独立宿主说明见 [p3-eval](../scripts/p3-eval/README.md)。正式协议/tag、数据/真值复核及本轮费用授权尚未齐备，不以工具通过代替正式结果。
+
+```sh
+go build -o runs/p3-eval-v0.1.0 ./scripts/p3-eval
+go test -race ./scripts/p3-eval
+python3 -B -m unittest discover -s scripts -p test_p3_run.py -v
+```
+
+新目录中运行一个已准备的独立参考检查：
+
+```sh
+runs/p3-eval-v0.1.0 check --config <absolute-reference-request.json> --output <new-absolute-evidence-directory>
+```
+
+请求字段为 `workspace`、`read_only_dirs`、`kind`（build/test）、`timeout_seconds`；保持固定断网 Docker 和现有执行限额。正常测试失败的宿主退出码也是 0，必须读取 `report.json.passed` 和原日志；初始化、资源或其他宿主错误非零，没有完整报告时保留未知。
+
+后续协议冻结后，调度器的只读核验为：
+
+```sh
+python3 -B scripts/p3-run.py --check --freeze <actual-freeze.json> --freeze-sha256 <actual-sha256>
+```
+
+此命令不读密钥、不调用模型。正式生成没有重试/恢复入口，任何旧 P1/P2 授权均不适用。
+
 ## P1 实验准备与汇总
 
 生成四仓、三组、三次重复的草案、实际初始提示/工具清单和方法复核模板。v0.2 默认使用自动参考＋独立智能体复核，人工仅处理歧义或争议。输出目录必须不存在；此入口不读取模型凭证、不查询供应商或启动 Docker。

@@ -163,7 +163,7 @@ go test -race -timeout 20m ./internal/trace ./internal/agent ./internal/budget .
 
 ## P3 未见样本评测准备
 
-选仓及被测边界见 [P3 登记](experiments/p3-unseen-v0.1.0/selection.md)，九槽位执行口径见[正式协议](experiments/p3-unseen-v0.1.0/protocol.md)，独立宿主说明见 [p3-eval](../scripts/p3-eval/README.md)。协议 tag 为 `p3-freeze-v0.1.0`，原始材料在本地 `runs/p3-freeze-v0.1.0-2026-11-01`；正式生成等待本轮明确费用授权。
+选仓及被测边界见 [P3 登记](experiments/p3-unseen-v0.1.0/selection.md)，九槽位执行口径见[正式协议](experiments/p3-unseen-v0.1.0/protocol.md)，独立宿主说明见 [p3-eval](../scripts/p3-eval/README.md)。协议 tag 为 `p3-freeze-v0.1.0`，原始材料在本地 `runs/p3-freeze-v0.1.0-2026-11-01`；本轮[明确授权](experiments/p3-unseen-v0.1.0/authorization.json)已取得，唯一生成批次为 `runs/p3-formal-v0.1.0-2026-11-02`，不得复用或重跑。
 
 ```sh
 go build -o runs/p3-eval-v0.1.0 ./scripts/p3-eval

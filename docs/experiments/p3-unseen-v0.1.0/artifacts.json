@@ -131,6 +131,11 @@
       "sha256": "3970b308a276c7e0861d63c7045b0ccf7cfe3628e541a3543609081016cdc929"
     },
     {
+      "bytes": 787,
+      "path": "docs/experiments/p3-unseen-v0.1.0/authorization.json",
+      "sha256": "32a772cda6dd34425cdae7af1be1e3e4228358fbd69abe10e776ea1aa84552b1"
+    },
+    {
       "bytes": 8565,
       "path": "docs/experiments/p3-unseen-v0.1.0/freeze-audit/REPORT.md",
       "sha256": "282f6221ee8907ac8867728732ab2a63a581328ea86b5dcae3620da970c8e612"
@@ -829,6 +834,11 @@
       "bytes": 8239,
       "path": "internal/writer/lock_unix_test.go",
       "sha256": "0c49c56ead05118e3db8a81dff8a39b3864ff30959c9ac99ac6e81f58bb90402"
+    },
+    {
+      "bytes": 787,
+      "path": "runs/p3-authorization-2026-11-02.json",
+      "sha256": "32a772cda6dd34425cdae7af1be1e3e4228358fbd69abe10e776ea1aa84552b1"
     },
     {
       "bytes": 187,

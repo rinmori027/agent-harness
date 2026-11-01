@@ -126,6 +126,14 @@ python3 -B scripts/p2-report.py --run /absolute/completed-run --audit /absolute/
 
 独立Python核算保留固定分母、逐调用账目与来源摘要，未提供实时Go审计时不会标组合验收通过。真实模型补充使用[单独六臂提案](experiments/p2-live-v0.1.0-proposal.md)，需要新增模型/费用明确授权；受控模型数据不能替代真实token或费用证据。
 
+真实六臂写者结束后，以单独核算器读取实际账本和每个供应商响应见证，输出到新目录：
+
+```sh
+python3 -B scripts/p2-live-report.py --run /absolute/live-run --freeze /absolute/live-freeze --output /absolute/new-live-report
+```
+
+该命令不访问网络或模型；它保留全部六臂，分别报告预算未知占用、可见供应商usage、冻结峰价估算与真实墙钟，不把辅助usage见证用于退款，也不把估算当账单。
+
 ## 离线回放与失败归因
 
 新 Runner Run 自动写入 `trace.jsonl`。回放只读现存材料，使用记录的模型/工具结果驱动生产循环，验证输入与预算并重新聚合质量判定；不调用模型、不执行仓库命令，不需要 Docker 或密钥。

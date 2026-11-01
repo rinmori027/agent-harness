@@ -24,6 +24,9 @@ class P3RunTests(unittest.TestCase):
         self.addCleanup(self.patch_root.stop)
         for name in ("harness", "eval-host", "models.json"):
             (self.root / name).write_text(name)
+        runtime_patch = patch.object(p, "RUNTIME_SHA256", p.sha(self.root / "harness"))
+        runtime_patch.start()
+        self.addCleanup(runtime_patch.stop)
         repositories = []
         for name in p.REPOS:
             material = self.root / name

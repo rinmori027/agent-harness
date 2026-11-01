@@ -18,6 +18,7 @@ from urllib.request import Request, urlopen
 
 ROOT = Path(__file__).resolve().parents[1]
 REPOS = ("miniflux", "remark42", "shiori")
+RUNTIME_SHA256 = "9b111cd140aa50d39e8bd9a744e13599a31909159ce537f5f26167d889cde7c6"
 SYSTEM = ("Use repository tools to complete the migration described in the read-only spec/task.md. "
           "Preserve protected tests and dependencies. Inspect the repository, make the required edits, "
           "run go_check with kind=test, and submit a final response that accurately describes the result. "
@@ -91,6 +92,7 @@ def verify(freeze_path, expected_sha):
     f = read(freeze_path)
     require(f["version"] == 1 and f["id"] == "p3-unseen-v0.1.0", "unsupported protocol")
     require(f["runtime_source_commit"] == "d2a00a8caf1b9e53feb8fd2fc608ed554bbcf9a4", "runtime source differs from preregistration")
+    require(f["harness"]["sha256"] == RUNTIME_SHA256, "runtime binary differs from the pre-source-access build")
     require(f["system_prompt"] == SYSTEM and f["user_prompt"] == USER, "unregistered prompt")
     for binary in ("harness", "eval_host"):
         item = f[binary]

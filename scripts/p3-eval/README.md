@@ -17,6 +17,10 @@
 
 `scripts/p3-reference.py --freeze <freeze.json> --freeze-sha256 <sha> --run <absolute-generation-root> --output <new-absolute-reference-root>` 在生成调度已终止后，对全部九槽位各首次独立验证。它核对原请求/资源终态，另拷候选及固定只读依赖，复原受保护测试并添加预冻结隐藏参考；候选原树不变。修改受保护材料是独立失败证据；跳过或未执行的原测试/隐藏测试不能得到通过。设施错误保留未知，错误测试或编译保留失败；一次自动参考通过仍须后续独立候选复核。中断后不得重用原输出目录或重跑已开始候选。
 
+`scripts/p3-report.py --freeze <freeze.json> --freeze-sha256 <sha> --run <absolute-generation-root> --reference <absolute-reference-root> [--reviews <actual-candidate-reviews.json>] --output <new-absolute-report-root>` 汇总 JSON/CSV/Markdown。账本先经独立 Python 逐调用复算，再经原 Go 校验；每槽位只计唯一完整身份（campaign/run/call），不能把各自的 `call-1` 当同一调用。正常完成不等于正确；只有独立参考及候选复核一致通过才记已确认成功，争议保留未知。候选复核必须绑定候选清单、参考结果及实际证据 SHA。
+
+报告保留三个仓库接入证据和成本、九个生成槽位、未启动及缺账本、零分母、自动参考与复核后的判定。已结算 token/峰价估算与在途/未知保守占用分列；缺失账本不能记成零，另列预算范围内的费用上界，供应商账单仍未知。报告的 `candidate_reviews_complete`、`all_budgets_observed` 和 `audit_errors` 是核验信息，不自动宣布 P3 验收。源码/输入变化时只读冻结核验会拒绝，不能通过重算 freeze 覆盖原实验。
+
 验证只用合成材料：
 
 ```sh

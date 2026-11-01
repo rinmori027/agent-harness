@@ -68,6 +68,13 @@ def restore_protected(original, candidate, paths):
     # Copy from the frozen source, never trust a candidate's copies of tests.
     for name in sorted(set(paths), key=lambda x: len(Path(x).parts)):
         source, target = p.relative(original, name), p.relative(candidate, name)
+        if not source.exists():
+            # Restore protected absence before deploying the frozen oracle.
+            if target.is_dir():
+                shutil.rmtree(target)
+            elif target.exists():
+                target.unlink()
+            continue
         if source.is_dir():
             if target.exists():
                 if target.is_dir():

@@ -139,7 +139,11 @@ def verify(freeze_path, expected_sha):
             require(name and "/" not in name and "\\" not in name and name not in (".", ".."), "unsafe root name")
             require(relative(material, subdir).is_dir(), "missing declared input root")
         workspace = relative(material, repo["roots"]["workspace"])
-        require(all(relative(workspace, p).exists() for p in repo["protected_paths"]), "missing protected material")
+        # The existing Go tool also protects paths that do not yet exist (for
+        # example a reserved hidden-test destination). Their absence is bound
+        # by input_files; protection must not require creating the file.
+        for path in repo["protected_paths"]:
+            relative(workspace, path)
         protected = [Path(path).as_posix() for path in repo["protected_paths"]]
         require(all(p in protected or any(p.startswith(x + "/") for x in protected) for p in inventory(workspace) if p.endswith("_test.go")), "original test not protected")
         require(repo["reference_files"], "independent behavior reference is missing")

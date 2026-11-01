@@ -74,7 +74,7 @@ class P3CalibrationTests(unittest.TestCase):
             hidden = root / "hidden_test.go"
             hidden.write_text('package p3synthetic\nimport "testing"\nfunc TestHidden(t *testing.T) { if Value != 2 { t.Fatal("wrong value") } }\n')
             repo = {"id": "miniflux", "status": "prepared", "materials": materials.relative_to(project).as_posix(), "roots": {"workspace": "workspace", "spec": "spec"},
-                    "input_files": p.inventory(materials), "protected_paths": ["value_test.go"], "reference_files": [{"source": hidden.relative_to(project).as_posix(), "destination": "hidden_test.go", "sha256": p.sha(hidden)}]}
+                    "input_files": p.inventory(materials), "protected_paths": ["value_test.go", "hidden_test.go"], "reference_files": [{"source": hidden.relative_to(project).as_posix(), "destination": "hidden_test.go", "sha256": p.sha(hidden)}]}
             f = {"harness": {"path": harness.relative_to(project).as_posix(), "sha256": p.sha(harness)}, "eval_host": {"path": host.relative_to(project).as_posix(), "sha256": p.sha(host)},
                  "repositories": [repo], "system_prompt": p.SYSTEM, "user_prompt": p.USER,
                  "limits": {"max_model_calls": 20, "max_tool_calls": 60, "max_tokens": 3_000_000, "timeout_seconds": 360},

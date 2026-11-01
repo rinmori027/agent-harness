@@ -91,6 +91,17 @@ class P3ReferenceTests(unittest.TestCase):
         self.assertEqual(row["classification"], "independent_test_or_compile_failure")
         self.assertEqual(len(row["coverage"]["failed"]), 2)
 
+    def test_absent_protected_oracle_destination_stays_hidden_until_reference(self):
+        self.repo["protected_paths"].append("hidden_test.go")
+        request = p.read(self.slot / "request.json")
+        request["protected_paths"] = self.repo["protected_paths"]
+        (self.slot / "request.json").write_text(json.dumps(request))
+        with patch.object(p, "child", side_effect=self.reference_child()):
+            row = r.evaluate_slot(self.f, self.repo, self.slot, self.root / "reference-reserved")
+        self.assertEqual(row["truth"], "pass")
+        self.assertFalse((self.slot / "inputs/workspace/hidden_test.go").exists())
+        self.assertTrue((self.root / "reference-reserved/inputs/workspace/hidden_test.go").is_file())
+
     def test_host_failure_stops_remaining_eight_oracles_without_dropping_slots(self):
         schedule = [f"{repo}-{i:02d}" for i in range(1, 4) for repo in ("miniflux", "remark42", "shiori")]
         f = {"schedule": schedule, "repositories": [{"id": repo} for repo in ("miniflux", "remark42", "shiori")]}

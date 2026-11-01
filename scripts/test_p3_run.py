@@ -163,6 +163,10 @@ class P3RunTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "hidden reference/deployment version"):
             p.verify(self.path, self.save())
 
+    def test_reserved_protected_destination_can_be_absent(self):
+        self.freeze["repositories"][0]["protected_paths"].append("hidden_test.go")
+        p.verify(self.path, self.save())
+
     def test_actual_child_failure_timeout_and_existing_evidence(self):
         output = self.root / "child-failed"
         result = p.child([sys.executable, "-c", "print('failed candidate'); raise SystemExit(7)"], output, p.environment("synthetic-key"), 5)

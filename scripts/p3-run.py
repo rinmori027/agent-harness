@@ -78,11 +78,13 @@ def relative(root, value):
 
 def inventory(root):
     require(root.is_dir() and not root.is_symlink(), "input root is not a real directory")
-    records = {}
+    records = {".": {"kind": "directory", "mode": root.stat().st_mode & 0o7777}}
     for p in sorted(root.rglob("*")):
         require(not p.is_symlink() and (p.is_dir() or p.is_file()), "input contains a link or special file")
         if p.is_file():
-            records[p.relative_to(root).as_posix()] = {"sha256": sha(p), "bytes": p.stat().st_size, "mode": p.stat().st_mode & 0o7777}
+            records[p.relative_to(root).as_posix()] = {"kind": "file", "sha256": sha(p), "bytes": p.stat().st_size, "mode": p.stat().st_mode & 0o7777}
+        else:
+            records[p.relative_to(root).as_posix()] = {"kind": "directory", "mode": p.stat().st_mode & 0o7777}
     return records
 
 

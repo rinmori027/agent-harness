@@ -73,6 +73,11 @@ class P3RunTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "input changed"):
             p.verify(self.path, digest)
         changed.chmod(self.freeze["repositories"][0]["input_files"]["workspace/value.txt"]["mode"])
+        empty = self.root / "miniflux/workspace/empty"
+        empty.mkdir()
+        with self.assertRaisesRegex(ValueError, "input changed"):
+            p.verify(self.path, digest)
+        empty.rmdir()
         self.freeze["schedule"].pop()
         with self.assertRaisesRegex(ValueError, "denominator"):
             p.verify(self.path, self.save())

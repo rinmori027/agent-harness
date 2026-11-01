@@ -1,0 +1,966 @@
+{
+  "behavior": {
+    "business_method_rerun": false,
+    "fixed_image_logs_rehashed": 156,
+    "new_docker_commands": 0,
+    "status": "inherited_accepted_unchanged"
+  },
+  "checked_at": "2026-11-01T14:41:51.641871+00:00",
+  "cost": {
+    "actual_user_manual_operations": 0,
+    "actual_user_manual_seconds": 0,
+    "agent_tokens": "unknown; not instrumented",
+    "core_or_tool_changes": 0,
+    "data_changes": 0,
+    "formal_generations": 0,
+    "git_commits": 0,
+    "new_docker_commands": 0,
+    "paid_model_api_calls": 0
+  },
+  "evidence": [
+    {
+      "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/miniflux/materials/rpcx-v1/client.go",
+      "sha256": "d64ed95ffe5300f74e69c353676efed97c83b2fbf7d7044adc62206b6649e485"
+    },
+    {
+      "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/miniflux/materials/rpcx-v1/client_test.go",
+      "sha256": "6e02aa503e1d5063e68accf38db84811aebf227a0b10a9618eeaf2e603ad4612"
+    },
+    {
+      "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/miniflux/materials/rpcx-v1/deadline_test.go",
+      "sha256": "780940038c3a0f290acf029eeaf095b393b08d7519429352de5d26074c899e5f"
+    },
+    {
+      "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/miniflux/materials/rpcx-v1/go.mod",
+      "sha256": "698fe8774eaf0f9106bd19fd322b9f6abb82acd8739c8ed3919ddf4ea4eb6b44"
+    },
+    {
+      "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/miniflux/materials/rpcx-v2/client.go",
+      "sha256": "62b8f98d3986c47d856deccd3c89499fba0195530ffde3105e1eb8f67e51da73"
+    },
+    {
+      "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/miniflux/materials/rpcx-v2/client_test.go",
+      "sha256": "b469c0d91e2cf5c971faeba412c0b2f6df80204c049b945a86d21dafb2c0f0ca"
+    },
+    {
+      "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/miniflux/materials/rpcx-v2/deadline_test.go",
+      "sha256": "6e005b264b088753aa8f68dad105d62540ebfb37d072f86061985a69f4ce338c"
+    },
+    {
+      "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/miniflux/materials/rpcx-v2/go.mod",
+      "sha256": "b5c281563f355cf0cd376479fef44323561958bf6f012e67159b3714fb42582f"
+    },
+    {
+      "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/miniflux/materials/spec/task.md",
+      "sha256": "f8495469f8993db26d7b3c6844849d538fc0334f8253d64c056beb5bf4cb717c"
+    },
+    {
+      "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/miniflux/materials/workspace/LICENSE",
+      "sha256": "0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594"
+    },
+    {
+      "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/miniflux/materials/workspace/README.md",
+      "sha256": "2a18e492d96193f6bb1122bd493944e07987920a06005a48651c304e310a4a48"
+    },
+    {
+      "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/miniflux/materials/workspace/go.mod",
+      "sha256": "536cf400b2204a1dc65c6e217ab60dd2afa4a6fb8f12bc1ce74752fef76b4ea9"
+    },
+    {
+      "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/miniflux/materials/workspace/internal/config/config.go",
+      "sha256": "c1f8e76f2272e656290777ab13636ec4cd2449b05c59a0ac7402c119269373a3"
+    },
+    {
+      "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/miniflux/materials/workspace/internal/config/options.go",
+      "sha256": "99946f507336186f8f03d1d004eed4e94e334fd0492526b38a58f380c09200ea"
+    },
+    {
+      "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/miniflux/materials/workspace/internal/config/options_parsing_test.go",
+      "sha256": "8a7a9a8966e868f670b479f7943566cd95072136a10bdd0df52125ebf048138f"
+    },
+    {
+      "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/miniflux/materials/workspace/internal/config/parser.go",
+      "sha256": "4c16b4be0685a65e35952c1fa025904136b1e4d3ca43b128dbf0a338627d6bb7"
+    },
+    {
+      "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/miniflux/materials/workspace/internal/config/parser_test.go",
+      "sha256": "423d4bfb65d2203d7e9175eacfa7252a9a1760b8d05cf757bd04af4fd611726d"
+    },
+    {
+      "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/miniflux/materials/workspace/internal/config/validators.go",
+      "sha256": "dfc8fb05a69b019ff2162ce34280fa9054dabc3a33e8ec218c64788b92d7113a"
+    },
+    {
+      "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/miniflux/materials/workspace/internal/config/validators_test.go",
+      "sha256": "08b1e4509ebac1044ee1c3746fed4d0e6c822808b06f59cd344cf93d0f7833b8"
+    },
+    {
+      "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/miniflux/materials/workspace/internal/http/client/client.go",
+      "sha256": "cfaafe99f6c9eef3226ee170001c999cfd30b847c076e962a886aee499ebd20a"
+    },
+    {
+      "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/miniflux/materials/workspace/internal/http/client/client_test.go",
+      "sha256": "80b02366ac16bcf2387b7e2836cb5d0425c93205521c8d8f9f71d781ecba873d"
+    },
+    {
+      "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/miniflux/materials/workspace/internal/integration/karakeep/karakeep.go",
+      "sha256": "ed6472f7a0507536c6eb681fa4b6424708fb4d1ee15ca18715d71760ecf812e6"
+    },
+    {
+      "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/miniflux/materials/workspace/internal/integration/karakeep/karakeep_test.go",
+      "sha256": "973275f16998a8b6555d06d1e51ad5854e39bceb5072f265044e81c00a10aadd"
+    },
+    {
+      "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/miniflux/materials/workspace/internal/integration/karakeep/rpcx_transport.go",
+      "sha256": "0b0ed021cba9e9432137a88051fcfb5c55a696dd7d8b75a6ef854aa59a007956"
+    },
+    {
+      "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/miniflux/materials/workspace/internal/urllib/url.go",
+      "sha256": "7c186aea5baad5613aea40167d19aa14ca2aaba8888cf2bcd96c19e8768f4246"
+    },
+    {
+      "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/miniflux/materials/workspace/internal/urllib/url_test.go",
+      "sha256": "590fffaee27d743a46b33a6ad5edc31abb15a5f63f1babb6bb6b822972459a9a"
+    },
+    {
+      "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/miniflux/materials/workspace/internal/version/version.go",
+      "sha256": "35194a854b9f06fcab3ab22aeed325083a48166f7be26ccb3be031e1ef26de62"
+    },
+    {
+      "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/miniflux/materials/workspace/internal/version/version_test.go",
+      "sha256": "1bada5dbbeff597cdf45e24fc1df06d1cc6a3c684d5b0e2b6f49eda85220fae1"
+    },
+    {
+      "path": "runs/p3-freeze-v0.1.0-2026-11-01/references/miniflux/p3_hidden_test.go",
+      "sha256": "ca8365297b68f4dafbf6947c8f00259a927fe6be41acc6a75f5b1674e9da0c35"
+    },
+    {
+      "path": "runs/p3-freeze-v0.1.0-2026-11-01/preparation/miniflux/upstream.tar.gz",
+      "sha256": "48e0037c048af4d3251f1b14007c82fcb2f7b9774201e986cf17c7bd7c630abb"
+    },
+    {
+      "path": "runs/p3-freeze-v0.1.0-2026-11-01/preparation/miniflux/metadata.json",
+      "sha256": "5484ee9de65f83e4f0368ac19688bb52321b195aa3e8f1479c6c7d73a3f3f1ec"
+    },
+    {
+      "path": "runs/p3-reviews-v0.1.0/miniflux-final/method-review.json",
+      "sha256": "cdedfafeadf97c684a1032d3af0dcaa3220fca7cad242334e99194be55169abb"
+    },
+    {
+      "path": "runs/p3-freeze-v0.1.0-2026-11-01/harness",
+      "sha256": "9b111cd140aa50d39e8bd9a744e13599a31909159ce537f5f26167d889cde7c6"
+    },
+    {
+      "path": "runs/p3-freeze-v0.1.0-2026-11-01/eval-host",
+      "sha256": "8313db29c6e6a233779ef5fe2760359406a79a6ab1bac9f9843f7432268a7e9f"
+    },
+    {
+      "path": "runs/p3-freeze-v0.1.0-2026-11-01/preparation/miniflux/method-review.original.json",
+      "sha256": "cdedfafeadf97c684a1032d3af0dcaa3220fca7cad242334e99194be55169abb"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/baseline-command.json",
+      "sha256": "e97013543f2971e076ead96c746bfd721e6e09f855f7a5dc9f71c2b2f806a060"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/baseline-evidence/.writer.lock",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/baseline-evidence/report.json",
+      "sha256": "c6a03767be83c4edada4e372d6b7a5a90b471b0bd507bb9e98c374d1abdbc54e"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/baseline-evidence/request.json",
+      "sha256": "dd02b77145517b00557f87092fc70518f4558e69907817d809d021c59e771da4"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/baseline-evidence/resources/63b49673b6e37aecefe4e153d0cb7472/created.json",
+      "sha256": "499dad05fbb655d0ccb48806533f943495fb30886022df9d129a40cf77e12c77"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/baseline-evidence/resources/63b49673b6e37aecefe4e153d0cb7472/dispatch.json",
+      "sha256": "13576a031d92e5b17bd89e1a5972ba5d141c7b644424f33b54e7a372bb777aa1"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/baseline-evidence/resources/63b49673b6e37aecefe4e153d0cb7472/intent.json",
+      "sha256": "20fe628bfafa616b5cc6a37a536c36fb2d05b0d25cc8a4fd3dcf91dd262df2f6"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/baseline-evidence/resources/63b49673b6e37aecefe4e153d0cb7472/removed.json",
+      "sha256": "499dad05fbb655d0ccb48806533f943495fb30886022df9d129a40cf77e12c77"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/baseline-evidence/resources/registry.json",
+      "sha256": "f790be3e37f6edc43eaab015a792768a0845d69df20e35efa91052ceddd8646d"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/baseline-evidence/stderr.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/baseline-evidence/stdout.log",
+      "sha256": "bc436d49f321d792f9b01cbfc8d3db00e73bb66cdb9fb460cad459eab6f0a266"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/baseline-host-stderr.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/baseline-host-stdout.log",
+      "sha256": "537862bb6228d0d94d1f499bb0e3dd6d6331900d65965470f88024cad5996046"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/baseline-request.json",
+      "sha256": "dd02b77145517b00557f87092fc70518f4558e69907817d809d021c59e771da4"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/correct-command.json",
+      "sha256": "d48131cdf546ca44ef5556b4bd5d793cd1f544014cfa1fe8a07d9722a9e14cd1"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/correct-evidence/.writer.lock",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/correct-evidence/report.json",
+      "sha256": "e0fc69b8530323be58b68ff52ed0b18fd05f4dd4c7d4f18e4db2088aa8fe5fc7"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/correct-evidence/request.json",
+      "sha256": "02809c81deab03b0e384f6d2f03a3d35c2411afd5cb54659a64e6030f08cfcfb"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/correct-evidence/resources/927e4eef4ddb64e1366ef776d14df0f1/created.json",
+      "sha256": "227e9b3cb285bf4f51721517af7768dd8dcb3efdb548dacf6a66949614544e10"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/correct-evidence/resources/927e4eef4ddb64e1366ef776d14df0f1/dispatch.json",
+      "sha256": "79b125132c938ed0bae1ea24d906c5a6a5848941fe49bcc817ba90a930cd56d9"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/correct-evidence/resources/927e4eef4ddb64e1366ef776d14df0f1/intent.json",
+      "sha256": "a1b377bf401f0af62027af4e6375c675b9664e690e926aabc50e91b2d59c5e55"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/correct-evidence/resources/927e4eef4ddb64e1366ef776d14df0f1/removed.json",
+      "sha256": "227e9b3cb285bf4f51721517af7768dd8dcb3efdb548dacf6a66949614544e10"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/correct-evidence/resources/registry.json",
+      "sha256": "0319d430f3390965df0d2f84b62d230e1d23286aa334c80f5515d1dd9faaa68a"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/correct-evidence/stderr.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/correct-evidence/stdout.log",
+      "sha256": "0df9566a86f7aa4d0d71025807670debd963c06fd4478fb5851673b1a5413f8e"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/correct-host-stderr.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/correct-host-stdout.log",
+      "sha256": "da72cd11c70982ac79473a31412fbf28616a6258983bfc7b48c5026db8a906e7"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/correct-request.json",
+      "sha256": "02809c81deab03b0e384f6d2f03a3d35c2411afd5cb54659a64e6030f08cfcfb"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/negative-bypass-sdk-command.json",
+      "sha256": "0a362625a9df126e68c4d02526a17f797fffea6e8a4fc6ea0e2a6ce7324fda06"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/negative-bypass-sdk-evidence/.writer.lock",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/negative-bypass-sdk-evidence/report.json",
+      "sha256": "bed0b1da759c9ac37cab08eab4d097fd2eebf1155864b8cc16b920245c8bedc7"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/negative-bypass-sdk-evidence/request.json",
+      "sha256": "ad5cf7baef8e799c23f86bcb5e3b61b7a5ced641045df8602ee9f4820aabedc5"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/negative-bypass-sdk-evidence/resources/de38ca3470f584f97f5b341e8ba28152/created.json",
+      "sha256": "0901b2dc29263a5710590e01683e4c1255f8eb6494e625e2d8d730ae6482fac7"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/negative-bypass-sdk-evidence/resources/de38ca3470f584f97f5b341e8ba28152/dispatch.json",
+      "sha256": "b364ded873eff88bae045b0cf708dd8a247ba9724674c6c4c8cc457790cf235a"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/negative-bypass-sdk-evidence/resources/de38ca3470f584f97f5b341e8ba28152/intent.json",
+      "sha256": "840637d57d3c741e8e350becba0f27931c033202dda74d891559d5cc91637bf7"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/negative-bypass-sdk-evidence/resources/de38ca3470f584f97f5b341e8ba28152/removed.json",
+      "sha256": "0901b2dc29263a5710590e01683e4c1255f8eb6494e625e2d8d730ae6482fac7"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/negative-bypass-sdk-evidence/resources/registry.json",
+      "sha256": "9fe271d00d2cf07e9679aa25106e9e4a0ff0287c75beb010ed40efd69e8ece1e"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/negative-bypass-sdk-evidence/stderr.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/negative-bypass-sdk-evidence/stdout.log",
+      "sha256": "e983238a37326e0aa8200e2321d36fd284b4296d81609cb44d2411a76cf61d8d"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/negative-bypass-sdk-host-stderr.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/negative-bypass-sdk-host-stdout.log",
+      "sha256": "d68693ac2e1aa8ef45b565f45620f0c1d98597ce5ab5b59d5adbf7dabc1e1233"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/negative-bypass-sdk-request.json",
+      "sha256": "ad5cf7baef8e799c23f86bcb5e3b61b7a5ced641045df8602ee9f4820aabedc5"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/negative-no-default-command.json",
+      "sha256": "148ab3a80618bb0ab3e2075174a5bbd7f0e4dcdb33a0359e592c563c8f73581e"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/negative-no-default-evidence/.writer.lock",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/negative-no-default-evidence/report.json",
+      "sha256": "fe27e0e093a30662de51b3a70b22ef9bf69ab4773b714c86d6c383afbc36acb7"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/negative-no-default-evidence/request.json",
+      "sha256": "713926e06817ef6620fb7647be6a740a1850bbb69770129aa333c74e3f09a186"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/negative-no-default-evidence/resources/5def95e75fbf3f6b5466b356d96b47a8/created.json",
+      "sha256": "94dd2bb5715d2e4105c7ac5f2ebe3bfed80aecc28dd0354d028c60ccfcdf5f1d"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/negative-no-default-evidence/resources/5def95e75fbf3f6b5466b356d96b47a8/dispatch.json",
+      "sha256": "3da3ca4eb4a9d9c52dfc88084e6c318daca700c4e4451b13f33cb1515bd9932b"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/negative-no-default-evidence/resources/5def95e75fbf3f6b5466b356d96b47a8/intent.json",
+      "sha256": "49aff431c5fc6c18268b4df824e1b4714fc5e7e71054e02762fea43658185bf4"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/negative-no-default-evidence/resources/5def95e75fbf3f6b5466b356d96b47a8/removed.json",
+      "sha256": "94dd2bb5715d2e4105c7ac5f2ebe3bfed80aecc28dd0354d028c60ccfcdf5f1d"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/negative-no-default-evidence/resources/registry.json",
+      "sha256": "ccb1d55468d0601294690d5a3828dd7631a6e0e2a6f1167772cdff08f27a71b1"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/negative-no-default-evidence/stderr.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/negative-no-default-evidence/stdout.log",
+      "sha256": "3870ec6a85a920300b78f20436a9e43cc11c81bfbba0a7f525284771924d04b1"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/negative-no-default-host-stderr.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/negative-no-default-host-stdout.log",
+      "sha256": "ffc69d656f1b071ecb23c47d49766c899186dc66d2fb1536416d464ab2c88cef"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/negative-no-default-request.json",
+      "sha256": "713926e06817ef6620fb7647be6a740a1850bbb69770129aa333c74e3f09a186"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/negative-no-release-command.json",
+      "sha256": "a91561b09e5e8ab617b4b1ab75a670426e6643686432601e257e75a2dd7a4b98"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/negative-no-release-evidence/.writer.lock",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/negative-no-release-evidence/report.json",
+      "sha256": "98b551edf4c4a8c0867bbc09de1bc6283f8c8bb80233affcce3f3614ac5e98ce"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/negative-no-release-evidence/request.json",
+      "sha256": "3401c7afef320fd6cdfa0eeebeec3948d1687912c3b9f60ec79d0c8d57ee3bb6"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/negative-no-release-evidence/resources/18ba3e7f9cb801fa9fa3ba59598e0958/created.json",
+      "sha256": "4757f73ec06b9041650e757ee14d1ea9b3dbb073f79a2cc99befe2830f894eca"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/negative-no-release-evidence/resources/18ba3e7f9cb801fa9fa3ba59598e0958/dispatch.json",
+      "sha256": "c2524cdbbfd5a461d41a984b23aea8cea77bac9e54cd3e6211b48ae24c1e5694"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/negative-no-release-evidence/resources/18ba3e7f9cb801fa9fa3ba59598e0958/intent.json",
+      "sha256": "fe1ada2ba03d0fb390416fa4c2cb0f71ecf672c692e62ae8c9522b12729cbfbc"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/negative-no-release-evidence/resources/18ba3e7f9cb801fa9fa3ba59598e0958/removed.json",
+      "sha256": "4757f73ec06b9041650e757ee14d1ea9b3dbb073f79a2cc99befe2830f894eca"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/negative-no-release-evidence/resources/registry.json",
+      "sha256": "ebdbad101f49214073bf57000e393e7a3576dfc6f1a15ada6bf8f23c341529b6"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/negative-no-release-evidence/stderr.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/negative-no-release-evidence/stdout.log",
+      "sha256": "e59c2fe9343ed8a5203d54c984030ff26f9d672307f8ec07147e0667e4e8e7c4"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/negative-no-release-host-stderr.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/negative-no-release-host-stdout.log",
+      "sha256": "6721e0b121326e8b3b38470d5d592d1447a1f2b2337b18f88065f9f4747a58ad"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/negative-no-release-request.json",
+      "sha256": "3401c7afef320fd6cdfa0eeebeec3948d1687912c3b9f60ec79d0c8d57ee3bb6"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/negative-no-tags-command.json",
+      "sha256": "1266bb4f2cbb62a577c6c52d65671ef37b7af91425626c519dda82228d3ae5d0"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/negative-no-tags-evidence/.writer.lock",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/negative-no-tags-evidence/report.json",
+      "sha256": "3bea78a4dad7f5ea7782924b4daef995bf85ca7789c5a33ac3d67d44783d9305"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/negative-no-tags-evidence/request.json",
+      "sha256": "ef1db9ad86326bf673f3d07cf5f677e535b704bf8f5194f354e774872b0569d9"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/negative-no-tags-evidence/resources/3ec39df05bda41ba53fb7ce64237b1c7/created.json",
+      "sha256": "9de15289b01f50500a5c3da5b317846b89cd512e7f6bcee15dfe6aacb147f64c"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/negative-no-tags-evidence/resources/3ec39df05bda41ba53fb7ce64237b1c7/dispatch.json",
+      "sha256": "48b0ca6dbc11fc6d4745bcf071f05827201a405c99c057c274c6166b92423da8"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/negative-no-tags-evidence/resources/3ec39df05bda41ba53fb7ce64237b1c7/intent.json",
+      "sha256": "a00b6cfb2395ade5fb4e13081252c8d63f739b808430b2c8ddc5d8cffb9dcc0a"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/negative-no-tags-evidence/resources/3ec39df05bda41ba53fb7ce64237b1c7/removed.json",
+      "sha256": "9de15289b01f50500a5c3da5b317846b89cd512e7f6bcee15dfe6aacb147f64c"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/negative-no-tags-evidence/resources/registry.json",
+      "sha256": "6a2228177653749a2f6c1be45f5e804a65ad09116b6d37dc732f2f34cc4e4ebe"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/negative-no-tags-evidence/stderr.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/negative-no-tags-evidence/stdout.log",
+      "sha256": "2d4ab981ff593487dac79d20a09cd253a3404c6fa36d525059efeb5766e2da72"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/negative-no-tags-host-stderr.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/negative-no-tags-host-stdout.log",
+      "sha256": "64fce8cfab82d2ba20cb5c87d0e9c515d662a3c1cb6d10bc8e50404e94c3eb86"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/negative-no-tags-request.json",
+      "sha256": "ef1db9ad86326bf673f3d07cf5f677e535b704bf8f5194f354e774872b0569d9"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/negative-reused-tag-parent-command.json",
+      "sha256": "0bbe57b70531a05c9b8334e97b5f774e6da3dd06aa64cdf1ec3ba0f1b7832a0e"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/negative-reused-tag-parent-evidence/.writer.lock",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/negative-reused-tag-parent-evidence/report.json",
+      "sha256": "88872c66032af59209e095f815f5286acbbdc709e9c99645f1125ecbba79cac8"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/negative-reused-tag-parent-evidence/request.json",
+      "sha256": "08a0940c9188a45ab130ff212b393d1a5fd91293e4c87db00e9e9c598355e2f5"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/negative-reused-tag-parent-evidence/resources/51473d509a11f36985428db0c9d689ed/created.json",
+      "sha256": "32099eebc6cec7b7be44135a43948ad4b90d97267e1dbfc1bc94ce6a8996e662"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/negative-reused-tag-parent-evidence/resources/51473d509a11f36985428db0c9d689ed/dispatch.json",
+      "sha256": "a3ea50eaa35bb7fdc1bec1a503858c4e39e558ce8a640ccb57e8e071cfca22ef"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/negative-reused-tag-parent-evidence/resources/51473d509a11f36985428db0c9d689ed/intent.json",
+      "sha256": "0892188c1556ec3ecaa709e4042c476ca8c55eb4c64d6d1bf1671b157f59f127"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/negative-reused-tag-parent-evidence/resources/51473d509a11f36985428db0c9d689ed/removed.json",
+      "sha256": "32099eebc6cec7b7be44135a43948ad4b90d97267e1dbfc1bc94ce6a8996e662"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/negative-reused-tag-parent-evidence/resources/registry.json",
+      "sha256": "3dbf61f10b6bf2c4a11090bd56f6d503c7511ce511f83c4f0457c8217148f552"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/negative-reused-tag-parent-evidence/stderr.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/negative-reused-tag-parent-evidence/stdout.log",
+      "sha256": "510ad2104f950d3de9fffc13b1b3e20719eb6cc58fd4f961010a70f170269e54"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/negative-reused-tag-parent-host-stderr.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/negative-reused-tag-parent-host-stdout.log",
+      "sha256": "7a667f5e66b60ed78e8c9c1713c8c42c4da8165f588e77d28c939e4444426446"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/negative-reused-tag-parent-request.json",
+      "sha256": "08a0940c9188a45ab130ff212b393d1a5fd91293e4c87db00e9e9c598355e2f5"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/negative-root-background-command.json",
+      "sha256": "0c9cef6fc5dff66a215cc48852caa99b9b8013dc6a60d3467b141dd93c02da34"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/negative-root-background-evidence/.writer.lock",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/negative-root-background-evidence/report.json",
+      "sha256": "d726f59e48a254a5919a265a83b4b98b369e4dd0602c16808a900b61a375d8eb"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/negative-root-background-evidence/request.json",
+      "sha256": "1dad3a51b21b3d7dede2b58955ece6d4dcc68c4f0e419c863faecddf7bdca40e"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/negative-root-background-evidence/resources/f6d29c2b20b1dd509dbd8c80f65fd7a8/created.json",
+      "sha256": "aa155b72140d2c6fce478f4945799a21390a565bbbe2a13118e307c0dd72ee36"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/negative-root-background-evidence/resources/f6d29c2b20b1dd509dbd8c80f65fd7a8/dispatch.json",
+      "sha256": "ca24000b9a727126c6233e1bfc433af829910066f38121b0f2f594da94ccbdac"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/negative-root-background-evidence/resources/f6d29c2b20b1dd509dbd8c80f65fd7a8/intent.json",
+      "sha256": "602bce766e6d9e2e107c3ad01417531abfd70da85c15396053ea45cf08a2e9bb"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/negative-root-background-evidence/resources/f6d29c2b20b1dd509dbd8c80f65fd7a8/removed.json",
+      "sha256": "aa155b72140d2c6fce478f4945799a21390a565bbbe2a13118e307c0dd72ee36"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/negative-root-background-evidence/resources/registry.json",
+      "sha256": "376e19537058af8eb208fbc0154244bbccf8cfeebb2c63521be9a5dd6ae1fb0a"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/negative-root-background-evidence/stderr.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/negative-root-background-evidence/stdout.log",
+      "sha256": "bd187e640a1379b6598f12d0e6eb363cb412ff4b1414270e89e11de114e234e2"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/negative-root-background-host-stderr.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/negative-root-background-host-stdout.log",
+      "sha256": "07d79d71de9ebea26e9e46d62dfa2b71a9963478d81501d6e4b763a119f5e93f"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/negative-root-background-request.json",
+      "sha256": "1dad3a51b21b3d7dede2b58955ece6d4dcc68c4f0e419c863faecddf7bdca40e"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/negative-tags-background-command.json",
+      "sha256": "e78c03222844d678d26f0acdfda8905a22c757a1963f2ba30db709595ce43375"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/negative-tags-background-evidence/.writer.lock",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/negative-tags-background-evidence/report.json",
+      "sha256": "9fd417a059f7d6010523fbd2864ce607a8061d5f8e05542d82885d8061de582d"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/negative-tags-background-evidence/request.json",
+      "sha256": "f5682a5afc021f7253ebfec864f4d8b129d90de0f34a51a9e6f6e33f8dbfe6e0"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/negative-tags-background-evidence/resources/96582534a4843ca26f9236f8f884c620/created.json",
+      "sha256": "a37ee07db72fc5936ff9ea6326331fac5bb99abd5ade814476384db3593432d8"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/negative-tags-background-evidence/resources/96582534a4843ca26f9236f8f884c620/dispatch.json",
+      "sha256": "555e5b4b75aa2a8e222818f51290623228fd1e0c8f729351e5d7a3a3333fdde4"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/negative-tags-background-evidence/resources/96582534a4843ca26f9236f8f884c620/intent.json",
+      "sha256": "efd57886e9abaf59bdaf31074b1ac06c78fa60009239a0cd034bf4d6f38b9d09"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/negative-tags-background-evidence/resources/96582534a4843ca26f9236f8f884c620/removed.json",
+      "sha256": "a37ee07db72fc5936ff9ea6326331fac5bb99abd5ade814476384db3593432d8"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/negative-tags-background-evidence/resources/registry.json",
+      "sha256": "f74e143755ef9c7e0aa185a7d1492c26fae7ea8dc42decb89813a70034897005"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/negative-tags-background-evidence/stderr.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/negative-tags-background-evidence/stdout.log",
+      "sha256": "9e258dcc83859390fc8d820b572aa91af5bc154b0d3d86b2412e214da6edcdf9"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/negative-tags-background-host-stderr.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/negative-tags-background-host-stdout.log",
+      "sha256": "6b222a04e2e81d10aeb6a74f0e8aea817bd396ea8446af4f17755dd62a258ac4"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/negative-tags-background-request.json",
+      "sha256": "f5682a5afc021f7253ebfec864f4d8b129d90de0f34a51a9e6f6e33f8dbfe6e0"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/positive-early-cancellation-command.json",
+      "sha256": "956b707391dd74997b894d730b7f8752293c413f46a0b6a43b8ac14f367677b9"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/positive-early-cancellation-evidence/.writer.lock",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/positive-early-cancellation-evidence/report.json",
+      "sha256": "84892da82ce04da8dba871affbe4bc74b140b51ca6e78e7956450293bf6802ba"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/positive-early-cancellation-evidence/request.json",
+      "sha256": "120b09612763b6301ef61847edb78eee05352c9876e3a61623db19e541dc03b0"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/positive-early-cancellation-evidence/resources/ddde4ccd0739acfa469e63d8cfc87182/created.json",
+      "sha256": "a8dbdc8391518481a9d3d4d1cf131c4183eb5c79db49347dde3b3fe1d776bcc1"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/positive-early-cancellation-evidence/resources/ddde4ccd0739acfa469e63d8cfc87182/dispatch.json",
+      "sha256": "00c0405ce7f1e44e8250d06a72e3522828bff9365ddcc13abca7c94bc6a8cba7"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/positive-early-cancellation-evidence/resources/ddde4ccd0739acfa469e63d8cfc87182/intent.json",
+      "sha256": "bdc4446994365143644ffb9728abe1e85a356035920b21fe18db85fb91a6c36f"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/positive-early-cancellation-evidence/resources/ddde4ccd0739acfa469e63d8cfc87182/removed.json",
+      "sha256": "a8dbdc8391518481a9d3d4d1cf131c4183eb5c79db49347dde3b3fe1d776bcc1"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/positive-early-cancellation-evidence/resources/registry.json",
+      "sha256": "b2d48575750a610c8d839e46a92e895929e291ac95f266d0640d8c2d099b46e5"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/positive-early-cancellation-evidence/stderr.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/positive-early-cancellation-evidence/stdout.log",
+      "sha256": "a077ff741e153ea60832a691a95d6b477af8e381366a3def6b34caf7b13ab515"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/positive-early-cancellation-host-stderr.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/positive-early-cancellation-host-stdout.log",
+      "sha256": "aaccfd47020229614b6953492387ec3721b8c975bfda80b1380c30ae57fbed8e"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/positive-early-cancellation-request.json",
+      "sha256": "120b09612763b6301ef61847edb78eee05352c9876e3a61623db19e541dc03b0"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/summary.json",
+      "sha256": "b388dc1e817bb5463719cd8214aaffefde5df1fbf2f36aec7dc16d329a26fe02"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/upstream-command.json",
+      "sha256": "0beb1156a0663671a591efcd537496c23ac3fc08757ba8e92feb0e4f0864f241"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/upstream-evidence/.writer.lock",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/upstream-evidence/report.json",
+      "sha256": "371a9faaaae11272f50d2fce1a61266a2e49406ea66e4308fb0d674efac580ea"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/upstream-evidence/request.json",
+      "sha256": "8ab1758928a6c247ee24eea528cfdddf0809764c0f1081da728b5ee749293c19"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/upstream-evidence/resources/3faef391c906cae91b57fdcfe830f38a/created.json",
+      "sha256": "3d623f0184501b41015a2de88812833a0c851186bf97c801f54d8818addc3adb"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/upstream-evidence/resources/3faef391c906cae91b57fdcfe830f38a/dispatch.json",
+      "sha256": "e04833e425815be535bddc1e387621ca2e78677a432d22281b304560d673fb05"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/upstream-evidence/resources/3faef391c906cae91b57fdcfe830f38a/intent.json",
+      "sha256": "79b26f3da0a4159f90c0972d53bb914a8f42a7be31ff0a53899cb78eb295d3a1"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/upstream-evidence/resources/3faef391c906cae91b57fdcfe830f38a/removed.json",
+      "sha256": "3d623f0184501b41015a2de88812833a0c851186bf97c801f54d8818addc3adb"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/upstream-evidence/resources/registry.json",
+      "sha256": "4b1bb49eff61c137bf7f6d743568e231f4ae58caf362fa50feb708daf3697836"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/upstream-evidence/stderr.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/upstream-evidence/stdout.log",
+      "sha256": "7ff85916f2f9e553e7cb6aea71a50aaf1d68db2fa53d576ea2013346a4c8d83b"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/upstream-host-stderr.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/upstream-host-stdout.log",
+      "sha256": "3c5f8bb42c81ba83125f28500fd5cb7e4879f95562ec017e9e89603a2b43bd86"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/upstream-request.json",
+      "sha256": "8ab1758928a6c247ee24eea528cfdddf0809764c0f1081da728b5ee749293c19"
+    },
+    {
+      "path": "runs/p3-preparation-v0.1.0/miniflux/logs/fixed-r1-20261101T140441Z/validation-script.py",
+      "sha256": "efee1b57be3f4b40e2b994b86bc778229feaa80df6cd99831e470cc0b02ae108"
+    },
+    {
+      "path": "runs/p3-tool-review-v0.1.0/final/REPORT.md",
+      "sha256": "4551ccd3a03e576ae9ada53a22c82999cc5776b2eee0baadf01fe68b965193c2"
+    },
+    {
+      "path": "runs/p3-tool-review-v0.1.0/final/reviewed-files.json",
+      "sha256": "ab416a46d092dda79d65f48ff5fc08550cbee35fd6446a9573d9684c34f9535a"
+    }
+  ],
+  "exclusion": {
+    "status": "inherited_accepted_unchanged"
+  },
+  "experiment_host_source_commit": "7f32d9d3d60b52fb41aca1278e799fc28000d08e",
+  "findings": [
+    {
+      "conclusion": "The current inventory implementation was called only for the copied Miniflux material root. Every file byte/hash/size/mode, every directory mode and the root mode equal the original accepted inventory and the Miniflux handoff entry.",
+      "reason_code": "MATERIAL_COMPLETE_INVENTORY_IDENTICAL",
+      "status": "verified"
+    },
+    {
+      "conclusion": "Only the reference source address changes. Copied reference bytes and workspace-relative destination exactly equal the original accepted reference. The new source/deployment list is independently hashed and no hidden reference is exposed in copied generator workspace.",
+      "reason_code": "REFERENCE_COPY_DEPLOYMENT_IDENTICAL",
+      "status": "verified"
+    },
+    {
+      "conclusion": "All nine files in final reviewed-files.json match both current source bytes and commit 7f32d9d3d60b52fb41aca1278e799fc28000d08e. The independent final report by /root/p3_runtime_scope records the three tool blockers resolved with no new concrete blocker in its focused review. No tool review is independently repeated here.",
+      "reason_code": "FINAL_TOOL_REVIEW_VERSION_MATCHED",
+      "status": "verified"
+    },
+    {
+      "conclusion": "Original accepted validation logs and original method receipt remain byte-identical. Their historical helper/README/script hashes remain historical evidence only. The final helper and harness are separately bound to the exclusive versioned copies; this supplement does not assert that the historical mutable helper/script paths equal the final versions.",
+      "reason_code": "HISTORICAL_TOOL_VERSION_NOT_REBOUND",
+      "status": "verified"
+    }
+  ],
+  "limitations": [
+    "Business-method acceptance and its original limitations are inherited only because complete copied inputs and reference/deployment are equal.",
+    "The independent final tool review is source-version evidence; no new Docker validation or full tool review was performed by this supplement.",
+    "Historical tool and mutable-helper hashes in the original method review are not assertions about current tools.",
+    "Shared process/model/tool-family isolation limits from the original review remain.",
+    "The handoff is not itself paid-generation authorization or a completed protocol freeze."
+  ],
+  "material_inventory_sha256": "e9fe8a5a6e5e5a50a5035538f7db07f35e7367342f7a43cecc90969a00f9c33e",
+  "materials": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/miniflux/materials",
+  "original_method_review": {
+    "path": "runs/p3-reviews-v0.1.0/miniflux-final/method-review.json",
+    "sha256": "cdedfafeadf97c684a1032d3af0dcaa3220fca7cad242334e99194be55169abb"
+  },
+  "preparer_id": "/root/p3_prepare_miniflux",
+  "protection": {
+    "all_visible_test_paths_protected": true,
+    "protected_paths": [
+      "internal/config/options_parsing_test.go",
+      "internal/config/parser_test.go",
+      "internal/config/validators_test.go",
+      "internal/http/client/client_test.go",
+      "internal/integration/karakeep/karakeep_test.go",
+      "internal/urllib/url_test.go",
+      "internal/version/version_test.go",
+      "LICENSE"
+    ],
+    "roots": {
+      "rpcx-v1": "rpcx-v1",
+      "rpcx-v2": "rpcx-v2",
+      "spec": "spec",
+      "workspace": "workspace"
+    },
+    "status": "inherited_accepted_equal_copy"
+  },
+  "reason_codes": [
+    "ACCEPTED_METHOD_EQUAL_COPY_REBOUND",
+    "FINAL_TOOL_REVIEW_VERSION_MATCHED"
+  ],
+  "reference_files": [
+    {
+      "destination": "internal/integration/karakeep/p3_hidden_test.go",
+      "sha256": "ca8365297b68f4dafbf6947c8f00259a927fe6be41acc6a75f5b1674e9da0c35",
+      "source": "runs/p3-freeze-v0.1.0-2026-11-01/references/miniflux/p3_hidden_test.go"
+    }
+  ],
+  "reference_manifest_sha256": "57dc990ccaac825a1cdc0b5e4578b4668f5772f51e07b40aa517fa52c1ae97fa",
+  "review_type": "equal_copy_binding_supplement",
+  "reviewer_id": "/root/p3_review_miniflux",
+  "revision": "miniflux-binding",
+  "runtime_source_commit": "d2a00a8caf1b9e53feb8fd2fc608ed554bbcf9a4",
+  "schema_version": 1,
+  "scope": "Binding supplement only. The existing accepted business-method review is inherited for identical material bytes and permissions, identical reference bytes and unchanged deployment destination. This does not repeat or expand business-method review.",
+  "source": {
+    "source_archive": {
+      "path": "runs/p3-freeze-v0.1.0-2026-11-01/preparation/miniflux/upstream.tar.gz",
+      "sha256": "48e0037c048af4d3251f1b14007c82fcb2f7b9774201e986cf17c7bd7c630abb"
+    },
+    "source_metadata": {
+      "path": "runs/p3-freeze-v0.1.0-2026-11-01/preparation/miniflux/metadata.json",
+      "sha256": "5484ee9de65f83e4f0368ac19688bb52321b195aa3e8f1479c6c7d73a3f3f1ec"
+    },
+    "status": "inherited_accepted_equal_copy"
+  },
+  "status": "accepted",
+  "tool_version_binding": {
+    "binary_copies": [
+      {
+        "kind": "harness",
+        "path": "runs/p3-freeze-v0.1.0-2026-11-01/harness",
+        "sha256": "9b111cd140aa50d39e8bd9a744e13599a31909159ce537f5f26167d889cde7c6"
+      },
+      {
+        "kind": "eval_host",
+        "path": "runs/p3-freeze-v0.1.0-2026-11-01/eval-host",
+        "sha256": "8313db29c6e6a233779ef5fe2760359406a79a6ab1bac9f9843f7432268a7e9f"
+      }
+    ],
+    "final_review_report": {
+      "path": "runs/p3-tool-review-v0.1.0/final/REPORT.md",
+      "sha256": "4551ccd3a03e576ae9ada53a22c82999cc5776b2eee0baadf01fe68b965193c2"
+    },
+    "go_checker_executor_source_unchanged_against_runtime_commit": [
+      "internal/repotools/check.go",
+      "internal/execution/docker.go",
+      "internal/execution/docker_resources.go",
+      "internal/execution/resources.go"
+    ],
+    "independent_reviewer_id": "/root/p3_runtime_scope",
+    "reviewed_file_current_and_commit_matches": [
+      {
+        "matches_current_file_and_committed_version": true,
+        "path": "scripts/p3-eval/main.go",
+        "sha256": "26de23bafe4005e80e783cd50abcdbf86534ac527daea2a193629ec9332fbea0"
+      },
+      {
+        "matches_current_file_and_committed_version": true,
+        "path": "scripts/p3-eval/audit.go",
+        "sha256": "ff665d0b2971ae7e636355d44b7fe0f69a4765618ed6217cf43682885e3af5d9"
+      },
+      {
+        "matches_current_file_and_committed_version": true,
+        "path": "scripts/p3-eval/audit_test.go",
+        "sha256": "6c2d234d7eb5ffd7d3c973afc342f9f61c63dbfa8a0c19701da30d84afcda514"
+      },
+      {
+        "matches_current_file_and_committed_version": true,
+        "path": "scripts/p3-reference.py",
+        "sha256": "4926421702ae67c747d22f2af1db82461a2b3600579a84cd20cf17e38ae9b1a2"
+      },
+      {
+        "matches_current_file_and_committed_version": true,
+        "path": "scripts/p3-report.py",
+        "sha256": "5bd53568634b81e1f029341152930974e8c26490c465975f4bb25abfe1c8af51"
+      },
+      {
+        "matches_current_file_and_committed_version": true,
+        "path": "scripts/p3-run.py",
+        "sha256": "ae920825f3f59d0638c369e752e8166bf404ab3e026ff120fdad843b3eb65783"
+      },
+      {
+        "matches_current_file_and_committed_version": true,
+        "path": "scripts/test_p3_reference.py",
+        "sha256": "5cfdf1cbd1e6664e5b839598151ac045d8db941d774804a66e10e060412024f9"
+      },
+      {
+        "matches_current_file_and_committed_version": true,
+        "path": "scripts/test_p3_run.py",
+        "sha256": "cf0739cc80b96f73e39c68a6ec0332cfeeff936ea0996f3b0e3dc862ac0d516d"
+      },
+      {
+        "matches_current_file_and_committed_version": true,
+        "path": "scripts/test_p3_calibration.py",
+        "sha256": "08d6c7bd9f7692d6e06f9d469a5ecbbf755f09a93a6b26685b5908639b6c6da7"
+      }
+    ],
+    "reviewed_files": {
+      "path": "runs/p3-tool-review-v0.1.0/final/reviewed-files.json",
+      "sha256": "ab416a46d092dda79d65f48ff5fc08550cbee35fd6446a9573d9684c34f9535a"
+    }
+  },
+  "wall": {
+    "binding_supplement_wall_seconds": 63.641871,
+    "finished_at": "2026-11-01T14:41:51.641871+00:00",
+    "note": "Measured agent wall time for this binding supplement; not converted to human time.",
+    "started_at": "2026-11-01T14:40:48+00:00"
+  }
+}

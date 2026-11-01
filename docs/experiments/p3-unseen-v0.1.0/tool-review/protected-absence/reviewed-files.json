@@ -1,0 +1,7 @@
+{
+  "scripts/p3-run.py": "a047b2e4aa2b2a7495413a919b7d2d71ed323002a092fbe9039fa6ea0fb056e7",
+  "scripts/p3-reference.py": "d6906f7acfaf0e8e65b6abc585922d70ce0cdcd9a4e38e27013e22fd849df909",
+  "scripts/test_p3_run.py": "e96c28d21f297cccd4516d78522001885c6b603f95a2a5fd1bb43c710a12049f",
+  "scripts/test_p3_reference.py": "36baf675f6aa94ac0b83445edbfe51b89cdfb1c2b201e3e91c0ee7cd1b8f3041",
+  "scripts/test_p3_calibration.py": "65ff4e19ff0b863f8191c3a49530dff9d317514a6541a7f8e0bd70350dbec55b"
+}

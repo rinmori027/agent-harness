@@ -163,7 +163,7 @@ go test -race -timeout 20m ./internal/trace ./internal/agent ./internal/budget .
 
 ## P3 未见样本评测准备
 
-选仓、九槽位和被测边界见 [P3 登记](experiments/p3-unseen-v0.1.0/selection.md)，独立宿主说明见 [p3-eval](../scripts/p3-eval/README.md)。正式协议/tag、数据/真值复核及本轮费用授权尚未齐备，不以工具通过代替正式结果。
+选仓及被测边界见 [P3 登记](experiments/p3-unseen-v0.1.0/selection.md)，九槽位执行口径见[正式协议](experiments/p3-unseen-v0.1.0/protocol.md)，独立宿主说明见 [p3-eval](../scripts/p3-eval/README.md)。协议 tag 为 `p3-freeze-v0.1.0`，原始材料在本地 `runs/p3-freeze-v0.1.0-2026-11-01`；正式生成等待本轮明确费用授权。
 
 ```sh
 go build -o runs/p3-eval-v0.1.0 ./scripts/p3-eval
@@ -179,10 +179,10 @@ runs/p3-eval-v0.1.0 check --config <absolute-reference-request.json> --output <n
 
 请求字段为 `workspace`、`read_only_dirs`、`kind`（build/test）、`timeout_seconds`；保持固定断网 Docker 和现有执行限额。正常测试失败的宿主退出码也是 0，必须读取 `report.json.passed` 和原日志；初始化、资源或其他宿主错误非零，没有完整报告时保留未知。
 
-后续协议冻结后，调度器的只读核验为：
+本轮调度器的只读核验为：
 
 ```sh
-python3 -B scripts/p3-run.py --check --freeze <actual-freeze.json> --freeze-sha256 <actual-sha256>
+python3 -B scripts/p3-run.py --check --freeze runs/p3-freeze-v0.1.0-2026-11-01/protocol.json --freeze-sha256 bf9f75349ab75c3d21847c8568915b57857eb2bd295eec607237a61a28662736
 ```
 
 此命令不读密钥、不调用模型。正式生成没有重试/恢复入口，任何旧 P1/P2 授权均不适用。

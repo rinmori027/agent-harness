@@ -1,0 +1,9 @@
+{
+  "started_at": "2026-11-01T14:41:24.134408+00:00",
+  "finished_at": "2026-11-01T14:41:34.247667+00:00",
+  "exit_code": 0,
+  "passed": true,
+  "resources_stopped": true,
+  "wall_ms": 10069,
+  "source": "frozen byte-equal input copy, not a model generation"
+}

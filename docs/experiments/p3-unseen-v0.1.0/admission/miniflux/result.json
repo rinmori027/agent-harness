@@ -1,0 +1,88 @@
+{
+  "target": {
+    "id": "p3-miniflux",
+    "profile_id": "p3-miniflux-v1",
+    "build_config": "default",
+    "repository": {
+      "directory": "/Users/can/src/golang/agent-harness-new/runs/p3-preparation-v0.1.0/miniflux/materials/workspace",
+      "sha256": "8aef5d38520f7d3b0116eb44b0eb2985015a4f577b9671c520257f4998a92069"
+    },
+    "specification": {
+      "path": "/Users/can/src/golang/agent-harness-new/runs/p3-preparation-v0.1.0/miniflux/materials/spec/task.md",
+      "sha256": "f8495469f8993db26d7b3c6844849d538fc0334f8253d64c056beb5bf4cb717c"
+    },
+    "dependencies": {
+      "rpcx-v2": {
+        "directory": "/Users/can/src/golang/agent-harness-new/runs/p3-preparation-v0.1.0/miniflux/materials/rpcx-v2",
+        "sha256": "c8b687c6964c5659391144f0c74934e36a5c0462c438bc8ed886bcdeafb5357c"
+      },
+      "rpcx-v1": {
+        "directory": "/Users/can/src/golang/agent-harness-new/runs/p3-preparation-v0.1.0/miniflux/materials/rpcx-v1",
+        "sha256": "3494436826b66504e9d1f28fa22fa22db4f927d0ee43309ab92b2868e5c6d24b"
+      }
+    }
+  },
+  "supported": false,
+  "error": "unsupported rpcx profile: p3-miniflux-v1",
+  "profile_checks": [
+    {
+      "profile_id": "p3-miniflux-v1",
+      "supported": false,
+      "error": "unsupported rpcx profile: p3-miniflux-v1",
+      "evidence": "runs/p3-admission-final-v0.1.0/miniflux/p3-miniflux-v1.result.json",
+      "sha256": "30c33669a7ad5c588f7ce4d79a957e6f952c33bc90c044c5c249fa4560d9d66d"
+    },
+    {
+      "profile_id": "rpcx-demo-orders-t1t2-v1",
+      "supported": false,
+      "error": "target does not match the supported profile",
+      "evidence": "runs/p3-admission-final-v0.1.0/miniflux/rpcx-demo-orders-t1t2-v1.result.json",
+      "sha256": "b88a8898c1ec50c4263250e66abef8de4802c2a49012def12340e0e0f2a83668"
+    },
+    {
+      "profile_id": "rpcx-demo-orders-t3-v1",
+      "supported": false,
+      "error": "target does not match the supported profile",
+      "evidence": "runs/p3-admission-final-v0.1.0/miniflux/rpcx-demo-orders-t3-v1.result.json",
+      "sha256": "3d27503a8dcefff96a574b101e96b60974890258f24533027c3a855e769902b3"
+    },
+    {
+      "profile_id": "rpcx-goddd-t3-v1",
+      "supported": false,
+      "error": "target does not match the supported profile",
+      "evidence": "runs/p3-admission-final-v0.1.0/miniflux/rpcx-goddd-t3-v1.result.json",
+      "sha256": "bee8fd17f44bb4cfd49e61bb6a539036abf467e66638bd29293ff986cd5ee618"
+    },
+    {
+      "profile_id": "rpcx-translation-t3-v1",
+      "supported": false,
+      "error": "target does not match the supported profile",
+      "evidence": "runs/p3-admission-final-v0.1.0/miniflux/rpcx-translation-t3-v1.result.json",
+      "sha256": "029f6229d43c47f0c70216a5e859db56317d6cd04ed0de3c64d8f4ae8ba4b2ba"
+    },
+    {
+      "profile_id": "rpcx-workouts-t3-v1",
+      "supported": false,
+      "error": "target does not match the supported profile",
+      "evidence": "runs/p3-admission-final-v0.1.0/miniflux/rpcx-workouts-t3-v1.result.json",
+      "sha256": "a8cc91a829f22b6bf3233bb2c12bd7d3634018e2eeaf7275abb05129d2b32742"
+    },
+    {
+      "profile_id": "rpcx-ghcli-t3-v1",
+      "supported": false,
+      "error": "target does not match the supported profile",
+      "evidence": "runs/p3-admission-final-v0.1.0/miniflux/rpcx-ghcli-t3-v1.result.json",
+      "sha256": "d97793cffcba5050d6622375c27ab62e01fcfc2baee8d68fb798eb224db4f285"
+    },
+    {
+      "profile_id": "rpcx-translation-t3-v2",
+      "supported": false,
+      "error": "target does not match the supported profile",
+      "evidence": "runs/p3-admission-final-v0.1.0/miniflux/rpcx-translation-t3-v2.result.json",
+      "sha256": "20883c166d5d2d4db01ea8295470929655cc6de32d7ad4cac9ba86eeaed0f43c"
+    }
+  ],
+  "checked_at": "2026-11-01T14:28:22.958052+00:00",
+  "helper_sha256": "b7aeb97df13bab7137be8ab3ab8fecbf125b28ab0dac62d565ef2f63c19fca08",
+  "scope": "frozen original Runner validation; no core/profile edits, generation or paid API"
+}

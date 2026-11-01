@@ -1,10 +1,10 @@
 # 开发入口
 
-当前阶段与下一步只在本页维护；目标和验收标准见[需求](REQUIREMENTS.md)，运行方法见[命令](command.md)。更新：2026-11-01。
+当前阶段与下一步只在本页维护；目标和验收标准见[需求](REQUIREMENTS.md)，运行方法见[命令](command.md)。更新：2026-11-02。
 
 ## 当前阶段
 
-**P3 三仓准备、固定 Docker 对照及独立方法复核已完成，工具独立审查发现的缺口已修复，正在整理最终冻结材料；尚未启动付费生成。P0–P2 已验收。** [P3 登记](experiments/p3-unseen-v0.1.0/selection.md)固定来源、九个生成槽位、支持边界、隔离及接入成本口径；[执行协议草案](experiments/p3-unseen-v0.1.0/protocol.draft.md)展开预算、判定和冻结前置条件，推进见[工作记录](worklog/2026-11-01-p3-unseen.md)。完整 rpcx 系统的新仓接入与通用 `step` 运行时迁移分别报告，不混称 P1 C 泛化。[P2验收报告](experiments/2026-11-01-p2-final.md)保留原验收与限制。
+**P3 执行协议已冻结，三仓准备、固定 Docker 对照和独立方法/工具审查已通过；等待本轮模型及费用授权，尚未启动正式生成。P0–P2 已验收。** [正式协议](experiments/p3-unseen-v0.1.0/protocol.md)和原始 JSON 固定九槽位，协议 tag 为 `p3-freeze-v0.1.0`；[选仓前登记](experiments/p3-unseen-v0.1.0/selection.md)及[工作记录](worklog/2026-11-01-p3-unseen.md)保留准备、修订和失败。原完整 rpcx 系统接入为0/3，通用 `step` 九次迁移将另外报告，不混称 P1 C 泛化。拟申请 deepseek-flash 本轮USD33（冻结峰价保守上界USD32.4，非账单保证）。[P2验收报告](experiments/2026-11-01-p2-final.md)保留原验收与限制。
 
 P2 收尾快照使用带说明的 Git tag `p2-complete`。受控72臂和真实六臂分别独立核算；真实模型39次准入、供应商可见43,706token，冻结峰价估算USD0.01552650，非账单金额。协议、授权、报告及证据摘要纳入Git，完整trace/快照/usage/冻结二进制仍在本地 `runs/`，不包含在tag内；材料索引见[受控](experiments/p2-faults-v0.1.0/artifacts.json)与[真实](experiments/p2-live-v0.1.0/artifacts.json)。
 

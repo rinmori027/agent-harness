@@ -1,0 +1,11 @@
+{
+  "scripts/p3-eval/main.go": "26de23bafe4005e80e783cd50abcdbf86534ac527daea2a193629ec9332fbea0",
+  "scripts/p3-eval/audit.go": "ff665d0b2971ae7e636355d44b7fe0f69a4765618ed6217cf43682885e3af5d9",
+  "scripts/p3-eval/audit_test.go": "6c2d234d7eb5ffd7d3c973afc342f9f61c63dbfa8a0c19701da30d84afcda514",
+  "scripts/p3-reference.py": "4926421702ae67c747d22f2af1db82461a2b3600579a84cd20cf17e38ae9b1a2",
+  "scripts/p3-report.py": "5bd53568634b81e1f029341152930974e8c26490c465975f4bb25abfe1c8af51",
+  "scripts/p3-run.py": "ae920825f3f59d0638c369e752e8166bf404ab3e026ff120fdad843b3eb65783",
+  "scripts/test_p3_reference.py": "5cfdf1cbd1e6664e5b839598151ac045d8db941d774804a66e10e060412024f9",
+  "scripts/test_p3_run.py": "cf0739cc80b96f73e39c68a6ec0332cfeeff936ea0996f3b0e3dc862ac0d516d",
+  "scripts/test_p3_calibration.py": "08d6c7bd9f7692d6e06f9d469a5ecbbf755f09a93a6b26685b5908639b6c6da7"
+}

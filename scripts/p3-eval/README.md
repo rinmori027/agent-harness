@@ -15,12 +15,16 @@
 
 调度器每槽位复制独立输入并固定绝对截止；先发布命令意图，再启动原二进制，保留开始/终止收据及日志。没有重试/恢复入口。数据不支持、配置拒绝、未启动和未知均保留；中断、元数据漂移或资源无法确认时停止余下派发。元数据在免费预检与 runtime 内部 GET 之间仍可能变化，运行后发现即记录偏离并停止余下项，不宣称能固定供应商内部版本。
 
+`scripts/p3-reference.py --freeze <freeze.json> --freeze-sha256 <sha> --run <absolute-generation-root> --output <new-absolute-reference-root>` 在生成调度已终止后，对全部九槽位各首次独立验证。它核对原请求/资源终态，另拷候选及固定只读依赖，复原受保护测试并添加预冻结隐藏参考；候选原树不变。修改受保护材料是独立失败证据；跳过或未执行的原测试/隐藏测试不能得到通过。设施错误保留未知，错误测试或编译保留失败；一次自动参考通过仍须后续独立候选复核。中断后不得重用原输出目录或重跑已开始候选。
+
 验证只用合成材料：
 
 ```sh
 go test -race ./scripts/p3-eval
-python3 -B -m unittest discover -s scripts -p test_p3_run.py -v
+python3 -B -m unittest discover -s scripts -p 'test_p3_*.py' -v
 HARNESS_DOCKER_TEST=1 go test ./scripts/p3-eval -run '^TestP3DockerReference' -count=1 -v
 ```
 
 Docker 对照真实执行一次错误测试和一次正确测试，核对失败反例、输入不变及容器停止；超时对照用模拟 Docker 命令验证初始化也受总截止约束。Python 对照核对九槽位、独立副本、不支持/资源未知的分母保留、授权先于密钥及派发、原子的新证据路径、真实子进程失败/超时；不请求远端模型。
+
+独立参考控制另检查：隐藏测试未执行时保持未知；候选篡改受保护测试时判失败、恢复原测试用于行为验证且不改候选；缺少生成终态/资源证据时不启动参考；失败反例保留。均为合成材料和模拟宿主，不替代新仓的正式参考执行。

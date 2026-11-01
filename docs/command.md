@@ -168,7 +168,7 @@ go test -race -timeout 20m ./internal/trace ./internal/agent ./internal/budget .
 ```sh
 go build -o runs/p3-eval-v0.1.0 ./scripts/p3-eval
 go test -race ./scripts/p3-eval
-python3 -B -m unittest discover -s scripts -p test_p3_run.py -v
+python3 -B -m unittest discover -s scripts -p 'test_p3_*.py' -v
 ```
 
 新目录中运行一个已准备的独立参考检查：

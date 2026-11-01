@@ -91,6 +91,26 @@ class P3ReferenceTests(unittest.TestCase):
         self.assertEqual(row["classification"], "independent_test_or_compile_failure")
         self.assertEqual(len(row["coverage"]["failed"]), 2)
 
+    def test_host_failure_stops_remaining_eight_oracles_without_dropping_slots(self):
+        schedule = [f"{repo}-{i:02d}" for i in range(1, 4) for repo in ("miniflux", "remark42", "shiori")]
+        f = {"schedule": schedule, "repositories": [{"id": repo} for repo in ("miniflux", "remark42", "shiori")]}
+        run = self.root / "stopped-run"
+        run.mkdir()
+        p.publish(run / "campaign.json", {"protocol_sha256": "synthetic", "schedule": schedule})
+        p.publish(run / "execution-finished.json", {"finished_at": p.now()})
+
+        def failed_oracle(f, repo, directory, output):
+            output.mkdir()
+            return {"slot": directory.name, "truth": "unknown", "classification": "reference_host_failure", "reference_started": True}
+
+        output = self.root / "stopped-reference"
+        with patch.object(r, "evaluate_slot", side_effect=failed_oracle) as dispatch:
+            r.evaluate(f, "synthetic", run, output)
+        self.assertEqual(dispatch.call_count, 1)
+        rows = p.read(output / "summary.json")["rows"]
+        self.assertEqual(len(rows), 9)
+        self.assertEqual(sum(x["classification"] == "reference_not_started_after_host_failure" for x in rows), 8)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -59,6 +59,7 @@ def verify_events(path, expected):
 
 def protected_changes(original, candidate, paths):
     source, actual = p.inventory(original), p.inventory(candidate)
+    paths = [Path(path).as_posix() for path in paths]
     protected = lambda name: any(name == root or name.startswith(root + "/") for root in paths)
     return sorted(name for name in set(source) | set(actual) if protected(name) and source.get(name) != actual.get(name))
 
@@ -173,13 +174,22 @@ def evaluate(f, freeze_sha, run, output):
     p.publish(output / "campaign.json", {"protocol_sha256": freeze_sha, "generation_campaign_sha256": p.sha(run / "campaign.json"), "schedule": f["schedule"], "started_at": p.now()})
     repos = {repo["id"]: repo for repo in f["repositories"]}
     rows = []
+    stop_reason = None
     for slot in f["schedule"]:
         destination = output / slot
+        if stop_reason:
+            destination.mkdir(mode=0o700)
+            row = {"slot": slot, "truth": "unknown", "classification": "reference_not_started_after_host_failure", "reference_started": False, "reason": stop_reason}
+            p.publish(destination / "result.json", row)
+            rows.append(row)
+            continue
         try:
             row = evaluate_slot(f, repos[slot.rsplit("-", 1)[0]], run / slot, destination)
         except Exception as error:
             # Do not discard scheduled slots or retry after an oracle failure.
             row = {"slot": slot, "truth": "unknown", "classification": "reference_exception", "error": str(error)}
+        if row["classification"] in {"reference_exception", "reference_host_failure", "reference_host_or_resource_failure", "execution_resources_unknown", "missing_generation_evidence"}:
+            stop_reason = row["classification"]
         p.publish(destination / "result.json", row)
         rows.append(row)
     p.publish(output / "summary.json", {"version": 1, "protocol_sha256": freeze_sha, "finished_at": p.now(), "scheduled": 9, "rows": rows,

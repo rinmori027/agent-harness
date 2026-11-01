@@ -118,6 +118,9 @@ func TestP3DockerReferenceKeepsFailedResultsAndResources(t *testing.T) {
 	if report.Passed || report.Result.ExitCode != 1 || !report.Resources.Stopped || report.InputSHA256 != report.AfterSHA256 || !bytes.Contains(report.Result.Stdout, []byte("counterexample")) || len(report.Resources.Commands) != 1 {
 		t.Fatalf("lost failed reference/resource evidence: %+v", report)
 	}
+	if err := auditCheck(context.Background(), output, new(bytes.Buffer)); err != nil {
+		t.Fatalf("known failed reference was not independently auditable: %v", err)
+	}
 	if err := check(context.Background(), c, output, &out); err == nil {
 		t.Fatal("existing evidence directory was reused")
 	}
@@ -131,5 +134,14 @@ func TestP3DockerReferenceKeepsFailedResultsAndResources(t *testing.T) {
 	report = checkReport{}
 	if err := readJSON(filepath.Join(output, "report.json"), &report); err != nil || !report.Passed || !report.Resources.Stopped || report.InputSHA256 != report.AfterSHA256 {
 		t.Fatalf("positive verification failed: %+v %v", report, err)
+	}
+	if err := auditCheck(context.Background(), output, new(bytes.Buffer)); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(output, "stdout.log"), []byte("forged pass"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := auditCheck(context.Background(), output, new(bytes.Buffer)); err == nil {
+		t.Fatal("mutated reference execution log accepted")
 	}
 }

@@ -22,8 +22,9 @@ class P3RunTests(unittest.TestCase):
         self.patch_root = patch.object(p, "ROOT", self.root)
         self.patch_root.start()
         self.addCleanup(self.patch_root.stop)
-        for name in ("harness", "eval-host", "models.json"):
+        for name in ("harness", "eval-host"):
             (self.root / name).write_text(name)
+        (self.root / "models.json").write_text(json.dumps({"object": "list", "data": [{"id": "deepseek-flash", "context_window": 8192, "max_output_tokens": 4096, "input_modalities": ["text"], "output_modalities": ["text"]}]}))
         runtime_patch = patch.object(p, "RUNTIME_SHA256", p.sha(self.root / "harness"))
         runtime_patch.start()
         self.addCleanup(runtime_patch.stop)
@@ -37,12 +38,14 @@ class P3RunTests(unittest.TestCase):
             (material / "spec/task.md").write_text("synthetic migration")
             hidden = self.root / (name + "-hidden.go")
             hidden.write_text("synthetic frozen behavior reference")
+            references = [{"source": hidden.name, "sha256": p.sha(hidden), "destination": "hidden_test.go"}]
             review = self.root / (name + "-review.json")
             review.write_text(json.dumps({"status": "accepted", "reviewer_id": "synthetic-independent", "preparer_id": "synthetic-preparer",
-                                          "material_inventory_sha256": hashlib.sha256(json.dumps(p.inventory(material), sort_keys=True, separators=(",", ":")).encode()).hexdigest()}))
+                                          "material_inventory_sha256": hashlib.sha256(json.dumps(p.inventory(material), sort_keys=True, separators=(",", ":")).encode()).hexdigest(),
+                                          "reference_files": references, "reference_manifest_sha256": hashlib.sha256(json.dumps(references, sort_keys=True, separators=(",", ":")).encode()).hexdigest()}))
             repositories.append({"id": name, "status": "prepared", "materials": name,
                                  "input_files": p.inventory(material), "roots": {"workspace": "workspace", "spec": "spec"},
-                                 "protected_paths": ["value_test.go"], "reference_files": [{"source": hidden.name, "sha256": p.sha(hidden), "destination": "hidden_test.go"}],
+                                 "protected_paths": ["value_test.go"], "reference_files": references,
                                  "method_review": {"path": review.name, "sha256": p.sha(review)}})
         self.freeze = {"version": 1, "id": "p3-unseen-v0.1.0", "runtime_source_commit": "d2a00a8caf1b9e53feb8fd2fc608ed554bbcf9a4",
                        "harness": {"path": "harness", "sha256": p.sha(self.root / "harness")},
@@ -53,6 +56,7 @@ class P3RunTests(unittest.TestCase):
                        "model": {"name": "deepseek-flash", "endpoint": "https://api.deepseek.com/chat/completions", "max_tokens": 2048},
                        "execution": {"go_check": True, "image": "sha256:53eeac89074db483fdf0ab3be1df32bf6e47562263d2d0d6baa7f26acb4957dd", "cpus": 2, "memory_mib": 2048, "pids": 128},
                        "model_metadata_path": "models.json", "model_metadata_sha256": p.sha(self.root / "models.json"),
+                       "model_context_tokens": 8192,
                        "spending": {"max_calls": 180, "max_tokens": 27_000_000, "peak_input_per_million_usd": "0.30", "peak_output_per_million_usd": "1.20", "frozen_upper_usd": "32.4", "requested_usd": "33"}}
         self.path = self.root / "freeze.json"
 
@@ -150,6 +154,13 @@ class P3RunTests(unittest.TestCase):
         review.write_text(json.dumps(value))
         self.freeze["repositories"][0]["method_review"]["sha256"] = p.sha(review)
         with self.assertRaisesRegex(ValueError, "independent method review"):
+            p.verify(self.path, self.save())
+
+    def test_hidden_only_revision_requires_a_new_method_review(self):
+        hidden = self.root / "miniflux-hidden.go"
+        hidden.write_text("revised behavior reference")
+        self.freeze["repositories"][0]["reference_files"][0]["sha256"] = p.sha(hidden)
+        with self.assertRaisesRegex(ValueError, "hidden reference/deployment version"):
             p.verify(self.path, self.save())
 
     def test_actual_child_failure_timeout_and_existing_evidence(self):

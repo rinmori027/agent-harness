@@ -114,6 +114,11 @@ def verify(freeze_path, expected_sha):
     require(Decimal(str(price["peak_input_per_million_usd"])) == Decimal("0.30") and Decimal(str(price["peak_output_per_million_usd"])) == Decimal("1.20"), "unregistered frozen prices")
     require(Decimal(str(price["frozen_upper_usd"])) == Decimal("32.4") and Decimal(str(price["requested_usd"])) == Decimal("33"), "unregistered fee bound")
     require(sha(relative(ROOT, f["model_metadata_path"])) == f["model_metadata_sha256"], "frozen metadata changed")
+    observed_models = read(relative(ROOT, f["model_metadata_path"]))
+    selected = [item for item in observed_models["data"] if item["id"] == f["model"]["name"]]
+    require(observed_models["object"] == "list" and len(selected) == 1 and selected[0]["context_window"] == f["model_context_tokens"]
+            and 0 < f["model"]["max_tokens"] <= selected[0]["max_output_tokens"] <= selected[0]["context_window"] and "text" in selected[0]["input_modalities"]
+            and "text" in selected[0]["output_modalities"], "frozen model bounds do not match original provider metadata")
     for repo in f["repositories"]:
         if repo["status"] != "prepared":
             require(repo["status"] == "unsupported" and repo.get("reason"), "unknown preparation status")
@@ -126,13 +131,17 @@ def verify(freeze_path, expected_sha):
         inventory_sha = hashlib.sha256(json.dumps(repo["input_files"], sort_keys=True, separators=(",", ":")).encode()).hexdigest()
         require(review["status"] == "accepted" and review["reviewer_id"] != review["preparer_id"]
                 and review["material_inventory_sha256"] == inventory_sha, "independent method review missing or bound to different input")
+        reference_sha = hashlib.sha256(json.dumps(repo["reference_files"], sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+        require(review["reference_files"] == repo["reference_files"] and review["reference_manifest_sha256"] == reference_sha,
+                "method review is not bound to this hidden reference/deployment version")
         require("workspace" in repo["roots"] and "spec" in repo["roots"], "missing workspace/spec")
         for name, subdir in repo["roots"].items():
             require(name and "/" not in name and "\\" not in name and name not in (".", ".."), "unsafe root name")
             require(relative(material, subdir).is_dir(), "missing declared input root")
         workspace = relative(material, repo["roots"]["workspace"])
         require(all(relative(workspace, p).exists() for p in repo["protected_paths"]), "missing protected material")
-        require(all(p in repo["protected_paths"] or any(p.startswith(x + "/") for x in repo["protected_paths"]) for p in inventory(workspace) if p.endswith("_test.go")), "original test not protected")
+        protected = [Path(path).as_posix() for path in repo["protected_paths"]]
+        require(all(p in protected or any(p.startswith(x + "/") for x in protected) for p in inventory(workspace) if p.endswith("_test.go")), "original test not protected")
         require(repo["reference_files"], "independent behavior reference is missing")
         for hidden in repo["reference_files"]:
             require(sha(relative(ROOT, hidden["source"])) == hidden["sha256"], "hidden reference changed")

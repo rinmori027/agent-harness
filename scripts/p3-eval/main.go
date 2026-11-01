@@ -40,6 +40,16 @@ func run(ctx context.Context, args []string, out io.Writer) error {
 		return errors.New("usage: p3-eval snapshot DIR | admission TARGET OUTPUT | check --config JSON --output DIR | discover --model NAME --output DIR")
 	}
 	switch args[0] {
+	case "audit-check":
+		if len(args) != 2 {
+			return errors.New("audit-check requires one completed reference check root")
+		}
+		return auditCheck(ctx, args[1], out)
+	case "audit-session":
+		if len(args) != 2 {
+			return errors.New("audit-session requires one stopped step host root")
+		}
+		return auditSession(ctx, args[1], out)
 	case "resources":
 		if len(args) != 2 {
 			return errors.New("resources requires exactly one stopped step host root")

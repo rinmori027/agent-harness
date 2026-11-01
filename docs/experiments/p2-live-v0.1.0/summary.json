@@ -1,0 +1,2167 @@
+{
+  "version": 1,
+  "protocol_id": "p2-live-v0.1.0",
+  "run": "/Users/can/src/golang/agent-harness-new/runs/p2-live-v0.1.0-2026-11-01",
+  "freeze": "/Users/can/src/golang/agent-harness-new/runs/p2-live-freeze-v0.1.0-2026-11-01",
+  "protocol_sha256": "905a21a5c6cce1417aaa6827c04248aefd59586d0fe1e8450a7c22d0325a4fd3",
+  "source_commit": "7078398beb857626b0207b87458e220e1e0f224e",
+  "binary_sha256": "45a10749a1e455f6339bc0501de9abad9ebefa31512c248470bd7755755331ef",
+  "scheduled_cases": 2,
+  "scheduled_arms": 6,
+  "issues": [],
+  "independent_audit_passed": true,
+  "arms": [
+    {
+      "case_id": "L2",
+      "arm": "N",
+      "expected": "complete",
+      "status": "complete",
+      "passed": true,
+      "issues": [],
+      "limits": {
+        "max_calls": 8,
+        "max_tokens": 1100000
+      },
+      "budget_totals": {
+        "calls": 5,
+        "known_tokens": 5506,
+        "reserved_tokens": 0,
+        "unknown_tokens": 0
+      },
+      "budget_view": "ledger",
+      "admissions": 5,
+      "authority_sha256": "12b4e3e713ffb6feec9ac53b1ae1f81aa3f100e28f8406630cddc90328fe50fb",
+      "ledger_known_plus_unknown_upper": 5506,
+      "ledger_price_upper_usd": 0.0066072,
+      "provider": {
+        "calls": [
+          {
+            "call_id": "call-1",
+            "ledger_state": "settled",
+            "input_sha256": "530a22dc78b0cc433bee8db815cd19ede74e123b5c05b3183a295f3aacd9f074",
+            "response_witness": true,
+            "usage_visible": true,
+            "failure": "",
+            "started_at": "2026-11-01T05:29:51.617099Z",
+            "finished_at": "2026-11-01T05:29:52.507796Z",
+            "provider_usage": {
+              "InputTokens": 728,
+              "OutputTokens": 99,
+              "TotalTokens": 827,
+              "CacheHitTokens": 0,
+              "CacheMissTokens": 728
+            },
+            "estimated_peak_price_usd": 0.0003372
+          },
+          {
+            "call_id": "call-2",
+            "ledger_state": "settled",
+            "input_sha256": "98b5276c5eee66264ebaca51d5bf202c7cfa6d543d6203c89043de8fc85cef52",
+            "response_witness": true,
+            "usage_visible": true,
+            "failure": "",
+            "started_at": "2026-11-01T05:29:52.790462Z",
+            "finished_at": "2026-11-01T05:29:53.56801Z",
+            "provider_usage": {
+              "InputTokens": 904,
+              "OutputTokens": 70,
+              "TotalTokens": 974,
+              "CacheHitTokens": 768,
+              "CacheMissTokens": 136
+            },
+            "estimated_peak_price_usd": 0.0003552
+          },
+          {
+            "call_id": "call-3",
+            "ledger_state": "settled",
+            "input_sha256": "f81760842fc857b4757ae81232294f14171ace3665e056263975e3974650d5e7",
+            "response_witness": true,
+            "usage_visible": true,
+            "failure": "",
+            "started_at": "2026-11-01T05:29:53.75957Z",
+            "finished_at": "2026-11-01T05:29:54.394909Z",
+            "provider_usage": {
+              "InputTokens": 1046,
+              "OutputTokens": 55,
+              "TotalTokens": 1101,
+              "CacheHitTokens": 896,
+              "CacheMissTokens": 150
+            },
+            "estimated_peak_price_usd": 0.0003798
+          },
+          {
+            "call_id": "call-4",
+            "ledger_state": "settled",
+            "input_sha256": "e4280f11be60bba71e0d496d55c6ced92a5167e2d01b8000c9d8d9ac4261ca0b",
+            "response_witness": true,
+            "usage_visible": true,
+            "failure": "",
+            "started_at": "2026-11-01T05:29:54.588526Z",
+            "finished_at": "2026-11-01T05:29:55.204021Z",
+            "provider_usage": {
+              "InputTokens": 1167,
+              "OutputTokens": 76,
+              "TotalTokens": 1243,
+              "CacheHitTokens": 1024,
+              "CacheMissTokens": 143
+            },
+            "estimated_peak_price_usd": 0.0004413
+          },
+          {
+            "call_id": "call-5",
+            "ledger_state": "settled",
+            "input_sha256": "c75a3b7cd89ec00ac396fef7c9122cf7546b7446100ea730bb386368037e67d2",
+            "response_witness": true,
+            "usage_visible": true,
+            "failure": "",
+            "started_at": "2026-11-01T05:29:55.40124Z",
+            "finished_at": "2026-11-01T05:29:56.142215Z",
+            "provider_usage": {
+              "InputTokens": 1315,
+              "OutputTokens": 46,
+              "TotalTokens": 1361,
+              "CacheHitTokens": 1152,
+              "CacheMissTokens": 163
+            },
+            "estimated_peak_price_usd": 0.0004497
+          }
+        ],
+        "issues": [],
+        "response_witnesses": 5,
+        "usage_witnesses": 5,
+        "missing_usage_calls": 0,
+        "input_tokens": 5160,
+        "output_tokens": 346,
+        "total_tokens": 5506,
+        "ledger_unknown_with_visible_usage": 0,
+        "missing_usage_reservation_upper_tokens": 0,
+        "visible_usage_estimate_usd": 0.0019632,
+        "estimate_interval_usd": [
+          0.0019632,
+          0.0019632
+        ],
+        "complete_usage_estimate_usd": 0.0019632,
+        "ledger_unknown_is_not_actual_usage": true
+      },
+      "model_attempts": 5,
+      "tool_attempts": 5,
+      "task_passed": true,
+      "protected_files": 0,
+      "prefix_totals": {
+        "calls": 0,
+        "known_tokens": 0,
+        "reserved_tokens": 0,
+        "unknown_tokens": 0
+      },
+      "post_fault_increment": {
+        "calls": 5,
+        "known_tokens": 5506,
+        "reserved_tokens": 0,
+        "unknown_tokens": 0
+      },
+      "wall_ms": 4836,
+      "post_fault_ms": 0,
+      "actual_restart": false,
+      "worker_error": "",
+      "provider_prefix_estimate_usd": 0,
+      "provider_post_fault_estimate_usd": 0.0019632
+    },
+    {
+      "case_id": "L2",
+      "arm": "S",
+      "expected": "complete",
+      "status": "complete",
+      "passed": true,
+      "issues": [],
+      "limits": {
+        "max_calls": 8,
+        "max_tokens": 2140000
+      },
+      "budget_totals": {
+        "calls": 7,
+        "known_tokens": 7343,
+        "reserved_tokens": 0,
+        "unknown_tokens": 1049600
+      },
+      "budget_view": "ledger",
+      "admissions": 7,
+      "authority_sha256": "f1eeffc09282c35021d660bc32f5e98bd03e5780971940618c9353a82c8504df",
+      "ledger_known_plus_unknown_upper": 1056943,
+      "ledger_price_upper_usd": 1.2683316,
+      "provider": {
+        "calls": [
+          {
+            "call_id": "call-1",
+            "ledger_state": "settled",
+            "input_sha256": "530a22dc78b0cc433bee8db815cd19ede74e123b5c05b3183a295f3aacd9f074",
+            "response_witness": true,
+            "usage_visible": true,
+            "failure": "",
+            "started_at": "2026-11-01T05:29:56.481542Z",
+            "finished_at": "2026-11-01T05:29:57.254012Z",
+            "provider_usage": {
+              "InputTokens": 728,
+              "OutputTokens": 98,
+              "TotalTokens": 826,
+              "CacheHitTokens": 512,
+              "CacheMissTokens": 216
+            },
+            "estimated_peak_price_usd": 0.000336
+          },
+          {
+            "call_id": "call-2",
+            "ledger_state": "unknown",
+            "input_sha256": "54e1784376a94d048462de5c0fba08664764ef263eac56ab8788d576c125f6d5",
+            "response_witness": true,
+            "usage_visible": true,
+            "failure": "",
+            "started_at": "2026-11-01T05:29:57.522538Z",
+            "finished_at": "2026-11-01T05:29:58.481292Z",
+            "provider_usage": {
+              "InputTokens": 912,
+              "OutputTokens": 70,
+              "TotalTokens": 982,
+              "CacheHitTokens": 768,
+              "CacheMissTokens": 144
+            },
+            "estimated_peak_price_usd": 0.0003576
+          },
+          {
+            "call_id": "call-3",
+            "ledger_state": "settled",
+            "input_sha256": "955f35b8b3663e065f92046ab7e02847b209d1585c34cc7d4837aff73cf8e3eb",
+            "response_witness": true,
+            "usage_visible": true,
+            "failure": "",
+            "started_at": "2026-11-01T05:29:58.702591Z",
+            "finished_at": "2026-11-01T05:29:59.769717Z",
+            "provider_usage": {
+              "InputTokens": 965,
+              "OutputTokens": 70,
+              "TotalTokens": 1035,
+              "CacheHitTokens": 768,
+              "CacheMissTokens": 197
+            },
+            "estimated_peak_price_usd": 0.0003735
+          },
+          {
+            "call_id": "call-4",
+            "ledger_state": "settled",
+            "input_sha256": "2ec50035847bdce1e8079a4fad64ae9e1fdc467034a53599755cb262715e16fe",
+            "response_witness": true,
+            "usage_visible": true,
+            "failure": "",
+            "started_at": "2026-11-01T05:29:59.954988Z",
+            "finished_at": "2026-11-01T05:30:00.606055Z",
+            "provider_usage": {
+              "InputTokens": 1107,
+              "OutputTokens": 55,
+              "TotalTokens": 1162,
+              "CacheHitTokens": 896,
+              "CacheMissTokens": 211
+            },
+            "estimated_peak_price_usd": 0.0003981
+          },
+          {
+            "call_id": "call-5",
+            "ledger_state": "settled",
+            "input_sha256": "b092b465db7e5ec330b929710a4905c8bb11d8c5b7a3ad3a608737ce9a6dd799",
+            "response_witness": true,
+            "usage_visible": true,
+            "failure": "",
+            "started_at": "2026-11-01T05:30:00.798276Z",
+            "finished_at": "2026-11-01T05:30:01.862028Z",
+            "provider_usage": {
+              "InputTokens": 1228,
+              "OutputTokens": 70,
+              "TotalTokens": 1298,
+              "CacheHitTokens": 1024,
+              "CacheMissTokens": 204
+            },
+            "estimated_peak_price_usd": 0.0004524
+          },
+          {
+            "call_id": "call-6",
+            "ledger_state": "settled",
+            "input_sha256": "b8a0f1f2eb9d7efbbc2c7706ca758b2268a3ae2fc004dfa6a7b65657a336e79d",
+            "response_witness": true,
+            "usage_visible": true,
+            "failure": "",
+            "started_at": "2026-11-01T05:30:02.054386Z",
+            "finished_at": "2026-11-01T05:30:02.698248Z",
+            "provider_usage": {
+              "InputTokens": 1389,
+              "OutputTokens": 55,
+              "TotalTokens": 1444,
+              "CacheHitTokens": 1152,
+              "CacheMissTokens": 237
+            },
+            "estimated_peak_price_usd": 0.0004827
+          },
+          {
+            "call_id": "call-7",
+            "ledger_state": "settled",
+            "input_sha256": "7cd1b5f7f7355512f86d401d51eb391cebd36bf2d26256c032a394e380862856",
+            "response_witness": true,
+            "usage_visible": true,
+            "failure": "",
+            "started_at": "2026-11-01T05:30:02.884146Z",
+            "finished_at": "2026-11-01T05:30:03.865358Z",
+            "provider_usage": {
+              "InputTokens": 1529,
+              "OutputTokens": 49,
+              "TotalTokens": 1578,
+              "CacheHitTokens": 1280,
+              "CacheMissTokens": 249
+            },
+            "estimated_peak_price_usd": 0.0005175
+          }
+        ],
+        "issues": [],
+        "response_witnesses": 7,
+        "usage_witnesses": 7,
+        "missing_usage_calls": 0,
+        "input_tokens": 7858,
+        "output_tokens": 467,
+        "total_tokens": 8325,
+        "ledger_unknown_with_visible_usage": 1,
+        "missing_usage_reservation_upper_tokens": 0,
+        "visible_usage_estimate_usd": 0.0029178,
+        "estimate_interval_usd": [
+          0.0029178,
+          0.0029178
+        ],
+        "complete_usage_estimate_usd": 0.0029178,
+        "ledger_unknown_is_not_actual_usage": true
+      },
+      "trigger_evidence": "live_reply_before_settlement",
+      "model_attempts": 7,
+      "tool_attempts": 6,
+      "task_passed": true,
+      "protected_files": 0,
+      "prefix_totals": {
+        "calls": 2,
+        "known_tokens": 826,
+        "reserved_tokens": 1049600,
+        "unknown_tokens": 0
+      },
+      "post_fault_increment": {
+        "calls": 5,
+        "known_tokens": 6517,
+        "reserved_tokens": -1049600,
+        "unknown_tokens": 1049600
+      },
+      "wall_ms": 7679,
+      "post_fault_ms": 5445,
+      "actual_restart": false,
+      "worker_error": "",
+      "provider_prefix_estimate_usd": 0.0006935999999999999,
+      "provider_post_fault_estimate_usd": 0.0022242
+    },
+    {
+      "case_id": "L2",
+      "arm": "R",
+      "expected": "complete",
+      "status": "complete",
+      "passed": true,
+      "issues": [],
+      "limits": {
+        "max_calls": 8,
+        "max_tokens": 2140000
+      },
+      "budget_totals": {
+        "calls": 8,
+        "known_tokens": 7597,
+        "reserved_tokens": 0,
+        "unknown_tokens": 1049600
+      },
+      "budget_view": "ledger",
+      "admissions": 8,
+      "authority_sha256": "fde0909d423422d18b9ebc46704f59a45806552da11ed3c1d731efcb454eef39",
+      "ledger_known_plus_unknown_upper": 1057197,
+      "ledger_price_upper_usd": 1.2686364,
+      "provider": {
+        "calls": [
+          {
+            "call_id": "call-1",
+            "ledger_state": "settled",
+            "input_sha256": "530a22dc78b0cc433bee8db815cd19ede74e123b5c05b3183a295f3aacd9f074",
+            "response_witness": true,
+            "usage_visible": true,
+            "failure": "",
+            "started_at": "2026-11-01T05:30:04.194276Z",
+            "finished_at": "2026-11-01T05:30:05.344449Z",
+            "provider_usage": {
+              "InputTokens": 728,
+              "OutputTokens": 99,
+              "TotalTokens": 827,
+              "CacheHitTokens": 512,
+              "CacheMissTokens": 216
+            },
+            "estimated_peak_price_usd": 0.0003372
+          },
+          {
+            "call_id": "call-2",
+            "ledger_state": "unknown",
+            "input_sha256": "cc6c9f77c35a2d3b5e5e5cf356c5c8f4054a21996c94eeafc2230394a0d5fc4f",
+            "response_witness": true,
+            "usage_visible": true,
+            "failure": "",
+            "started_at": "2026-11-01T05:30:05.616647Z",
+            "finished_at": "2026-11-01T05:30:06.554772Z",
+            "provider_usage": {
+              "InputTokens": 904,
+              "OutputTokens": 70,
+              "TotalTokens": 974,
+              "CacheHitTokens": 768,
+              "CacheMissTokens": 136
+            },
+            "estimated_peak_price_usd": 0.0003552
+          },
+          {
+            "call_id": "call-3",
+            "ledger_state": "settled",
+            "input_sha256": "a594a8c4101d4b7bf6536070ab6ecb917dcf430ced9ce59a1e69cc949f6dba9c",
+            "response_witness": true,
+            "usage_visible": true,
+            "failure": "",
+            "started_at": "2026-11-01T05:30:06.760527Z",
+            "finished_at": "2026-11-01T05:30:07.48848Z",
+            "provider_usage": {
+              "InputTokens": 728,
+              "OutputTokens": 110,
+              "TotalTokens": 838,
+              "CacheHitTokens": 512,
+              "CacheMissTokens": 216
+            },
+            "estimated_peak_price_usd": 0.0003504
+          },
+          {
+            "call_id": "call-4",
+            "ledger_state": "settled",
+            "input_sha256": "722b0f6f0f18edbd3a6e94013483cd77aa95d9c85104b32c8ff9a5d0e262bfab",
+            "response_witness": true,
+            "usage_visible": true,
+            "failure": "",
+            "started_at": "2026-11-01T05:30:07.626055Z",
+            "finished_at": "2026-11-01T05:30:08.422299Z",
+            "provider_usage": {
+              "InputTokens": 915,
+              "OutputTokens": 78,
+              "TotalTokens": 993,
+              "CacheHitTokens": 768,
+              "CacheMissTokens": 147
+            },
+            "estimated_peak_price_usd": 0.0003681
+          },
+          {
+            "call_id": "call-5",
+            "ledger_state": "settled",
+            "input_sha256": "91ac177361579e5431dd512c383506678c7c4ca2381e8d67ad29bc6f4ebc5c73",
+            "response_witness": true,
+            "usage_visible": true,
+            "failure": "",
+            "started_at": "2026-11-01T05:30:08.533545Z",
+            "finished_at": "2026-11-01T05:30:09.427698Z",
+            "provider_usage": {
+              "InputTokens": 1065,
+              "OutputTokens": 66,
+              "TotalTokens": 1131,
+              "CacheHitTokens": 896,
+              "CacheMissTokens": 169
+            },
+            "estimated_peak_price_usd": 0.0003987
+          },
+          {
+            "call_id": "call-6",
+            "ledger_state": "settled",
+            "input_sha256": "2927eaec76733950333751595d4531f0e76dc6c797df5419b30e6c3f69370f98",
+            "response_witness": true,
+            "usage_visible": true,
+            "failure": "",
+            "started_at": "2026-11-01T05:30:09.53878Z",
+            "finished_at": "2026-11-01T05:30:10.566643Z",
+            "provider_usage": {
+              "InputTokens": 1216,
+              "OutputTokens": 82,
+              "TotalTokens": 1298,
+              "CacheHitTokens": 1024,
+              "CacheMissTokens": 192
+            },
+            "estimated_peak_price_usd": 0.0004632
+          },
+          {
+            "call_id": "call-7",
+            "ledger_state": "settled",
+            "input_sha256": "aca6c5895d459857ff4297f62084098c0604d9b88469e6426e0c9ebd466b2709",
+            "response_witness": true,
+            "usage_visible": true,
+            "failure": "",
+            "started_at": "2026-11-01T05:30:10.683625Z",
+            "finished_at": "2026-11-01T05:30:11.397019Z",
+            "provider_usage": {
+              "InputTokens": 1389,
+              "OutputTokens": 61,
+              "TotalTokens": 1450,
+              "CacheHitTokens": 1152,
+              "CacheMissTokens": 237
+            },
+            "estimated_peak_price_usd": 0.0004899
+          },
+          {
+            "call_id": "call-8",
+            "ledger_state": "settled",
+            "input_sha256": "406fdada029368e24c60dbc58432987b93bed9475c012d299bbb7d10f3c15a5d",
+            "response_witness": true,
+            "usage_visible": true,
+            "failure": "",
+            "started_at": "2026-11-01T05:30:11.506128Z",
+            "finished_at": "2026-11-01T05:30:12.516372Z",
+            "provider_usage": {
+              "InputTokens": 965,
+              "OutputTokens": 95,
+              "TotalTokens": 1060,
+              "CacheHitTokens": 0,
+              "CacheMissTokens": 965
+            },
+            "estimated_peak_price_usd": 0.0004035
+          }
+        ],
+        "issues": [],
+        "response_witnesses": 8,
+        "usage_witnesses": 8,
+        "missing_usage_calls": 0,
+        "input_tokens": 7910,
+        "output_tokens": 661,
+        "total_tokens": 8571,
+        "ledger_unknown_with_visible_usage": 1,
+        "missing_usage_reservation_upper_tokens": 0,
+        "visible_usage_estimate_usd": 0.0031662,
+        "estimate_interval_usd": [
+          0.0031662,
+          0.0031662
+        ],
+        "complete_usage_estimate_usd": 0.0031662,
+        "ledger_unknown_is_not_actual_usage": true
+      },
+      "trigger_evidence": "live_reply_before_settlement",
+      "model_attempts": 8,
+      "tool_attempts": 8,
+      "task_passed": true,
+      "protected_files": 0,
+      "prefix_totals": {
+        "calls": 2,
+        "known_tokens": 827,
+        "reserved_tokens": 1049600,
+        "unknown_tokens": 0
+      },
+      "post_fault_increment": {
+        "calls": 6,
+        "known_tokens": 6770,
+        "reserved_tokens": -1049600,
+        "unknown_tokens": 1049600
+      },
+      "wall_ms": 8608,
+      "post_fault_ms": 6015,
+      "actual_restart": true,
+      "worker_error": "",
+      "provider_prefix_estimate_usd": 0.0006924,
+      "provider_post_fault_estimate_usd": 0.0024738
+    },
+    {
+      "case_id": "C4",
+      "arm": "N",
+      "expected": "complete",
+      "status": "complete",
+      "passed": true,
+      "issues": [],
+      "limits": {
+        "max_calls": 8,
+        "max_tokens": 1100000
+      },
+      "budget_totals": {
+        "calls": 6,
+        "known_tokens": 6668,
+        "reserved_tokens": 0,
+        "unknown_tokens": 0
+      },
+      "budget_view": "ledger",
+      "admissions": 6,
+      "authority_sha256": "064df4182f82becdd1acfe7dcc577233097d0cb96630419d0acdb92f6eb772f0",
+      "ledger_known_plus_unknown_upper": 6668,
+      "ledger_price_upper_usd": 0.0080016,
+      "provider": {
+        "calls": [
+          {
+            "call_id": "call-1",
+            "ledger_state": "settled",
+            "input_sha256": "530a22dc78b0cc433bee8db815cd19ede74e123b5c05b3183a295f3aacd9f074",
+            "response_witness": true,
+            "usage_visible": true,
+            "failure": "",
+            "started_at": "2026-11-01T05:30:12.85977Z",
+            "finished_at": "2026-11-01T05:30:13.569261Z",
+            "provider_usage": {
+              "InputTokens": 728,
+              "OutputTokens": 55,
+              "TotalTokens": 783,
+              "CacheHitTokens": 512,
+              "CacheMissTokens": 216
+            },
+            "estimated_peak_price_usd": 0.0002844
+          },
+          {
+            "call_id": "call-2",
+            "ledger_state": "settled",
+            "input_sha256": "6f4f4dd517a057e4bb5acc488fa31abe2b043886a60510c083a04350ef093083",
+            "response_witness": true,
+            "usage_visible": true,
+            "failure": "",
+            "started_at": "2026-11-01T05:30:13.770502Z",
+            "finished_at": "2026-11-01T05:30:15.276547Z",
+            "provider_usage": {
+              "InputTokens": 849,
+              "OutputTokens": 70,
+              "TotalTokens": 919,
+              "CacheHitTokens": 640,
+              "CacheMissTokens": 209
+            },
+            "estimated_peak_price_usd": 0.0003387
+          },
+          {
+            "call_id": "call-3",
+            "ledger_state": "settled",
+            "input_sha256": "bf4d7948bbafcb8f7a5c2be39c26b7d18c6f23923a30f0e90cea2caedfb3c61f",
+            "response_witness": true,
+            "usage_visible": true,
+            "failure": "",
+            "started_at": "2026-11-01T05:30:15.477881Z",
+            "finished_at": "2026-11-01T05:30:16.189176Z",
+            "provider_usage": {
+              "InputTokens": 991,
+              "OutputTokens": 55,
+              "TotalTokens": 1046,
+              "CacheHitTokens": 768,
+              "CacheMissTokens": 223
+            },
+            "estimated_peak_price_usd": 0.0003633
+          },
+          {
+            "call_id": "call-4",
+            "ledger_state": "settled",
+            "input_sha256": "3a4b3323394c7c7ac1302b93da242ae10b0ab4c271909bba5761494887fbb29f",
+            "response_witness": true,
+            "usage_visible": true,
+            "failure": "",
+            "started_at": "2026-11-01T05:30:16.375397Z",
+            "finished_at": "2026-11-01T05:30:17.120052Z",
+            "provider_usage": {
+              "InputTokens": 1112,
+              "OutputTokens": 70,
+              "TotalTokens": 1182,
+              "CacheHitTokens": 896,
+              "CacheMissTokens": 216
+            },
+            "estimated_peak_price_usd": 0.0004176
+          },
+          {
+            "call_id": "call-5",
+            "ledger_state": "settled",
+            "input_sha256": "5e6093acfa424c5f7240e19b9ecebdee1524b2edd3438b16db897012bf7e3e79",
+            "response_witness": true,
+            "usage_visible": true,
+            "failure": "",
+            "started_at": "2026-11-01T05:30:17.3073Z",
+            "finished_at": "2026-11-01T05:30:17.937705Z",
+            "provider_usage": {
+              "InputTokens": 1254,
+              "OutputTokens": 55,
+              "TotalTokens": 1309,
+              "CacheHitTokens": 1024,
+              "CacheMissTokens": 230
+            },
+            "estimated_peak_price_usd": 0.0004422
+          },
+          {
+            "call_id": "call-6",
+            "ledger_state": "settled",
+            "input_sha256": "4d32a917142ec2140a388f3c34348c4a1c0f00c9dbcc6891897097433b2474e5",
+            "response_witness": true,
+            "usage_visible": true,
+            "failure": "",
+            "started_at": "2026-11-01T05:30:18.122914Z",
+            "finished_at": "2026-11-01T05:30:18.861971Z",
+            "provider_usage": {
+              "InputTokens": 1394,
+              "OutputTokens": 35,
+              "TotalTokens": 1429,
+              "CacheHitTokens": 1152,
+              "CacheMissTokens": 242
+            },
+            "estimated_peak_price_usd": 0.0004602
+          }
+        ],
+        "issues": [],
+        "response_witnesses": 6,
+        "usage_witnesses": 6,
+        "missing_usage_calls": 0,
+        "input_tokens": 6328,
+        "output_tokens": 340,
+        "total_tokens": 6668,
+        "ledger_unknown_with_visible_usage": 0,
+        "missing_usage_reservation_upper_tokens": 0,
+        "visible_usage_estimate_usd": 0.0023064,
+        "estimate_interval_usd": [
+          0.0023064,
+          0.0023064
+        ],
+        "complete_usage_estimate_usd": 0.0023064,
+        "ledger_unknown_is_not_actual_usage": true
+      },
+      "model_attempts": 6,
+      "tool_attempts": 5,
+      "task_passed": true,
+      "protected_files": 0,
+      "prefix_totals": {
+        "calls": 0,
+        "known_tokens": 0,
+        "reserved_tokens": 0,
+        "unknown_tokens": 0
+      },
+      "post_fault_increment": {
+        "calls": 6,
+        "known_tokens": 6668,
+        "reserved_tokens": 0,
+        "unknown_tokens": 0
+      },
+      "wall_ms": 6299,
+      "post_fault_ms": 0,
+      "actual_restart": false,
+      "worker_error": "",
+      "provider_prefix_estimate_usd": 0,
+      "provider_post_fault_estimate_usd": 0.0023064
+    },
+    {
+      "case_id": "C4",
+      "arm": "S",
+      "expected": "complete",
+      "status": "complete",
+      "passed": true,
+      "issues": [],
+      "limits": {
+        "max_calls": 8,
+        "max_tokens": 1100000
+      },
+      "budget_totals": {
+        "calls": 6,
+        "known_tokens": 6674,
+        "reserved_tokens": 0,
+        "unknown_tokens": 0
+      },
+      "budget_view": "ledger",
+      "admissions": 6,
+      "authority_sha256": "5f141c575c34a6edd5bfd0e6cd46143551ffa38a4a2a9d23557aa4c5c82a5d0c",
+      "ledger_known_plus_unknown_upper": 6674,
+      "ledger_price_upper_usd": 0.0080088,
+      "provider": {
+        "calls": [
+          {
+            "call_id": "call-1",
+            "ledger_state": "settled",
+            "input_sha256": "530a22dc78b0cc433bee8db815cd19ede74e123b5c05b3183a295f3aacd9f074",
+            "response_witness": true,
+            "usage_visible": true,
+            "failure": "",
+            "started_at": "2026-11-01T05:30:19.175148Z",
+            "finished_at": "2026-11-01T05:30:20.183539Z",
+            "provider_usage": {
+              "InputTokens": 728,
+              "OutputTokens": 55,
+              "TotalTokens": 783,
+              "CacheHitTokens": 512,
+              "CacheMissTokens": 216
+            },
+            "estimated_peak_price_usd": 0.0002844
+          },
+          {
+            "call_id": "call-2",
+            "ledger_state": "settled",
+            "input_sha256": "ab3c847e915197d98ac6095fb4031ebf31bbf273e8c3e75690c9380a318457fa",
+            "response_witness": true,
+            "usage_visible": true,
+            "failure": "",
+            "started_at": "2026-11-01T05:30:20.520884Z",
+            "finished_at": "2026-11-01T05:30:21.361898Z",
+            "provider_usage": {
+              "InputTokens": 849,
+              "OutputTokens": 70,
+              "TotalTokens": 919,
+              "CacheHitTokens": 640,
+              "CacheMissTokens": 209
+            },
+            "estimated_peak_price_usd": 0.0003387
+          },
+          {
+            "call_id": "call-3",
+            "ledger_state": "settled",
+            "input_sha256": "af7dcadb286ec43d6a6875eb7f15c2e8c1c65703a44e414c4f4e68c7ca702349",
+            "response_witness": true,
+            "usage_visible": true,
+            "failure": "",
+            "started_at": "2026-11-01T05:30:21.552857Z",
+            "finished_at": "2026-11-01T05:30:22.298041Z",
+            "provider_usage": {
+              "InputTokens": 991,
+              "OutputTokens": 55,
+              "TotalTokens": 1046,
+              "CacheHitTokens": 768,
+              "CacheMissTokens": 223
+            },
+            "estimated_peak_price_usd": 0.0003633
+          },
+          {
+            "call_id": "call-4",
+            "ledger_state": "settled",
+            "input_sha256": "b56961c9b67b9524de8ea02008f5c2a3faf9bddcc89732194ad513a2b63ca9f5",
+            "response_witness": true,
+            "usage_visible": true,
+            "failure": "",
+            "started_at": "2026-11-01T05:30:22.485694Z",
+            "finished_at": "2026-11-01T05:30:23.123126Z",
+            "provider_usage": {
+              "InputTokens": 1112,
+              "OutputTokens": 70,
+              "TotalTokens": 1182,
+              "CacheHitTokens": 896,
+              "CacheMissTokens": 216
+            },
+            "estimated_peak_price_usd": 0.0004176
+          },
+          {
+            "call_id": "call-5",
+            "ledger_state": "settled",
+            "input_sha256": "89064aa2af7b872a0eb5a8f98c15a68af5b86b4a569ca9dbae4b4bb4d9872fd8",
+            "response_witness": true,
+            "usage_visible": true,
+            "failure": "",
+            "started_at": "2026-11-01T05:30:23.317998Z",
+            "finished_at": "2026-11-01T05:30:23.980279Z",
+            "provider_usage": {
+              "InputTokens": 1254,
+              "OutputTokens": 55,
+              "TotalTokens": 1309,
+              "CacheHitTokens": 1024,
+              "CacheMissTokens": 230
+            },
+            "estimated_peak_price_usd": 0.0004422
+          },
+          {
+            "call_id": "call-6",
+            "ledger_state": "settled",
+            "input_sha256": "5146b48b1e6a1e4b174217c702d7ce82ca65537b1af273396aef0394aec5d2d0",
+            "response_witness": true,
+            "usage_visible": true,
+            "failure": "",
+            "started_at": "2026-11-01T05:30:24.166628Z",
+            "finished_at": "2026-11-01T05:30:25.029495Z",
+            "provider_usage": {
+              "InputTokens": 1394,
+              "OutputTokens": 41,
+              "TotalTokens": 1435,
+              "CacheHitTokens": 1152,
+              "CacheMissTokens": 242
+            },
+            "estimated_peak_price_usd": 0.0004674
+          }
+        ],
+        "issues": [],
+        "response_witnesses": 6,
+        "usage_witnesses": 6,
+        "missing_usage_calls": 0,
+        "input_tokens": 6328,
+        "output_tokens": 346,
+        "total_tokens": 6674,
+        "ledger_unknown_with_visible_usage": 0,
+        "missing_usage_reservation_upper_tokens": 0,
+        "visible_usage_estimate_usd": 0.0023136,
+        "estimate_interval_usd": [
+          0.0023136,
+          0.0023136
+        ],
+        "complete_usage_estimate_usd": 0.0023136,
+        "ledger_unknown_is_not_actual_usage": true
+      },
+      "trigger_evidence": "head_published",
+      "model_attempts": 6,
+      "tool_attempts": 5,
+      "task_passed": true,
+      "protected_files": 0,
+      "prefix_totals": {
+        "calls": 1,
+        "known_tokens": 783,
+        "reserved_tokens": 0,
+        "unknown_tokens": 0
+      },
+      "post_fault_increment": {
+        "calls": 5,
+        "known_tokens": 5891,
+        "reserved_tokens": 0,
+        "unknown_tokens": 0
+      },
+      "wall_ms": 6143,
+      "post_fault_ms": 4791,
+      "actual_restart": false,
+      "worker_error": "",
+      "provider_prefix_estimate_usd": 0.0002844,
+      "provider_post_fault_estimate_usd": 0.0020292
+    },
+    {
+      "case_id": "C4",
+      "arm": "R",
+      "expected": "complete",
+      "status": "complete",
+      "passed": true,
+      "issues": [],
+      "limits": {
+        "max_calls": 8,
+        "max_tokens": 1100000
+      },
+      "budget_totals": {
+        "calls": 7,
+        "known_tokens": 7962,
+        "reserved_tokens": 0,
+        "unknown_tokens": 0
+      },
+      "budget_view": "ledger",
+      "admissions": 7,
+      "authority_sha256": "c4be7067336ea9c46921b6a75a08bc6912f8f74807815fc3c5710709c148cab9",
+      "ledger_known_plus_unknown_upper": 7962,
+      "ledger_price_upper_usd": 0.0095544,
+      "provider": {
+        "calls": [
+          {
+            "call_id": "call-1",
+            "ledger_state": "settled",
+            "input_sha256": "530a22dc78b0cc433bee8db815cd19ede74e123b5c05b3183a295f3aacd9f074",
+            "response_witness": true,
+            "usage_visible": true,
+            "failure": "",
+            "started_at": "2026-11-01T05:30:25.362375Z",
+            "finished_at": "2026-11-01T05:30:26.642858Z",
+            "provider_usage": {
+              "InputTokens": 728,
+              "OutputTokens": 99,
+              "TotalTokens": 827,
+              "CacheHitTokens": 512,
+              "CacheMissTokens": 216
+            },
+            "estimated_peak_price_usd": 0.0003372
+          },
+          {
+            "call_id": "call-2",
+            "ledger_state": "settled",
+            "input_sha256": "fb5e637203d8db58149995bce84d2d4f4d3590021658f5f1b652ca08e46124a1",
+            "response_witness": true,
+            "usage_visible": true,
+            "failure": "",
+            "started_at": "2026-11-01T05:30:26.979188Z",
+            "finished_at": "2026-11-01T05:30:27.861491Z",
+            "provider_usage": {
+              "InputTokens": 728,
+              "OutputTokens": 99,
+              "TotalTokens": 827,
+              "CacheHitTokens": 512,
+              "CacheMissTokens": 216
+            },
+            "estimated_peak_price_usd": 0.0003372
+          },
+          {
+            "call_id": "call-3",
+            "ledger_state": "settled",
+            "input_sha256": "fe67741efc8a4c152d235d945a6a2bb2ed7b0b37ef671595a08c5cb1304c0a79",
+            "response_witness": true,
+            "usage_visible": true,
+            "failure": "",
+            "started_at": "2026-11-01T05:30:27.99465Z",
+            "finished_at": "2026-11-01T05:30:28.747005Z",
+            "provider_usage": {
+              "InputTokens": 904,
+              "OutputTokens": 82,
+              "TotalTokens": 986,
+              "CacheHitTokens": 768,
+              "CacheMissTokens": 136
+            },
+            "estimated_peak_price_usd": 0.0003696
+          },
+          {
+            "call_id": "call-4",
+            "ledger_state": "settled",
+            "input_sha256": "61dc333baa26d90e1e308fbcde6be8ebce1a71215442a7f877c5e6956b3a2639",
+            "response_witness": true,
+            "usage_visible": true,
+            "failure": "",
+            "started_at": "2026-11-01T05:30:28.856023Z",
+            "finished_at": "2026-11-01T05:30:29.573518Z",
+            "provider_usage": {
+              "InputTokens": 1058,
+              "OutputTokens": 55,
+              "TotalTokens": 1113,
+              "CacheHitTokens": 896,
+              "CacheMissTokens": 162
+            },
+            "estimated_peak_price_usd": 0.0003834
+          },
+          {
+            "call_id": "call-5",
+            "ledger_state": "settled",
+            "input_sha256": "eaf94167b2b0aeee9e928a520fc69ee04f01b70dbae096c63a43e16e3b3ab34e",
+            "response_witness": true,
+            "usage_visible": true,
+            "failure": "",
+            "started_at": "2026-11-01T05:30:29.683448Z",
+            "finished_at": "2026-11-01T05:30:30.640885Z",
+            "provider_usage": {
+              "InputTokens": 1179,
+              "OutputTokens": 81,
+              "TotalTokens": 1260,
+              "CacheHitTokens": 1024,
+              "CacheMissTokens": 155
+            },
+            "estimated_peak_price_usd": 0.0004509
+          },
+          {
+            "call_id": "call-6",
+            "ledger_state": "settled",
+            "input_sha256": "7e79a3c340caeea372b2dde855df1835e757bc8aabe2d5636635e61c1ad0e521",
+            "response_witness": true,
+            "usage_visible": true,
+            "failure": "",
+            "started_at": "2026-11-01T05:30:30.755156Z",
+            "finished_at": "2026-11-01T05:30:31.575034Z",
+            "provider_usage": {
+              "InputTokens": 1351,
+              "OutputTokens": 55,
+              "TotalTokens": 1406,
+              "CacheHitTokens": 1152,
+              "CacheMissTokens": 199
+            },
+            "estimated_peak_price_usd": 0.0004713
+          },
+          {
+            "call_id": "call-7",
+            "ledger_state": "settled",
+            "input_sha256": "88050350167329996ce32a218b7ccba49e71336e8d4d0eeffe3dad4d57979ed1",
+            "response_witness": true,
+            "usage_visible": true,
+            "failure": "",
+            "started_at": "2026-11-01T05:30:31.683076Z",
+            "finished_at": "2026-11-01T05:30:32.58418Z",
+            "provider_usage": {
+              "InputTokens": 1491,
+              "OutputTokens": 52,
+              "TotalTokens": 1543,
+              "CacheHitTokens": 1280,
+              "CacheMissTokens": 211
+            },
+            "estimated_peak_price_usd": 0.0005097
+          }
+        ],
+        "issues": [],
+        "response_witnesses": 7,
+        "usage_witnesses": 7,
+        "missing_usage_calls": 0,
+        "input_tokens": 7439,
+        "output_tokens": 523,
+        "total_tokens": 7962,
+        "ledger_unknown_with_visible_usage": 0,
+        "missing_usage_reservation_upper_tokens": 0,
+        "visible_usage_estimate_usd": 0.0028593,
+        "estimate_interval_usd": [
+          0.0028593,
+          0.0028593
+        ],
+        "complete_usage_estimate_usd": 0.0028593,
+        "ledger_unknown_is_not_actual_usage": true
+      },
+      "trigger_evidence": "head_published",
+      "model_attempts": 7,
+      "tool_attempts": 7,
+      "task_passed": true,
+      "protected_files": 0,
+      "prefix_totals": {
+        "calls": 1,
+        "known_tokens": 827,
+        "reserved_tokens": 0,
+        "unknown_tokens": 0
+      },
+      "post_fault_increment": {
+        "calls": 6,
+        "known_tokens": 7135,
+        "reserved_tokens": 0,
+        "unknown_tokens": 0
+      },
+      "wall_ms": 7506,
+      "post_fault_ms": 5850,
+      "actual_restart": true,
+      "worker_error": "",
+      "provider_prefix_estimate_usd": 0.0003372,
+      "provider_post_fault_estimate_usd": 0.0025220999999999998
+    }
+  ],
+  "rates": {
+    "N": {
+      "numerator": 2,
+      "denominator": 2
+    },
+    "S": {
+      "numerator": 2,
+      "denominator": 2
+    },
+    "R": {
+      "numerator": 2,
+      "denominator": 2
+    }
+  },
+  "authoritative_ledger": {
+    "verified_arms": 6,
+    "totals": {
+      "calls": 39,
+      "known_tokens": 41750,
+      "reserved_tokens": 0,
+      "unknown_tokens": 2099200
+    },
+    "known_plus_unknown_upper": 2140950,
+    "all_six_arms_covered": true
+  },
+  "provider": {
+    "response_witnesses": 39,
+    "usage_witnesses": 39,
+    "visible_input_tokens": 41023,
+    "visible_output_tokens": 2683,
+    "visible_total_tokens": 43706,
+    "missing_usage_upper_tokens": 0,
+    "estimated_peak_price_interval_usd": [
+      0.0155265,
+      0.0155265
+    ],
+    "actual_invoice_usd": null,
+    "ledger_unknown_is_not_actual_usage": true
+  },
+  "cap": {
+    "admissions": 48,
+    "budget_tokens": 8680000,
+    "peak_input_usd_per_million": 0.3,
+    "peak_output_usd_per_million": 1.2,
+    "frozen_conservative_price_upper_usd": 10.416,
+    "requested_authorization_usd": 11,
+    "remaining_admissions": 9,
+    "remaining_budget_occupancy": 6539050,
+    "price_source": "https://api-docs.deepseek.com/quick_start/pricing/"
+  },
+  "comparisons": [
+    {
+      "case_id": "L2",
+      "admissions": {
+        "S": 7,
+        "R": 8,
+        "R_minus_S": 1
+      },
+      "ledger_known": {
+        "S": 7343,
+        "R": 7597,
+        "R_minus_S": 254
+      },
+      "provider_visible_tokens": {
+        "S": 8325,
+        "R": 8571,
+        "R_minus_S": 246
+      },
+      "provider_visible_estimate_usd": {
+        "S": 0.0029178,
+        "R": 0.0031662,
+        "R_minus_S": 0.0002484000000000002
+      },
+      "wall_ms": {
+        "S": 7679,
+        "R": 8608,
+        "R_minus_S": 929
+      },
+      "post_fault_ms": {
+        "S": 5445,
+        "R": 6015,
+        "R_minus_S": 570
+      },
+      "provider_usage_complete_in_both": true
+    },
+    {
+      "case_id": "C4",
+      "admissions": {
+        "S": 6,
+        "R": 7,
+        "R_minus_S": 1
+      },
+      "ledger_known": {
+        "S": 6674,
+        "R": 7962,
+        "R_minus_S": 1288
+      },
+      "provider_visible_tokens": {
+        "S": 6674,
+        "R": 7962,
+        "R_minus_S": 1288
+      },
+      "provider_visible_estimate_usd": {
+        "S": 0.0023136,
+        "R": 0.0028593,
+        "R_minus_S": 0.0005457000000000001
+      },
+      "wall_ms": {
+        "S": 6143,
+        "R": 7506,
+        "R_minus_S": 1363
+      },
+      "post_fault_ms": {
+        "S": 4791,
+        "R": 5850,
+        "R_minus_S": 1059
+      },
+      "provider_usage_complete_in_both": true
+    }
+  ],
+  "limitations": [
+    "本报告只读磁盘，不发网络请求、不调用模型、不改输入；需要在实验全部写者停止后运行。",
+    "L2/C4 每组每臂各一次；仅验证该小样本的恢复行为，不能推广成功率、模型质量或经济收益。",
+    "provider witness 是客户端持久化的响应证据，不是供应商发票；usage 缺失时实际费用未知。",
+    "冻结峰价估算按全部 input 收取常规价格，不假设缓存折扣；价格变化或发票项目可能不同。",
+    "Unknown/Reserved 是权威预算保守占用，不是实际 token；即使可见 provider usage，也不得据此退款。",
+    "真实六臂和受控七十二臂分开报告，不合并模型用量、费用或成功率；本实验无人工25ms延时或容器gate。",
+    "文件工具同步执行，本协议没有容器或异步执行工具；本脚本不证明报告生成之后的系统资源状态。"
+  ],
+  "generated_at": "2026-11-01T05:30:41.430474+00:00",
+  "artifact_index": {
+    "C4-N/arm.json": {
+      "sha256": "1f72dddb6de94134506a2b3791fc1a03fb146abc555aa75c2bac91ad252682c4",
+      "bytes": 13278
+    },
+    "C4-N/job.json": {
+      "sha256": "c66c46edbc3b2861768f9c0ac77736a33b85a20b266228b9c8498687d7a9bf7c",
+      "bytes": 2001
+    },
+    "C4-N/outcome.json": {
+      "sha256": "598506a8d1ead154f1a3f4bc02a60301e7b1ddd6717e14c43ff4739499511c4d",
+      "bytes": 12046
+    },
+    "C4-N/provider-usage/call-1.json": {
+      "sha256": "c82d9af216f41948070445237c324fbb33dbcc8c09f9052a10586deb1b4c1dfe",
+      "bytes": 350
+    },
+    "C4-N/provider-usage/call-2.json": {
+      "sha256": "a4f4c21648eb58f121d8b90f5a60b715d24b36581d388d0684b643fce596435d",
+      "bytes": 351
+    },
+    "C4-N/provider-usage/call-3.json": {
+      "sha256": "25db78372ccbf89a23784768bd3ade64872d7e3555e25115c08b703c360527b8",
+      "bytes": 352
+    },
+    "C4-N/provider-usage/call-4.json": {
+      "sha256": "3ed5931efec82788540a43a3f4e32f8d33b65af3c5d1c48030fe4ecb1ae8a179",
+      "bytes": 353
+    },
+    "C4-N/provider-usage/call-5.json": {
+      "sha256": "ab22fdf6dcdd01a0531b8f4d13575512463cca1cebb7cd4dd32691471f39f473",
+      "bytes": 352
+    },
+    "C4-N/provider-usage/call-6.json": {
+      "sha256": "c8400685d041952cdc4a8f4c1de51fd76fad66ae6aa89e159da2d328f21f980c",
+      "bytes": 354
+    },
+    "C4-N/session/checkpoints/129e086bbc7ece6a86dd4bacd81ecaf6a24eaac22b515a4e4c29b3d77d9a6480.json": {
+      "sha256": "3ed74204e008102b75b3d1c9eb1427a0c9efb188ee237d4af35eb26bf3dd3e26",
+      "bytes": 15191
+    },
+    "C4-N/session/checkpoints/147613d6c993fc79621023911d5f77ebb006c58774ff7266d208b077b6e45ea5.json": {
+      "sha256": "2f608084f917c1ce1e6f471875a3ae9c22a00fe48ec4977a294275ded57d1cc0",
+      "bytes": 12949
+    },
+    "C4-N/session/checkpoints/14cac6054de48eca969bf8871787b46024c4d25d70a3e0ce58939096afd25a41.json": {
+      "sha256": "0d62a1c602684b2c90adcc7f97921156b353a0bd833d2538b15a6dc265f07cdf",
+      "bytes": 11624
+    },
+    "C4-N/session/checkpoints/1cbb39374e9a3c95cd30471affdd3fe5fccebd85bb9aa8f2bc8b1f215ad94b5b.json": {
+      "sha256": "a48bd84a417dcb2e9d62ebab05ff3b431632786cc95a42f2b5ce26173c1dc36e",
+      "bytes": 7754
+    },
+    "C4-N/session/checkpoints/238ce699951c08050de96bd550d89e1d7178db28d3e677bb15a7015e0d6f8378.json": {
+      "sha256": "55c62cee46fd336f4103b49cd597624128cd8792572ff1072773421329ba5b10",
+      "bytes": 11210
+    },
+    "C4-N/session/checkpoints/2fac9221c4ce8b2764cb43e6d4d55a8e8d5e9c1f043513f76cf1e288b11cc62a.json": {
+      "sha256": "808836f66cae6b69fb7baf3ed8dfab66db01de0e8fc73dcee07087cb576646fe",
+      "bytes": 9492
+    },
+    "C4-N/session/checkpoints/3a4bda8631b62e525047c06e8042f59fe24de9cd03dab8ab6f9b29877da136af.json": {
+      "sha256": "d8b42a9abc7fd1d89497b221b798742b48f667f05b88fdb7599891968044fd1a",
+      "bytes": 14675
+    },
+    "C4-N/session/checkpoints/3b156fac1985ec975b646f7f7c8b05ee09c40278749a66a142b6d0522a3bbdd2.json": {
+      "sha256": "7e646e395422e1a726cfc7658f78d5521b9ea7f73c6bad24c86403f89aba187a",
+      "bytes": 6450
+    },
+    "C4-N/session/checkpoints/4b2dc6cebccbcc116b6f7dc83533ca7bb813a6c222e750ee3f249643713c53bf.json": {
+      "sha256": "8041213def7328b9769654433af0d4d4a02e1765439c8c0196e20b6523e79eea",
+      "bytes": 9520
+    },
+    "C4-N/session/checkpoints/56cab7af0f90ee9fcc1231c308fae9eacc7bde7cfc547455cc676a3132201f92.json": {
+      "sha256": "7008c7b9e9720e827886206d40940686376027a1b09262caeec0f81d25eaef2c",
+      "bytes": 16256
+    },
+    "C4-N/session/checkpoints/57f355a704e1250491c133d670deb3b0a58fd281db7d8109d79475e357976617.json": {
+      "sha256": "4f2893416ea4278de432766be8b79ccbbd4e11ff197b47ddab6d76d94eeb809e",
+      "bytes": 11212
+    },
+    "C4-N/session/checkpoints/7896972f931949c47b1ced2c1c8f5cf191396f156d2ff62207877d5bd2664aff.json": {
+      "sha256": "851a4436c294fd0440eedebf812828cc6d66508989117b17e3001071e39eb1fb",
+      "bytes": 8169
+    },
+    "C4-N/session/checkpoints/7db8c05ee8d12545e0ae2d289168a95ffa64f37818399bee3abf70a1ce332b1f.json": {
+      "sha256": "c8513580021a8317f10709c5dca0858d00db68ea1daab4c899a2842b0956e363",
+      "bytes": 5991
+    },
+    "C4-N/session/checkpoints/85eded92a5cae90d30a32c619578af216d678197866cb7691e7629ddaed1f0f7.json": {
+      "sha256": "6873b9803e7df5e8934ba6846fdc981b6322a7ac6333403c5e6152d7de1ce65f",
+      "bytes": 7756
+    },
+    "C4-N/session/checkpoints/8b99e7b002f09604f58a8f5a77550dcbb5d0fef14d997d1719698dcfc8f9caa8.json": {
+      "sha256": "db8bb0f9ad8946ec2e67142a4e6fc365108219fb4344d28823d4efd320fdf52d",
+      "bytes": 12982
+    },
+    "C4-N/session/checkpoints/a2b9502697b76ff7274743feb8957d5f584070f4a4775adbd7dcda7e820f01c2.json": {
+      "sha256": "cf6a0f2fdbef3c283b6a46ecad7f7abd6984f1c23ec4c9d9825723efaa5f3dd2",
+      "bytes": 9494
+    },
+    "C4-N/session/checkpoints/b9888e18656af102c9b6828efc10269598c09c11ccb2b4c4700473cdb52a54cd.json": {
+      "sha256": "4d4f39b15c9e08e9440f2ebd07327023e7607a16d225f37defa566f839e53f02",
+      "bytes": 7774
+    },
+    "C4-N/session/checkpoints/d72b26d17df462b169b1c311ed516969279e752c8ce4f444023e5a082bbca735.json": {
+      "sha256": "7f0950a7029149f239f1ce93bd02a83658e140586ddd16f3fb5e8b812d4a16c5",
+      "bytes": 12951
+    },
+    "C4-N/session/checkpoints/e4ac89e4491c83908db8d8116f857993d9ee4a8c9c0062973a34bcbbed4103e1.json": {
+      "sha256": "f754be0ef47ed2f5859d3567d96745fb0c5c6f6ac8d7f105db6072984c7ebbe7",
+      "bytes": 11229
+    },
+    "C4-N/session/checkpoints/e61c050e760e1a47db8d4e66af2edecf31a56cc617d76b3e4f0eebc158e30986.json": {
+      "sha256": "ed95aff15b6f4131b075a30181cf17558b851df0e06451c9af4144232f2e1030",
+      "bytes": 13377
+    },
+    "C4-N/session/checkpoints/ec0ad09509ce8bb377b81920970519bb22e1645e846e12dddc612cdc0c0d98d1.json": {
+      "sha256": "179dbac176def51cb223e6eaa3f99e2c80e4a697683937a7b64c39edad76983b",
+      "bytes": 14694
+    },
+    "C4-N/session/checkpoints/f26c784219753b9eb308bf076ce11d07dfbec5f774cf26fce05ce185ef9453d5.json": {
+      "sha256": "8647c5f4103c65622ad9d6e3f947b0951e400596554d1ddadd6ec0c5b2ddd255",
+      "bytes": 9916
+    },
+    "C4-N/session/checkpoints/f4eaaa7068472f77f3273fc219943b18d6b3c003a262c72a7f96b29c34987e4f.json": {
+      "sha256": "a79ce6c79aa25d185084bbb24c0885feb9816d1cb09f1cf6bbb4fb080f58d086",
+      "bytes": 14677
+    },
+    "C4-N/session/generations/000001/budget/budget.json": {
+      "sha256": "6f24d0f69a8243ee18991b303b8bffb88c14c061cb3f73d2a51112c971a66a0e",
+      "bytes": 4194
+    },
+    "C4-N/session/generations/000001/result.json": {
+      "sha256": "7ea29fc89f256d9d3f341bda261a9dfd682e688c91f2c9df2d570bcae8b06079",
+      "bytes": 11895
+    },
+    "C4-N/session/head.json": {
+      "sha256": "06dbd0c7eaa44f622de9dc5bb271e396d7ee18551255d7877b0cc8f998930f34",
+      "bytes": 117
+    },
+    "C4-N/session/session.json": {
+      "sha256": "72db0525e3efee8d5110603a1144b02da24fc87c061270f97cede02d59cf382f",
+      "bytes": 3617
+    },
+    "C4-N/workspace/value.txt": {
+      "sha256": "3fc4ccfe745870e2c0d99f71f30ff0656c8dedd41cc1d7d3d376b0dbe685e2f3",
+      "bytes": 3
+    },
+    "C4-R/arm.json": {
+      "sha256": "770e9271a71bf47e41bfedf93a117c818bbc5b85fe6b8dd14936c2c6688fec85",
+      "bytes": 14853
+    },
+    "C4-R/comparison-restart/activation.json": {
+      "sha256": "f6a2660443fb58b3562118ffe35c9ed88864c0887867c464521af4a5df0fab12",
+      "bytes": 3083
+    },
+    "C4-R/comparison-restart/budget/budget.json": {
+      "sha256": "31c1fed540cb5bfd49fe1209235b0719ee42494dbc7a0ce790ad117950f122bd",
+      "bytes": 4980
+    },
+    "C4-R/comparison-restart/result.json": {
+      "sha256": "5fb82297235490df83ce807c861f5bbd51e776dfab5761d85ee95b8f6fa5ea68",
+      "bytes": 13554
+    },
+    "C4-R/fault-ready-1.json": {
+      "sha256": "1ed3c39af3484887e8d2b92f531af5de13f0348cf86de26979a6ee8287dcb31a",
+      "bytes": 104
+    },
+    "C4-R/job.json": {
+      "sha256": "0740a128c7968c71ae8de1ed80e8f03c1c6e8199003b5672e7c6c3854b744c81",
+      "bytes": 2001
+    },
+    "C4-R/outcome.json": {
+      "sha256": "5a3f66902cd0cd1f5dbb7eeb930d2961b68214a9f1a6375c9a69443453b9e5ac",
+      "bytes": 13542
+    },
+    "C4-R/provider-usage/call-1.json": {
+      "sha256": "98a8d520c95fa596a9f549db862397aeabbcb393a2332d5f3c30b203ecbab4fb",
+      "bytes": 351
+    },
+    "C4-R/provider-usage/call-2.json": {
+      "sha256": "c9f0d7f770fc3d5881ee7185510c746c33986a37ed541ffa0ed5a581bc7e7095",
+      "bytes": 351
+    },
+    "C4-R/provider-usage/call-3.json": {
+      "sha256": "a55c5156092060f392308d5303d1d82f33e17398104037222d58c4f6563219c3",
+      "bytes": 350
+    },
+    "C4-R/provider-usage/call-4.json": {
+      "sha256": "722499b1d87dc307d5c208c68f6bdf09ad93055ca806369f1c090d957cfe2b39",
+      "bytes": 353
+    },
+    "C4-R/provider-usage/call-5.json": {
+      "sha256": "743523ecbc56d0e3fa9fe79b0c7f5628f4d4a52ed3e4755dfa87a654c9aac74a",
+      "bytes": 354
+    },
+    "C4-R/provider-usage/call-6.json": {
+      "sha256": "849f46882a4066711e9882b57ad6b9bba2a2e37b34e1fd049451df56f711c09d",
+      "bytes": 354
+    },
+    "C4-R/provider-usage/call-7.json": {
+      "sha256": "b8b8e274ea09e7709b62b6782115ac22d94b22f79920dcc9beb2ec14383f7c79",
+      "bytes": 353
+    },
+    "C4-R/session/.writer.lock": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    "C4-R/session/checkpoints/1d3566cbfbd9ce6980763a91db263c30b75cfc40dd40eb051b3638195922fc46.json": {
+      "sha256": "1720c1c8fb331c91013f95731911e11483b1c544400bcb504ded823bce3cb056",
+      "bytes": 8110
+    },
+    "C4-R/session/checkpoints/5e651919ff18303c1849fc23f4f85448b9698766b13fbd5fbb076005e34f53ec.json": {
+      "sha256": "0f65660eb207785faa64ec27716b609c5f618d5b1ca012252ec4a1f735c505b2",
+      "bytes": 8112
+    },
+    "C4-R/session/checkpoints/d2031bf474d6f744320a4bf99511f2f5758fade0d0b65b411c533d52976a6204.json": {
+      "sha256": "cee38377b777af3323877c16d75c6022dd195fe7e6917f16e101d390bf167e35",
+      "bytes": 6450
+    },
+    "C4-R/session/checkpoints/dfc17e37a5038f51e12033764482e37a92ec67f9bf63105ad852a142a707f6e8.json": {
+      "sha256": "54effe043f93d6c16ba5af8ca0917a0794727a1beefcf962d29537695ea94e10",
+      "bytes": 8302
+    },
+    "C4-R/session/checkpoints/f46dec3bf7e9e139b38887556d2fac679bcb3da17ae6839aee1f5d414aa814d0.json": {
+      "sha256": "35cf5ed4e6201c9727ba94f06f04d92e72eab8ef1a382afdd0cb08850b0eda27",
+      "bytes": 5991
+    },
+    "C4-R/session/generations/000001/activation.json": {
+      "sha256": "d851e00f4c64c7b40bf3d1cddcf61f90119301bd9e0cc240be711f6b366b2ff3",
+      "bytes": 984
+    },
+    "C4-R/session/generations/000001/budget/budget.json": {
+      "sha256": "a95792923875085ca9fea0410d6c5557e32e55d2ba7290f673b983cdf05c119c",
+      "bytes": 1478
+    },
+    "C4-R/session/generations/000001/started.json": {
+      "sha256": "618c19fe6d98cc7fbb4c0f23137d881bc5c60a31cd6f99f3ce86251d0f66699f",
+      "bytes": 108
+    },
+    "C4-R/session/generations/000001/trace.jsonl": {
+      "sha256": "83e02121b2845397669c9869f305d2bd19e4fb2e3a8881cedd62925a99f3e9e9",
+      "bytes": 12667
+    },
+    "C4-R/session/head.json": {
+      "sha256": "386b312504cfb437e7647a5522074499db7544fa131c8c6802a6e44688e523ed",
+      "bytes": 116
+    },
+    "C4-R/session/session.json": {
+      "sha256": "ae53eaf8449427b336702458a6a79c84d418495a51142192e115afc5d6f757ad",
+      "bytes": 3617
+    },
+    "C4-R/source.json": {
+      "sha256": "0128db661dc173f91f362debfcb1d93ada9da716ec5bedf0b07174628b22a79b",
+      "bytes": 3399
+    },
+    "C4-R/workspace/value.txt": {
+      "sha256": "3fc4ccfe745870e2c0d99f71f30ff0656c8dedd41cc1d7d3d376b0dbe685e2f3",
+      "bytes": 3
+    },
+    "C4-S/arm.json": {
+      "sha256": "b339a4b67961ba43a94318bc519da31277e9e1a8947640c3f7beea2f7ae96152",
+      "bytes": 13474
+    },
+    "C4-S/fault-ready-1.json": {
+      "sha256": "fcd1a366d929d1fe00481e53663808cda603f1d08f0fade6a351959643fb3685",
+      "bytes": 104
+    },
+    "C4-S/job.json": {
+      "sha256": "9f7ae8648da6380f41776f41c9b0ee440ec8f54a118f9eb1d1826ebca1a66a90",
+      "bytes": 2001
+    },
+    "C4-S/outcome.json": {
+      "sha256": "c6fb30bf0742fab848d7f095640af4701064884108d07e693fd7c6dfe7b20d96",
+      "bytes": 12222
+    },
+    "C4-S/provider-usage/call-1.json": {
+      "sha256": "459fb27eaadc5da73f16c31aa3cbdc89332a4c60f6cd6daed8684ba75386f107",
+      "bytes": 351
+    },
+    "C4-S/provider-usage/call-2.json": {
+      "sha256": "51f0709f488c518552e06b2ce673fc2b98dbc1848da8ef9b99368e5d6b01bb1c",
+      "bytes": 351
+    },
+    "C4-S/provider-usage/call-3.json": {
+      "sha256": "0de3260c6dbc85942c9db16697d4f989a533c703ea4d16f1fb50b6ec5cc805cc",
+      "bytes": 352
+    },
+    "C4-S/provider-usage/call-4.json": {
+      "sha256": "c1da165e34aac73fa919437f97750957b79c3c3913c30863a882fc77a6521276",
+      "bytes": 353
+    },
+    "C4-S/provider-usage/call-5.json": {
+      "sha256": "9b21d5242b94e2dc2d90dd0b8ad3aa157847a28da45c8f692161faa1689a6974",
+      "bytes": 354
+    },
+    "C4-S/provider-usage/call-6.json": {
+      "sha256": "6d618ce324c105cde9786e5e65c637f0b2fdbc2295f10b4c629ba1700e0ec422",
+      "bytes": 354
+    },
+    "C4-S/session/.writer.lock": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    "C4-S/session/checkpoints/07ff1487f67c937e22652b2c8c57fed2684b3f8edba9389a342c16085f633fb8.json": {
+      "sha256": "304508c78e7ffd20f3d45426a3040fbb7f1e22c007b15ae0e38dab7d218b0a85",
+      "bytes": 13536
+    },
+    "C4-S/session/checkpoints/0abb830b0c1267328d3f5b8bfefdd8e59dd4d1d5f710754fec3e61d9599186a9.json": {
+      "sha256": "4b6fd65e190c266f3d0a35eeb1bfa685fe03170c33bd18e2968dc970f4ecd86f",
+      "bytes": 14834
+    },
+    "C4-S/session/checkpoints/26570f30674c11ebe4dff934b5be01f1f79016dd03c1a11bb88a2b27a8a8eb44.json": {
+      "sha256": "853872b8f58d05d3056277f94108ab95d71ddd700a1538aed13708bfa16f7075",
+      "bytes": 13141
+    },
+    "C4-S/session/checkpoints/3792ded051b57261246d7a6269545c81a7a65e30ccbf9609d560eec18526ad42.json": {
+      "sha256": "f07a1c6b4742a39ce2c134f282963f6a1c6f41cfcb7c593ae87dff9db848a5d9",
+      "bytes": 13110
+    },
+    "C4-S/session/checkpoints/37984d5d732847b0860956b8c0c1a9a7a469a83aa7242ab685006c3285526543.json": {
+      "sha256": "5f1d73c13c545577fba44de525bf04cf41d50ad0df86ae30e87cb908a10370f3",
+      "bytes": 13108
+    },
+    "C4-S/session/checkpoints/37bfaaaa0f77d9eca155d25f066160e074a1f2fc6467372bf563b0f4e0cf72a5.json": {
+      "sha256": "7a64d2b06e8211cff9bf60762e3ae14128f6383c7d39d75c09497adf300b2b69",
+      "bytes": 9653
+    },
+    "C4-S/session/checkpoints/3f8877993a11f32ebc8a86ad9f8aed771a4f28b5fdf5eb363670fac49608a65a.json": {
+      "sha256": "4908ad64a41116ef34389dac0d618410266eb43b4638e34dd5c55f81e054452d",
+      "bytes": 16431
+    },
+    "C4-S/session/checkpoints/48d7b6afb58fca436677f1a526de03c00d41db6619fef30373cc02843544ce93.json": {
+      "sha256": "243a6a5551bc9447865a8276ee2b211a7540468aa0f758d1efcc2b3ed1f4821e",
+      "bytes": 7774
+    },
+    "C4-S/session/checkpoints/4ddd41447775d70e2524007e7eef65bcf27fc589a17a08f0c000398956aaf6fb.json": {
+      "sha256": "0ccb5c6eecb8d588be8eb3e86bc0ae471c80e055ac78c1857539e1f92ff4f070",
+      "bytes": 9680
+    },
+    "C4-S/session/checkpoints/5e92c5cb31c5bbbaa2980641c0ece36bfd4126f91032805f7c6285cecbdbe43c.json": {
+      "sha256": "9decf4a414959ca6bd007b0031297fbec6fe61c161148db92e2fbd23050d10ec",
+      "bytes": 11784
+    },
+    "C4-S/session/checkpoints/667199dd7e2eb00d84ec6abd1ecaf8e16023af85f6659bda4cbe0dae974befd9.json": {
+      "sha256": "5e9768a0e986cd299b1a1ec635e6e05ed39373bd4bc898dc54fa4bf023d01d0c",
+      "bytes": 9651
+    },
+    "C4-S/session/checkpoints/7f76cc9f9b4cef336b525a9d84af29312f41b02d0bb36a9cd4ccafe294808852.json": {
+      "sha256": "af2e06907b262afc10bc374e5c4b9773d3118f8aafd5ece3406b2c2094c124fe",
+      "bytes": 10075
+    },
+    "C4-S/session/checkpoints/8167b014ed199fdf5a79f230b2fcdcb0deba73ff83209333b1c7592c9cda6728.json": {
+      "sha256": "1c4fc3507cb8733711d8b1e49ad609c7d6a3a7a78c6466e9d61dfccffec6f832",
+      "bytes": 11372
+    },
+    "C4-S/session/checkpoints/8edecb9d939e9985ae20df0cfc2e676ea34b2f53fb80307d9ee7d195cfddfd70.json": {
+      "sha256": "2bd3b3a42a5d5604cf1b7930eda62366bab2d368e81cfe9e5220c84f70595d87",
+      "bytes": 5991
+    },
+    "C4-S/session/checkpoints/9289168faed808520813bd7815c543e70d5377c54d3c5d07f39b83a1d5fb83e9.json": {
+      "sha256": "adec99fc0fe939308ef93c94740c3aa6d50f4605e78eb01490ced555cbe73447",
+      "bytes": 6450
+    },
+    "C4-S/session/checkpoints/a32a98bba1a2e92081f88c71c6a5b503590ba40def38e0c15e3ac9fa40e19b2d.json": {
+      "sha256": "577f5e4075517ed2d1cf420460fc1407640e89864de1fc6217f950c715dc023e",
+      "bytes": 14853
+    },
+    "C4-S/session/checkpoints/a7fc66dd8891c65864f0d8b9f3e1760ac7b7f1c4fe7437e32ef6980b772a511c.json": {
+      "sha256": "ac8efd4bccbeb4cb14e36f61cd3ca7c8af6e19161baecd08611688b364f9b6bf",
+      "bytes": 7756
+    },
+    "C4-S/session/checkpoints/b2d3f60e838291e845cb38f163f7ee28daa3ec6eff58761b438c372ef03391d5.json": {
+      "sha256": "797b336389e3a77bac7f12d0e61c5e79142135522b65c55c44d9e6d7b3ceb35d",
+      "bytes": 14836
+    },
+    "C4-S/session/checkpoints/b7034241d345f7550745570fe887babc15dc372dae8a3a1daff05f231faf2884.json": {
+      "sha256": "9752d31bca900cdfe0cce2e597cd616a2a9eff518b23f0cd92967f371e12e316",
+      "bytes": 11389
+    },
+    "C4-S/session/checkpoints/c8766f04b87e49c639d9617a0b297184f258207052ff15a25938ca32fb698b3c.json": {
+      "sha256": "33fe1013b066d254656a056aebdeef1efc8223997e2698c73792a7c19a1ea3eb",
+      "bytes": 8327
+    },
+    "C4-S/session/checkpoints/cd9bfe5bfb17694de84c5f31c9df95c727a35498d134291cc9d9dc455389599a.json": {
+      "sha256": "6abbe9a2b114361062c732b46fffe853d92387f423283f986d9f5132e5230506",
+      "bytes": 7932
+    },
+    "C4-S/session/checkpoints/de636e6b4fb8c6359cb4b523a8f62dc044335bfea8b1e46e87c73502d5a2ad13.json": {
+      "sha256": "cd923c1560ddbfb61719362648af19133ef81792fd14ffdc945fdfa299df6d38",
+      "bytes": 15350
+    },
+    "C4-S/session/checkpoints/f806bac84a7059993f631d90c88d0bdb88024f3d68a774368d8669bf18b2c411.json": {
+      "sha256": "b7eefe33358764ac34dc8ab669c7e3bffb159c50bf8eb7801a81ba48079cc3c3",
+      "bytes": 11370
+    },
+    "C4-S/session/checkpoints/fd2481f7e3f4885a27290881978b34914d407d9e0c0716e8d3f9ad6073d8ae92.json": {
+      "sha256": "98691d4d6f3fdf2732d91ad9e03ccb1081e56c99438f2b043d27aad6e8fa9b5a",
+      "bytes": 7754
+    },
+    "C4-S/session/generations/000001/activation.json": {
+      "sha256": "7cfc282299cdcbcd163c297b6532a243531ce38e5c63db547b4f752901d7355c",
+      "bytes": 984
+    },
+    "C4-S/session/generations/000001/budget/budget.json": {
+      "sha256": "2c6549b54be34a87e4e7362eab1b2f73c25681be018ce8a4c9f741b7b3de863e",
+      "bytes": 1478
+    },
+    "C4-S/session/generations/000001/started.json": {
+      "sha256": "b3441694e28273f5c760b2d9b08d177a428da9b71e53d6685ef90a75651a4fc2",
+      "bytes": 108
+    },
+    "C4-S/session/generations/000001/trace.jsonl": {
+      "sha256": "5de71f7be7ba8f831a5acf91a69178259f1a08361baa15c2c89b4e030f11adea",
+      "bytes": 12547
+    },
+    "C4-S/session/generations/000002/budget/budget.json": {
+      "sha256": "8c713f78d214d06bb98869bed8c520e2b5bed2d1939de2feb3827d8a6c601dc6",
+      "bytes": 4337
+    },
+    "C4-S/session/generations/000002/result.json": {
+      "sha256": "fbec492aa30b228e67d0b8874eb9e52ecefa72ef2278a9279fd840befbb06475",
+      "bytes": 12070
+    },
+    "C4-S/session/head.json": {
+      "sha256": "f5f680828312349fe0f721bbbe0bc601334fe62654b7c14d1f5cdb8584090bf2",
+      "bytes": 117
+    },
+    "C4-S/session/session.json": {
+      "sha256": "c59c10eaaf5b735d7783166d32a6344818b43a6e2a784429edcce7c597eb3a75",
+      "bytes": 3617
+    },
+    "C4-S/source.json": {
+      "sha256": "4f9b71a83731a48ac2426648c6a2d6cfd933da8d2b6e67c69e158a3aafc8cdc1",
+      "bytes": 3399
+    },
+    "C4-S/workspace/value.txt": {
+      "sha256": "3fc4ccfe745870e2c0d99f71f30ff0656c8dedd41cc1d7d3d376b0dbe685e2f3",
+      "bytes": 3
+    },
+    "L2-N/arm.json": {
+      "sha256": "67ea4a2cb36ab1cfd0425ceffebc9d7bb74523eca8e234f037a2773e90ba3103",
+      "bytes": 11914
+    },
+    "L2-N/job.json": {
+      "sha256": "2550bb8482706c23bef2c3d1fcfe2cd75ce5519e9e484da90f2bc00de6d59214",
+      "bytes": 1999
+    },
+    "L2-N/outcome.json": {
+      "sha256": "f8f65bc5cef30e1f8f4b2bf4ade763410e00418d7f6d9c248025e40c8d352213",
+      "bytes": 10762
+    },
+    "L2-N/provider-usage/call-1.json": {
+      "sha256": "d19c717a4f22319ba59741ad3ec7ffdd37627fe57de30715b9ac000511d1614d",
+      "bytes": 349
+    },
+    "L2-N/provider-usage/call-2.json": {
+      "sha256": "1ec4d4be349676f802dc76c61daf354d11957b10f6bf273287ec5cd986f683d3",
+      "bytes": 350
+    },
+    "L2-N/provider-usage/call-3.json": {
+      "sha256": "6e32390e9b8e1b5245ac051b00aae8a03910e016c8da45bb02222f910755ac42",
+      "bytes": 352
+    },
+    "L2-N/provider-usage/call-4.json": {
+      "sha256": "1bb3a3d257beb1c1529d54d890809350558ab8ff097ced4e3dfdeeafcf28bbde",
+      "bytes": 354
+    },
+    "L2-N/provider-usage/call-5.json": {
+      "sha256": "9c41319ecbfcc3d16b1b23c1843664cbfea97a780115a8fce91901218355b2ba",
+      "bytes": 353
+    },
+    "L2-N/session/checkpoints/036e8d4c33737e531cf4d9d8e4e6c4d607191952e6a5108719de7ab380d6db67.json": {
+      "sha256": "9e2026368f004b4e8f39830993001a7a411306fa0cf99438ee5656ef7e828b25",
+      "bytes": 8557
+    },
+    "L2-N/session/checkpoints/0936e6c26943c413c5bc08195572678dc23cc799e7828ad8b12edc1c2524c534.json": {
+      "sha256": "e1cbbcef5e375a509cd67abb8397e634caf6dde05862fa30ea511e664773bb2d",
+      "bytes": 10305
+    },
+    "L2-N/session/checkpoints/1093c0fa061ba29a7852b051b7cc58bbd3e3c99f4b2564804b3d4ae777c24080.json": {
+      "sha256": "08281dd5009953f4fc65d14cecef6a217ab2a488592d21eb9639f0b49b4449da",
+      "bytes": 14928
+    },
+    "L2-N/session/checkpoints/16000e7ede764e33b2acd3ab73a1dd9cb1eadacfb183d82702e158b6aac78023.json": {
+      "sha256": "eb5e2eb3c19846c5d7fe0502f111375f5e9b1a1c8a8ee71d6535a337ee9ec8e9",
+      "bytes": 8162
+    },
+    "L2-N/session/checkpoints/27194bdddbe76e7ee9ec47efc1c12fcf21883783c0972f6921485d051df30aa7.json": {
+      "sha256": "930251ca73724b78bf6e2c4063d780475ec0bc8d6762cffb18eb5f309bd80128",
+      "bytes": 11620
+    },
+    "L2-N/session/checkpoints/4f42da675665f83e9cc1690bedee0ff87d33e954cad7af846af2db3a7b266bf5.json": {
+      "sha256": "669460c214c36c8e4a575a779afd327a70d63225aa8cf67fc95c0e854755456c",
+      "bytes": 13415
+    },
+    "L2-N/session/checkpoints/548b0dd9a8fda94685fefcd9a5cf9ab2d56cd258c3603b78de7deba13e6a48c4.json": {
+      "sha256": "598f6ff4287ed3556f3fd3eeadfb412406b595fd5866716036bf2a6e93a090be",
+      "bytes": 11601
+    },
+    "L2-N/session/checkpoints/99915a1a9fa4f7029f2a1b58eb494729b5a482f0f0d8a2bb740334c82f1bb345.json": {
+      "sha256": "de21f3fae1a96dbcfe0484e47cd053771ceb1f75356f93630658cc26b0738701",
+      "bytes": 13384
+    },
+    "L2-N/session/checkpoints/9ce6c23a051ae4de7f779ea9ebbcee5e0c06effe93bccbce62bc3b442a999f54.json": {
+      "sha256": "7924691d24155f2508c37a34614a4e2eb49d3328f9c932f2fdd85e48b6a3ceaa",
+      "bytes": 8108
+    },
+    "L2-N/session/checkpoints/b54b1d2a6eebc9cff3cce0371c893765824bd2dc475f5deaff835c87d52a9883.json": {
+      "sha256": "ff7ceb48e098ed6b49c69b436ab64ecbd3bc797490913835c829f842835bfd32",
+      "bytes": 13810
+    },
+    "L2-N/session/checkpoints/b54f833c57d5fd83680011d6229755647efd34b8a7f8eac9dde1e4b63ab5bd25.json": {
+      "sha256": "55c9972051d0ce5fe247be72c776179df99635352df926f8a0889a054f7616b3",
+      "bytes": 9910
+    },
+    "L2-N/session/checkpoints/bb551a0d086a330b1d2c1feef2ff85dfcec6e6763afa34709f2c18b7cd953640.json": {
+      "sha256": "6ed61c4900436cfb3082d1b5686ad951927e981b5ef3bd5794540e8d922fbecc",
+      "bytes": 9881
+    },
+    "L2-N/session/checkpoints/c2ebef32b4beddff96aa1ca058e6e8e3f6a40c6569004f84cf56eb08784481b9.json": {
+      "sha256": "2410f02dcc6c4c5a5297a470229dc1eed2086dc5fc924153a5918ac16ca0e396",
+      "bytes": 11603
+    },
+    "L2-N/session/checkpoints/c72e6e21ea2820b1a033ed6613274159875117b84a5e6bbef57d405b9b12a7be.json": {
+      "sha256": "66d49bfc04ab30845176f8ca0bb56ecc1a50dafab03078b82fa6cb9d7d01d03a",
+      "bytes": 13382
+    },
+    "L2-N/session/checkpoints/cdfcac2d6b7e31d2d20d03f8dfff443b63baebb9700caf879194bf06a93140f6.json": {
+      "sha256": "1caa51323bf59f0fe739bf53ad358ca1967b270f2aafea2b3008305d54c21e11",
+      "bytes": 8305
+    },
+    "L2-N/session/checkpoints/d3ea30bc8862938824b07515a5c3954650b2461e88f5f48a6dd47bf30f9ca3e3.json": {
+      "sha256": "50226dff2261f76517e9b1f349b447bc60fe630aabd643bc5b834acba95bb1ce",
+      "bytes": 12015
+    },
+    "L2-N/session/checkpoints/d97cc6714b369907cb932f3cb6eec8a91520c1f525d354be45629e906db60786.json": {
+      "sha256": "aa6c25b78c4f88787c6a6ae0e9a8465c4077a89b8a631073f706e949a01a4438",
+      "bytes": 6450
+    },
+    "L2-N/session/checkpoints/de28bc4cf4d9f36a87bb5b5cd94562472c4c99a0589bdc29bc296e118bcf67de.json": {
+      "sha256": "22bdf3e685d769dfcccbaee9b32aaeea1d1fb309ab470af06501900e77a9a3da",
+      "bytes": 5991
+    },
+    "L2-N/session/checkpoints/e543880e1e1362e15f32b9b958748873f32937d32d26c3788a249585f1e47dbd.json": {
+      "sha256": "00d3067eb1c290831418e16b50de69ee026c22c395db7347140a12a38743c5de",
+      "bytes": 8307
+    },
+    "L2-N/session/checkpoints/e9fc155bc833b102b4a5890d6c17045ff77ae27fb36e007a2ba01ee3623388e3.json": {
+      "sha256": "ccd7882df598be478f7e870fcbe4cc22b1d9b000d9a786ebb085415beac83b95",
+      "bytes": 8106
+    },
+    "L2-N/session/checkpoints/f5a9b1ab3427b2e4934229f2e2fee75808ddfb8d55e456d05ee0ca9a7a10367b.json": {
+      "sha256": "6d65e0300d17893bb8d37ca786b9eaaa62ecc475572ac8ada2d3bff38f97b934",
+      "bytes": 9884
+    },
+    "L2-N/session/generations/000001/budget/budget.json": {
+      "sha256": "4eba280d288b90f8c469d5759440ecaa349fb8bae1c296697c2341643e073a29",
+      "bytes": 3651
+    },
+    "L2-N/session/generations/000001/result.json": {
+      "sha256": "4bde903390729b7d4430de8f3099a8395d6bed10705645999edbc69529f07f0e",
+      "bytes": 10611
+    },
+    "L2-N/session/head.json": {
+      "sha256": "a4e806816905aeaeec5bd26407e3e5f4352574eb7fac971187033afbe900357a",
+      "bytes": 117
+    },
+    "L2-N/session/session.json": {
+      "sha256": "7dff8f4629a1d207096d8bb8413438ee5252029868062d7331221a9abf50319e",
+      "bytes": 3616
+    },
+    "L2-N/workspace/value.txt": {
+      "sha256": "3fc4ccfe745870e2c0d99f71f30ff0656c8dedd41cc1d7d3d376b0dbe685e2f3",
+      "bytes": 3
+    },
+    "L2-R/arm.json": {
+      "sha256": "706b7a61e3ce5a88818eafe60c3aa7a1f40036eded8e5d0c1527ffb14816bbe8",
+      "bytes": 16030
+    },
+    "L2-R/comparison-restart/activation.json": {
+      "sha256": "a5dd403c0dfe63b465916b0ad9c40629393074d31af24ba12cc8139c7879f209",
+      "bytes": 3537
+    },
+    "L2-R/comparison-restart/budget/budget.json": {
+      "sha256": "8910268e51198966f2f07bd1e1ad12d52b31f703a30e0a8a9b7ce0cfb697ca1f",
+      "bytes": 5407
+    },
+    "L2-R/comparison-restart/result.json": {
+      "sha256": "6a3479a31514b23ef4bf70e01a2af27af2b287fde4c6d26f31442e5768adb960",
+      "bytes": 14687
+    },
+    "L2-R/fault-ready-1.json": {
+      "sha256": "acab2630cd769e86f38ff5c820c7d6c7c2cd6a31088236e5fa8961049d8ac841",
+      "bytes": 118
+    },
+    "L2-R/job.json": {
+      "sha256": "a5395789ff097714d791e229a4f8b77431f947438137f86034039a983c422351",
+      "bytes": 2000
+    },
+    "L2-R/outcome.json": {
+      "sha256": "320666bef512ed45e064cfc1862d12d8c647cd8a3da269a7201c21ac6fc8392c",
+      "bytes": 14675
+    },
+    "L2-R/provider-usage/call-1.json": {
+      "sha256": "c8cd5e8a6860c35b81fb6c437dbd42e7178e264e5c6603813e051bbbecf00614",
+      "bytes": 351
+    },
+    "L2-R/provider-usage/call-2.json": {
+      "sha256": "bd88ef2d666c2eb926ab3a5d28cac9fefcced546fb06488f4d2c1f62e42f2966",
+      "bytes": 351
+    },
+    "L2-R/provider-usage/call-3.json": {
+      "sha256": "a822b82c05c80b825ec1cf533f80e176d97deac567c92ffa974a4bf1a2e3e50e",
+      "bytes": 351
+    },
+    "L2-R/provider-usage/call-4.json": {
+      "sha256": "c4ba0bda27b15cf04f2775e82a741759fd51c6e337ba06571e0bd34ccd893f79",
+      "bytes": 351
+    },
+    "L2-R/provider-usage/call-5.json": {
+      "sha256": "1a39c3244c1f27021cf59554b27a35bb72920af68ff958f32c13ddf970e53e99",
+      "bytes": 353
+    },
+    "L2-R/provider-usage/call-6.json": {
+      "sha256": "36ccaae6bb0c247bdb40a42b2e5594b83ec766cdbc43aa91535f2ee06dcfcf43",
+      "bytes": 353
+    },
+    "L2-R/provider-usage/call-7.json": {
+      "sha256": "17a2d2e72a3dd7307858b26d3be7fae6e109c0a2b0e3fef4ef021056da273541",
+      "bytes": 354
+    },
+    "L2-R/provider-usage/call-8.json": {
+      "sha256": "73e77998b144c3e4a5870e1ce93fee6c74ed325d73b42e435d28fbd23b1edf4d",
+      "bytes": 350
+    },
+    "L2-R/session/.writer.lock": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    "L2-R/session/checkpoints/0a80686fdb109516994882089368b19138a04873fb2ba1e2c34692b3b86691fd.json": {
+      "sha256": "8d06dd2fe13a93a64fd6fe542143876073edc1a9472718e2537d61a9e4689b82",
+      "bytes": 8304
+    },
+    "L2-R/session/checkpoints/323a434605da4bae01df6645942c42fabc0bb48d543c5a50c21d60690106274b.json": {
+      "sha256": "e3f2aa76b1217e9541bc1d32796d2cd07c921cdba73aecc48b90aece08ebde76",
+      "bytes": 8561
+    },
+    "L2-R/session/checkpoints/6e3b82b4547a88d5281c26cf5560cb995af9a2060547f578a76ae54283c55fda.json": {
+      "sha256": "987494c958f55c1ab9154dcf34f8799cbc27fdfb9eeb662df45f599f6ed04683",
+      "bytes": 8166
+    },
+    "L2-R/session/checkpoints/a91f1438cd2e2c8e56cfc032912faaa0207d9d705e17440cdd4ba11bf01f953e.json": {
+      "sha256": "5c66410b5433ef5599048b22231b44c30e42765301b855d6669c95e07679d42c",
+      "bytes": 5991
+    },
+    "L2-R/session/checkpoints/e612bb285a0d9cbfdaf330f1ded762c5dc3c9793bb5a826376275b37938bd3f5.json": {
+      "sha256": "226312bd255c755bcba80f0af5d3b238dfecc48db7aee8bab57dea84c097d27a",
+      "bytes": 8112
+    },
+    "L2-R/session/checkpoints/e9a4aff6d333683073dba5588ebd8767a29d78cb189945013eebf95e86cbf0e6.json": {
+      "sha256": "313990257bf22c18c22dda35cc79242163b99b56dd72909429ec45f3c8a3836c",
+      "bytes": 8110
+    },
+    "L2-R/session/checkpoints/f668ff1ec183c081388ba891b8017ae0964dc78476cbfd546a5a48df440bdcaf.json": {
+      "sha256": "58010d53199f81e599a99c0af4a7a2e5a262e3a43d798f1f16298794327ae225",
+      "bytes": 6450
+    },
+    "L2-R/session/checkpoints/f96ebd6e85b59c161bb71d417d4db89b5a5f1c94043b9f8d7c664cba42d5e333.json": {
+      "sha256": "dfde1a516105ef08909536bc73058941d9ea852d8ffbfe32abb063b620120854",
+      "bytes": 8302
+    },
+    "L2-R/session/generations/000001/activation.json": {
+      "sha256": "098c4605f225a1e7355af8f6bba96c42bcd8249b7fa1e397d655e39e25db8f22",
+      "bytes": 983
+    },
+    "L2-R/session/generations/000001/budget/budget.json": {
+      "sha256": "c7e6a78690bde46ec10e4e6ca6cb79647a786ea6f93dd8f4524404c712af4aba",
+      "bytes": 1834
+    },
+    "L2-R/session/generations/000001/started.json": {
+      "sha256": "73e53673a950632440ab9bfb126643512ec8356fd53c6881d168a45ca214b300",
+      "bytes": 108
+    },
+    "L2-R/session/generations/000001/trace.jsonl": {
+      "sha256": "8c4895a7266d5fd3820014dc527d657b31e29300cf054d417f6f8aabfdba79ed",
+      "bytes": 21470
+    },
+    "L2-R/session/head.json": {
+      "sha256": "513c0159f110cbd2fb073ac72e87321c30cdd59a514c5234588689c54bd91862",
+      "bytes": 116
+    },
+    "L2-R/session/session.json": {
+      "sha256": "482512c21cc6f6d5c42d4e89b3a9d4992475f4a563896cd90eebc54967b1214c",
+      "bytes": 3617
+    },
+    "L2-R/source.json": {
+      "sha256": "aeefef86a7c48efe6ccbc5526d266f6d30322d97f8874f787691100a8fc899e9",
+      "bytes": 4270
+    },
+    "L2-R/workspace/value.txt": {
+      "sha256": "3fc4ccfe745870e2c0d99f71f30ff0656c8dedd41cc1d7d3d376b0dbe685e2f3",
+      "bytes": 3
+    },
+    "L2-S/arm.json": {
+      "sha256": "70b6523dcce7d56e64a0157cfd1812e5b8b9ade6d524d589fc5c44267231c29b",
+      "bytes": 14926
+    },
+    "L2-S/fault-ready-1.json": {
+      "sha256": "0f272d0a183dc158177bd892863cf268a8c1ef098f25136f7937723584f0bbef",
+      "bytes": 118
+    },
+    "L2-S/job.json": {
+      "sha256": "0f1c22982bb1b93ef0a50ef2924cd00ea7a22cb2021259f9707b7b9da1fdc976",
+      "bytes": 2000
+    },
+    "L2-S/outcome.json": {
+      "sha256": "09b91ff543417c6bf9b085a076967856e61b81084c3a446579079f587c69787c",
+      "bytes": 13598
+    },
+    "L2-S/provider-usage/call-1.json": {
+      "sha256": "78bae70c061badc209415edc2d78826a4bda03b37c5055de45920062005b768d",
+      "bytes": 351
+    },
+    "L2-S/provider-usage/call-2.json": {
+      "sha256": "505c2a7ffe30f58dd927f932af6d0f239a89d321e23a60cbf65157ae852cd977",
+      "bytes": 351
+    },
+    "L2-S/provider-usage/call-3.json": {
+      "sha256": "1966f34cd5d8fe81e46a2f9e305e410b0147faf02d8df17fdcc00ed4454a5055",
+      "bytes": 352
+    },
+    "L2-S/provider-usage/call-4.json": {
+      "sha256": "38b30927cbaeb828cf6bffa6f39a24975c323f536bac383433155b72a9c2f3bf",
+      "bytes": 353
+    },
+    "L2-S/provider-usage/call-5.json": {
+      "sha256": "e919e6dca57352adef15c918f073612d498a054349b6ecea9483befcafec7698",
+      "bytes": 354
+    },
+    "L2-S/provider-usage/call-6.json": {
+      "sha256": "7942d370d028e3795938012d37e13d48c1363b5003570b7eb535b1be90ddbd7f",
+      "bytes": 354
+    },
+    "L2-S/provider-usage/call-7.json": {
+      "sha256": "f9c52a74651d95fdc05b1a100d0e5e4e6edd5906096638431a90a282f8032e15",
+      "bytes": 354
+    },
+    "L2-S/session/.writer.lock": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    "L2-S/session/checkpoints/0a106bf2413d34c57aac4168baaa46527ffc7392c32741b8679889cc39be6e1d.json": {
+      "sha256": "11d0216be1de1dff364c45a3efae8985154a8939ce1b016abb9f610337df62f1",
+      "bytes": 9671
+    },
+    "L2-S/session/checkpoints/0b4bdd2430c71ee9990b5aa258dd8d3cff5c485be46cce4f50875bd624dde512.json": {
+      "sha256": "8aa246a11114516094d35c65e489a1717e004854830916f3e7c625e68d6423c3",
+      "bytes": 8110
+    },
+    "L2-S/session/checkpoints/0c6ef3247f1e3eb60e0deca0561673442db66683c5993e279326c5af7a6b9c43.json": {
+      "sha256": "dc1514642392320895d39e88ae6bf7b8fa02d0af510a57f9c18062a557d64b46",
+      "bytes": 14985
+    },
+    "L2-S/session/checkpoints/13a46e3d60dce2c95d6e8195358f6e1dccf60e241f413ecbb91e6205a681707b.json": {
+      "sha256": "60c885c192afad9f427d6a91b7de3aa2d12c47e680a468ee3f5484c6090c3046",
+      "bytes": 8335
+    },
+    "L2-S/session/checkpoints/1a8b4e548127334410df5b74895c786086a8adad8e2a1601b00b7e732fec335e.json": {
+      "sha256": "1e9a111a4c72fed73c2cc6adc91f32149cd83e1f535dac250358cd3060e8a1d4",
+      "bytes": 12717
+    },
+    "L2-S/session/checkpoints/1ba148d836d3fccfe1008b07da52131eaeeccc989bedd1dbac6ed7a04197f31e.json": {
+      "sha256": "1e9e06376a31f660d3f28fed23bb30179097d4fdb9b0cdf7fa07d14847428332",
+      "bytes": 6450
+    },
+    "L2-S/session/checkpoints/1fb56f3b492cbe4f8f80a6416d75dd52158cac326dc6c4e825147020ca30f521.json": {
+      "sha256": "a4ce82977d2e2b6ce0bc7b1585ea2e11ea5e6462a3c4766c203ed128089ed45c",
+      "bytes": 8588
+    },
+    "L2-S/session/checkpoints/30934e622dc2eba059e370a5dfe5d7f150d893742521da62ab4195384c8b4bc3.json": {
+      "sha256": "a92f33e3c1fc6c0a5449501ae3a942d16ce3ead61cd8062683f98edd478dd20d",
+      "bytes": 11023
+    },
+    "L2-S/session/checkpoints/38e8cd44e404e06e0cad8e1cc81ca9235c6111a4d8c89bf63685d6f38a96efd3.json": {
+      "sha256": "3fe5544eb94f17eb4520cc4b8aebd4245d797172ed2d4d5310c4c7c1105b3e8a",
+      "bytes": 12715
+    },
+    "L2-S/session/checkpoints/46a4b4d4ea256cb5801c82309540e45d49505f9cadca79dc1a3012524c1ee88f.json": {
+      "sha256": "34a4e883a86bfb0f6a94f5a723359ab8b1c1754c872cb3bd0be6b726e922b0f0",
+      "bytes": 16301
+    },
+    "L2-S/session/checkpoints/485f4248a72b38da69f0ff85e2a3df2e2cc1412f5244dd425b16f0cdd03ff5b7.json": {
+      "sha256": "c19d8f515dd2718d3df16835787aec41a3f829addd38069e7adde9291edbadfe",
+      "bytes": 16798
+    },
+    "L2-S/session/checkpoints/4da2418a927b99a311846c6d06c32c27737d479ad3919954b5e65b72fe89d99e.json": {
+      "sha256": "e672c179bbd9f7c868e1d7912a24dd283acb136ec44f55b3dce3a7f8f5e5e28d",
+      "bytes": 8108
+    },
+    "L2-S/session/checkpoints/76e6cda8aee53596b2a4ac4fdcc3b654941e97edfbd66735ab59a72dfc150bae.json": {
+      "sha256": "79f8078f5a04f3690a6829a5c7de31b7e24081e10a5b2520fe10f6d305ebdac1",
+      "bytes": 16284
+    },
+    "L2-S/session/checkpoints/798497dc6e2d541a152ab88609cba3469e2bf67ab420e336f7ce132d07e494ac.json": {
+      "sha256": "518df24511b2c3a00301b0597caaa0a25be57037a1af87b76ca06010bd858d6d",
+      "bytes": 14455
+    },
+    "L2-S/session/checkpoints/830a8ea2bf3cf51b685acac4c1fe62d7d5a38dd94c8a2656759cb365af6d78e0.json": {
+      "sha256": "59acdb5421941c50508907957c604af6103218c2cf707f1b701ddfd76d8a68e5",
+      "bytes": 13129
+    },
+    "L2-S/session/checkpoints/98dbe45dc5c8e09e4be59a47aedee85ec807d79a13c4b6a062eb530658b488c1.json": {
+      "sha256": "b88918f5e652993684fad6dc9569a2d2564468a2e862b767162bf5d40a54dedc",
+      "bytes": 10995
+    },
+    "L2-S/session/checkpoints/a13a4da3e5a4276d23d50483999c4d51d296eca26dd908edcfcb2153d21687d4.json": {
+      "sha256": "6f7aac7a5d7c846fbea71e0ac446aa0202b7406bd22bf2877f152047b2775547",
+      "bytes": 9275
+    },
+    "L2-S/session/checkpoints/a5e51e4d6c3da8efa07a8b9d0304fb84e7b9e6e752a2bcc8c4e749da350ba7e6.json": {
+      "sha256": "90ae3f6ac2d81197c603169de025b7a7ca8d3c8e1dffc883c6c2fcda8ed9cc8e",
+      "bytes": 8193
+    },
+    "L2-S/session/checkpoints/ba4054d7541c07dd5429afe4731e5d9dfb7691c5bf697fc7df37ffdf266e2ba2.json": {
+      "sha256": "ea81686ceebd0c85739b43f04ca69f0c016adfb28a5412c35dea1bc60916547f",
+      "bytes": 10997
+    },
+    "L2-S/session/checkpoints/c1152318519459eba41395c8f45150dd5c17f89901d545036aa7367c25238f83.json": {
+      "sha256": "710212e23866d0bdd26ee358bb6ae0372a9d6800399662ef43b686b7dba5f725",
+      "bytes": 14457
+    },
+    "L2-S/session/checkpoints/c6c818cba00dd65d8e04290d1693f3d728c1b2b11051ecae6cbc698f5b45d527.json": {
+      "sha256": "be0914f917aa4f4652613d206bd5dadf9f86581d8be0f828b2e5c545ffc8822d",
+      "bytes": 11418
+    },
+    "L2-S/session/checkpoints/db36f10160f29f90d2cf9636b75a38a3fd4b287ac0d02628e2d7829026c1cfd0.json": {
+      "sha256": "3ac57192deaf9beecf4919562bafebbae2c56ffeacbe36df09edd693826a185b",
+      "bytes": 16282
+    },
+    "L2-S/session/checkpoints/df0e9c7ad534df586a6bb4fd66a7ca7de1abdb07948a492580f4ba8178479e74.json": {
+      "sha256": "cb3dfee24dd85fbdb900b70806c5dfd67d33a900692412d59c0ff72f4accf979",
+      "bytes": 5991
+    },
+    "L2-S/session/checkpoints/e29a0fbc7317b2e1db4d7845a9d9603ae7c2722d30e9b993bcf6a87a6dcf852d.json": {
+      "sha256": "0ffb64445a59f15ebaff85f0a1d72f0a623092e5a7461a1cf85bca8a76e53d8c",
+      "bytes": 12734
+    },
+    "L2-S/session/checkpoints/e3277e0c75abc9ebe6b325b8059d687704d0897fbb006f1a8293baf279444d28.json": {
+      "sha256": "441181b7cfe6e3c064182a9647368b0e31f531756aacd40579f87e8edb634082",
+      "bytes": 8337
+    },
+    "L2-S/session/checkpoints/f213128b61afd3686b78377c03acf5356141d0efd4f9589b6c5e07b6bbf32a5e.json": {
+      "sha256": "e42a75a9198acfdbcde051c535113a415ff92962a6414569d5359a228520f38c",
+      "bytes": 14488
+    },
+    "L2-S/session/checkpoints/fd975c0e3d9afe8a4054b6c9f870383db1c8bf8b7730422939a03edaf3850ea0.json": {
+      "sha256": "c73ba4f04e363547809f79057c5ffd0c09e0e4e2c89b18bb6b76be3d5a5d9a2f",
+      "bytes": 17916
+    },
+    "L2-S/session/generations/000001/activation.json": {
+      "sha256": "07885177d632f848bfa1231dcdb643407106b7c9953b4caa47ce90024222a910",
+      "bytes": 984
+    },
+    "L2-S/session/generations/000001/budget/budget.json": {
+      "sha256": "8a8166f024d9e4784106dd240573d760d061f04fb815f92b9d8a83bac8cea70a",
+      "bytes": 1834
+    },
+    "L2-S/session/generations/000001/started.json": {
+      "sha256": "21c86e8a48b5f50b3f3abe69f02142e9f08779625054f1ec14efcdd11ae8c889",
+      "bytes": 108
+    },
+    "L2-S/session/generations/000001/trace.jsonl": {
+      "sha256": "1cfe3764831d9733259f694b7cf0a9dd1d519e40726ffec1e693bc258ea7eaf9",
+      "bytes": 21528
+    },
+    "L2-S/session/generations/000002/budget/budget.json": {
+      "sha256": "c7d2e48c90026d1b306844c72d98a2fa7d7402876de0cd905521a9393d10b48a",
+      "bytes": 4762
+    },
+    "L2-S/session/generations/000002/result.json": {
+      "sha256": "39a066230e6bef1c2e1b92de5bb12448fc8df5dedbcafc658b306a1a012ebdac",
+      "bytes": 13446
+    },
+    "L2-S/session/head.json": {
+      "sha256": "398671b3f3e3c9918dfa8b16f621a9d7ece181680b9521157403ea561803bf61",
+      "bytes": 117
+    },
+    "L2-S/session/session.json": {
+      "sha256": "f4714efd8d1c2a08a7dad8ccabb764b904ce01e382b5163dde240aeddb364526",
+      "bytes": 3617
+    },
+    "L2-S/source.json": {
+      "sha256": "29359d48dd23876e9212a044c6b8b89c07242e8fabe4b173a7f0e75cb1b09478",
+      "bytes": 4270
+    },
+    "L2-S/workspace/value.txt": {
+      "sha256": "3fc4ccfe745870e2c0d99f71f30ff0656c8dedd41cc1d7d3d376b0dbe685e2f3",
+      "bytes": 3
+    },
+    "protocol.json": {
+      "sha256": "32f9aba83f2b32807794470950ba74671b9e28f960b19a2cc1d75730139b2bbb",
+      "bytes": 1276
+    },
+    "results.json": {
+      "sha256": "4a89b49fbfecec67321cc94aee63a0acf9b5bc086b13958ab8f78b9375fac20f",
+      "bytes": 89508
+    }
+  },
+  "freeze_artifact_index": {
+    "models.json": {
+      "sha256": "b4a502059eb2dafad6380e0a57b2debf31219ae859cba9f0e019d48ae473be2f",
+      "bytes": 802
+    },
+    "price-plan.json": {
+      "sha256": "2c7c846c2a9a718c04645061657d7587c430e8462b8fadbfdb4a4d8af377cded",
+      "bytes": 551
+    },
+    "protocol.json": {
+      "sha256": "32f9aba83f2b32807794470950ba74671b9e28f960b19a2cc1d75730139b2bbb",
+      "bytes": 1276
+    }
+  },
+  "reporter_sha256": "21aef341f8ded5e75ca768db11c5bba1c641394c1703b8ef030d2dce0a0103e3",
+  "common_reporter_sha256": "792f9cc31ffb97482ac29a2e1bd2790b958a5ef83207e0b6dc43cd13e20df985"
+}

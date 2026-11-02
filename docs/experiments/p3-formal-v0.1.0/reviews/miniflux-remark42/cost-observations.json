@@ -1,0 +1,46 @@
+{
+  "reviewer_id": "/root/p3_candidates_miniflux_remark42",
+  "started_at_observed": "2026-11-01T17:22:44+00:00",
+  "recorded_at": "2026-11-01T17:24:58.111004+00:00",
+  "actual_user_manual_operations": 0,
+  "actual_user_manual_seconds": 0,
+  "paid_model_calls": 0,
+  "docker_operations": 0,
+  "tests_started": 0,
+  "delegations": 0,
+  "agent_tokens": "unknown; not instrumented",
+  "agent_monetary_cost": "unknown; not instrumented",
+  "repository_specific_measured_phases": [
+    {
+      "repository": "miniflux",
+      "phase": "repository-specific inventory, protected-material comparison, evidence binding and serialization",
+      "started_at": "2026-11-01T17:24:58.062426+00:00",
+      "ended_at": "2026-11-01T17:24:58.078660+00:00",
+      "active_wall_seconds": 0.015856,
+      "scope": "measured filesystem verification phase only; excludes earlier mixed reading/reasoning; not total repository review effort"
+    },
+    {
+      "repository": "remark42",
+      "phase": "repository-specific inventory, protected-material comparison, evidence binding and serialization",
+      "started_at": "2026-11-01T17:24:58.078668+00:00",
+      "ended_at": "2026-11-01T17:24:58.110447+00:00",
+      "active_wall_seconds": 0.031783,
+      "scope": "measured filesystem verification phase only; excludes earlier mixed reading/reasoning; not total repository review effort"
+    }
+  ],
+  "mixed_review_phase": "Earlier protocol/source/test/log reading and reasoning spans both repositories; full active wall is reported at completion, not arbitrarily allocated between repositories. Per-repository phases above are observable lower bounds, not total costs.",
+  "ended_at": "2026-11-01T17:26:21.332833+00:00",
+  "observed_active_wall_seconds": 217.332833,
+  "nonactive_wait_seconds": 0,
+  "wall_scope": "Continuous observed agent turn from first clock read to final artifact serialization; no deliberate waiting. Preliminary startup before first clock is not measured.",
+  "per_repository_total_active_wall_seconds": {
+    "miniflux": "unknown; reading/reasoning mixed across repositories",
+    "remark42": "unknown; reading/reasoning mixed across repositories"
+  },
+  "incidental_bytecode": {
+    "original_path": "scripts/__pycache__/p3-run.cpython-312.pyc",
+    "relocated_to": "runs/p3-candidate-reviews-v0.1.0/miniflux-remark42/review-inventory-import.cpython-312.pyc",
+    "sha256": "f2d2ac998c71b9d983733acd53934671e10f6554c2f8277c91500904a0aaf4c7",
+    "detail": "Import of read-only p3-run.inventory automatically emitted bytecode outside review output; this reviewer relocated that single generated artifact to the review directory and used python -B thereafter. No source, candidate, frozen material, generation or reference evidence was modified."
+  }
+}

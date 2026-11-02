@@ -1,0 +1,914 @@
+{
+  "protocol_sha256": "bf9f75349ab75c3d21847c8568915b57857eb2bd295eec607237a61a28662736",
+  "repositories": [
+    {
+      "copy_binding_review_observations": {
+        "actual_user_manual_operations": 0,
+        "actual_user_manual_seconds": 0,
+        "agent_tokens": "unknown; not instrumented",
+        "core_or_tool_changes": 0,
+        "data_changes": 0,
+        "formal_generations": 0,
+        "git_commits": 0,
+        "new_docker_commands": 0,
+        "paid_model_api_calls": 0
+      },
+      "final_method_review_observed_seconds": 140.630343,
+      "first_reference": {
+        "no_repeat": true,
+        "started_slots": 2,
+        "wall_seconds_sum": 20.469
+      },
+      "generation": {
+        "monotonic_wall_seconds_sum": 252.963,
+        "not_started_slots": 0,
+        "planned_slots": 3,
+        "rows": [
+          {
+            "generation_finished": {
+              "exit_code": 0,
+              "finished_at": "2026-11-01T16:58:49.501967+00:00",
+              "interruption": null,
+              "wall_ms": 47413
+            },
+            "generation_started": true,
+            "not_started": null,
+            "reference": {
+              "classification": "frozen_automated_reference_pass_pending_candidate_review",
+              "reference_started": true,
+              "truth": "pass",
+              "wall_ms": 10542
+            },
+            "slot": "miniflux-01"
+          },
+          {
+            "generation_finished": {
+              "exit_code": 0,
+              "finished_at": "2026-11-01T17:00:43.501894+00:00",
+              "interruption": null,
+              "wall_ms": 49680
+            },
+            "generation_started": true,
+            "not_started": null,
+            "reference": {
+              "classification": "independent_test_or_compile_failure",
+              "reference_started": true,
+              "truth": "fail",
+              "wall_ms": 9927
+            },
+            "slot": "miniflux-02"
+          },
+          {
+            "generation_finished": {
+              "exit_code": 1,
+              "finished_at": "2026-11-01T17:20:04.328066+00:00",
+              "interruption": null,
+              "wall_ms": 155870
+            },
+            "generation_started": true,
+            "not_started": null,
+            "reference": {
+              "classification": "execution_resources_unknown",
+              "reference_started": false,
+              "truth": "unknown",
+              "wall_ms": null
+            },
+            "slot": "miniflux-03"
+          }
+        ],
+        "started_slots": 3
+      },
+      "id": "miniflux",
+      "no_total_effort_hours_claim": true,
+      "post_candidate_review": {
+        "observations": {
+          "actual_user_manual_operations": 0,
+          "actual_user_manual_seconds": 0,
+          "agent_monetary_cost": "unknown; not instrumented",
+          "agent_tokens": "unknown; not instrumented",
+          "delegations": 0,
+          "docker_operations": 0,
+          "ended_at": "2026-11-01T17:26:21.332833+00:00",
+          "incidental_bytecode": {
+            "detail": "Import of read-only p3-run.inventory automatically emitted bytecode outside review output; this reviewer relocated that single generated artifact to the review directory and used python -B thereafter. No source, candidate, frozen material, generation or reference evidence was modified.",
+            "original_path": "scripts/__pycache__/p3-run.cpython-312.pyc",
+            "relocated_to": "runs/p3-candidate-reviews-v0.1.0/miniflux-remark42/review-inventory-import.cpython-312.pyc",
+            "sha256": "f2d2ac998c71b9d983733acd53934671e10f6554c2f8277c91500904a0aaf4c7"
+          },
+          "mixed_review_phase": "Earlier protocol/source/test/log reading and reasoning spans both repositories; full active wall is reported at completion, not arbitrarily allocated between repositories. Per-repository phases above are observable lower bounds, not total costs.",
+          "nonactive_wait_seconds": 0,
+          "observed_active_wall_seconds": 217.332833,
+          "paid_model_calls": 0,
+          "per_repository_total_active_wall_seconds": {
+            "miniflux": "unknown; reading/reasoning mixed across repositories",
+            "remark42": "unknown; reading/reasoning mixed across repositories"
+          },
+          "recorded_at": "2026-11-01T17:24:58.111004+00:00",
+          "repository_specific_measured_phases": [
+            {
+              "active_wall_seconds": 0.015856,
+              "ended_at": "2026-11-01T17:24:58.078660+00:00",
+              "phase": "repository-specific inventory, protected-material comparison, evidence binding and serialization",
+              "repository": "miniflux",
+              "scope": "measured filesystem verification phase only; excludes earlier mixed reading/reasoning; not total repository review effort",
+              "started_at": "2026-11-01T17:24:58.062426+00:00"
+            },
+            {
+              "active_wall_seconds": 0.031783,
+              "ended_at": "2026-11-01T17:24:58.110447+00:00",
+              "phase": "repository-specific inventory, protected-material comparison, evidence binding and serialization",
+              "repository": "remark42",
+              "scope": "measured filesystem verification phase only; excludes earlier mixed reading/reasoning; not total repository review effort",
+              "started_at": "2026-11-01T17:24:58.078668+00:00"
+            }
+          ],
+          "reviewer_id": "/root/p3_candidates_miniflux_remark42",
+          "started_at_observed": "2026-11-01T17:22:44+00:00",
+          "tests_started": 0,
+          "wall_scope": "Continuous observed agent turn from first clock read to final artifact serialization; no deliberate waiting. Preliminary startup before first clock is not measured."
+        },
+        "observed_active_wall_seconds_for_this_repository": null,
+        "scope_note": "miniflux/remark42 mixed review total 217.332833s; per-repository reading/reasoning not separably observed, do not apportion"
+      },
+      "preparation": {
+        "actual_user_preparation_manual_operations": 0,
+        "actual_user_preparation_manual_seconds": 0,
+        "agent_token_cost": "unknown; not instrumented",
+        "copy_binding_review_cost_observations": {
+          "actual_user_manual_operations": 0,
+          "actual_user_manual_seconds": 0,
+          "agent_tokens": "unknown; not instrumented",
+          "core_or_tool_changes": 0,
+          "data_changes": 0,
+          "formal_generations": 0,
+          "git_commits": 0,
+          "new_docker_commands": 0,
+          "paid_model_api_calls": 0
+        },
+        "frozen_copy_baseline": {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/copy-preflight/miniflux/receipt.json",
+          "sha256": "55e21cec74186d7ead90758b91c23c9b752bf54634a62efa9a5e81462b45997f"
+        },
+        "human_time_definition": "Preparation/review actions; approval clicks are administrative. Environment restoration source/time unobserved. Agent activity and nonactive wait are not human work.",
+        "method_review_cost_observations": {
+          "actual_user_manual_operations": 0,
+          "actual_user_manual_seconds": 0,
+          "agent_token_count": "unknown; not instrumented",
+          "docker_commands_started_by_reviewer": 0,
+          "formal_generations": 0,
+          "paid_model_api_calls": 0,
+          "preparation_changes": 0,
+          "runtime_changes": 0
+        },
+        "note": "Keep lower bounds/ranges, stage overlap and unobserved portions; do not sum overlapping wall intervals.",
+        "original_method_review": {
+          "path": "runs/p3-reviews-v0.1.0/miniflux-final/method-review.json",
+          "sha256": "cdedfafeadf97c684a1032d3af0dcaa3220fca7cad242334e99194be55169abb"
+        },
+        "preparation_cost_observations": {
+          "actual_user_manual_operations": 0,
+          "actual_user_manual_seconds": 0,
+          "agent_tokens": "unknown; not instrumented",
+          "agent_wall_note": "Sum of observed preparation/revision/fixed-image followup turn wall. The intervening Docker outage and idle/reviewer intervals are not counted as agent activity or human work.",
+          "agent_wall_seconds_across_preparation_turns": 1665.871421,
+          "agent_wall_seconds_since_first_query": 1665.871421,
+          "completed_taipei": "2026-11-01T22:06:45.089613+08:00",
+          "completed_utc": "2026-11-01T14:06:45.089613+00:00",
+          "elapsed_seconds_since_first_source_query": 14523.788398,
+          "events_path": "/Users/can/src/golang/agent-harness-new/runs/p3-preparation-v0.1.0/miniflux/events.jsonl",
+          "model_cost": 0,
+          "phases": [
+            {
+              "end_utc": "2026-11-01T10:06:53.581452+00:00",
+              "phase": "source_and_slice",
+              "start_utc": "2026-11-01T10:04:41.301215+00:00",
+              "wall_seconds": 132.280237
+            },
+            {
+              "note": "overlaps truth preparation; raw direct command retained",
+              "phase": "initial_offline_environment_validation",
+              "start_utc": "2026-11-01T10:06:53.688872+00:00",
+              "wall_seconds": 10.34807300567627
+            },
+            {
+              "end_utc": "2026-11-01T10:27:59.484162+00:00",
+              "note": "includes offline validations, manifests and metadata; phase overlap disclosed",
+              "phase": "truth_and_controls_preparation",
+              "start_utc": "2026-11-01T10:06:53.581452+00:00",
+              "wall_seconds": 1265.90271
+            },
+            {
+              "end_utc": "2026-11-01T10:08:41.843051+00:00",
+              "note": "parallel checks; not sum of per-check wall costs",
+              "phase": "existing_runtime_validation_envelope",
+              "start_utc": "2026-11-01T10:08:04.546388+00:00",
+              "wall_seconds": 37.296663
+            },
+            {
+              "end_utc": "2026-11-01T10:08:28.13879Z",
+              "phase": "runtime_baseline_integration",
+              "start_utc": "2026-11-01T10:08:13.694154Z",
+              "wall_seconds": 14.444
+            },
+            {
+              "phase": "formal_generation",
+              "status": "not_started",
+              "wall_seconds": 0
+            },
+            {
+              "phase": "independent_review",
+              "status": "pending",
+              "wall_seconds": null
+            },
+            {
+              "actual_user_manual_operations": 0,
+              "actual_user_manual_seconds": 0,
+              "docker_checks": 0,
+              "end_utc": "2026-11-01T10:39:22.947027+00:00",
+              "local_checks": 11,
+              "phase": "r1_reference_repair_and_offline_regression_validation",
+              "start_utc": "2026-11-01T10:37:29.348166+00:00",
+              "wall_seconds": 113.598861
+            },
+            {
+              "actual_user_manual_operations": 0,
+              "actual_user_manual_seconds": 0,
+              "check_loop_end_utc": "2026-11-01T14:06:40.339149+00:00",
+              "check_loop_start_utc": "2026-11-01T14:04:41.770465+00:00",
+              "check_loop_wall_seconds": 118.53216708294349,
+              "docker_checks": 11,
+              "end_utc": "2026-11-01T14:06:45.089613+00:00",
+              "phase": "r1_fixed_image_serial_followup",
+              "start_utc": "2026-11-01T14:04:11+00:00",
+              "wall_seconds": 154.089613
+            }
+          ],
+          "r0_agent_wall_seconds": 1398.182947,
+          "r1_agent_wall_seconds": 113.598861,
+          "r1_events_path": "/Users/can/src/golang/agent-harness-new/runs/p3-preparation-v0.1.0/miniflux/r1-events.jsonl",
+          "r1_fixed_image_followup_agent_activity_wall_seconds": 154.089613
+        },
+        "preparation_metadata": {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/preparation/miniflux/metadata.json",
+          "sha256": "5484ee9de65f83e4f0368ac19688bb52321b195aa3e8f1479c6c7d73a3f3f1ec"
+        },
+        "preparation_stage_observations": [
+          {
+            "end_utc": "2026-11-01T10:06:53.581452+00:00",
+            "phase": "source_and_slice",
+            "start_utc": "2026-11-01T10:04:41.301215+00:00",
+            "wall_seconds": 132.280237
+          },
+          {
+            "note": "overlaps truth preparation; raw direct command retained",
+            "phase": "initial_offline_environment_validation",
+            "start_utc": "2026-11-01T10:06:53.688872+00:00",
+            "wall_seconds": 10.34807300567627
+          },
+          {
+            "end_utc": "2026-11-01T10:27:59.484162+00:00",
+            "note": "includes offline validations, manifests and metadata; phase overlap disclosed",
+            "phase": "truth_and_controls_preparation",
+            "start_utc": "2026-11-01T10:06:53.581452+00:00",
+            "wall_seconds": 1265.90271
+          },
+          {
+            "end_utc": "2026-11-01T10:08:41.843051+00:00",
+            "note": "parallel checks; not sum of per-check wall costs",
+            "phase": "existing_runtime_validation_envelope",
+            "start_utc": "2026-11-01T10:08:04.546388+00:00",
+            "wall_seconds": 37.296663
+          },
+          {
+            "end_utc": "2026-11-01T10:08:28.13879Z",
+            "phase": "runtime_baseline_integration",
+            "start_utc": "2026-11-01T10:08:13.694154Z",
+            "wall_seconds": 14.444
+          },
+          {
+            "phase": "formal_generation",
+            "status": "not_started",
+            "wall_seconds": 0
+          },
+          {
+            "phase": "independent_review",
+            "status": "pending",
+            "wall_seconds": null
+          },
+          {
+            "actual_user_manual_operations": 0,
+            "actual_user_manual_seconds": 0,
+            "docker_checks": 0,
+            "end_utc": "2026-11-01T10:39:22.947027+00:00",
+            "local_checks": 11,
+            "phase": "r1_reference_repair_and_offline_regression_validation",
+            "start_utc": "2026-11-01T10:37:29.348166+00:00",
+            "wall_seconds": 113.598861
+          },
+          {
+            "actual_user_manual_operations": 0,
+            "actual_user_manual_seconds": 0,
+            "check_loop_end_utc": "2026-11-01T14:06:40.339149+00:00",
+            "check_loop_start_utc": "2026-11-01T14:04:41.770465+00:00",
+            "check_loop_wall_seconds": 118.53216708294349,
+            "docker_checks": 11,
+            "end_utc": "2026-11-01T14:06:45.089613+00:00",
+            "phase": "r1_fixed_image_serial_followup",
+            "start_utc": "2026-11-01T14:04:11+00:00",
+            "wall_seconds": 154.089613
+          }
+        ],
+        "shared_tooling_time": "not allocated to individual repositories; worklog and Git record shared implementation"
+      },
+      "runtime_admission": {
+        "actor_kind": "coordinator_agent",
+        "actual_user_manual_operations": 0,
+        "actual_user_manual_seconds": 0,
+        "checked_at": "2026-11-01T14:28:22.958052+00:00",
+        "evidence": {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/admission/miniflux/result.json",
+          "sha256": "d53793bc8e49c646d98838f7c8de81b90b083f02db24236de63ba38e67c0a7cd"
+        },
+        "note": "The preparation receipt runtime_admission wall_seconds=0 means the preparer did not perform this stage; it is not the time of the later actual coordinator Runner checks. No duration is inferred from a result timestamp and no rerun was performed.",
+        "observed_wall_seconds": null,
+        "profile_checks": 8,
+        "supported": false,
+        "wall_status": "unknown; coordinator did not instrument per-repository admission elapsed time"
+      },
+      "shared_work": "tool development, environment diagnosis/recovery, accounting and acceptance audits not arbitrarily apportioned to repositories",
+      "source": {
+        "archive": {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/preparation/miniflux/upstream.tar.gz",
+          "sha256": "48e0037c048af4d3251f1b14007c82fcb2f7b9774201e986cf17c7bd7c630abb"
+        },
+        "commit": "faecfa2fac61a91f4f69550bb1afd506c4b51749",
+        "license": {
+          "preserved": true,
+          "sha256": "0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594",
+          "spdx": "Apache-2.0",
+          "upstream_path": "LICENSE"
+        },
+        "repository": "https://github.com/miniflux/v2"
+      },
+      "unknowns": [
+        "agent token/fees",
+        "complete human time for approvals/environment restoration",
+        "unobserved lead-in/tail and mixed review allocation"
+      ],
+      "user_preparation_and_review_manual_operations": 0,
+      "user_preparation_and_review_manual_seconds": 0
+    },
+    {
+      "copy_binding_review_observations": {
+        "active_wall_seconds": 73.45709833299043,
+        "actual_user_manual_operations": 0,
+        "actual_user_manual_seconds": 0,
+        "agent_tokens": null,
+        "commits": 0,
+        "data_core_tool_mutations": 0,
+        "docker_operations": 0,
+        "finished_at": "2026-11-01T14:42:11.254909+00:00",
+        "formal_generations": 0,
+        "paid_model_api_calls": 0,
+        "stage": "final_immutable_copy_binding",
+        "started_at": "2026-11-01T14:40:57.796081+00:00"
+      },
+      "final_method_review_observed_seconds": 186.407744791999,
+      "first_reference": {
+        "no_repeat": true,
+        "started_slots": 2,
+        "wall_seconds_sum": 10.894
+      },
+      "generation": {
+        "monotonic_wall_seconds_sum": 69.021,
+        "not_started_slots": 1,
+        "planned_slots": 3,
+        "rows": [
+          {
+            "generation_finished": {
+              "exit_code": 0,
+              "finished_at": "2026-11-01T16:59:19.752317+00:00",
+              "interruption": null,
+              "wall_ms": 28903
+            },
+            "generation_started": true,
+            "not_started": null,
+            "reference": {
+              "classification": "frozen_automated_reference_pass_pending_candidate_review",
+              "reference_started": true,
+              "truth": "pass",
+              "wall_ms": 10001
+            },
+            "slot": "remark42-01"
+          },
+          {
+            "generation_finished": {
+              "exit_code": 0,
+              "finished_at": "2026-11-01T17:01:24.537840+00:00",
+              "interruption": null,
+              "wall_ms": 40118
+            },
+            "generation_started": true,
+            "not_started": null,
+            "reference": {
+              "classification": "independent_test_or_compile_failure",
+              "reference_started": true,
+              "truth": "fail",
+              "wall_ms": 893
+            },
+            "slot": "remark42-02"
+          },
+          {
+            "generation_finished": null,
+            "generation_started": false,
+            "not_started": {
+              "at": "2026-11-01T17:20:34.353417+00:00",
+              "kind": "campaign_stopped",
+              "reason": "step execution resources were not independently confirmed stopped",
+              "slot": "remark42-03"
+            },
+            "reference": {
+              "classification": "reference_not_started_after_host_failure",
+              "reference_started": false,
+              "truth": "unknown",
+              "wall_ms": null
+            },
+            "slot": "remark42-03"
+          }
+        ],
+        "started_slots": 2
+      },
+      "id": "remark42",
+      "no_total_effort_hours_claim": true,
+      "post_candidate_review": {
+        "observations": {
+          "actual_user_manual_operations": 0,
+          "actual_user_manual_seconds": 0,
+          "agent_monetary_cost": "unknown; not instrumented",
+          "agent_tokens": "unknown; not instrumented",
+          "delegations": 0,
+          "docker_operations": 0,
+          "ended_at": "2026-11-01T17:26:21.332833+00:00",
+          "incidental_bytecode": {
+            "detail": "Import of read-only p3-run.inventory automatically emitted bytecode outside review output; this reviewer relocated that single generated artifact to the review directory and used python -B thereafter. No source, candidate, frozen material, generation or reference evidence was modified.",
+            "original_path": "scripts/__pycache__/p3-run.cpython-312.pyc",
+            "relocated_to": "runs/p3-candidate-reviews-v0.1.0/miniflux-remark42/review-inventory-import.cpython-312.pyc",
+            "sha256": "f2d2ac998c71b9d983733acd53934671e10f6554c2f8277c91500904a0aaf4c7"
+          },
+          "mixed_review_phase": "Earlier protocol/source/test/log reading and reasoning spans both repositories; full active wall is reported at completion, not arbitrarily allocated between repositories. Per-repository phases above are observable lower bounds, not total costs.",
+          "nonactive_wait_seconds": 0,
+          "observed_active_wall_seconds": 217.332833,
+          "paid_model_calls": 0,
+          "per_repository_total_active_wall_seconds": {
+            "miniflux": "unknown; reading/reasoning mixed across repositories",
+            "remark42": "unknown; reading/reasoning mixed across repositories"
+          },
+          "recorded_at": "2026-11-01T17:24:58.111004+00:00",
+          "repository_specific_measured_phases": [
+            {
+              "active_wall_seconds": 0.015856,
+              "ended_at": "2026-11-01T17:24:58.078660+00:00",
+              "phase": "repository-specific inventory, protected-material comparison, evidence binding and serialization",
+              "repository": "miniflux",
+              "scope": "measured filesystem verification phase only; excludes earlier mixed reading/reasoning; not total repository review effort",
+              "started_at": "2026-11-01T17:24:58.062426+00:00"
+            },
+            {
+              "active_wall_seconds": 0.031783,
+              "ended_at": "2026-11-01T17:24:58.110447+00:00",
+              "phase": "repository-specific inventory, protected-material comparison, evidence binding and serialization",
+              "repository": "remark42",
+              "scope": "measured filesystem verification phase only; excludes earlier mixed reading/reasoning; not total repository review effort",
+              "started_at": "2026-11-01T17:24:58.078668+00:00"
+            }
+          ],
+          "reviewer_id": "/root/p3_candidates_miniflux_remark42",
+          "started_at_observed": "2026-11-01T17:22:44+00:00",
+          "tests_started": 0,
+          "wall_scope": "Continuous observed agent turn from first clock read to final artifact serialization; no deliberate waiting. Preliminary startup before first clock is not measured."
+        },
+        "observed_active_wall_seconds_for_this_repository": null,
+        "scope_note": "miniflux/remark42 mixed review total 217.332833s; per-repository reading/reasoning not separably observed, do not apportion"
+      },
+      "preparation": {
+        "actual_user_preparation_manual_operations": 0,
+        "actual_user_preparation_manual_seconds": 0,
+        "agent_token_cost": "unknown; not instrumented",
+        "copy_binding_review_cost_observations": {
+          "active_wall_seconds": 73.45709833299043,
+          "actual_user_manual_operations": 0,
+          "actual_user_manual_seconds": 0,
+          "agent_tokens": null,
+          "commits": 0,
+          "data_core_tool_mutations": 0,
+          "docker_operations": 0,
+          "finished_at": "2026-11-01T14:42:11.254909+00:00",
+          "formal_generations": 0,
+          "paid_model_api_calls": 0,
+          "stage": "final_immutable_copy_binding",
+          "started_at": "2026-11-01T14:40:57.796081+00:00"
+        },
+        "frozen_copy_baseline": {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/copy-preflight/remark42/receipt.json",
+          "sha256": "2f33274683454761c2192cb0b168516c11d0fea37461f7f6ba5a3df5a69adff9"
+        },
+        "human_time_definition": "Preparation/review actions; approval clicks are administrative. Environment restoration source/time unobserved. Agent activity and nonactive wait are not human work.",
+        "method_review_cost_observations": {
+          "active_wall_note": "One resumed review turn measured by monotonic clock from first persisted start; excludes prior r0 review and inactive inter-turn interval. Includes read-only local audit work.",
+          "active_wall_seconds": 186.407744791999,
+          "actual_user_manual_operations": 0,
+          "actual_user_manual_seconds": 0,
+          "agent_tokens": null,
+          "commits": 0,
+          "core_data_truth_tool_mutations": 0,
+          "delegated_agents": 0,
+          "docker_launches_by_reviewer": 0,
+          "finished_at": "2026-11-01T14:18:28.013782+00:00",
+          "formal_generations": 0,
+          "paid_model_api_calls": 0,
+          "started_at": "2026-11-01T14:15:21.734006+00:00"
+        },
+        "note": "Keep lower bounds/ranges, stage overlap and unobserved portions; do not sum overlapping wall intervals.",
+        "original_method_review": {
+          "path": "runs/p3-reviews-v0.1.0/remark42-final/method-review.json",
+          "sha256": "64fba59022526b2e319649278797c549980849851ef3c03ceed1d354fcae939d"
+        },
+        "preparation_cost_observations": {
+          "actual_user_manual_operations": 0,
+          "actual_user_manual_seconds": 0,
+          "agent_tokens": null,
+          "agent_wall_note": "r0 elapsed active turn retained with original start bounds. r1 added observed elapsed active turn starts at first persisted clock 10:43:07 UTC after initial review read; true r1 start precedes that clock slightly, so only lower bound is reported. Inter-turn review/wait time is not counted as preparer activity. No human-hour or token estimate.",
+          "commits": 0,
+          "core_changes": 0,
+          "cumulative_agent_wall_upper_bound": null,
+          "cumulative_observed_agent_wall_seconds_lower_bound": 1916.8715809999999,
+          "fixed_validation_activity_note": "Current resumed active turn is counted separately; the interval between prior turn end and this turn first recorded clock is inactive wait and excluded from cumulative agent wall.",
+          "formal_generations": 0,
+          "paid_model_api_calls": 0,
+          "r0_agent_wall_seconds_range": [
+            1560.178681,
+            1576.359661
+          ],
+          "r1_actual_user_manual_operations": 0,
+          "r1_actual_user_manual_seconds": 0,
+          "r1_additional_agent_wall_seconds_observed_lower_bound": 183.108427,
+          "r1_core_changes": 0,
+          "r1_fixed_validation_actual_user_manual_operations": 0,
+          "r1_fixed_validation_actual_user_manual_seconds": 0,
+          "r1_fixed_validation_additional_active_turn_observed_wall_seconds_lower_bound": 173.584473,
+          "r1_fixed_validation_commits": 0,
+          "r1_fixed_validation_core_changes": 0,
+          "r1_fixed_validation_docker_check_count": 12,
+          "r1_fixed_validation_environment_restarts": 0,
+          "r1_fixed_validation_formal_generations": 0,
+          "r1_fixed_validation_host_check_wall_seconds": 124.51837508397875,
+          "r1_fixed_validation_paid_model_api_calls": 0,
+          "r1_formal_generations": 0,
+          "r1_inactive_interval_before_fixed_validation_seconds": 12102.891573,
+          "r1_initial_preparation_docker_operations": 0,
+          "r1_paid_model_api_calls": 0
+        },
+        "preparation_metadata": {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/preparation/remark42/metadata.json",
+          "sha256": "c6dd86ca7d2d4d565929538397e6d0f850e005ba8eb67147f9aa9e59f2d07f95"
+        },
+        "preparation_stage_observations": [
+          {
+            "end": "2026-11-01T10:05:36.752502+00:00",
+            "fallback_start": "2026-11-01T10:05:00.180980+00:00",
+            "fallback_wall_seconds": 36.5732218750054,
+            "stage": "source_query",
+            "start_bounds_utc": [
+              "2026-11-01T10:04:44Z",
+              "2026-11-01T10:05:00.180980Z"
+            ],
+            "wall_seconds_range": [
+              36.572,
+              52.753
+            ]
+          },
+          {
+            "end": "2026-11-01T10:06:54.338403+00:00",
+            "note": "Dependency extraction integrated in slice construction; granular allocation unavailable.",
+            "stage": "source_cropping_and_dependency_environment",
+            "start": "2026-11-01T10:05:36.752502+00:00",
+            "wall_seconds": 77.585901
+          },
+          {
+            "end": "2026-11-01T10:26:39.948572+00:00",
+            "note": "Includes authored reference and controls, initial checks, provenance writing, pre-freeze helper collision repair. Stage boundary from persisted file timestamp.",
+            "stage": "truth_preparation_and_initial_validation",
+            "start": "2026-11-01T10:06:54.338403+00:00",
+            "wall_seconds": 1185.610169
+          },
+          {
+            "end": null,
+            "events_log": "/Users/can/src/golang/agent-harness-new/runs/p3-preparation-v0.1.0/remark42/logs",
+            "stage": "fixed_environment_revalidation",
+            "start": "2026-11-01T10:26:43Z",
+            "status": "docker_daemon_unresponsive; coordinator suspended validation loop; local reference checks passed"
+          },
+          {
+            "stage": "runtime_admission",
+            "status": "not_performed_by_preparer",
+            "wall_seconds": 0
+          },
+          {
+            "stage": "formal_generation",
+            "status": "not_authorized_or_executed",
+            "wall_seconds": 0
+          },
+          {
+            "stage": "post_generation_review",
+            "status": "not_started",
+            "wall_seconds": 0
+          }
+        ],
+        "shared_tooling_time": "not allocated to individual repositories; worklog and Git record shared implementation"
+      },
+      "runtime_admission": {
+        "actor_kind": "coordinator_agent",
+        "actual_user_manual_operations": 0,
+        "actual_user_manual_seconds": 0,
+        "checked_at": "2026-11-01T14:28:23.073731+00:00",
+        "evidence": {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/admission/remark42/result.json",
+          "sha256": "6cb53f93cb3f31c57420068536df31f1701cfedda700231c6be974243bdd81e4"
+        },
+        "note": "The preparation receipt runtime_admission wall_seconds=0 means the preparer did not perform this stage; it is not the time of the later actual coordinator Runner checks. No duration is inferred from a result timestamp and no rerun was performed.",
+        "observed_wall_seconds": null,
+        "profile_checks": 8,
+        "supported": false,
+        "wall_status": "unknown; coordinator did not instrument per-repository admission elapsed time"
+      },
+      "shared_work": "tool development, environment diagnosis/recovery, accounting and acceptance audits not arbitrarily apportioned to repositories",
+      "source": {
+        "archive": {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/preparation/remark42/upstream.tar.gz",
+          "sha256": "edfcd177dfbc1a0f589ee2eeb5d8f4896297f2aed5056d3ed75cd76284e709fd"
+        },
+        "commit": "bd899863ff10e5fc4cc0044e702e4f2302b64ceb",
+        "license": "MIT",
+        "repository": "https://github.com/umputun/remark42"
+      },
+      "unknowns": [
+        "agent token/fees",
+        "complete human time for approvals/environment restoration",
+        "unobserved lead-in/tail and mixed review allocation"
+      ],
+      "user_preparation_and_review_manual_operations": 0,
+      "user_preparation_and_review_manual_seconds": 0
+    },
+    {
+      "copy_binding_review_observations": {
+        "active_wall_seconds": 63.08
+      },
+      "final_method_review_observed_seconds": 158.76,
+      "first_reference": {
+        "no_repeat": true,
+        "started_slots": 2,
+        "wall_seconds_sum": 22.397
+      },
+      "generation": {
+        "monotonic_wall_seconds_sum": 93.227,
+        "not_started_slots": 1,
+        "planned_slots": 3,
+        "rows": [
+          {
+            "generation_finished": {
+              "exit_code": 0,
+              "finished_at": "2026-11-01T16:59:52.991351+00:00",
+              "interruption": null,
+              "wall_ms": 31293
+            },
+            "generation_started": true,
+            "not_started": null,
+            "reference": {
+              "classification": "independent_test_or_compile_failure",
+              "reference_started": true,
+              "truth": "fail",
+              "wall_ms": 11221
+            },
+            "slot": "shiori-01"
+          },
+          {
+            "generation_finished": {
+              "exit_code": 1,
+              "finished_at": "2026-11-01T17:17:27.559998+00:00",
+              "interruption": null,
+              "wall_ms": 61934
+            },
+            "generation_started": true,
+            "not_started": null,
+            "reference": {
+              "classification": "frozen_automated_reference_pass_pending_candidate_review",
+              "reference_started": true,
+              "truth": "pass",
+              "wall_ms": 11176
+            },
+            "slot": "shiori-02"
+          },
+          {
+            "generation_finished": null,
+            "generation_started": false,
+            "not_started": {
+              "at": "2026-11-01T17:20:34.353895+00:00",
+              "kind": "campaign_stopped",
+              "reason": "step execution resources were not independently confirmed stopped",
+              "slot": "shiori-03"
+            },
+            "reference": {
+              "classification": "reference_not_started_after_host_failure",
+              "reference_started": false,
+              "truth": "unknown",
+              "wall_ms": null
+            },
+            "slot": "shiori-03"
+          }
+        ],
+        "started_slots": 2
+      },
+      "id": "shiori",
+      "no_total_effort_hours_claim": true,
+      "post_candidate_review": {
+        "observations": {
+          "additional_test_executions": 0,
+          "agent_cost": "unknown",
+          "agent_tokens": "unknown",
+          "delegations": 0,
+          "ended_at": "2026-11-01T17:26:44.754428+00:00",
+          "observed_active_wall_seconds": 171.754,
+          "observed_wall_seconds": 171.754,
+          "paid_model_calls": 0,
+          "phase": "independent_post_generation_candidate_review_shiori",
+          "reviewer_id": "/root/p3_candidates_shiori",
+          "shared_blind_spots": "Isolated reviewer context, shared filesystem, model/tool stack and possible correlated blind spots; no independent human or permission isolation. Training exposure unknown.",
+          "stages": [
+            {
+              "active_wall_seconds": 46.0,
+              "ended_at": "2026-11-01T17:24:39+00:00",
+              "phase": "protocol_spec_static_code_original_tests_and_logs",
+              "started_at": "2026-11-01T17:23:53+00:00"
+            },
+            {
+              "active_wall_seconds": 26.0,
+              "ended_at": "2026-11-01T17:25:05+00:00",
+              "phase": "inventory_protection_reference_binding_and_terminal_outcomes",
+              "started_at": "2026-11-01T17:24:39+00:00"
+            },
+            {
+              "active_wall_seconds": 80.77,
+              "ended_at": "2026-11-01T17:26:25.769726+00:00",
+              "phase": "judgment_evidence_and_report",
+              "started_at": "2026-11-01T17:25:05+00:00"
+            },
+            {
+              "active_wall_seconds": 18.985,
+              "ended_at": "2026-11-01T17:26:44.754428+00:00",
+              "phase": "review_artifact_schema_and_evidence_sha_verification",
+              "started_at": "2026-11-01T17:26:25.769726+00:00"
+            }
+          ],
+          "started_at": "2026-11-01T17:23:53+00:00",
+          "timing_basis": "First observed tool clock to report materialization; no deliberate wait. Small uninstrumented lead-in/tail outside this observed interval is not estimated. Phase timestamps are observed boundaries, not separate concurrent worker costs.",
+          "user_manual_operations": 0,
+          "user_manual_seconds": 0
+        },
+        "observed_active_wall_seconds_for_this_repository": 171.754,
+        "scope_note": "single repository review observed turn; excludes uninstrumented lead-in/tail"
+      },
+      "preparation": {
+        "actual_user_preparation_manual_operations": 0,
+        "actual_user_preparation_manual_seconds": 0,
+        "agent_token_cost": "unknown; not instrumented",
+        "copy_binding_review_cost_observations": {
+          "active_wall_seconds": 63.08,
+          "wall_seconds": 63.08
+        },
+        "frozen_copy_baseline": {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/copy-preflight/shiori/receipt.json",
+          "sha256": "bd79459e9c15a023e763683b92c4213bb1c543416888944a5cf780b0f10eadf8"
+        },
+        "human_time_definition": "Preparation/review actions; approval clicks are administrative. Environment restoration source/time unobserved. Agent activity and nonactive wait are not human work.",
+        "method_review_cost_observations": {
+          "active_wall_seconds": 158.76,
+          "wall_seconds": 158.76
+        },
+        "note": "Keep lower bounds/ranges, stage overlap and unobserved portions; do not sum overlapping wall intervals.",
+        "original_method_review": {
+          "path": "runs/p3-reviews-v0.1.0/shiori-final/method-review.json",
+          "sha256": "5d06025537743a4c67c81800424e353d456597d4508d2a223bfea1977c5f1dee"
+        },
+        "preparation_cost_observations": {
+          "agent_observed_wall_seconds_so_far": 878.795,
+          "agent_tokens": "unknown",
+          "delegations": 0,
+          "formal_generations": 0,
+          "paid_model_calls": 0,
+          "r0_recorded_agent_wall_seconds": 493.465,
+          "r1_additional_agent_wall_seconds": 151.119,
+          "r1_fixed_container_additional_active_wall_seconds": 234.211,
+          "r1_interphase_nonactive_wait_seconds": 356.881,
+          "r1_user_manual_operations": 0,
+          "user_manual_operations": 0,
+          "wall_accounting": "Active observed r0 wall plus r1 measured phase; long quota/wait gap not represented as active agent work. Earlier interrupted read-only attempt has unknown active duration.",
+          "wall_since_first_query_seconds": 13630.211
+        },
+        "preparation_metadata": {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/preparation/shiori/metadata.json",
+          "sha256": "9bd4413dfb2843c35e848b73504a47b9ecd613bbc436bf82109db636eb8f6d4e"
+        },
+        "preparation_stage_observations": [
+          {
+            "detail": "First API tarball transfer partial; successful codeload same pinned commit replaced it.",
+            "ended_at": "2026-11-01T10:29:33.726162+00:00",
+            "phase": "source_query_archive",
+            "started_at": "2026-11-01T10:28:49+00:00",
+            "wall_seconds": 44.726
+          },
+          {
+            "ended_at": "2026-11-01T10:31:03.622948+00:00",
+            "phase": "source_slicing",
+            "started_at": "2026-11-01T10:29:33.726162+00:00",
+            "timing_basis": "observed file mtimes; overlaps dependency setup by under two seconds",
+            "wall_seconds": 89.897
+          },
+          {
+            "ended_at": "2026-11-01T10:31:09.767720+00:00",
+            "phase": "dependency_environment",
+            "started_at": "2026-11-01T10:31:02.570632+00:00",
+            "timing_basis": "download completion to closure manifest; network download started shortly before this observed completion",
+            "wall_seconds": 7.197
+          },
+          {
+            "detail": "Manual v2 and six semantic single-fault controls; streaming response lifetime refined before any generated candidates.",
+            "ended_at": null,
+            "phase": "independent_truth_and_controls",
+            "started_at": "2026-11-01T10:31:30+00:00"
+          },
+          {
+            "docker_operations": 0,
+            "ended_at": "2026-11-01T14:06:08.118603+00:00",
+            "formal_generations": 0,
+            "local_test_ended_at": "2026-11-01T14:05:19.924564+00:00",
+            "local_test_started_at": "2026-11-01T14:05:00.136109+00:00",
+            "phase": "r1-reference-method-repair",
+            "reason": "ERROR_TIMEOUT_RESOURCE_LEAK_NOT_REJECTED",
+            "snapshot_completed_at": "2026-11-01T14:03:59.918346+00:00",
+            "started_at": "2026-11-01T14:03:37+00:00",
+            "user_manual_operations": 0,
+            "wall_seconds": 151.119
+          },
+          {
+            "all_resources_absent": true,
+            "check_host_wall_seconds_sum": 167.3098,
+            "checks": 14,
+            "ended_at": "2026-11-01T14:15:59.211174+00:00",
+            "formal_generations": 0,
+            "paid_model_calls": 0,
+            "phase": "r1-fixed-container-evidence",
+            "started_at": "2026-11-01T14:12:05Z",
+            "strict_serial": true,
+            "user_manual_operations": 0,
+            "wall_seconds": 234.211
+          }
+        ],
+        "shared_tooling_time": "not allocated to individual repositories; worklog and Git record shared implementation"
+      },
+      "runtime_admission": {
+        "actor_kind": "coordinator_agent",
+        "actual_user_manual_operations": 0,
+        "actual_user_manual_seconds": 0,
+        "checked_at": "2026-11-01T14:28:23.538069+00:00",
+        "evidence": {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/admission/shiori/result.json",
+          "sha256": "3970b308a276c7e0861d63c7045b0ccf7cfe3628e541a3543609081016cdc929"
+        },
+        "note": "The preparation receipt runtime_admission wall_seconds=0 means the preparer did not perform this stage; it is not the time of the later actual coordinator Runner checks. No duration is inferred from a result timestamp and no rerun was performed.",
+        "observed_wall_seconds": null,
+        "profile_checks": 8,
+        "supported": false,
+        "wall_status": "unknown; coordinator did not instrument per-repository admission elapsed time"
+      },
+      "shared_work": "tool development, environment diagnosis/recovery, accounting and acceptance audits not arbitrarily apportioned to repositories",
+      "source": {
+        "archive": {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/preparation/shiori/upstream.tar.gz",
+          "sha256": "67c37b2d3c911246a8fd67b67978223b8d833adff082ee919624a68d908f3559"
+        },
+        "commit": "aebb4021a56048eed4c8feb325399be5f46e5470",
+        "license": "MIT",
+        "repository": "go-shiori/shiori"
+      },
+      "unknowns": [
+        "agent token/fees",
+        "complete human time for approvals/environment restoration",
+        "unobserved lead-in/tail and mixed review allocation"
+      ],
+      "user_preparation_and_review_manual_operations": 0,
+      "user_preparation_and_review_manual_seconds": 0
+    }
+  ],
+  "scope": "Observed source/preparation, method review, runtime admission, generation, first reference and post-review costs. Preserve ranges/lower bounds/unknown and overlapping phases; no invented totals.",
+  "version": 1
+}

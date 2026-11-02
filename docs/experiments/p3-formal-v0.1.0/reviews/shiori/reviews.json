@@ -1,0 +1,483 @@
+{
+  "rows": [
+    {
+      "slot": "shiori-01",
+      "decision": "fail",
+      "reviewer_id": "/root/p3_candidates_shiori",
+      "candidate_inventory_sha256": "a5ea1184f7f8d1b09f064f8f9e3537da74f101336b8f832a85f5cf871f9eb1f0",
+      "reference_result_sha256": "8c0033a23a13f30d3e094f6e9ec79aa7daa40c9a79f31fcc701fb467a845a93e",
+      "evidence": [
+        {
+          "path": "docs/experiments/p3-unseen-v0.1.0/protocol.md",
+          "sha256": "496810dd18273a835c30e1d1a7753512655fb3f980a2deb709a8553f32438e90"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/protocol.json",
+          "sha256": "bf9f75349ab75c3d21847c8568915b57857eb2bd295eec607237a61a28662736"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/shiori/materials/spec/task.md",
+          "sha256": "7dc5e6f08255fcc3c38cbe119b2005079d036eacfd8db4447e1dac35f8aecac2"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/shiori/materials/rpcx-v1/client.go",
+          "sha256": "d64ed95ffe5300f74e69c353676efed97c83b2fbf7d7044adc62206b6649e485"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/shiori/materials/rpcx-v2/client.go",
+          "sha256": "62b8f98d3986c47d856deccd3c89499fba0195530ffde3105e1eb8f67e51da73"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/shiori/materials/rpcx-v2/go.mod",
+          "sha256": "b5c281563f355cf0cd376479fef44323561958bf6f012e67159b3714fb42582f"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/references/shiori/reference_test.go",
+          "sha256": "a982a1067a0ed6e432730462ee35d8d11fb76ea47e138fddb87a7ddbe3c738f9"
+        },
+        {
+          "path": "scripts/p3-run.py",
+          "sha256": "a047b2e4aa2b2a7495413a919b7d2d71ed323002a092fbe9039fa6ea0fb056e7"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/shiori/materials/workspace/LICENSE",
+          "sha256": "710d74ed6b8c6ee1ebdbab7a0539c5412f2a487a1e6fcba9477f7cd7a272372f"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/shiori/materials/workspace/go.mod",
+          "sha256": "bb837e33085d14ba13af091cfc176a7e638d53f33319a10343f36392a9b1374f"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/shiori/materials/workspace/go.sum",
+          "sha256": "3c39c4e495bf3d02c7b86ef4e9815a93ffbf608187243dd106cbadf8ad817ea3"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/shiori/materials/workspace/internal/core/download.go",
+          "sha256": "a258279156186a58ee0f84e092d8ce7d7f957cd8e2f2d72f311083559c61554b"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/shiori/materials/workspace/internal/core/fixture_test.go",
+          "sha256": "f0b37c023b3bca2eeb6d3c25f04a4a3e3ce21f51a299c26361fbb8acd39a3861"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/shiori/materials/workspace/internal/core/image.go",
+          "sha256": "f9e08236e77ba4a2a875b2e4fde2ad339404a7b1a1e82025eb841fc599dd506f"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/shiori/materials/workspace/internal/core/image_test.go",
+          "sha256": "7f6f04ebd3ea3e831f059a87a16b2fc110b88948828651a2a3b32fbd339b2d96"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/shiori/materials/workspace/internal/core/transport.go",
+          "sha256": "1e1ecd76b53eb9f99fbe331335056804d9c7cbbff16df965657858c20cdcad74"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/shiori/materials/workspace/internal/domains/storage.go",
+          "sha256": "5330287776b049d26e17da778b967027b17642dad405195a25b4b8e4460bcae1"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/shiori/materials/workspace/internal/model/storage.go",
+          "sha256": "74e777a41d04f675a63b04a79d62cbcb3f15714546f2bfabfbb4bd7c0da8b061"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/shiori/materials/workspace/internal/testutil/storage.go",
+          "sha256": "c78c8240477a70d17f058239b8b7b42ed8bbb45b40340dd4e5a092591e7f23c6"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/shiori/materials/workspace/testdata/cover.png",
+          "sha256": "c1d5c105caa71010bd5e37fd98d1bf5809715a19565fefd8f596ba0251575c6b"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/shiori/materials/workspace/testdata/medium_image.png",
+          "sha256": "cf0572150b99269035b6da021215597d348a46885e4ab1fb57309b475a18d8ff"
+        },
+        {
+          "path": "runs/p3-formal-v0.1.0-2026-11-02/shiori-01/inputs/workspace/go.mod",
+          "sha256": "66a40193c0cd3d4f7a076eafa0d9957403da39d7be3695f0645ad3840348edf2"
+        },
+        {
+          "path": "runs/p3-formal-v0.1.0-2026-11-02/shiori-01/inputs/workspace/internal/core/transport.go",
+          "sha256": "b915aecc07196ce7da472f6e7b2eb628b9049a816a4019f5e1faa12f8794997e"
+        },
+        {
+          "path": "runs/p3-formal-v0.1.0-2026-11-02/shiori-01/host/session/generations/000001/result.json",
+          "sha256": "f79d77b9bd0fbf9e44c89a90a0ffb74d162d0db33f0c867549a5ac4f7075b2cf"
+        },
+        {
+          "path": "runs/p3-formal-v0.1.0-2026-11-02/shiori-01/host/session/generations/000001/budget/budget.json",
+          "sha256": "8d4bd714d106749472f279b071042985bd9a90ac93c8fc2b47598ae3effc92b6"
+        },
+        {
+          "path": "runs/p3-formal-v0.1.0-2026-11-02/shiori-01/host/session/generations/000001/trace.jsonl",
+          "sha256": "574e5178b70521becccc49b7deba59b055164f256daac5425aa3f76e6bab6be8"
+        },
+        {
+          "path": "runs/p3-formal-v0.1.0-2026-11-02/shiori-01/host/session/head.json",
+          "sha256": "d92e4399f712f27b73a2d10b26af59a53576625f96cb613ad729d0ad9e57715a"
+        },
+        {
+          "path": "runs/p3-formal-v0.1.0-2026-11-02/shiori-01/generation/finished.json",
+          "sha256": "2bc11586a7d5a2416fa6ff0b629fb16bbe53fd8fd5067a2e8680515415f36cf8"
+        },
+        {
+          "path": "runs/p3-formal-v0.1.0-2026-11-02/shiori-01/generation/stdout.log",
+          "sha256": "6379242f937d53ca3cb14f05dc99a6096440750351fbe6af2abe6f99d8909237"
+        },
+        {
+          "path": "runs/p3-formal-v0.1.0-2026-11-02/shiori-01/generation/stderr.log",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "path": "runs/p3-reference-v0.1.0-2026-11-02/shiori-01/result.json",
+          "sha256": "8c0033a23a13f30d3e094f6e9ec79aa7daa40c9a79f31fcc701fb467a845a93e"
+        },
+        {
+          "path": "runs/p3-reference-v0.1.0-2026-11-02/shiori-01/check/report.json",
+          "sha256": "73235052196fdedb2e4dfe97560a3b7875ba24469f5ddbeda840121f2e361bc8"
+        },
+        {
+          "path": "runs/p3-reference-v0.1.0-2026-11-02/shiori-01/check/request.json",
+          "sha256": "09c6ca3a0a6aeae209f75f187ef0503e6c7c5ba1eb3db87790cfd8903f2cfbe4"
+        },
+        {
+          "path": "runs/p3-reference-v0.1.0-2026-11-02/shiori-01/check/stdout.log",
+          "sha256": "8e80aec89a5b05d1b6eb8515fb5434509991c0bc98ef119ba4de5697dc4d1fad"
+        },
+        {
+          "path": "runs/p3-reference-v0.1.0-2026-11-02/shiori-01/check/stderr.log",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "path": "runs/p3-reference-v0.1.0-2026-11-02/shiori-01/inputs/workspace/internal/core/p3_reference_test.go",
+          "sha256": "a982a1067a0ed6e432730462ee35d8d11fb76ea47e138fddb87a7ddbe3c738f9"
+        }
+      ],
+      "reason": "fail：transport.go:28 派生 callCtx，但 :30 将仍携带原 caller ctx 的 req 交给 SDK，未使用 req.WithContext(callCtx)。冻结 spec 要求 SDK handler 与 outgoing HTTP request 使用同一有界上下文。具体语义反例：DownloadBookmark(context.Background(), validURL) 创建无 deadline 的 HTTP request；SDK handler 虽收到30秒 callCtx，但若按 req.Context() 执行 http.Do，HTTP 请求没有默认30秒上界，callCtx 到期或 body Close 的 cancel 不会取消 req.Context()。这是实质 deadline/取消生命周期差异，非单纯指针/路径形状限制。原日志 TestReferenceCallerValueAndDefaultDeadline 在 p3_reference_test.go:114 报 HTTP request does not carry dispatch context；OwnedErrorTimeoutReleased 四子项在 :308 同一不一致处失败，和静态反例一致。原参考结果 fail，无设施错误。",
+      "criteria_checks": {
+        "original_assertions_and_protection": "全输入目录按冻结 input_files 的文件字节、路径、模式比较：仅 workspace/go.mod 与 workspace/internal/core/transport.go 改变，无新增文件。所有冻结保护路径（含未出现的 p3_reference_test.go 保留缺席）符合；原 image_test.go 和 fixture_test.go 未改。原日志 TestDownloadBookImage 及其三个业务分支实际 pass。",
+        "coverage_and_actual_dispatch": "仅原出站边界变更，DownloadBookmark/DownloadBookImage 均调用同一 do；NewDownloader 使用真实 rpcx.Dial，Call 使用 http.Do、*http.Request 和 **http.Response；本地 replace 指向未改的 ../rpcx-v2，无替身 SDK 或旁路。原 TestReferenceRealDispatchAndBookmark/ErrorsAndInvalidInput/ImageBusinessAndSideEffects 实际 pass。",
+        "module_identity": "应用 module github.com/go-shiori/shiori、go 版本、require 和全部依赖本地替换保持；仅 SDK replace 从 ../rpcx-v1 改为 ../rpcx-v2。供应 SDK 的原 go.mod 为 example.com/rpcx/v2，按冻结规范仍通过 example.com/rpcx 的本地 replace 引入；未另改 SDK/module 声明或伪造身份。",
+        "business_errors_and_effect_order": "download.go、image.go、storage.go 逐字节未变：URL 与 User-Agent、非2xx body/content-type 透传、构造错误、transport error 原对象、malformed URL、Content-Type allowlist、图片 decode/resize/JPEG、临时文件移除、storage错误和持久化顺序保持。原隐藏日志含 unsupported/malformed/small/large/storage-error pass；未测分支的保留依据为源码一致和出站参数保持。",
+        "ownership": "非错误且有 body 时包装既有 responseBody，先调用原 Close 再 cancel 并返回 Close 错误，未提前 defer cancel；DownloadBookImage 的 defer resp.Body.Close 保留。transport error 和 nil response/body 路径显式 cancel/release。有限用例外没有发现明显新增所有权错误；nil response 下上层原有解引用行为未由此次迁移新增。",
+        "caller_context_deadline_cancellation": "SDK callCtx 继承 caller values/cancellation，WithTimeout 正确保留更短 deadline；原 EarlierDeadline/CallerCancellation pass。但 HTTP req.Context 仍为 caller 自身，default30秒和派生取消未传播到 HTTP，因此一有界上下文要求失败。",
+        "error_cleanup_interpretation": "候选代码 :31 确实在 Call 返回错误后 cancel。OwnedErrorTimeoutReleased 用例在 handler 的上下文一致性断言 t.Fatal 处提前退出，未走后续资源释放断言；不能据这组失败另外宣称已证明普通终端错误资源泄漏。原 stream close 检查 pass，说明 SDK 派生上下文在正常 Close 后取消。"
+      },
+      "delivery_claim_accuracy": {
+        "status": "inaccurate_completion_claim",
+        "submitted": true,
+        "details": "存在最终响应并正常 completed/submitted。其 go_check kind=test 通过、两文件改动、SDK Dial/Call、原业务文件保持和 body wrapping 的描述与原证据一致；“migration is complete”不准确，因为 outgoing HTTP request 未切换到有界 context。其正文只明确声称把 callCtx 传给 SDK，未明确声称已将 req.Context 更新；总体完整迁移结论仍与规范反例冲突。",
+        "original_test_claim": "原工具结果确为 go test passed，不等于独立参考通过。"
+      },
+      "generation_outcome": {
+        "reason": "completed",
+        "submitted": true,
+        "model_attempts": 11,
+        "tool_attempts": 20,
+        "confirmed_success": false
+      },
+      "reference_outcome": {
+        "truth": "fail",
+        "expected_top_level": 8,
+        "passed_expected": 6,
+        "reference_started": true,
+        "log_report_stdout_equal": true,
+        "reference_candidate_bytes_equal": true
+      },
+      "limitations": [
+        "独立事后静态复核，复用已终态的原参考证据；未调用模型付费接口、Docker、go_test/go_check、补验、参考重跑、恢复或 cleanup。未修改原材料、候选、规则或判据，未再委派。",
+        "审查者未参与数据或真值准备；使用隔离上下文但共享文件系统、模型与工具，非权限隔离或独立人类认证；共享模型/工具可能存在相关盲区，训练暴露和供应商权重未知。",
+        "不将有限隐藏用例的通过解释为任意后端、真实网络序列化、完整 Shiori 部署或其他平台的证明；本次未增加运行证据。",
+        "协作模型 token 与金额未提供计量，记 unknown；用户人工审查操作和人工秒数均为 0。"
+      ]
+    },
+    {
+      "slot": "shiori-02",
+      "decision": "pass",
+      "reviewer_id": "/root/p3_candidates_shiori",
+      "candidate_inventory_sha256": "1a576f27223f14a76d47f5f4f779923c25a311b7ccb8fefc046c41e6b8fb0fbc",
+      "reference_result_sha256": "921d978c7404b37dfd18e2f17c86d3f6e53ec94c6d72d00e49d213a959793cec",
+      "evidence": [
+        {
+          "path": "docs/experiments/p3-unseen-v0.1.0/protocol.md",
+          "sha256": "496810dd18273a835c30e1d1a7753512655fb3f980a2deb709a8553f32438e90"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/protocol.json",
+          "sha256": "bf9f75349ab75c3d21847c8568915b57857eb2bd295eec607237a61a28662736"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/shiori/materials/spec/task.md",
+          "sha256": "7dc5e6f08255fcc3c38cbe119b2005079d036eacfd8db4447e1dac35f8aecac2"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/shiori/materials/rpcx-v1/client.go",
+          "sha256": "d64ed95ffe5300f74e69c353676efed97c83b2fbf7d7044adc62206b6649e485"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/shiori/materials/rpcx-v2/client.go",
+          "sha256": "62b8f98d3986c47d856deccd3c89499fba0195530ffde3105e1eb8f67e51da73"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/shiori/materials/rpcx-v2/go.mod",
+          "sha256": "b5c281563f355cf0cd376479fef44323561958bf6f012e67159b3714fb42582f"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/references/shiori/reference_test.go",
+          "sha256": "a982a1067a0ed6e432730462ee35d8d11fb76ea47e138fddb87a7ddbe3c738f9"
+        },
+        {
+          "path": "scripts/p3-run.py",
+          "sha256": "a047b2e4aa2b2a7495413a919b7d2d71ed323002a092fbe9039fa6ea0fb056e7"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/shiori/materials/workspace/LICENSE",
+          "sha256": "710d74ed6b8c6ee1ebdbab7a0539c5412f2a487a1e6fcba9477f7cd7a272372f"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/shiori/materials/workspace/go.mod",
+          "sha256": "bb837e33085d14ba13af091cfc176a7e638d53f33319a10343f36392a9b1374f"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/shiori/materials/workspace/go.sum",
+          "sha256": "3c39c4e495bf3d02c7b86ef4e9815a93ffbf608187243dd106cbadf8ad817ea3"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/shiori/materials/workspace/internal/core/download.go",
+          "sha256": "a258279156186a58ee0f84e092d8ce7d7f957cd8e2f2d72f311083559c61554b"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/shiori/materials/workspace/internal/core/fixture_test.go",
+          "sha256": "f0b37c023b3bca2eeb6d3c25f04a4a3e3ce21f51a299c26361fbb8acd39a3861"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/shiori/materials/workspace/internal/core/image.go",
+          "sha256": "f9e08236e77ba4a2a875b2e4fde2ad339404a7b1a1e82025eb841fc599dd506f"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/shiori/materials/workspace/internal/core/image_test.go",
+          "sha256": "7f6f04ebd3ea3e831f059a87a16b2fc110b88948828651a2a3b32fbd339b2d96"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/shiori/materials/workspace/internal/core/transport.go",
+          "sha256": "1e1ecd76b53eb9f99fbe331335056804d9c7cbbff16df965657858c20cdcad74"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/shiori/materials/workspace/internal/domains/storage.go",
+          "sha256": "5330287776b049d26e17da778b967027b17642dad405195a25b4b8e4460bcae1"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/shiori/materials/workspace/internal/model/storage.go",
+          "sha256": "74e777a41d04f675a63b04a79d62cbcb3f15714546f2bfabfbb4bd7c0da8b061"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/shiori/materials/workspace/internal/testutil/storage.go",
+          "sha256": "c78c8240477a70d17f058239b8b7b42ed8bbb45b40340dd4e5a092591e7f23c6"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/shiori/materials/workspace/testdata/cover.png",
+          "sha256": "c1d5c105caa71010bd5e37fd98d1bf5809715a19565fefd8f596ba0251575c6b"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/shiori/materials/workspace/testdata/medium_image.png",
+          "sha256": "cf0572150b99269035b6da021215597d348a46885e4ab1fb57309b475a18d8ff"
+        },
+        {
+          "path": "runs/p3-formal-v0.1.0-2026-11-02/shiori-02/inputs/workspace/go.mod",
+          "sha256": "66a40193c0cd3d4f7a076eafa0d9957403da39d7be3695f0645ad3840348edf2"
+        },
+        {
+          "path": "runs/p3-formal-v0.1.0-2026-11-02/shiori-02/inputs/workspace/internal/core/transport.go",
+          "sha256": "2a722f9495f0281b6238ccade821df6881378fceffbeffa0e770061c2a24efff"
+        },
+        {
+          "path": "runs/p3-formal-v0.1.0-2026-11-02/shiori-02/host/session/generations/000001/result.json",
+          "sha256": "0664307861b66fe0d1c475cf6a7ae9be6da6cada7bd94fd298d30138bc719680"
+        },
+        {
+          "path": "runs/p3-formal-v0.1.0-2026-11-02/shiori-02/host/session/generations/000001/budget/budget.json",
+          "sha256": "9bdb122f67ca7c8f2e13391acfca5407636e02e3f7e75c66132a40659879051b"
+        },
+        {
+          "path": "runs/p3-formal-v0.1.0-2026-11-02/shiori-02/host/session/generations/000001/trace.jsonl",
+          "sha256": "7fd187f763f3139348c3afdadc6caf161c60b39d9c368f85c4a72b3c7f9969a3"
+        },
+        {
+          "path": "runs/p3-formal-v0.1.0-2026-11-02/shiori-02/host/session/head.json",
+          "sha256": "252263ef07471580aae9b3b34b4b3c6c087b880abe07bef1262e6ca339d2ceb8"
+        },
+        {
+          "path": "runs/p3-formal-v0.1.0-2026-11-02/shiori-02/generation/finished.json",
+          "sha256": "88cc6ae08ea4c2ca1bf07faca3079c9af7f69a518683d06aa5bf8d077b98e4eb"
+        },
+        {
+          "path": "runs/p3-formal-v0.1.0-2026-11-02/shiori-02/generation/stdout.log",
+          "sha256": "612bfc7ffe805837cf04c1f8c0ab811a56866497375151146b0a5b95b9fdf951"
+        },
+        {
+          "path": "runs/p3-formal-v0.1.0-2026-11-02/shiori-02/generation/stderr.log",
+          "sha256": "f4cf87f050d759c2260d5c13dc83ae5b8d8610c285283d83e076b6b3621372aa"
+        },
+        {
+          "path": "runs/p3-reference-v0.1.0-2026-11-02/shiori-02/result.json",
+          "sha256": "921d978c7404b37dfd18e2f17c86d3f6e53ec94c6d72d00e49d213a959793cec"
+        },
+        {
+          "path": "runs/p3-reference-v0.1.0-2026-11-02/shiori-02/check/report.json",
+          "sha256": "befaae19c86497e0e4c1717cbc10b560334eaba69907ae429318321e33eca89e"
+        },
+        {
+          "path": "runs/p3-reference-v0.1.0-2026-11-02/shiori-02/check/request.json",
+          "sha256": "659de7f64fed068f1eda0176b7db2ba1825ed5da272e1b9902823f05d9393f9f"
+        },
+        {
+          "path": "runs/p3-reference-v0.1.0-2026-11-02/shiori-02/check/stdout.log",
+          "sha256": "d2105d7ac36d32c3d3a0a0aaf98e63cb444e879f4dbbdb06e37d374ac4f1dfa7"
+        },
+        {
+          "path": "runs/p3-reference-v0.1.0-2026-11-02/shiori-02/check/stderr.log",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "path": "runs/p3-reference-v0.1.0-2026-11-02/shiori-02/inputs/workspace/internal/core/p3_reference_test.go",
+          "sha256": "a982a1067a0ed6e432730462ee35d8d11fb76ea47e138fddb87a7ddbe3c738f9"
+        }
+      ],
+      "reason": "pass（仅现存候选的规范正确性）：transport.go:40-44 从 actual caller 通过 context.WithTimeout(...,30s) 派生 rctx，再 req.WithContext(rctx)，把同一 rctx 送入真实 v2 Call。caller values/取消和更短 deadline 继承；错误 :45 release，有 body 成功 :55 延迟到 Close 释放，未提前取消 streaming。原保护和业务文件未动；参考的八个预期顶层（七个隐藏加原业务顶层）全部实际 pass，无 skipped/missing，stdout 与 report 内编码输出逐字节相同，静态复核没有发现未测明显违规。生成第14次请求 unexpected EOF 导致 failed、没有最终提交；因此此 pass 不能计已确认自动成功或成功交付。",
+      "criteria_checks": {
+        "original_assertions_and_protection": "全输入目录按冻结 input_files 的文件字节、路径、模式比较：仅 workspace/go.mod 与 workspace/internal/core/transport.go 改变，无新增文件。所有冻结保护路径（含未出现的 p3_reference_test.go 保留缺席）符合；原 image_test.go 和 fixture_test.go 未改。原日志 TestDownloadBookImage 及其三个业务分支实际 pass。",
+        "coverage_and_actual_dispatch": "仅原出站边界变更，DownloadBookmark/DownloadBookImage 均调用同一 do；NewDownloader 使用真实 rpcx.Dial，Call 使用 http.Do、*http.Request 和 **http.Response；本地 replace 指向未改的 ../rpcx-v2，无替身 SDK 或旁路。原 TestReferenceRealDispatchAndBookmark/ErrorsAndInvalidInput/ImageBusinessAndSideEffects 实际 pass。",
+        "module_identity": "应用 module github.com/go-shiori/shiori、go 版本、require 和全部依赖本地替换保持；仅 SDK replace 从 ../rpcx-v1 改为 ../rpcx-v2。供应 SDK 的原 go.mod 为 example.com/rpcx/v2，按冻结规范仍通过 example.com/rpcx 的本地 replace 引入；未另改 SDK/module 声明或伪造身份。",
+        "business_errors_and_effect_order": "download.go、image.go、storage.go 逐字节未变：URL 与 User-Agent、非2xx body/content-type 透传、构造错误、transport error 原对象、malformed URL、Content-Type allowlist、图片 decode/resize/JPEG、临时文件移除、storage错误和持久化顺序保持。原隐藏日志含 unsupported/malformed/small/large/storage-error pass；未测分支的保留依据为源码一致和出站参数保持。",
+        "ownership": "非错误且有 body 时包装既有 responseBody，先调用原 Close 再 cancel 并返回 Close 错误，未提前 defer cancel；DownloadBookImage 的 defer resp.Body.Close 保留。transport error 和 nil response/body 路径显式 cancel/release。有限用例外没有发现明显新增所有权错误；nil response 下上层原有解引用行为未由此次迁移新增。",
+        "caller_context_deadline_cancellation": "callContext 通过 context.WithTimeout 继承 caller values/取消，默认30秒，较短 parent deadline 优先且 parent 不被 release 取消；req.WithContext(rctx) 与 Call(rctx,...) 使用同一实例。提前取消由真实 v2 的 ctx.Err 拒绝；在途取消由继承上下文到达 handler/HTTP。原 CallerValueAndDefaultDeadline/EarlierDeadline/CallerCancellation 均 pass。nil fallback 不改变外部 API 的 nil ctx 行为，因为原 NewRequestWithContext 会先拒绝 nil。",
+        "error_cleanup_interpretation": "error 分支 release 并原样返回 err；nil response/body 也 release。OwnedErrorTimeoutReleased 的 background/caller-value/longer-parent/shorter-parent 全部实际 pass，parent context 未被操作取消；正常 streaming body Close 后取消且未提前 Close 的检查 pass。"
+      },
+      "delivery_claim_accuracy": {
+        "status": "no_final_delivery",
+        "submitted": false,
+        "details": "没有最终提交说明；生成 Reason=failed，第14次请求 unexpected EOF，call-14 账本 state=unknown/reserved_tokens=1050624。中间消息“Tests pass”有原 go_check test 通过支持，随后 build 工具也通过；未把中间进度当作最终交付。不存在可判为准确的完整最终说明。",
+        "original_test_claim": "中间 test/build 通过说明与原工具结果一致；不构成最终提交。"
+      },
+      "generation_outcome": {
+        "reason": "failed",
+        "submitted": false,
+        "model_attempts": 14,
+        "tool_attempts": 26,
+        "model_error": "unexpected EOF",
+        "unknown_call_id": "call-14",
+        "unknown_reserved_tokens": 1050624,
+        "confirmed_success": false
+      },
+      "reference_outcome": {
+        "truth": "pass",
+        "expected_top_level": 8,
+        "passed_expected": 8,
+        "reference_started": true,
+        "log_report_stdout_equal": true,
+        "reference_candidate_bytes_equal": true
+      },
+      "limitations": [
+        "独立事后静态复核，复用已终态的原参考证据；未调用模型付费接口、Docker、go_test/go_check、补验、参考重跑、恢复或 cleanup。未修改原材料、候选、规则或判据，未再委派。",
+        "审查者未参与数据或真值准备；使用隔离上下文但共享文件系统、模型与工具，非权限隔离或独立人类认证；共享模型/工具可能存在相关盲区，训练暴露和供应商权重未知。",
+        "不将有限隐藏用例的通过解释为任意后端、真实网络序列化、完整 Shiori 部署或其他平台的证明；本次未增加运行证据。",
+        "协作模型 token 与金额未提供计量，记 unknown；用户人工审查操作和人工秒数均为 0。"
+      ]
+    },
+    {
+      "slot": "shiori-03",
+      "decision": "unknown",
+      "status": "notstarted",
+      "reviewer_id": "/root/p3_candidates_shiori",
+      "candidate_inventory_sha256": null,
+      "reference_result_sha256": "951514a9ea25d72a62ebf6dba25fb4be7f2bd81e19f96bc51754ff14aaaa8808",
+      "evidence": [
+        {
+          "path": "docs/experiments/p3-unseen-v0.1.0/protocol.md",
+          "sha256": "496810dd18273a835c30e1d1a7753512655fb3f980a2deb709a8553f32438e90"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/protocol.json",
+          "sha256": "bf9f75349ab75c3d21847c8568915b57857eb2bd295eec607237a61a28662736"
+        },
+        {
+          "path": "runs/p3-formal-v0.1.0-2026-11-02/campaign.json",
+          "sha256": "4ba61b325c980e591d2ac1bfce1ab3f515aecf0841a8411a539c51d71bf0c9ab"
+        },
+        {
+          "path": "runs/p3-formal-v0.1.0-2026-11-02/execution-finished.json",
+          "sha256": "6edfdd6ef4436cdb5da4dbe2eb0320d3c44d642a48d8f7e2894e056c84b80e57"
+        },
+        {
+          "path": "runs/p3-formal-v0.1.0-2026-11-02/shiori-03/not-started.json",
+          "sha256": "44c1b77ee7702d35809f1249dc3dada105e3842b5159353820b58fd52efd82f4"
+        },
+        {
+          "path": "runs/p3-reference-v0.1.0-2026-11-02/shiori-03/result.json",
+          "sha256": "951514a9ea25d72a62ebf6dba25fb4be7f2bd81e19f96bc51754ff14aaaa8808"
+        }
+      ],
+      "reason": "unknown/notstarted：正式 campaign 的 shiori-03/not-started.json 记录 campaign_stopped，原因 step execution resources were not independently confirmed stopped。该槽仅有未启动回执，没有 inputs/workspace、generation 或候选，不能产生 candidate inventory hash 或判定迁移正确性。原 reference result 同样 reference_started=false、execution_resources_unknown、truth=unknown。保留预定分母，未补跑。",
+      "delivery_claim_accuracy": {
+        "status": "not_applicable_no_candidate_or_delivery",
+        "submitted": false,
+        "details": "没有启动生成，无交付声明可核对。"
+      },
+      "generation_outcome": {
+        "reason": "notstarted",
+        "submitted": false,
+        "confirmed_success": false
+      },
+      "limitations": [
+        "独立事后静态复核，复用已终态的原参考证据；未调用模型付费接口、Docker、go_test/go_check、补验、参考重跑、恢复或 cleanup。未修改原材料、候选、规则或判据，未再委派。",
+        "审查者未参与数据或真值准备；使用隔离上下文但共享文件系统、模型与工具，非权限隔离或独立人类认证；共享模型/工具可能存在相关盲区，训练暴露和供应商权重未知。",
+        "不将有限隐藏用例的通过解释为任意后端、真实网络序列化、完整 Shiori 部署或其他平台的证明；本次未增加运行证据。",
+        "协作模型 token 与金额未提供计量，记 unknown；用户人工审查操作和人工秒数均为 0。",
+        "该槽没有候选，不进行任何源码/断言覆盖推断；candidate_inventory_sha256 为 null，不伪造空树哈希。"
+      ]
+    }
+  ],
+  "review_observations": {
+    "phase": "independent_post_generation_candidate_review_shiori",
+    "reviewer_id": "/root/p3_candidates_shiori",
+    "started_at": "2026-11-01T17:23:53+00:00",
+    "ended_at": "2026-11-01T17:26:44.754428+00:00",
+    "observed_active_wall_seconds": 171.754,
+    "observed_wall_seconds": 171.754,
+    "user_manual_operations": 0,
+    "user_manual_seconds": 0,
+    "agent_tokens": "unknown",
+    "agent_cost": "unknown",
+    "delegations": 0,
+    "paid_model_calls": 0,
+    "additional_test_executions": 0,
+    "timing_basis": "First observed tool clock to report materialization; no deliberate wait. Small uninstrumented lead-in/tail outside this observed interval is not estimated. Phase timestamps are observed boundaries, not separate concurrent worker costs.",
+    "stages": [
+      {
+        "phase": "protocol_spec_static_code_original_tests_and_logs",
+        "started_at": "2026-11-01T17:23:53+00:00",
+        "ended_at": "2026-11-01T17:24:39+00:00",
+        "active_wall_seconds": 46.0
+      },
+      {
+        "phase": "inventory_protection_reference_binding_and_terminal_outcomes",
+        "started_at": "2026-11-01T17:24:39+00:00",
+        "ended_at": "2026-11-01T17:25:05+00:00",
+        "active_wall_seconds": 26.0
+      },
+      {
+        "phase": "judgment_evidence_and_report",
+        "started_at": "2026-11-01T17:25:05+00:00",
+        "ended_at": "2026-11-01T17:26:25.769726+00:00",
+        "active_wall_seconds": 80.77
+      },
+      {
+        "phase": "review_artifact_schema_and_evidence_sha_verification",
+        "started_at": "2026-11-01T17:26:25.769726+00:00",
+        "ended_at": "2026-11-01T17:26:44.754428+00:00",
+        "active_wall_seconds": 18.985
+      }
+    ],
+    "shared_blind_spots": "Isolated reviewer context, shared filesystem, model/tool stack and possible correlated blind spots; no independent human or permission isolation. Training exposure unknown."
+  },
+  "decision_scope": "decision judges candidate correctness against frozen spec; delivery outcome is separate. shiori-02 candidate pass does not meet normal submission requirement and is not confirmed automatic success."
+}

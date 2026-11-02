@@ -4,7 +4,7 @@
 
 ## 当前阶段
 
-**P3 已获本轮 deepseek-flash/USD33 明确授权，唯一九槽位正式生成批次已启动，尚待独立验证、候选复核和最终验收。P0–P2 已验收。** [正式协议](experiments/p3-unseen-v0.1.0/protocol.md)和原始 JSON 固定九槽位，协议 tag 为 `p3-freeze-v0.1.0`；[授权回执](experiments/p3-unseen-v0.1.0/authorization.json)绑定协议/模型/额度。[选仓前登记](experiments/p3-unseen-v0.1.0/selection.md)及[工作记录](worklog/2026-11-01-p3-unseen.md)保留准备、修订和失败。原完整 rpcx 系统接入为0/3，通用 `step` 九次迁移另外报告，不混称 P1 C 泛化。额度的冻结峰价保守上界USD32.4，非账单保证。[P2验收报告](experiments/2026-11-01-p2-final.md)保留原验收与限制。
+**P3 已以 `accepted_with_limits` 完成验收并收尾，停在本阶段等待用户确认。P0–P2 已验收。** [P3 报告](experiments/2026-11-02-p3-final.md)保留九个固定槽位：实际启动七项、两项安全停止未启动；通用step已确认自动成功2/9、确认错误交付2/5、交付真值未知1/5。原完整rpcx系统接入0/3，不能以step结果宣称P1 C泛化。98次模型准入、605,928已知token，峰价估算USD0.1982610；另1,050,624未知占用的费用上界USD1.2607488，均非账单。独立[验收记录](experiments/p3-formal-v0.1.0/acceptance/FINAL.md)保留实际行为参考6/9、机器证据链缺口及UTC时限偏离；本地带说明的 `p3-complete` tag 保存最终结果快照，未推送，完整原始 `runs/` 仍仅由[材料索引](experiments/p3-formal-v0.1.0/artifacts.json)绑定。原[冻结协议](experiments/p3-unseen-v0.1.0/protocol.md)、[授权](experiments/p3-unseen-v0.1.0/authorization.json)、[准备及推进记录](worklog/2026-11-01-p3-unseen.md)保持，未开始下一阶段。
 
 P2 收尾快照使用带说明的 Git tag `p2-complete`。受控72臂和真实六臂分别独立核算；真实模型39次准入、供应商可见43,706token，冻结峰价估算USD0.01552650，非账单金额。协议、授权、报告及证据摘要纳入Git，完整trace/快照/usage/冻结二进制仍在本地 `runs/`，不包含在tag内；材料索引见[受控](experiments/p2-faults-v0.1.0/artifacts.json)与[真实](experiments/p2-live-v0.1.0/artifacts.json)。
 
@@ -16,7 +16,7 @@ P1 完成四仓 A/B/C 各三次共 36 次独立生成；最终候选通过 22、
 
 36 项初评、35 项完整参考与最终智能体复核均记录真实身份和来源；人工只处理未决歧义，本轮不要求用户逐仓签署。冻结程序已核对 trace、候选、参考和账本，资源已实时确认静止。共 1,044 次模型准入、15,971,894 token；按冻结单价估算 USD 0.609522，非账单，未含智能体复核和宿主费用。四仓已见小样本及共同盲区继续披露，不宣称普遍语义正确性或人类认证。
 
-P0 的持久化 trace、生产循环离线回放和归因已完成五个历史 Run 验收；证据见 [P0 报告](experiments/2026-10-31-p0-offline-replay.md)，入口见[回放与失败归因](command.md#离线回放与失败归因)。P3–P5 尚未按当前需求验收。
+P0 的持久化 trace、生产循环离线回放和归因已完成五个历史 Run 验收；证据见 [P0 报告](experiments/2026-10-31-p0-offline-replay.md)，入口见[回放与失败归因](command.md#离线回放与失败归因)。P4、P5 尚未按当前需求验收，未开始下一阶段。
 
 ## 参考材料
 

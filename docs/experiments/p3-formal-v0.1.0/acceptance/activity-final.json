@@ -1,0 +1,47 @@
+{
+  "reviewer": "/root/p3_acceptance_audit",
+  "phases": [
+    {
+      "reviewer": "/root/p3_acceptance_audit",
+      "first_persisted_clock": "2026-11-01T17:27:05.155532+00:00",
+      "timing_note": "First persisted clock follows initial read-only material discovery and reading; active duration before clock unobserved. No human audit work.",
+      "manual_operations": 0,
+      "manual_seconds": 0,
+      "phase": "initial_material_verification_final_report_pending",
+      "observed_end": "2026-11-01T17:28:59.398952+00:00",
+      "observed_active_wall_seconds_lower_bound": 114.24342,
+      "wait_seconds": 0,
+      "timing_basis": "Continuous initial review turn with no deliberate wait; initial discovery before first persisted clock excluded; finish tail unobserved.",
+      "paid_model_calls": 0,
+      "docker_operations": 0,
+      "additional_candidate_tests": 0,
+      "reference_reruns": 0,
+      "delegations": 0,
+      "agent_tokens": "unknown",
+      "agent_cost": "unknown"
+    },
+    {
+      "reviewer": "/root/p3_acceptance_audit",
+      "first_persisted_clock": "2026-11-01T17:29:19.423780+00:00",
+      "manual_operations": 0,
+      "manual_seconds": 0,
+      "note": "Resumed final review after parent produced final report; inter-turn gap excluded.",
+      "observed_end": "2026-11-01T17:31:24.331223+00:00",
+      "observed_active_wall_seconds_lower_bound": 124.907443,
+      "wait_seconds": 0
+    }
+  ],
+  "cumulative_observed_active_wall_seconds_lower_bound": 239.15086300000002,
+  "interturn_inactive_gap_excluded": true,
+  "human_operations": 0,
+  "human_seconds": 0,
+  "paid_model_calls": 0,
+  "additional_candidate_tests": 0,
+  "reference_reruns": 0,
+  "docker_operations": 0,
+  "cleanup_operations": 0,
+  "delegations": 0,
+  "agent_tokens": "unknown",
+  "agent_cost": "unknown",
+  "timing_note": "First persisted clock-to-materialization in each active turn. No deliberate wait. Uninstrumented initial/tail duration excluded; UTC observation, no human hours inferred."
+}

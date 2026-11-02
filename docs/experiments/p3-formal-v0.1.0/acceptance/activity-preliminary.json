@@ -1,0 +1,19 @@
+{
+  "reviewer": "/root/p3_acceptance_audit",
+  "first_persisted_clock": "2026-11-01T17:27:05.155532+00:00",
+  "timing_note": "First persisted clock follows initial read-only material discovery and reading; active duration before clock unobserved. No human audit work.",
+  "manual_operations": 0,
+  "manual_seconds": 0,
+  "phase": "initial_material_verification_final_report_pending",
+  "observed_end": "2026-11-01T17:28:59.398952+00:00",
+  "observed_active_wall_seconds_lower_bound": 114.24342,
+  "wait_seconds": 0,
+  "timing_basis": "Continuous initial review turn with no deliberate wait; initial discovery before first persisted clock excluded; finish tail unobserved.",
+  "paid_model_calls": 0,
+  "docker_operations": 0,
+  "additional_candidate_tests": 0,
+  "reference_reruns": 0,
+  "delegations": 0,
+  "agent_tokens": "unknown",
+  "agent_cost": "unknown"
+}

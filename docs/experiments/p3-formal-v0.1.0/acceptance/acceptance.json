@@ -1,0 +1,47 @@
+{
+  "status": "accepted_with_limits",
+  "reviewer": "/root/p3_acceptance_audit",
+  "content_verification_issues": [],
+  "scope": "P3 plan, fixed sole-round outcome report and per-repository observed onboarding costs; not complete actual 9-generation/9-reference coverage or clean frozen-machine audit",
+  "metrics": {
+    "scheduled": 9,
+    "started": 7,
+    "not_started": 2,
+    "delivered": 5,
+    "confirmed_automatic_success": 2,
+    "confirmed_wrong_release": 2,
+    "released_truth_unknown": 1,
+    "truth_counts": {
+      "pass": 3,
+      "fail": 2,
+      "unknown": 4
+    }
+  },
+  "totals": {
+    "input_tokens": 587614,
+    "output_tokens": 18314,
+    "known_tokens": 605928,
+    "calls": 98,
+    "reserved_tokens": 0,
+    "unknown_tokens": 1050624,
+    "known_peak_usd": "0.198261",
+    "unknown_upper_usd": "1.2607488"
+  },
+  "limitations": [
+    "7/9 generation starts, 6/9 first references; original safety stop leaves 2 scheduled unstarted",
+    "full Runner unsupported 0/3; step is not P1 C generalization",
+    "Miniflux02 unknown due fixed reference import shape",
+    "Shiori02 correct candidate not delivered after EOF",
+    "original seventh reference lacks candidate hash; audit_errors=1 and candidate_reviews_complete=false preserved",
+    "UTC deadline deviation and unobserved costs preserved"
+  ],
+  "closeout_pending": [
+    "final artifact index refresh/all-digest check after audit export",
+    "final result Git commit/tag verification"
+  ],
+  "report_sha256": "b222027de9f5120c657291df0e90d66a6f2ffe4034dea413fded8f7d44a1554e",
+  "onboarding_sha256": "d915a3371154b59d1ee6cca838334af040e1d8f34646bb2569af16f0b25ccc27",
+  "human_operations": 0,
+  "human_seconds": 0,
+  "finished_at": "2026-11-01T17:31:24.331223+00:00"
+}

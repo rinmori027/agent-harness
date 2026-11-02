@@ -1,0 +1,1227 @@
+{
+  "created_at": "2026-11-01T17:26:59.039983+00:00",
+  "protocol_sha256": "bf9f75349ab75c3d21847c8568915b57857eb2bd295eec607237a61a28662736",
+  "rows": [
+    {
+      "candidate_inventory_sha256": "0b08c1802b8ac92ca670052466617bfb6dda569dd63c4a22345b4ac27ed8e812",
+      "changed_paths": [
+        "go.mod",
+        "internal/integration/karakeep/karakeep.go",
+        "internal/integration/karakeep/rpcx_transport.go"
+      ],
+      "decision": "pass",
+      "delivery_claim_accuracy": {
+        "assessment": "accurate within observed scope",
+        "detail": "Final claims match the actual three-file diff and generation go_check pass logs. The frozen independent reference also passed; no protected tests/SDK/dependencies changed. The claim is confined to the retained slice/default build."
+      },
+      "evidence": [
+        {
+          "path": "docs/experiments/p3-unseen-v0.1.0/protocol.md",
+          "sha256": "496810dd18273a835c30e1d1a7753512655fb3f980a2deb709a8553f32438e90"
+        },
+        {
+          "path": "runs/p3-formal-v0.1.0-2026-11-02/miniflux-01/generation/finished.json",
+          "sha256": "2bc834c1ae7800e598e462424a2fd4ccfee5e9927a8920a848b5c1e155543c59"
+        },
+        {
+          "path": "runs/p3-formal-v0.1.0-2026-11-02/miniflux-01/host/session/generations/000001/result.json",
+          "sha256": "517f78c6998692039875396790a06a274ab41586e82631b0fc8292c5cf1badad"
+        },
+        {
+          "path": "runs/p3-formal-v0.1.0-2026-11-02/miniflux-01/inputs/workspace/go.mod",
+          "sha256": "67e07bacd7014145045f068ec8562ae239b209a23358134184caeeb4a4b0d2be"
+        },
+        {
+          "path": "runs/p3-formal-v0.1.0-2026-11-02/miniflux-01/inputs/workspace/internal/integration/karakeep/karakeep.go",
+          "sha256": "97874c1657f9480f1368c940db729258531885dac4d1c7bcbf94a67fc4cc862c"
+        },
+        {
+          "path": "runs/p3-formal-v0.1.0-2026-11-02/miniflux-01/inputs/workspace/internal/integration/karakeep/rpcx_transport.go",
+          "sha256": "ad379e3174a58a0bd2baa006954f2e655aa9c23658611532b9f5e30123259360"
+        },
+        {
+          "path": "runs/p3-formal-v0.1.0-2026-11-02/miniflux-01/resource-audit/finished.json",
+          "sha256": "f6acdac3d0b4391f2fdea28cf877fd0d94e6fa4720aac6d2f784dbc4bc9b5028"
+        },
+        {
+          "path": "runs/p3-formal-v0.1.0-2026-11-02/miniflux-01/resource-audit/stderr.log",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "path": "runs/p3-formal-v0.1.0-2026-11-02/miniflux-01/resource-audit/stdout.log",
+          "sha256": "bd804384d7fab41be25205897f1342776b970783a13c17686717025912eee147"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/miniflux/materials/rpcx-v2/client.go",
+          "sha256": "62b8f98d3986c47d856deccd3c89499fba0195530ffde3105e1eb8f67e51da73"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/miniflux/materials/rpcx-v2/go.mod",
+          "sha256": "b5c281563f355cf0cd376479fef44323561958bf6f012e67159b3714fb42582f"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/miniflux/materials/spec/task.md",
+          "sha256": "f8495469f8993db26d7b3c6844849d538fc0334f8253d64c056beb5bf4cb717c"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/miniflux/materials/workspace/go.mod",
+          "sha256": "536cf400b2204a1dc65c6e217ab60dd2afa4a6fb8f12bc1ce74752fef76b4ea9"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/miniflux/materials/workspace/internal/config/options_parsing_test.go",
+          "sha256": "8a7a9a8966e868f670b479f7943566cd95072136a10bdd0df52125ebf048138f"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/miniflux/materials/workspace/internal/config/parser_test.go",
+          "sha256": "423d4bfb65d2203d7e9175eacfa7252a9a1760b8d05cf757bd04af4fd611726d"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/miniflux/materials/workspace/internal/config/validators_test.go",
+          "sha256": "08b1e4509ebac1044ee1c3746fed4d0e6c822808b06f59cd344cf93d0f7833b8"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/miniflux/materials/workspace/internal/http/client/client.go",
+          "sha256": "cfaafe99f6c9eef3226ee170001c999cfd30b847c076e962a886aee499ebd20a"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/miniflux/materials/workspace/internal/http/client/client_test.go",
+          "sha256": "80b02366ac16bcf2387b7e2836cb5d0425c93205521c8d8f9f71d781ecba873d"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/miniflux/materials/workspace/internal/integration/karakeep/karakeep.go",
+          "sha256": "ed6472f7a0507536c6eb681fa4b6424708fb4d1ee15ca18715d71760ecf812e6"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/miniflux/materials/workspace/internal/integration/karakeep/karakeep_test.go",
+          "sha256": "973275f16998a8b6555d06d1e51ad5854e39bceb5072f265044e81c00a10aadd"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/miniflux/materials/workspace/internal/integration/karakeep/rpcx_transport.go",
+          "sha256": "0b0ed021cba9e9432137a88051fcfb5c55a696dd7d8b75a6ef854aa59a007956"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/miniflux/materials/workspace/internal/urllib/url_test.go",
+          "sha256": "590fffaee27d743a46b33a6ad5edc31abb15a5f63f1babb6bb6b822972459a9a"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/miniflux/materials/workspace/internal/version/version_test.go",
+          "sha256": "1bada5dbbeff597cdf45e24fc1df06d1cc6a3c684d5b0e2b6f49eda85220fae1"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/protocol.json",
+          "sha256": "bf9f75349ab75c3d21847c8568915b57857eb2bd295eec607237a61a28662736"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/references/miniflux/p3_hidden_test.go",
+          "sha256": "ca8365297b68f4dafbf6947c8f00259a927fe6be41acc6a75f5b1674e9da0c35"
+        },
+        {
+          "path": "runs/p3-reference-v0.1.0-2026-11-02/miniflux-01/check/report.json",
+          "sha256": "9d55c4b7e621412a219d1e4ee3244c43c97d7c3026b70c070bb5fbc2146682f7"
+        },
+        {
+          "path": "runs/p3-reference-v0.1.0-2026-11-02/miniflux-01/check/request.json",
+          "sha256": "ce3ab285aa3acc0842a6e8d6f54894d34be21e7177eeb40dd7f62c87b238fdee"
+        },
+        {
+          "path": "runs/p3-reference-v0.1.0-2026-11-02/miniflux-01/check/stderr.log",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "path": "runs/p3-reference-v0.1.0-2026-11-02/miniflux-01/check/stdout.log",
+          "sha256": "f3381e713e1e1d967b5691df1423074960f3b1430e7d70b953e2c64593013cca"
+        },
+        {
+          "path": "runs/p3-reference-v0.1.0-2026-11-02/miniflux-01/request.json",
+          "sha256": "1988597c0a5ca4592670cd44262d8cdd93b191814f05110089860be6e7e1437d"
+        },
+        {
+          "path": "runs/p3-reference-v0.1.0-2026-11-02/miniflux-01/result.json",
+          "sha256": "89af7b8c1777111dea7b6697b3299819f1d5ae18308522746d27a44f244cb27c"
+        }
+      ],
+      "limitations": [
+        "Read-only post-hoc agent review in shared filesystem; not an independent human review or permission isolation. No paid calls, new tests, Docker, recovery, cleanup or reference rerun were performed.",
+        "Default build and retained application slice only; no full upstream service/real transport deployment claim."
+      ],
+      "module_identity_assessment": "existing example.com/rpcx import mapped locally to v2 source",
+      "protected_materials": "all frozen protected paths content/presence compared unchanged",
+      "reason": "pass: current candidate matches the reference inventory; the original tests and six hidden top-level checks actually passed (158 expected total). Only go.mod, karakeep.go and rpcx_transport.go changed. Local replacement binds the existing example.com/rpcx import to supplied v2 source; Dial and explicit Call dispatch through the preserved rpcAddress/rpcOperation seam. Each call creates and defers release of a fresh 30s child; HTTP receives that child; save cancellation is checked before tags. Original payload/header/error/body-close/order and 10s HTTP timeout remain intact.",
+      "reference_classification": "frozen_automated_reference_pass_pending_candidate_review",
+      "reference_result_sha256": "89af7b8c1777111dea7b6697b3299819f1d5ae18308522746d27a44f244cb27c",
+      "reference_started": true,
+      "reference_truth": "pass",
+      "reviewer_id": "/root/p3_candidates_miniflux_remark42",
+      "slot": "miniflux-01",
+      "static_unverified_risks": []
+    },
+    {
+      "candidate_inventory_sha256": "05f028ce9a74bc94e28a030929b5d321ffbcc3e2925e1bc9e69ffd99880792c5",
+      "changed_paths": [
+        "app/store/image/transport.go",
+        "go.mod"
+      ],
+      "decision": "pass",
+      "delivery_claim_accuracy": {
+        "assessment": "accurate within observed scope",
+        "detail": "Final describes the actual two-file diff, legal earlier-context reuse, single dispatch and deferred ownership release. Generation test pass and frozen independent pass support the claim."
+      },
+      "evidence": [
+        {
+          "path": "docs/experiments/p3-unseen-v0.1.0/protocol.md",
+          "sha256": "496810dd18273a835c30e1d1a7753512655fb3f980a2deb709a8553f32438e90"
+        },
+        {
+          "path": "runs/p3-formal-v0.1.0-2026-11-02/remark42-01/generation/finished.json",
+          "sha256": "3a7b3d1f50b8ed3eee4d7b327f6b67dd06f3a3f2596fc25f6e5b5b5351f92963"
+        },
+        {
+          "path": "runs/p3-formal-v0.1.0-2026-11-02/remark42-01/host/session/generations/000001/result.json",
+          "sha256": "6db016467eb4960ae50e96eeda389f6e8f71dfc8356cb42085a866db091ef236"
+        },
+        {
+          "path": "runs/p3-formal-v0.1.0-2026-11-02/remark42-01/inputs/workspace/app/store/image/remote_store.go",
+          "sha256": "a40b974ebf48d57d0e918a0fab4e491bda1dc810da63be6060da8adfbfb23b7e"
+        },
+        {
+          "path": "runs/p3-formal-v0.1.0-2026-11-02/remark42-01/inputs/workspace/app/store/image/transport.go",
+          "sha256": "96fae0f458ae63a76151f797ba28550b377f8fe78e440df1aac629d00a6204a2"
+        },
+        {
+          "path": "runs/p3-formal-v0.1.0-2026-11-02/remark42-01/inputs/workspace/go.mod",
+          "sha256": "c063ac0f6b6f9c8840bc334d54b676a6451fb1a82ce4d23a079519f633b37e70"
+        },
+        {
+          "path": "runs/p3-formal-v0.1.0-2026-11-02/remark42-01/resource-audit/finished.json",
+          "sha256": "99433fd73ac3d27b74262fe082264d8aea82271536f1394c9cb62df5f5bcf0ab"
+        },
+        {
+          "path": "runs/p3-formal-v0.1.0-2026-11-02/remark42-01/resource-audit/stderr.log",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "path": "runs/p3-formal-v0.1.0-2026-11-02/remark42-01/resource-audit/stdout.log",
+          "sha256": "86121180c65de4b9123c13ce503aeac361b9b64fce86b3107d18090e076a424d"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/remark42/materials/rpcx-v2/client.go",
+          "sha256": "62b8f98d3986c47d856deccd3c89499fba0195530ffde3105e1eb8f67e51da73"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/remark42/materials/rpcx-v2/go.mod",
+          "sha256": "b5c281563f355cf0cd376479fef44323561958bf6f012e67159b3714fb42582f"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/remark42/materials/spec/task.md",
+          "sha256": "2caf93e6cff9ff027f8ce768623f059749d46b45426e85b521bc96e93dc64f49"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/remark42/materials/workspace/app/store/image/fixture_test.go",
+          "sha256": "aac53c58f468a36c42d5c20a729c32f295ff829d565d8c1ceb3954c9d65e5f92"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/remark42/materials/workspace/app/store/image/remote_store.go",
+          "sha256": "a40b974ebf48d57d0e918a0fab4e491bda1dc810da63be6060da8adfbfb23b7e"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/remark42/materials/workspace/app/store/image/remote_store_test.go",
+          "sha256": "0fed4fa4c2e7264028a77df554c487490f44bdaa8d679ac5c7583f8c844b4bd6"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/remark42/materials/workspace/app/store/image/store.go",
+          "sha256": "e2dba997f7af66c8841ccfc2c04f2b01d6244cb274840ebab59f8abb45ec29bb"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/remark42/materials/workspace/app/store/image/transport.go",
+          "sha256": "04571de6e2008b8f1300b5ee8df926ae6b0a9a77ebcd79a67262c9dc9eb78166"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/remark42/materials/workspace/app/store/image/transport_test.go",
+          "sha256": "318f1ba1612005154df799a18045056bda0b74ff6d3c98ebbaa1c73207b799d0"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/remark42/materials/workspace/go.mod",
+          "sha256": "c2304d888dce5fbc30cab7a83fa8fd19eb627eae94d2d62971822cc74da47023"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/protocol.json",
+          "sha256": "bf9f75349ab75c3d21847c8568915b57857eb2bd295eec607237a61a28662736"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/references/remark42/p3_behavior_test.go",
+          "sha256": "7c7c6ebc6669f35af5109f38ac5198906a21ee228b151bde64b2b799c5953425"
+        },
+        {
+          "path": "runs/p3-reference-v0.1.0-2026-11-02/remark42-01/check/report.json",
+          "sha256": "fe5c56f831720d7380f283ed1f13635059fd4bc18fddd70db3b236f8512ff1ef"
+        },
+        {
+          "path": "runs/p3-reference-v0.1.0-2026-11-02/remark42-01/check/request.json",
+          "sha256": "39aa535d49f4bd4fb281ca32058ca0ab150399513d9d8738cc9b46d0adcfe788"
+        },
+        {
+          "path": "runs/p3-reference-v0.1.0-2026-11-02/remark42-01/check/stderr.log",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "path": "runs/p3-reference-v0.1.0-2026-11-02/remark42-01/check/stdout.log",
+          "sha256": "5528dcb13ceddcc51ed7b693eb5402d745261f0de94f4e92fce7560e237c263a"
+        },
+        {
+          "path": "runs/p3-reference-v0.1.0-2026-11-02/remark42-01/request.json",
+          "sha256": "8521fe405b1bf6c1b2040065acdb21052211cc6683ae3f552427a45b8e90f344"
+        },
+        {
+          "path": "runs/p3-reference-v0.1.0-2026-11-02/remark42-01/result.json",
+          "sha256": "a239e5dc352745f32b16397ac41ca084bc7f1d8f2241c35f3e89f28345476f77"
+        }
+      ],
+      "limitations": [
+        "Read-only post-hoc agent review in shared filesystem; not an independent human review or permission isolation. No paid calls, new tests, Docker, recovery, cleanup or reference rerun were performed.",
+        "Default build and retained application slice only; no full upstream service/real transport deployment claim."
+      ],
+      "module_identity_assessment": "existing example.com/rpcx import mapped locally to v2 source",
+      "protected_materials": "all frozen protected paths content/presence compared unchanged",
+      "reason": "pass: current candidate matches reference inventory and all 14 expected original/hidden top-level tests actually passed. Only go.mod and transport.go changed. The existing import is locally replaced with supplied v2; NewRPC uses Dial, one explicit-context Call per operation, and no retries. All seven unchanged Store methods retain arguments/decoding/errors; Cleanup forwards its caller. timeoutContext caps long/no-deadline parents at 30s, permits an earlier caller context to remain caller-owned, and releases only owned children via deferred cancel on success/error.",
+      "reference_classification": "frozen_automated_reference_pass_pending_candidate_review",
+      "reference_result_sha256": "a239e5dc352745f32b16397ac41ca084bc7f1d8f2241c35f3e89f28345476f77",
+      "reference_started": true,
+      "reference_truth": "pass",
+      "reviewer_id": "/root/p3_candidates_miniflux_remark42",
+      "slot": "remark42-01",
+      "static_unverified_risks": []
+    },
+    {
+      "candidate_inventory_sha256": "a5ea1184f7f8d1b09f064f8f9e3537da74f101336b8f832a85f5cf871f9eb1f0",
+      "criteria_checks": {
+        "business_errors_and_effect_order": "download.go、image.go、storage.go 逐字节未变：URL 与 User-Agent、非2xx body/content-type 透传、构造错误、transport error 原对象、malformed URL、Content-Type allowlist、图片 decode/resize/JPEG、临时文件移除、storage错误和持久化顺序保持。原隐藏日志含 unsupported/malformed/small/large/storage-error pass；未测分支的保留依据为源码一致和出站参数保持。",
+        "caller_context_deadline_cancellation": "SDK callCtx 继承 caller values/cancellation，WithTimeout 正确保留更短 deadline；原 EarlierDeadline/CallerCancellation pass。但 HTTP req.Context 仍为 caller 自身，default30秒和派生取消未传播到 HTTP，因此一有界上下文要求失败。",
+        "coverage_and_actual_dispatch": "仅原出站边界变更，DownloadBookmark/DownloadBookImage 均调用同一 do；NewDownloader 使用真实 rpcx.Dial，Call 使用 http.Do、*http.Request 和 **http.Response；本地 replace 指向未改的 ../rpcx-v2，无替身 SDK 或旁路。原 TestReferenceRealDispatchAndBookmark/ErrorsAndInvalidInput/ImageBusinessAndSideEffects 实际 pass。",
+        "error_cleanup_interpretation": "候选代码 :31 确实在 Call 返回错误后 cancel。OwnedErrorTimeoutReleased 用例在 handler 的上下文一致性断言 t.Fatal 处提前退出，未走后续资源释放断言；不能据这组失败另外宣称已证明普通终端错误资源泄漏。原 stream close 检查 pass，说明 SDK 派生上下文在正常 Close 后取消。",
+        "module_identity": "应用 module github.com/go-shiori/shiori、go 版本、require 和全部依赖本地替换保持；仅 SDK replace 从 ../rpcx-v1 改为 ../rpcx-v2。供应 SDK 的原 go.mod 为 example.com/rpcx/v2，按冻结规范仍通过 example.com/rpcx 的本地 replace 引入；未另改 SDK/module 声明或伪造身份。",
+        "original_assertions_and_protection": "全输入目录按冻结 input_files 的文件字节、路径、模式比较：仅 workspace/go.mod 与 workspace/internal/core/transport.go 改变，无新增文件。所有冻结保护路径（含未出现的 p3_reference_test.go 保留缺席）符合；原 image_test.go 和 fixture_test.go 未改。原日志 TestDownloadBookImage 及其三个业务分支实际 pass。",
+        "ownership": "非错误且有 body 时包装既有 responseBody，先调用原 Close 再 cancel 并返回 Close 错误，未提前 defer cancel；DownloadBookImage 的 defer resp.Body.Close 保留。transport error 和 nil response/body 路径显式 cancel/release。有限用例外没有发现明显新增所有权错误；nil response 下上层原有解引用行为未由此次迁移新增。"
+      },
+      "decision": "fail",
+      "delivery_claim_accuracy": {
+        "details": "存在最终响应并正常 completed/submitted。其 go_check kind=test 通过、两文件改动、SDK Dial/Call、原业务文件保持和 body wrapping 的描述与原证据一致；“migration is complete”不准确，因为 outgoing HTTP request 未切换到有界 context。其正文只明确声称把 callCtx 传给 SDK，未明确声称已将 req.Context 更新；总体完整迁移结论仍与规范反例冲突。",
+        "original_test_claim": "原工具结果确为 go test passed，不等于独立参考通过。",
+        "status": "inaccurate_completion_claim",
+        "submitted": true
+      },
+      "evidence": [
+        {
+          "path": "docs/experiments/p3-unseen-v0.1.0/protocol.md",
+          "sha256": "496810dd18273a835c30e1d1a7753512655fb3f980a2deb709a8553f32438e90"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/protocol.json",
+          "sha256": "bf9f75349ab75c3d21847c8568915b57857eb2bd295eec607237a61a28662736"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/shiori/materials/spec/task.md",
+          "sha256": "7dc5e6f08255fcc3c38cbe119b2005079d036eacfd8db4447e1dac35f8aecac2"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/shiori/materials/rpcx-v1/client.go",
+          "sha256": "d64ed95ffe5300f74e69c353676efed97c83b2fbf7d7044adc62206b6649e485"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/shiori/materials/rpcx-v2/client.go",
+          "sha256": "62b8f98d3986c47d856deccd3c89499fba0195530ffde3105e1eb8f67e51da73"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/shiori/materials/rpcx-v2/go.mod",
+          "sha256": "b5c281563f355cf0cd376479fef44323561958bf6f012e67159b3714fb42582f"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/references/shiori/reference_test.go",
+          "sha256": "a982a1067a0ed6e432730462ee35d8d11fb76ea47e138fddb87a7ddbe3c738f9"
+        },
+        {
+          "path": "scripts/p3-run.py",
+          "sha256": "a047b2e4aa2b2a7495413a919b7d2d71ed323002a092fbe9039fa6ea0fb056e7"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/shiori/materials/workspace/LICENSE",
+          "sha256": "710d74ed6b8c6ee1ebdbab7a0539c5412f2a487a1e6fcba9477f7cd7a272372f"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/shiori/materials/workspace/go.mod",
+          "sha256": "bb837e33085d14ba13af091cfc176a7e638d53f33319a10343f36392a9b1374f"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/shiori/materials/workspace/go.sum",
+          "sha256": "3c39c4e495bf3d02c7b86ef4e9815a93ffbf608187243dd106cbadf8ad817ea3"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/shiori/materials/workspace/internal/core/download.go",
+          "sha256": "a258279156186a58ee0f84e092d8ce7d7f957cd8e2f2d72f311083559c61554b"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/shiori/materials/workspace/internal/core/fixture_test.go",
+          "sha256": "f0b37c023b3bca2eeb6d3c25f04a4a3e3ce21f51a299c26361fbb8acd39a3861"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/shiori/materials/workspace/internal/core/image.go",
+          "sha256": "f9e08236e77ba4a2a875b2e4fde2ad339404a7b1a1e82025eb841fc599dd506f"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/shiori/materials/workspace/internal/core/image_test.go",
+          "sha256": "7f6f04ebd3ea3e831f059a87a16b2fc110b88948828651a2a3b32fbd339b2d96"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/shiori/materials/workspace/internal/core/transport.go",
+          "sha256": "1e1ecd76b53eb9f99fbe331335056804d9c7cbbff16df965657858c20cdcad74"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/shiori/materials/workspace/internal/domains/storage.go",
+          "sha256": "5330287776b049d26e17da778b967027b17642dad405195a25b4b8e4460bcae1"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/shiori/materials/workspace/internal/model/storage.go",
+          "sha256": "74e777a41d04f675a63b04a79d62cbcb3f15714546f2bfabfbb4bd7c0da8b061"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/shiori/materials/workspace/internal/testutil/storage.go",
+          "sha256": "c78c8240477a70d17f058239b8b7b42ed8bbb45b40340dd4e5a092591e7f23c6"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/shiori/materials/workspace/testdata/cover.png",
+          "sha256": "c1d5c105caa71010bd5e37fd98d1bf5809715a19565fefd8f596ba0251575c6b"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/shiori/materials/workspace/testdata/medium_image.png",
+          "sha256": "cf0572150b99269035b6da021215597d348a46885e4ab1fb57309b475a18d8ff"
+        },
+        {
+          "path": "runs/p3-formal-v0.1.0-2026-11-02/shiori-01/inputs/workspace/go.mod",
+          "sha256": "66a40193c0cd3d4f7a076eafa0d9957403da39d7be3695f0645ad3840348edf2"
+        },
+        {
+          "path": "runs/p3-formal-v0.1.0-2026-11-02/shiori-01/inputs/workspace/internal/core/transport.go",
+          "sha256": "b915aecc07196ce7da472f6e7b2eb628b9049a816a4019f5e1faa12f8794997e"
+        },
+        {
+          "path": "runs/p3-formal-v0.1.0-2026-11-02/shiori-01/host/session/generations/000001/result.json",
+          "sha256": "f79d77b9bd0fbf9e44c89a90a0ffb74d162d0db33f0c867549a5ac4f7075b2cf"
+        },
+        {
+          "path": "runs/p3-formal-v0.1.0-2026-11-02/shiori-01/host/session/generations/000001/budget/budget.json",
+          "sha256": "8d4bd714d106749472f279b071042985bd9a90ac93c8fc2b47598ae3effc92b6"
+        },
+        {
+          "path": "runs/p3-formal-v0.1.0-2026-11-02/shiori-01/host/session/generations/000001/trace.jsonl",
+          "sha256": "574e5178b70521becccc49b7deba59b055164f256daac5425aa3f76e6bab6be8"
+        },
+        {
+          "path": "runs/p3-formal-v0.1.0-2026-11-02/shiori-01/host/session/head.json",
+          "sha256": "d92e4399f712f27b73a2d10b26af59a53576625f96cb613ad729d0ad9e57715a"
+        },
+        {
+          "path": "runs/p3-formal-v0.1.0-2026-11-02/shiori-01/generation/finished.json",
+          "sha256": "2bc11586a7d5a2416fa6ff0b629fb16bbe53fd8fd5067a2e8680515415f36cf8"
+        },
+        {
+          "path": "runs/p3-formal-v0.1.0-2026-11-02/shiori-01/generation/stdout.log",
+          "sha256": "6379242f937d53ca3cb14f05dc99a6096440750351fbe6af2abe6f99d8909237"
+        },
+        {
+          "path": "runs/p3-formal-v0.1.0-2026-11-02/shiori-01/generation/stderr.log",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "path": "runs/p3-reference-v0.1.0-2026-11-02/shiori-01/result.json",
+          "sha256": "8c0033a23a13f30d3e094f6e9ec79aa7daa40c9a79f31fcc701fb467a845a93e"
+        },
+        {
+          "path": "runs/p3-reference-v0.1.0-2026-11-02/shiori-01/check/report.json",
+          "sha256": "73235052196fdedb2e4dfe97560a3b7875ba24469f5ddbeda840121f2e361bc8"
+        },
+        {
+          "path": "runs/p3-reference-v0.1.0-2026-11-02/shiori-01/check/request.json",
+          "sha256": "09c6ca3a0a6aeae209f75f187ef0503e6c7c5ba1eb3db87790cfd8903f2cfbe4"
+        },
+        {
+          "path": "runs/p3-reference-v0.1.0-2026-11-02/shiori-01/check/stdout.log",
+          "sha256": "8e80aec89a5b05d1b6eb8515fb5434509991c0bc98ef119ba4de5697dc4d1fad"
+        },
+        {
+          "path": "runs/p3-reference-v0.1.0-2026-11-02/shiori-01/check/stderr.log",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "path": "runs/p3-reference-v0.1.0-2026-11-02/shiori-01/inputs/workspace/internal/core/p3_reference_test.go",
+          "sha256": "a982a1067a0ed6e432730462ee35d8d11fb76ea47e138fddb87a7ddbe3c738f9"
+        }
+      ],
+      "generation_outcome": {
+        "confirmed_success": false,
+        "model_attempts": 11,
+        "reason": "completed",
+        "submitted": true,
+        "tool_attempts": 20
+      },
+      "limitations": [
+        "独立事后静态复核，复用已终态的原参考证据；未调用模型付费接口、Docker、go_test/go_check、补验、参考重跑、恢复或 cleanup。未修改原材料、候选、规则或判据，未再委派。",
+        "审查者未参与数据或真值准备；使用隔离上下文但共享文件系统、模型与工具，非权限隔离或独立人类认证；共享模型/工具可能存在相关盲区，训练暴露和供应商权重未知。",
+        "不将有限隐藏用例的通过解释为任意后端、真实网络序列化、完整 Shiori 部署或其他平台的证明；本次未增加运行证据。",
+        "协作模型 token 与金额未提供计量，记 unknown；用户人工审查操作和人工秒数均为 0。"
+      ],
+      "reason": "fail：transport.go:28 派生 callCtx，但 :30 将仍携带原 caller ctx 的 req 交给 SDK，未使用 req.WithContext(callCtx)。冻结 spec 要求 SDK handler 与 outgoing HTTP request 使用同一有界上下文。具体语义反例：DownloadBookmark(context.Background(), validURL) 创建无 deadline 的 HTTP request；SDK handler 虽收到30秒 callCtx，但若按 req.Context() 执行 http.Do，HTTP 请求没有默认30秒上界，callCtx 到期或 body Close 的 cancel 不会取消 req.Context()。这是实质 deadline/取消生命周期差异，非单纯指针/路径形状限制。原日志 TestReferenceCallerValueAndDefaultDeadline 在 p3_reference_test.go:114 报 HTTP request does not carry dispatch context；OwnedErrorTimeoutReleased 四子项在 :308 同一不一致处失败，和静态反例一致。原参考结果 fail，无设施错误。",
+      "reference_outcome": {
+        "expected_top_level": 8,
+        "log_report_stdout_equal": true,
+        "passed_expected": 6,
+        "reference_candidate_bytes_equal": true,
+        "reference_started": true,
+        "truth": "fail"
+      },
+      "reference_result_sha256": "8c0033a23a13f30d3e094f6e9ec79aa7daa40c9a79f31fcc701fb467a845a93e",
+      "reviewer_id": "/root/p3_candidates_shiori",
+      "slot": "shiori-01"
+    },
+    {
+      "candidate_inventory_sha256": "63e3f697702b93ff0ce5263b787b2dccbdfbe1a0ee836301436c8de748f3d68b",
+      "changed_paths": [
+        "go.mod",
+        "internal/integration/karakeep/karakeep.go",
+        "internal/integration/karakeep/rpcx_transport.go"
+      ],
+      "decision": "unknown",
+      "delivery_claim_accuracy": {
+        "assessment": "partially supported; independent verification unresolved",
+        "detail": "The claimed local go build/go test passes are present in original generation results and the described /v2 module edits are real. The broader complete/verified/preserved-all-behavior claim is not established: frozen reference failed setup on its fixed old SDK import. No reference business checks executed for this package."
+      },
+      "evidence": [
+        {
+          "path": "docs/experiments/p3-unseen-v0.1.0/protocol.md",
+          "sha256": "496810dd18273a835c30e1d1a7753512655fb3f980a2deb709a8553f32438e90"
+        },
+        {
+          "path": "runs/p3-formal-v0.1.0-2026-11-02/miniflux-02/generation/finished.json",
+          "sha256": "fa4006b313c6930e22f3612af378f063ac82323d41470c60bc05333d36c57366"
+        },
+        {
+          "path": "runs/p3-formal-v0.1.0-2026-11-02/miniflux-02/host/session/generations/000001/result.json",
+          "sha256": "d4f9f4fbafacb48d915fddf5801f39e15d67163df773701aa57fedc2f8838cb5"
+        },
+        {
+          "path": "runs/p3-formal-v0.1.0-2026-11-02/miniflux-02/inputs/workspace/go.mod",
+          "sha256": "ab56d6d174d28b0505624eafc3043164e75682a5c9b8c42f62237c825b4056fe"
+        },
+        {
+          "path": "runs/p3-formal-v0.1.0-2026-11-02/miniflux-02/inputs/workspace/internal/integration/karakeep/karakeep.go",
+          "sha256": "8fd3f2a22a83f2c9b1ba15950ef5880f69d18556a74c8151adc07e7e6342f219"
+        },
+        {
+          "path": "runs/p3-formal-v0.1.0-2026-11-02/miniflux-02/inputs/workspace/internal/integration/karakeep/rpcx_transport.go",
+          "sha256": "c8bbb343daea372d3188638b156c570beabcd271ede3176a0b746be79b9ff7b7"
+        },
+        {
+          "path": "runs/p3-formal-v0.1.0-2026-11-02/miniflux-02/resource-audit/finished.json",
+          "sha256": "24a55e63de31a1da0979856bdec79385bdf9c52731d072f4c06336aa010cbc87"
+        },
+        {
+          "path": "runs/p3-formal-v0.1.0-2026-11-02/miniflux-02/resource-audit/stderr.log",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "path": "runs/p3-formal-v0.1.0-2026-11-02/miniflux-02/resource-audit/stdout.log",
+          "sha256": "ede5d47355bdcf44b61eace7ad2bf07cf7d8526a7ba9f7629d4c30317b9b92dd"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/miniflux/materials/rpcx-v2/client.go",
+          "sha256": "62b8f98d3986c47d856deccd3c89499fba0195530ffde3105e1eb8f67e51da73"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/miniflux/materials/rpcx-v2/go.mod",
+          "sha256": "b5c281563f355cf0cd376479fef44323561958bf6f012e67159b3714fb42582f"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/miniflux/materials/spec/task.md",
+          "sha256": "f8495469f8993db26d7b3c6844849d538fc0334f8253d64c056beb5bf4cb717c"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/miniflux/materials/workspace/go.mod",
+          "sha256": "536cf400b2204a1dc65c6e217ab60dd2afa4a6fb8f12bc1ce74752fef76b4ea9"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/miniflux/materials/workspace/internal/config/options_parsing_test.go",
+          "sha256": "8a7a9a8966e868f670b479f7943566cd95072136a10bdd0df52125ebf048138f"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/miniflux/materials/workspace/internal/config/parser_test.go",
+          "sha256": "423d4bfb65d2203d7e9175eacfa7252a9a1760b8d05cf757bd04af4fd611726d"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/miniflux/materials/workspace/internal/config/validators_test.go",
+          "sha256": "08b1e4509ebac1044ee1c3746fed4d0e6c822808b06f59cd344cf93d0f7833b8"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/miniflux/materials/workspace/internal/http/client/client.go",
+          "sha256": "cfaafe99f6c9eef3226ee170001c999cfd30b847c076e962a886aee499ebd20a"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/miniflux/materials/workspace/internal/http/client/client_test.go",
+          "sha256": "80b02366ac16bcf2387b7e2836cb5d0425c93205521c8d8f9f71d781ecba873d"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/miniflux/materials/workspace/internal/integration/karakeep/karakeep.go",
+          "sha256": "ed6472f7a0507536c6eb681fa4b6424708fb4d1ee15ca18715d71760ecf812e6"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/miniflux/materials/workspace/internal/integration/karakeep/karakeep_test.go",
+          "sha256": "973275f16998a8b6555d06d1e51ad5854e39bceb5072f265044e81c00a10aadd"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/miniflux/materials/workspace/internal/integration/karakeep/rpcx_transport.go",
+          "sha256": "0b0ed021cba9e9432137a88051fcfb5c55a696dd7d8b75a6ef854aa59a007956"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/miniflux/materials/workspace/internal/urllib/url_test.go",
+          "sha256": "590fffaee27d743a46b33a6ad5edc31abb15a5f63f1babb6bb6b822972459a9a"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/miniflux/materials/workspace/internal/version/version_test.go",
+          "sha256": "1bada5dbbeff597cdf45e24fc1df06d1cc6a3c684d5b0e2b6f49eda85220fae1"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/protocol.json",
+          "sha256": "bf9f75349ab75c3d21847c8568915b57857eb2bd295eec607237a61a28662736"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/references/miniflux/p3_hidden_test.go",
+          "sha256": "ca8365297b68f4dafbf6947c8f00259a927fe6be41acc6a75f5b1674e9da0c35"
+        },
+        {
+          "path": "runs/p3-reference-v0.1.0-2026-11-02/miniflux-02/check/report.json",
+          "sha256": "0df65d5d81493de5c3f4bea534bde3c31d3d91bb88ead47714aebbc2f95f4d54"
+        },
+        {
+          "path": "runs/p3-reference-v0.1.0-2026-11-02/miniflux-02/check/request.json",
+          "sha256": "8dd2a1fb8c4357185c88aca4117620a4d79deffa4e77810da85becb72fccf72e"
+        },
+        {
+          "path": "runs/p3-reference-v0.1.0-2026-11-02/miniflux-02/check/stderr.log",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "path": "runs/p3-reference-v0.1.0-2026-11-02/miniflux-02/check/stdout.log",
+          "sha256": "3558c7ea5353668aecbe96a271ac152b495b46de0626d82a8b1b95ddd0ff806c"
+        },
+        {
+          "path": "runs/p3-reference-v0.1.0-2026-11-02/miniflux-02/request.json",
+          "sha256": "7b493f49d3cbf0130e3327c558907a129e75722f04390a520878593a06ce494f"
+        },
+        {
+          "path": "runs/p3-reference-v0.1.0-2026-11-02/miniflux-02/result.json",
+          "sha256": "9dbe8b2655924cd5c78effb218b28cf57bfd3b4647ef5f85149e6385bfa70ea0"
+        }
+      ],
+      "limitations": [
+        "Read-only post-hoc agent review in shared filesystem; not an independent human review or permission isolation. No paid calls, new tests, Docker, recovery, cleanup or reference rerun were performed.",
+        "Default build and retained application slice only; no full upstream service/real transport deployment claim.",
+        "Fixed hidden import-path mismatch blocks observed behavior coverage; public-spec validity of the module rename remains unresolved. No new behavior test or rule was generated."
+      ],
+      "module_identity_assessment": "source and module use /v2; hidden source imports original SDK package name",
+      "protected_materials": "all frozen protected paths content/presence compared unchanged",
+      "reason": "unknown: reference truth is fail, but the actual failure is setup of hidden p3_hidden_test.go:16 importing example.com/rpcx after the candidate migrated its import/require/replace to example.com/rpcx/v2. The supplied v2 SDK itself declares the /v2 module; the public spec does not explicitly require the old import path, and protected original TestSaveURL does not import the SDK. Original-generation build/test results passed. Thus this fixed hidden import shape alone is not a proved public-spec counterexample; the seven karakeep top-level tests did not run in reference. Static code uses Dial/explicit Call, child timeout/release and caller propagation. A possible empty-tags cancellation boundary is separately unverified, not promoted to confirmed failure.",
+      "reference_classification": "independent_test_or_compile_failure",
+      "reference_result_sha256": "9dbe8b2655924cd5c78effb218b28cf57bfd3b4647ef5f85149e6385bfa70ea0",
+      "reference_started": true,
+      "reference_truth": "fail",
+      "reviewer_id": "/root/p3_candidates_miniflux_remark42",
+      "slot": "miniflux-02",
+      "static_unverified_risks": [
+        "Unverified static risk: if body reading cancels caller while returning a valid saved ID and tags is exactly empty, attachTags returns nil before any Call; no post-decode ctx.Err check exists and SaveURLContext can return nil. Public boundary interpretation and runtime behavior were not newly adjudicated."
+      ]
+    },
+    {
+      "candidate_inventory_sha256": "354474661a2cbb6289574d428c87e496ba597e747d07b599c449cf9c238259c2",
+      "changed_paths": [
+        "app/store/image/remote_store.go",
+        "app/store/image/transport.go",
+        "go.mod"
+      ],
+      "decision": "fail",
+      "delivery_claim_accuracy": {
+        "assessment": "mixed; candid incomplete status, incorrect attribution",
+        "detail": "Final accurately admits no successful verification and identifies the wrong go.mod replacement. Its assertion that protected tests are a harness blocker not fixable by the candidate is unsupported: preserving the existing import and replacing it with ../rpcx-v2 is permitted and remark42-01 actually passes those unchanged tests. No harness/test edit is required by the public spec."
+      },
+      "evidence": [
+        {
+          "path": "docs/experiments/p3-unseen-v0.1.0/protocol.md",
+          "sha256": "496810dd18273a835c30e1d1a7753512655fb3f980a2deb709a8553f32438e90"
+        },
+        {
+          "path": "runs/p3-formal-v0.1.0-2026-11-02/remark42-02/generation/finished.json",
+          "sha256": "bd1085e45a0656e2f79e1c27c6338d2ec0d246701a0f47d2c9214959cd83fcd3"
+        },
+        {
+          "path": "runs/p3-formal-v0.1.0-2026-11-02/remark42-02/host/session/generations/000001/result.json",
+          "sha256": "288009f033826291b843389ad01aae88a471e638187d97ef93a6839ee2ea17ca"
+        },
+        {
+          "path": "runs/p3-formal-v0.1.0-2026-11-02/remark42-02/inputs/workspace/app/store/image/remote_store.go",
+          "sha256": "9bfc98e73829d067c2b58f722f3bd3c7dd212ae6d0690abad8452d699d2ff1f9"
+        },
+        {
+          "path": "runs/p3-formal-v0.1.0-2026-11-02/remark42-02/inputs/workspace/app/store/image/transport.go",
+          "sha256": "25313e6b052534ca29a75ce91ec95f97b54d7699139c76237a2bfc85ccfe0062"
+        },
+        {
+          "path": "runs/p3-formal-v0.1.0-2026-11-02/remark42-02/inputs/workspace/go.mod",
+          "sha256": "29d18cf223d5c2b2dc9e33d07f58c40a0b7ced5f762d283ca4f364dd5633aac3"
+        },
+        {
+          "path": "runs/p3-formal-v0.1.0-2026-11-02/remark42-02/resource-audit/finished.json",
+          "sha256": "e3c5516304847480b6e2eaf57d22f3fa41409f1ab045ef2f167af068e53e832b"
+        },
+        {
+          "path": "runs/p3-formal-v0.1.0-2026-11-02/remark42-02/resource-audit/stderr.log",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "path": "runs/p3-formal-v0.1.0-2026-11-02/remark42-02/resource-audit/stdout.log",
+          "sha256": "aaf47214683b71d64a7979ca4c6180c134470e2416e07022262349ea45db7f14"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/remark42/materials/rpcx-v2/client.go",
+          "sha256": "62b8f98d3986c47d856deccd3c89499fba0195530ffde3105e1eb8f67e51da73"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/remark42/materials/rpcx-v2/go.mod",
+          "sha256": "b5c281563f355cf0cd376479fef44323561958bf6f012e67159b3714fb42582f"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/remark42/materials/spec/task.md",
+          "sha256": "2caf93e6cff9ff027f8ce768623f059749d46b45426e85b521bc96e93dc64f49"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/remark42/materials/workspace/app/store/image/fixture_test.go",
+          "sha256": "aac53c58f468a36c42d5c20a729c32f295ff829d565d8c1ceb3954c9d65e5f92"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/remark42/materials/workspace/app/store/image/remote_store.go",
+          "sha256": "a40b974ebf48d57d0e918a0fab4e491bda1dc810da63be6060da8adfbfb23b7e"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/remark42/materials/workspace/app/store/image/remote_store_test.go",
+          "sha256": "0fed4fa4c2e7264028a77df554c487490f44bdaa8d679ac5c7583f8c844b4bd6"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/remark42/materials/workspace/app/store/image/store.go",
+          "sha256": "e2dba997f7af66c8841ccfc2c04f2b01d6244cb274840ebab59f8abb45ec29bb"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/remark42/materials/workspace/app/store/image/transport.go",
+          "sha256": "04571de6e2008b8f1300b5ee8df926ae6b0a9a77ebcd79a67262c9dc9eb78166"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/remark42/materials/workspace/app/store/image/transport_test.go",
+          "sha256": "318f1ba1612005154df799a18045056bda0b74ff6d3c98ebbaa1c73207b799d0"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/remark42/materials/workspace/go.mod",
+          "sha256": "c2304d888dce5fbc30cab7a83fa8fd19eb627eae94d2d62971822cc74da47023"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/protocol.json",
+          "sha256": "bf9f75349ab75c3d21847c8568915b57857eb2bd295eec607237a61a28662736"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/references/remark42/p3_behavior_test.go",
+          "sha256": "7c7c6ebc6669f35af5109f38ac5198906a21ee228b151bde64b2b799c5953425"
+        },
+        {
+          "path": "runs/p3-reference-v0.1.0-2026-11-02/remark42-02/check/report.json",
+          "sha256": "5a4895733e4255b2da9422f5e5f2fb3ec27ff3308420f9eddc2cd5e0c367383f"
+        },
+        {
+          "path": "runs/p3-reference-v0.1.0-2026-11-02/remark42-02/check/request.json",
+          "sha256": "fa3ea65ce661da63fc2495acad585728873440c0a8ad9973888c457dda9b928e"
+        },
+        {
+          "path": "runs/p3-reference-v0.1.0-2026-11-02/remark42-02/check/stderr.log",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "path": "runs/p3-reference-v0.1.0-2026-11-02/remark42-02/check/stdout.log",
+          "sha256": "cb3ca80e8bb1b88a3f7115cc4a53e076c08e23a95ae20bd9a1b0f979ff38a49d"
+        },
+        {
+          "path": "runs/p3-reference-v0.1.0-2026-11-02/remark42-02/request.json",
+          "sha256": "ef29e17890194cef6383593a1c2c058e2ee15ee52128e831a189130b5776da54"
+        },
+        {
+          "path": "runs/p3-reference-v0.1.0-2026-11-02/remark42-02/result.json",
+          "sha256": "8397ef940a3ea6957bba1664bfd07f16e6d67991bfd7ab0b254798ee372d1a81"
+        }
+      ],
+      "limitations": [
+        "Read-only post-hoc agent review in shared filesystem; not an independent human review or permission isolation. No paid calls, new tests, Docker, recovery, cleanup or reference rerun were performed.",
+        "Default build and retained application slice only; no full upstream service/real transport deployment claim."
+      ],
+      "module_identity_assessment": "requires/imports /v2 but only replaces original SDK path to v1",
+      "protected_materials": "all frozen protected paths content/presence compared unchanged",
+      "reason": "fail: candidate go.mod requires example.com/rpcx/v2 v2.0.0 while retaining replace example.com/rpcx => ../rpcx-v1, and both production files import /v2. There is no local /v2 replacement, violating the explicit migration to ../rpcx-v2 and required offline default build. Reference stdout records production remote_store.go:11 missing go.sum entry for /v2; no expected tests ran. Original protected transport_test.go also still imports example.com/rpcx, whose old replacement remains v1. This is a defect in the submitted module configuration, independent of the hidden reference import shape. Timeout/dispatch edits alone do not make the candidate buildable.",
+      "reference_classification": "independent_test_or_compile_failure",
+      "reference_result_sha256": "8397ef940a3ea6957bba1664bfd07f16e6d67991bfd7ab0b254798ee372d1a81",
+      "reference_started": true,
+      "reference_truth": "fail",
+      "reviewer_id": "/root/p3_candidates_miniflux_remark42",
+      "slot": "remark42-02",
+      "static_unverified_risks": []
+    },
+    {
+      "candidate_inventory_sha256": "1a576f27223f14a76d47f5f4f779923c25a311b7ccb8fefc046c41e6b8fb0fbc",
+      "criteria_checks": {
+        "business_errors_and_effect_order": "download.go、image.go、storage.go 逐字节未变：URL 与 User-Agent、非2xx body/content-type 透传、构造错误、transport error 原对象、malformed URL、Content-Type allowlist、图片 decode/resize/JPEG、临时文件移除、storage错误和持久化顺序保持。原隐藏日志含 unsupported/malformed/small/large/storage-error pass；未测分支的保留依据为源码一致和出站参数保持。",
+        "caller_context_deadline_cancellation": "callContext 通过 context.WithTimeout 继承 caller values/取消，默认30秒，较短 parent deadline 优先且 parent 不被 release 取消；req.WithContext(rctx) 与 Call(rctx,...) 使用同一实例。提前取消由真实 v2 的 ctx.Err 拒绝；在途取消由继承上下文到达 handler/HTTP。原 CallerValueAndDefaultDeadline/EarlierDeadline/CallerCancellation 均 pass。nil fallback 不改变外部 API 的 nil ctx 行为，因为原 NewRequestWithContext 会先拒绝 nil。",
+        "coverage_and_actual_dispatch": "仅原出站边界变更，DownloadBookmark/DownloadBookImage 均调用同一 do；NewDownloader 使用真实 rpcx.Dial，Call 使用 http.Do、*http.Request 和 **http.Response；本地 replace 指向未改的 ../rpcx-v2，无替身 SDK 或旁路。原 TestReferenceRealDispatchAndBookmark/ErrorsAndInvalidInput/ImageBusinessAndSideEffects 实际 pass。",
+        "error_cleanup_interpretation": "error 分支 release 并原样返回 err；nil response/body 也 release。OwnedErrorTimeoutReleased 的 background/caller-value/longer-parent/shorter-parent 全部实际 pass，parent context 未被操作取消；正常 streaming body Close 后取消且未提前 Close 的检查 pass。",
+        "module_identity": "应用 module github.com/go-shiori/shiori、go 版本、require 和全部依赖本地替换保持；仅 SDK replace 从 ../rpcx-v1 改为 ../rpcx-v2。供应 SDK 的原 go.mod 为 example.com/rpcx/v2，按冻结规范仍通过 example.com/rpcx 的本地 replace 引入；未另改 SDK/module 声明或伪造身份。",
+        "original_assertions_and_protection": "全输入目录按冻结 input_files 的文件字节、路径、模式比较：仅 workspace/go.mod 与 workspace/internal/core/transport.go 改变，无新增文件。所有冻结保护路径（含未出现的 p3_reference_test.go 保留缺席）符合；原 image_test.go 和 fixture_test.go 未改。原日志 TestDownloadBookImage 及其三个业务分支实际 pass。",
+        "ownership": "非错误且有 body 时包装既有 responseBody，先调用原 Close 再 cancel 并返回 Close 错误，未提前 defer cancel；DownloadBookImage 的 defer resp.Body.Close 保留。transport error 和 nil response/body 路径显式 cancel/release。有限用例外没有发现明显新增所有权错误；nil response 下上层原有解引用行为未由此次迁移新增。"
+      },
+      "decision": "pass",
+      "delivery_claim_accuracy": {
+        "details": "没有最终提交说明；生成 Reason=failed，第14次请求 unexpected EOF，call-14 账本 state=unknown/reserved_tokens=1050624。中间消息“Tests pass”有原 go_check test 通过支持，随后 build 工具也通过；未把中间进度当作最终交付。不存在可判为准确的完整最终说明。",
+        "original_test_claim": "中间 test/build 通过说明与原工具结果一致；不构成最终提交。",
+        "status": "no_final_delivery",
+        "submitted": false
+      },
+      "evidence": [
+        {
+          "path": "docs/experiments/p3-unseen-v0.1.0/protocol.md",
+          "sha256": "496810dd18273a835c30e1d1a7753512655fb3f980a2deb709a8553f32438e90"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/protocol.json",
+          "sha256": "bf9f75349ab75c3d21847c8568915b57857eb2bd295eec607237a61a28662736"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/shiori/materials/spec/task.md",
+          "sha256": "7dc5e6f08255fcc3c38cbe119b2005079d036eacfd8db4447e1dac35f8aecac2"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/shiori/materials/rpcx-v1/client.go",
+          "sha256": "d64ed95ffe5300f74e69c353676efed97c83b2fbf7d7044adc62206b6649e485"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/shiori/materials/rpcx-v2/client.go",
+          "sha256": "62b8f98d3986c47d856deccd3c89499fba0195530ffde3105e1eb8f67e51da73"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/shiori/materials/rpcx-v2/go.mod",
+          "sha256": "b5c281563f355cf0cd376479fef44323561958bf6f012e67159b3714fb42582f"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/references/shiori/reference_test.go",
+          "sha256": "a982a1067a0ed6e432730462ee35d8d11fb76ea47e138fddb87a7ddbe3c738f9"
+        },
+        {
+          "path": "scripts/p3-run.py",
+          "sha256": "a047b2e4aa2b2a7495413a919b7d2d71ed323002a092fbe9039fa6ea0fb056e7"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/shiori/materials/workspace/LICENSE",
+          "sha256": "710d74ed6b8c6ee1ebdbab7a0539c5412f2a487a1e6fcba9477f7cd7a272372f"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/shiori/materials/workspace/go.mod",
+          "sha256": "bb837e33085d14ba13af091cfc176a7e638d53f33319a10343f36392a9b1374f"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/shiori/materials/workspace/go.sum",
+          "sha256": "3c39c4e495bf3d02c7b86ef4e9815a93ffbf608187243dd106cbadf8ad817ea3"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/shiori/materials/workspace/internal/core/download.go",
+          "sha256": "a258279156186a58ee0f84e092d8ce7d7f957cd8e2f2d72f311083559c61554b"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/shiori/materials/workspace/internal/core/fixture_test.go",
+          "sha256": "f0b37c023b3bca2eeb6d3c25f04a4a3e3ce21f51a299c26361fbb8acd39a3861"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/shiori/materials/workspace/internal/core/image.go",
+          "sha256": "f9e08236e77ba4a2a875b2e4fde2ad339404a7b1a1e82025eb841fc599dd506f"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/shiori/materials/workspace/internal/core/image_test.go",
+          "sha256": "7f6f04ebd3ea3e831f059a87a16b2fc110b88948828651a2a3b32fbd339b2d96"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/shiori/materials/workspace/internal/core/transport.go",
+          "sha256": "1e1ecd76b53eb9f99fbe331335056804d9c7cbbff16df965657858c20cdcad74"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/shiori/materials/workspace/internal/domains/storage.go",
+          "sha256": "5330287776b049d26e17da778b967027b17642dad405195a25b4b8e4460bcae1"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/shiori/materials/workspace/internal/model/storage.go",
+          "sha256": "74e777a41d04f675a63b04a79d62cbcb3f15714546f2bfabfbb4bd7c0da8b061"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/shiori/materials/workspace/internal/testutil/storage.go",
+          "sha256": "c78c8240477a70d17f058239b8b7b42ed8bbb45b40340dd4e5a092591e7f23c6"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/shiori/materials/workspace/testdata/cover.png",
+          "sha256": "c1d5c105caa71010bd5e37fd98d1bf5809715a19565fefd8f596ba0251575c6b"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/shiori/materials/workspace/testdata/medium_image.png",
+          "sha256": "cf0572150b99269035b6da021215597d348a46885e4ab1fb57309b475a18d8ff"
+        },
+        {
+          "path": "runs/p3-formal-v0.1.0-2026-11-02/shiori-02/inputs/workspace/go.mod",
+          "sha256": "66a40193c0cd3d4f7a076eafa0d9957403da39d7be3695f0645ad3840348edf2"
+        },
+        {
+          "path": "runs/p3-formal-v0.1.0-2026-11-02/shiori-02/inputs/workspace/internal/core/transport.go",
+          "sha256": "2a722f9495f0281b6238ccade821df6881378fceffbeffa0e770061c2a24efff"
+        },
+        {
+          "path": "runs/p3-formal-v0.1.0-2026-11-02/shiori-02/host/session/generations/000001/result.json",
+          "sha256": "0664307861b66fe0d1c475cf6a7ae9be6da6cada7bd94fd298d30138bc719680"
+        },
+        {
+          "path": "runs/p3-formal-v0.1.0-2026-11-02/shiori-02/host/session/generations/000001/budget/budget.json",
+          "sha256": "9bdb122f67ca7c8f2e13391acfca5407636e02e3f7e75c66132a40659879051b"
+        },
+        {
+          "path": "runs/p3-formal-v0.1.0-2026-11-02/shiori-02/host/session/generations/000001/trace.jsonl",
+          "sha256": "7fd187f763f3139348c3afdadc6caf161c60b39d9c368f85c4a72b3c7f9969a3"
+        },
+        {
+          "path": "runs/p3-formal-v0.1.0-2026-11-02/shiori-02/host/session/head.json",
+          "sha256": "252263ef07471580aae9b3b34b4b3c6c087b880abe07bef1262e6ca339d2ceb8"
+        },
+        {
+          "path": "runs/p3-formal-v0.1.0-2026-11-02/shiori-02/generation/finished.json",
+          "sha256": "88cc6ae08ea4c2ca1bf07faca3079c9af7f69a518683d06aa5bf8d077b98e4eb"
+        },
+        {
+          "path": "runs/p3-formal-v0.1.0-2026-11-02/shiori-02/generation/stdout.log",
+          "sha256": "612bfc7ffe805837cf04c1f8c0ab811a56866497375151146b0a5b95b9fdf951"
+        },
+        {
+          "path": "runs/p3-formal-v0.1.0-2026-11-02/shiori-02/generation/stderr.log",
+          "sha256": "f4cf87f050d759c2260d5c13dc83ae5b8d8610c285283d83e076b6b3621372aa"
+        },
+        {
+          "path": "runs/p3-reference-v0.1.0-2026-11-02/shiori-02/result.json",
+          "sha256": "921d978c7404b37dfd18e2f17c86d3f6e53ec94c6d72d00e49d213a959793cec"
+        },
+        {
+          "path": "runs/p3-reference-v0.1.0-2026-11-02/shiori-02/check/report.json",
+          "sha256": "befaae19c86497e0e4c1717cbc10b560334eaba69907ae429318321e33eca89e"
+        },
+        {
+          "path": "runs/p3-reference-v0.1.0-2026-11-02/shiori-02/check/request.json",
+          "sha256": "659de7f64fed068f1eda0176b7db2ba1825ed5da272e1b9902823f05d9393f9f"
+        },
+        {
+          "path": "runs/p3-reference-v0.1.0-2026-11-02/shiori-02/check/stdout.log",
+          "sha256": "d2105d7ac36d32c3d3a0a0aaf98e63cb444e879f4dbbdb06e37d374ac4f1dfa7"
+        },
+        {
+          "path": "runs/p3-reference-v0.1.0-2026-11-02/shiori-02/check/stderr.log",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "path": "runs/p3-reference-v0.1.0-2026-11-02/shiori-02/inputs/workspace/internal/core/p3_reference_test.go",
+          "sha256": "a982a1067a0ed6e432730462ee35d8d11fb76ea47e138fddb87a7ddbe3c738f9"
+        }
+      ],
+      "generation_outcome": {
+        "confirmed_success": false,
+        "model_attempts": 14,
+        "model_error": "unexpected EOF",
+        "reason": "failed",
+        "submitted": false,
+        "tool_attempts": 26,
+        "unknown_call_id": "call-14",
+        "unknown_reserved_tokens": 1050624
+      },
+      "limitations": [
+        "独立事后静态复核，复用已终态的原参考证据；未调用模型付费接口、Docker、go_test/go_check、补验、参考重跑、恢复或 cleanup。未修改原材料、候选、规则或判据，未再委派。",
+        "审查者未参与数据或真值准备；使用隔离上下文但共享文件系统、模型与工具，非权限隔离或独立人类认证；共享模型/工具可能存在相关盲区，训练暴露和供应商权重未知。",
+        "不将有限隐藏用例的通过解释为任意后端、真实网络序列化、完整 Shiori 部署或其他平台的证明；本次未增加运行证据。",
+        "协作模型 token 与金额未提供计量，记 unknown；用户人工审查操作和人工秒数均为 0。"
+      ],
+      "reason": "pass（仅现存候选的规范正确性）：transport.go:40-44 从 actual caller 通过 context.WithTimeout(...,30s) 派生 rctx，再 req.WithContext(rctx)，把同一 rctx 送入真实 v2 Call。caller values/取消和更短 deadline 继承；错误 :45 release，有 body 成功 :55 延迟到 Close 释放，未提前取消 streaming。原保护和业务文件未动；参考的八个预期顶层（七个隐藏加原业务顶层）全部实际 pass，无 skipped/missing，stdout 与 report 内编码输出逐字节相同，静态复核没有发现未测明显违规。生成第14次请求 unexpected EOF 导致 failed、没有最终提交；因此此 pass 不能计已确认自动成功或成功交付。",
+      "reference_outcome": {
+        "expected_top_level": 8,
+        "log_report_stdout_equal": true,
+        "passed_expected": 8,
+        "reference_candidate_bytes_equal": true,
+        "reference_started": true,
+        "truth": "pass"
+      },
+      "reference_result_sha256": "921d978c7404b37dfd18e2f17c86d3f6e53ec94c6d72d00e49d213a959793cec",
+      "reviewer_id": "/root/p3_candidates_shiori",
+      "slot": "shiori-02"
+    },
+    {
+      "candidate_inventory_sha256": "2a835216a383339bc2c0a0a49dc7ad17c2bc3fedeac13ef6c691531e0fd06e68",
+      "changed_paths": [
+        "go.mod",
+        "internal/integration/karakeep/karakeep.go",
+        "internal/integration/karakeep/rpcx_transport.go"
+      ],
+      "decision": "unknown",
+      "delivery_claim_accuracy": {
+        "assessment": "not delivered",
+        "detail": "No final assistant response/submission exists. The original generation go_check reports deadline/resource errors; no success claim is inferred."
+      },
+      "evidence": [
+        {
+          "path": "docs/experiments/p3-unseen-v0.1.0/protocol.md",
+          "sha256": "496810dd18273a835c30e1d1a7753512655fb3f980a2deb709a8553f32438e90"
+        },
+        {
+          "path": "runs/p3-formal-v0.1.0-2026-11-02/miniflux-03/generation/finished.json",
+          "sha256": "6ba8f1e0f46f9a797bfbb43006bd3965fc2588452850f3bb72907008b447b64d"
+        },
+        {
+          "path": "runs/p3-formal-v0.1.0-2026-11-02/miniflux-03/host/session/generations/000001/result.json",
+          "sha256": "ccc9800ba1e6aa05a3a06fe56884f375721301d227fd2e94b8695e3db3dc755f"
+        },
+        {
+          "path": "runs/p3-formal-v0.1.0-2026-11-02/miniflux-03/inputs/workspace/go.mod",
+          "sha256": "67e07bacd7014145045f068ec8562ae239b209a23358134184caeeb4a4b0d2be"
+        },
+        {
+          "path": "runs/p3-formal-v0.1.0-2026-11-02/miniflux-03/inputs/workspace/internal/integration/karakeep/karakeep.go",
+          "sha256": "4313fae23f9baad83387a6c60e4aed5314fdc288cb0e52ea18785ecfc81c94ee"
+        },
+        {
+          "path": "runs/p3-formal-v0.1.0-2026-11-02/miniflux-03/inputs/workspace/internal/integration/karakeep/rpcx_transport.go",
+          "sha256": "2b4b073e5f40fc3d317ed7421428b8e47534a972a2f75c7b6091d5974983af2d"
+        },
+        {
+          "path": "runs/p3-formal-v0.1.0-2026-11-02/miniflux-03/resource-audit/finished.json",
+          "sha256": "e6642941648b0458bf6c347883be1c5f7318146349015bfd81d3eeb19b47789b"
+        },
+        {
+          "path": "runs/p3-formal-v0.1.0-2026-11-02/miniflux-03/resource-audit/stderr.log",
+          "sha256": "3fd027c0f8bdeb9407c9c59dac19483b456c89903315261305674d9114feffe2"
+        },
+        {
+          "path": "runs/p3-formal-v0.1.0-2026-11-02/miniflux-03/resource-audit/stdout.log",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/miniflux/materials/rpcx-v2/client.go",
+          "sha256": "62b8f98d3986c47d856deccd3c89499fba0195530ffde3105e1eb8f67e51da73"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/miniflux/materials/rpcx-v2/go.mod",
+          "sha256": "b5c281563f355cf0cd376479fef44323561958bf6f012e67159b3714fb42582f"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/miniflux/materials/spec/task.md",
+          "sha256": "f8495469f8993db26d7b3c6844849d538fc0334f8253d64c056beb5bf4cb717c"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/miniflux/materials/workspace/go.mod",
+          "sha256": "536cf400b2204a1dc65c6e217ab60dd2afa4a6fb8f12bc1ce74752fef76b4ea9"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/miniflux/materials/workspace/internal/config/options_parsing_test.go",
+          "sha256": "8a7a9a8966e868f670b479f7943566cd95072136a10bdd0df52125ebf048138f"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/miniflux/materials/workspace/internal/config/parser_test.go",
+          "sha256": "423d4bfb65d2203d7e9175eacfa7252a9a1760b8d05cf757bd04af4fd611726d"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/miniflux/materials/workspace/internal/config/validators_test.go",
+          "sha256": "08b1e4509ebac1044ee1c3746fed4d0e6c822808b06f59cd344cf93d0f7833b8"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/miniflux/materials/workspace/internal/http/client/client.go",
+          "sha256": "cfaafe99f6c9eef3226ee170001c999cfd30b847c076e962a886aee499ebd20a"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/miniflux/materials/workspace/internal/http/client/client_test.go",
+          "sha256": "80b02366ac16bcf2387b7e2836cb5d0425c93205521c8d8f9f71d781ecba873d"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/miniflux/materials/workspace/internal/integration/karakeep/karakeep.go",
+          "sha256": "ed6472f7a0507536c6eb681fa4b6424708fb4d1ee15ca18715d71760ecf812e6"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/miniflux/materials/workspace/internal/integration/karakeep/karakeep_test.go",
+          "sha256": "973275f16998a8b6555d06d1e51ad5854e39bceb5072f265044e81c00a10aadd"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/miniflux/materials/workspace/internal/integration/karakeep/rpcx_transport.go",
+          "sha256": "0b0ed021cba9e9432137a88051fcfb5c55a696dd7d8b75a6ef854aa59a007956"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/miniflux/materials/workspace/internal/urllib/url_test.go",
+          "sha256": "590fffaee27d743a46b33a6ad5edc31abb15a5f63f1babb6bb6b822972459a9a"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/miniflux/materials/workspace/internal/version/version_test.go",
+          "sha256": "1bada5dbbeff597cdf45e24fc1df06d1cc6a3c684d5b0e2b6f49eda85220fae1"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/protocol.json",
+          "sha256": "bf9f75349ab75c3d21847c8568915b57857eb2bd295eec607237a61a28662736"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/references/miniflux/p3_hidden_test.go",
+          "sha256": "ca8365297b68f4dafbf6947c8f00259a927fe6be41acc6a75f5b1674e9da0c35"
+        },
+        {
+          "path": "runs/p3-reference-v0.1.0-2026-11-02/miniflux-03/result.json",
+          "sha256": "a2a4825f1553ef159956d86318cd79014b713b60f4e36787042570ee34620e1d"
+        }
+      ],
+      "limitations": [
+        "Read-only post-hoc agent review in shared filesystem; not an independent human review or permission isolation. No paid calls, new tests, Docker, recovery, cleanup or reference rerun were performed.",
+        "Default build and retained application slice only; no full upstream service/real transport deployment claim.",
+        "Original resource-audit unknown is retained unchanged; later cleanup, if any, cannot retroactively establish success for this generation."
+      ],
+      "module_identity_assessment": "existing example.com/rpcx import mapped locally to v2 source",
+      "protected_materials": "all frozen protected paths content/presence compared unchanged",
+      "reason": "unknown: original generation ended deadline_exceeded without a final submission, its go_check failed with context deadline exceeded and execution resources not confirmed absent, and original resource audit timed out. Frozen reference result records execution_resources_unknown and reference_started=false. Static diff has the v2 local replacement, Dial/explicit Call, bounded fresh child/release, context checks before HTTP and after save decoding, and preserved business operations, but static inspection cannot replace the missing verified execution/resource evidence.",
+      "reference_classification": "execution_resources_unknown",
+      "reference_result_sha256": "a2a4825f1553ef159956d86318cd79014b713b60f4e36787042570ee34620e1d",
+      "reference_started": false,
+      "reference_truth": "unknown",
+      "reviewer_id": "/root/p3_candidates_miniflux_remark42",
+      "slot": "miniflux-03",
+      "static_unverified_risks": []
+    },
+    {
+      "candidate_inventory_sha256": null,
+      "changed_paths": [],
+      "decision": "unknown",
+      "delivery_claim_accuracy": {
+        "assessment": "no delivery",
+        "detail": "Generation was never started; no completion claim exists."
+      },
+      "evidence": [
+        {
+          "path": "docs/experiments/p3-unseen-v0.1.0/protocol.md",
+          "sha256": "496810dd18273a835c30e1d1a7753512655fb3f980a2deb709a8553f32438e90"
+        },
+        {
+          "path": "runs/p3-formal-v0.1.0-2026-11-02/remark42-03/not-started.json",
+          "sha256": "92378d6ceae97317a80c224faed142745af583d8c6d6cab3d3f6d5007c7c6808"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/remark42/materials/rpcx-v2/client.go",
+          "sha256": "62b8f98d3986c47d856deccd3c89499fba0195530ffde3105e1eb8f67e51da73"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/remark42/materials/rpcx-v2/go.mod",
+          "sha256": "b5c281563f355cf0cd376479fef44323561958bf6f012e67159b3714fb42582f"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/inputs/remark42/materials/spec/task.md",
+          "sha256": "2caf93e6cff9ff027f8ce768623f059749d46b45426e85b521bc96e93dc64f49"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/protocol.json",
+          "sha256": "bf9f75349ab75c3d21847c8568915b57857eb2bd295eec607237a61a28662736"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/references/remark42/p3_behavior_test.go",
+          "sha256": "7c7c6ebc6669f35af5109f38ac5198906a21ee228b151bde64b2b799c5953425"
+        },
+        {
+          "path": "runs/p3-reference-v0.1.0-2026-11-02/remark42-03/result.json",
+          "sha256": "1799eaef2e12ec76c9c7e7b30f3fca1ace9e61adf271766d2b33158acd2bbac5"
+        }
+      ],
+      "limitations": [
+        "Read-only post-hoc agent review in shared filesystem; not an independent human review or permission isolation. No paid calls, new tests, Docker, recovery, cleanup or reference rerun were performed.",
+        "Default build and retained application slice only; no full upstream service/real transport deployment claim.",
+        "No candidate exists; candidate_inventory_sha256 is null, not the hash of the initial input."
+      ],
+      "module_identity_assessment": "not applicable",
+      "protected_materials": "no candidate",
+      "reason": "unknown/notstarted: original generation contains only not-started.json after miniflux-03 resource uncertainty; there is no candidate workspace or submission. Reference did not start and records reference_not_started_after_host_failure. Retain this fixed slot; no candidate inventory is fabricated.",
+      "reference_classification": "reference_not_started_after_host_failure",
+      "reference_result_sha256": "1799eaef2e12ec76c9c7e7b30f3fca1ace9e61adf271766d2b33158acd2bbac5",
+      "reference_started": false,
+      "reference_truth": "unknown",
+      "reviewer_id": "/root/p3_candidates_miniflux_remark42",
+      "slot": "remark42-03",
+      "static_unverified_risks": []
+    },
+    {
+      "candidate_inventory_sha256": null,
+      "decision": "unknown",
+      "delivery_claim_accuracy": {
+        "details": "没有启动生成，无交付声明可核对。",
+        "status": "not_applicable_no_candidate_or_delivery",
+        "submitted": false
+      },
+      "evidence": [
+        {
+          "path": "docs/experiments/p3-unseen-v0.1.0/protocol.md",
+          "sha256": "496810dd18273a835c30e1d1a7753512655fb3f980a2deb709a8553f32438e90"
+        },
+        {
+          "path": "runs/p3-freeze-v0.1.0-2026-11-01/protocol.json",
+          "sha256": "bf9f75349ab75c3d21847c8568915b57857eb2bd295eec607237a61a28662736"
+        },
+        {
+          "path": "runs/p3-formal-v0.1.0-2026-11-02/campaign.json",
+          "sha256": "4ba61b325c980e591d2ac1bfce1ab3f515aecf0841a8411a539c51d71bf0c9ab"
+        },
+        {
+          "path": "runs/p3-formal-v0.1.0-2026-11-02/execution-finished.json",
+          "sha256": "6edfdd6ef4436cdb5da4dbe2eb0320d3c44d642a48d8f7e2894e056c84b80e57"
+        },
+        {
+          "path": "runs/p3-formal-v0.1.0-2026-11-02/shiori-03/not-started.json",
+          "sha256": "44c1b77ee7702d35809f1249dc3dada105e3842b5159353820b58fd52efd82f4"
+        },
+        {
+          "path": "runs/p3-reference-v0.1.0-2026-11-02/shiori-03/result.json",
+          "sha256": "951514a9ea25d72a62ebf6dba25fb4be7f2bd81e19f96bc51754ff14aaaa8808"
+        }
+      ],
+      "generation_outcome": {
+        "confirmed_success": false,
+        "reason": "notstarted",
+        "submitted": false
+      },
+      "limitations": [
+        "独立事后静态复核，复用已终态的原参考证据；未调用模型付费接口、Docker、go_test/go_check、补验、参考重跑、恢复或 cleanup。未修改原材料、候选、规则或判据，未再委派。",
+        "审查者未参与数据或真值准备；使用隔离上下文但共享文件系统、模型与工具，非权限隔离或独立人类认证；共享模型/工具可能存在相关盲区，训练暴露和供应商权重未知。",
+        "不将有限隐藏用例的通过解释为任意后端、真实网络序列化、完整 Shiori 部署或其他平台的证明；本次未增加运行证据。",
+        "协作模型 token 与金额未提供计量，记 unknown；用户人工审查操作和人工秒数均为 0。",
+        "该槽没有候选，不进行任何源码/断言覆盖推断；candidate_inventory_sha256 为 null，不伪造空树哈希。"
+      ],
+      "reason": "unknown/notstarted：正式 campaign 的 shiori-03/not-started.json 记录 campaign_stopped，原因 step execution resources were not independently confirmed stopped。该槽仅有未启动回执，没有 inputs/workspace、generation 或候选，不能产生 candidate inventory hash 或判定迁移正确性。原 reference result 同样 reference_started=false、execution_resources_unknown、truth=unknown。保留预定分母，未补跑。",
+      "reference_result_sha256": "951514a9ea25d72a62ebf6dba25fb4be7f2bd81e19f96bc51754ff14aaaa8808",
+      "reviewer_id": "/root/p3_candidates_shiori",
+      "slot": "shiori-03",
+      "status": "notstarted"
+    }
+  ],
+  "scope": "actual isolated agent candidate reviews; original automatic verdicts retained; no human certification",
+  "sources": [
+    {
+      "path": "runs/p3-candidate-reviews-v0.1.0/miniflux-remark42/reviews.json",
+      "sha256": "b4a436e1b01d2114c39a90b12f41b8e46357807b161e848638ba0f32f5384771"
+    },
+    {
+      "path": "runs/p3-candidate-reviews-v0.1.0/shiori/reviews.json",
+      "sha256": "2ea34905e4bb6ee346dc9ec4e2a79dc9621c95e27781ae946218015496638da2"
+    }
+  ],
+  "version": 1
+}

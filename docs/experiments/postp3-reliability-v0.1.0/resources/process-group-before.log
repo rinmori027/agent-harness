@@ -1,0 +1,11 @@
+=== RUN   TestDockerCancellationStopsCLIProcessGroup
+=== RUN   TestDockerCancellationStopsCLIProcessGroup/control
+    docker_process_test.go:86: Docker CLI helper continued work after cancellation <nil>
+=== RUN   TestDockerCancellationStopsCLIProcessGroup/attach
+    docker_process_test.go:86: Docker CLI helper continued work after cancellation <nil>
+--- FAIL: TestDockerCancellationStopsCLIProcessGroup (1.91s)
+    --- FAIL: TestDockerCancellationStopsCLIProcessGroup/control (1.02s)
+    --- FAIL: TestDockerCancellationStopsCLIProcessGroup/attach (0.89s)
+FAIL
+FAIL	github.com/secacy/agent-harness/internal/execution	2.719s
+FAIL

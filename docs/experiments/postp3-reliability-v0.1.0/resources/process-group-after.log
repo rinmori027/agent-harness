@@ -1,0 +1,8 @@
+=== RUN   TestDockerCancellationStopsCLIProcessGroup
+=== RUN   TestDockerCancellationStopsCLIProcessGroup/control
+=== RUN   TestDockerCancellationStopsCLIProcessGroup/attach
+--- PASS: TestDockerCancellationStopsCLIProcessGroup (1.82s)
+    --- PASS: TestDockerCancellationStopsCLIProcessGroup/control (0.89s)
+    --- PASS: TestDockerCancellationStopsCLIProcessGroup/attach (0.93s)
+PASS
+ok  	github.com/secacy/agent-harness/internal/execution	2.628s

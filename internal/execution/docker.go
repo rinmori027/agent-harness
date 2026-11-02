@@ -148,14 +148,19 @@ func (d *Docker) Run(ctx context.Context, req Request) (result Result, err error
 		command = exec.CommandContext(commandCtx, d.binary, "--context", d.context, "start", "--attach", name)
 	}
 	command.Stdout, command.Stderr, command.WaitDelay = stdout, stderr, time.Second
+	if err := configureDockerProcess(command); err != nil {
+		return result, err
+	}
 	startErr := command.Run()
+	processErr := terminateProcessGroup(command)
+	startErr = errors.Join(startErr, processErr)
 	result.Stdout, result.Stderr = stdout.bytes(), stderr.bytes()
 	result.OutputLimit = stdout.exceeded() || stderr.exceeded()
 	if ctx.Err() != nil || result.OutputLimit {
 		if result.OutputLimit {
 			err = ErrOutputLimit
 		}
-		return result, errors.Join(err, ctx.Err())
+		return result, errors.Join(err, ctx.Err(), processErr)
 	}
 	stateData, err := d.control(ctx, "inspect", "--format", "{{json .State}}", name)
 	if err != nil {
@@ -275,9 +280,14 @@ func (d *Docker) control(parent context.Context, args ...string) ([]byte, error)
 	}
 	command := exec.CommandContext(ctx, d.binary, commandArgs...)
 	command.Stdout, command.Stderr, command.WaitDelay = stdout, stderr, time.Second
+	if err := configureDockerProcess(command); err != nil {
+		return nil, err
+	}
 	err := command.Run()
+	processErr := terminateProcessGroup(command)
+	err = errors.Join(err, processErr)
 	if stdout.exceeded() || stderr.exceeded() {
-		return stdout.bytes(), errors.Join(ErrOutputLimit, ctx.Err())
+		return stdout.bytes(), errors.Join(ErrOutputLimit, ctx.Err(), processErr)
 	}
 	if err != nil {
 		return stdout.bytes(), fmt.Errorf("docker %s: %w: %s", args[0], errors.Join(err, ctx.Err()), stderr.bytes())

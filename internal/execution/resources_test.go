@@ -37,7 +37,9 @@ elif cmd=='create':
  s.setdefault('containers',{})[name]=c
  if s.get('mode')=='lost':fail('response lost after creation')
  print(cid)
-elif cmd=='start':print('ok',end='')
+elif cmd=='start':
+ if s.get('mode')=='down_after_start':s['down']=True
+ print('ok',end='')
 elif cmd=='inspect':
  if '--format'in a:print(json.dumps({'Status':'exited','ExitCode':0,'Running':False,'OOMKilled':False,'Error':''}))
  else:
@@ -327,5 +329,83 @@ func TestNullResourceWitnessCannotPretendToBeMissing(t *testing.T) {
 				t.Fatal("null witness released resources", r, err)
 			}
 		})
+	}
+}
+
+// Complete outage/recovery transition: execution has created an authenticated
+// container, daemon access disappears, the generation closes admission, and a
+// later generation can proceed only after authenticated cleanup and a fresh
+// live absence check. This does not simulate an OrbStack restart.
+func TestOwnedDockerOutageRecoveryKeepsGuardClosedAndReconcilesExactOwner(t *testing.T) {
+	d, o, req, state := resourceFixture(t)
+	s := doubleState(t, state)
+	s["mode"] = "down_after_start"
+	saveDouble(t, state, s)
+	guard := NewResourceGuard(d)
+	result, err := guard.Run(context.Background(), req)
+	if !errors.Is(err, ErrResourcesUnknown) || result.ContainerID == "" {
+		t.Fatal("daemon outage lost live resource uncertainty", result, err)
+	}
+	entry := onlyResource(t, o)
+	if entry.Created == nil || entry.Removed != nil {
+		t.Fatal("outage forged removal or lost creation provenance", entry)
+	}
+	s = doubleState(t, state)
+	before := s["commands"]
+	if _, err := guard.Run(context.Background(), req); !errors.Is(err, ErrResourcesUnknown) {
+		t.Fatal("outage generation reopened admission", err)
+	}
+	if !reflect.DeepEqual(before, doubleState(t, state)["commands"]) {
+		t.Fatal("poisoned guard dispatched a new Docker command")
+	}
+	if report, err := d.ReconcileResources(context.Background(), o.Root, o.Registry, true); !errors.Is(err, ErrResourcesUnknown) || report.Stopped {
+		t.Fatal("unavailable daemon was treated as absent", report, err)
+	}
+	s = doubleState(t, state)
+	delete(s, "down")
+	s["engine"] = "replacement-engine"
+	saveDouble(t, state, s)
+	if report, err := d.ReconcileResources(context.Background(), o.Root, o.Registry, true); !errors.Is(err, ErrResourcesUnknown) || report.Stopped {
+		t.Fatal("different daemon authorized cleanup", report, err)
+	}
+	if onlyResource(t, o).Removed != nil {
+		t.Fatal("wrong daemon created removal witness")
+	}
+	s = doubleState(t, state)
+	delete(s, "engine")
+	delete(s, "mode")
+	// Unrelated resources on the same daemon must survive exact-owner cleanup.
+	s["containers"].(map[string]any)["unrelated"] = map[string]any{
+		"Id": strings.Repeat("f", 64), "Name": "/unrelated", "Image": "sha256:" + strings.Repeat("e", 64),
+		"Config": map[string]any{"Labels": map[string]any{"agent-harness.registry": "foreign"}},
+	}
+	saveDouble(t, state, s)
+	if report, err := d.ReconcileResources(context.Background(), o.Root, o.Registry, false); !errors.Is(err, ErrResourcesUnknown) || report.Stopped || len(report.Commands) != 1 || report.Commands[0].State != "present" {
+		t.Fatal("read-only recovery check falsely cleared live container", report, err)
+	}
+	report, err := d.ReconcileResources(context.Background(), o.Root, o.Registry, true)
+	if err != nil || !report.Stopped || onlyResource(t, o).Removed == nil {
+		t.Fatal("authenticated resource could not converge after daemon recovery", report, err)
+	}
+	if _, ok := doubleState(t, state)["containers"].(map[string]any)["unrelated"]; !ok {
+		t.Fatal("unrelated resource was removed")
+	}
+	if report, err := d.ReconcileResources(context.Background(), o.Root, o.Registry, false); err != nil || !report.Stopped {
+		t.Fatal("fresh live absence verification failed", report, err)
+	}
+	// Cleanup never resets the old guard; only an explicitly reconstructed
+	// generation, after resource/session checks, gets new admission.
+	before = doubleState(t, state)["commands"]
+	if _, err := guard.Run(context.Background(), req); !errors.Is(err, ErrResourcesUnknown) || !reflect.DeepEqual(before, doubleState(t, state)["commands"]) {
+		t.Fatal("cleanup silently reactivated old generation", err)
+	}
+	if result, err := NewResourceGuard(d).Run(context.Background(), req); err != nil || result.ExitCode != 0 {
+		t.Fatal("verified later generation could not execute", result, err)
+	}
+	for _, raw := range doubleState(t, state)["commands"].([]any) {
+		args := raw.([]any)
+		if args[0] == "rm" && !containerID.MatchString(args[len(args)-1].(string)) {
+			t.Fatal("cleanup selected a name instead of an exact ID", args)
+		}
 	}
 }

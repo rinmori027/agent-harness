@@ -1,6 +1,6 @@
 # 执行与资源归属
 
-`Executor.Run` 同步等待命令退出和回收；`Limited` 到底层返回后才释放命令槽。Local 仅用于可信代码。Docker 使用预备镜像，默认断网、只读挂载并限制 CPU、内存、PIDs 和输出；有界 tmpfs 不等于宿主磁盘总配额。
+`Executor.Run` 同步等待命令退出和回收；`Limited` 到底层返回后才释放命令槽。Local 仅用于可信代码。Docker 使用预备镜像，默认断网、只读挂载并限制 CPU、内存、PIDs 和输出；有界 tmpfs 不等于宿主磁盘总配额。macOS/Linux 上 Docker 控制命令和 attach CLI 使用独立进程组，取消及 CLI 返回后清理同组后代，避免 transport/helper 在宿主调用结束后继续工作；主动脱离进程组的后代不在该保证内，其他平台保持原 CLI 行为。CLI 进程退出也不证明容器已停止，仍须按以下归属协议核对和回收。
 
 ## Docker 资源归属
 
@@ -19,3 +19,9 @@ registry → intent → dispatch → created → removed
 - `ResourceGuard` 在回收结果未知后停止本代新命令准入；在途命令继续收尾，不自动解除。
 
 具体格式与操作约束见 [resources.go](resources.go)、[docker_resources.go](docker_resources.go)；持锁清理流程见 [recovery](../recovery/README.md#docker-资源核对与清理)，设计依据见 [ADR-010](../../docs/adr/010-docker-resource-ownership.md)。
+
+## 故障收敛验证
+
+`TestOwnedDockerOutageRecoveryKeepsGuardClosedAndReconcilesExactOwner` 用真实 CLI 子进程替身依次覆盖：已创建资源后后端不可用、本代准入关闭、不可用/错误 engine 拒绝回收、后端恢复后的只读 present、精确 ID 回收、实时 absent，以及旧 guard 不自动重开；无关资源保持不变。新一代的构造仍须由 session/host 在原锁及静态核对后决定。
+
+`HARNESS_DOCKER_TEST=1 go test ./internal/execution -run '^TestOwnedDockerControlOutageThenExactRecovery$' -count=1 -v` 使用真实 Docker 容器，但仅通过测试独占 CLI wrapper 注入 post-start 控制错误，不停止或重配置 daemon；核对实际资源 present → removed → absent。可用 `HARNESS_RECOVERY_ARTIFACTS` 将本次原始归属记录和报告保存到新目录。这是受控回归，不证明历史 OrbStack 故障根因已查明或已修复。

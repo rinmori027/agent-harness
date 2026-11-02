@@ -15,6 +15,9 @@ func configureProcess(command *exec.Cmd) error {
 	return nil
 }
 
+// Docker CLI transports/helpers share the same host process-lifetime rule.
+func configureDockerProcess(command *exec.Cmd) error { return configureProcess(command) }
+
 func terminateProcessGroup(command *exec.Cmd) error {
 	if command.Process == nil {
 		return nil

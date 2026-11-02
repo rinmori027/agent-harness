@@ -1,0 +1,67 @@
+{
+  "observed_error": "docker inspect: exit status 1: injected post-start control outage\n\nexecution resources are not confirmed absent\nreconcile owned container: execution resources are not confirmed absent\ndocker info: exit status 1: injected post-start control outage\n",
+  "container_id": "fabb12a1ccb6763309ad881037d6f93a25b5fda75313c61291172022708b04d5",
+  "before": {
+    "registry": {
+      "schema_version": 1,
+      "campaign_id": "postp3-outage",
+      "plan_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "policy": {
+        "protocol": "docker-intent-v1",
+        "context": "orbstack",
+        "engine_id": "95b87743-1537-475b-8696-249766a578a8"
+      }
+    },
+    "stopped": false,
+    "commands": [
+      {
+        "command_id": "ff2bb5fb8cb92d411809908ec44926f7",
+        "name": "harness-owned-ff2bb5fb8cb92d411809908ec44926f7",
+        "container_id": "fabb12a1ccb6763309ad881037d6f93a25b5fda75313c61291172022708b04d5",
+        "state": "present"
+      }
+    ]
+  },
+  "cleaned": {
+    "registry": {
+      "schema_version": 1,
+      "campaign_id": "postp3-outage",
+      "plan_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "policy": {
+        "protocol": "docker-intent-v1",
+        "context": "orbstack",
+        "engine_id": "95b87743-1537-475b-8696-249766a578a8"
+      }
+    },
+    "stopped": true,
+    "commands": [
+      {
+        "command_id": "ff2bb5fb8cb92d411809908ec44926f7",
+        "name": "harness-owned-ff2bb5fb8cb92d411809908ec44926f7",
+        "container_id": "fabb12a1ccb6763309ad881037d6f93a25b5fda75313c61291172022708b04d5",
+        "state": "removed"
+      }
+    ]
+  },
+  "after": {
+    "registry": {
+      "schema_version": 1,
+      "campaign_id": "postp3-outage",
+      "plan_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "policy": {
+        "protocol": "docker-intent-v1",
+        "context": "orbstack",
+        "engine_id": "95b87743-1537-475b-8696-249766a578a8"
+      }
+    },
+    "stopped": true,
+    "commands": [
+      {
+        "command_id": "ff2bb5fb8cb92d411809908ec44926f7",
+        "name": "harness-owned-ff2bb5fb8cb92d411809908ec44926f7",
+        "container_id": "fabb12a1ccb6763309ad881037d6f93a25b5fda75313c61291172022708b04d5",
+        "state": "absent"
+      }
+    ]
+  }
+}

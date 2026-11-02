@@ -50,3 +50,11 @@ EOF默认终态语义保留。新增可信宿主 `RetryModelFailure` / CLI `--re
 一次扩展 `go test ./...` 意外包含本地runs中的历史部分源码/多个单文件入口，出现不完整包和重复main编译错误；已停止该专属进程组、确认无残留，原失败日志保留。项目范围改用cmd/internal/scenarios/scripts；不删除历史证据或为通过测试修改那些副本。原P3 5,972项文件/655,723,017 bytes在停止后全量摘要核验通过，原freeze/completion tag及历史Git文档无改动。最终验收还须确认项目检查终态和归档索引，再提交收尾。
 
 扩展项目检查暴露资源回归的前置就绪超时：原Python helper需3秒内启动，重并发下两个分支未就绪。该次失败不隐去。测试改用轻量/bin/sh helper、明确ready/release握手及15秒启动界限，不延长被测取消收尾语义；仅在原调用返回后release才允许存活helper写标记，消除固定sleep与测试调度的耦合。将同一新测试配原p3-complete Docker实现后，control/attach取消与正常退出三项仍实际失败；当前execution全包race通过（41.852秒）。原红/绿证据和此次前置失败日志均保留。
+
+## 最终验收结果
+
+扩展项目检查已终态：`go test ./cmd/... ./internal/... ./scenarios/... ./scripts/...`共38个包通过（含旧runner 564.437秒），仅execution包的原helper前置3秒就绪失败；命令退出1原样保留，不冒称一次全绿。该测试随后改为明确握手，配原P3 Docker源码三项仍失败，当前execution全包race重新通过。其余代码变动由最终runtime/deepseek/agent race和当前CLI真实HTTP/Docker端到端覆盖，不因该次前置失败反复重跑全部历史场景。确切包数以机器回执为准。
+
+本Goal按全部原范围验收：截止、资源未知封闭/恢复、EOF累计预算与来源绑定、参考/报告准确分类均有实际正负证据；宿主Sleep后补证据和无法精确归因的EOF/OrbStack原因、参考合法形状覆盖边界明确保留。原P3生成/参考没有重跑，迁移规则无改，未新增付费实验。最终报告与索引在结果材料中维护；最终归档/Git核验通过后停止，等待用户确认下一阶段。
+
+最终逐项核验通过：8项Goal要求对应的实际故障/修复/控制/审查证据已检查，437项新源码与材料摘要一致，79条入口/命令/工作记录链接存在；P3原5,972项文件及两个本地tag再次核验不变，迁移场景代码无差异。最终扩展检查回执明确38包通过、原execution就绪失败与修后race通过分别保留。核验脚本导出在材料包verify-closeout.py，本地最终回执在runs/postp3-closeout/verification.json；该回执含索引自身摘要，按索引声明不纳入自引用。Goal以这些有限能力和明确限制收尾，Git提交后确认干净工作区并停止。

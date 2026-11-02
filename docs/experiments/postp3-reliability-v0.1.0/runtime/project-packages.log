@@ -1,0 +1,52 @@
+ok  	github.com/secacy/agent-harness/cmd/harness	232.444s
+ok  	github.com/secacy/agent-harness/internal/agent	(cached)
+ok  	github.com/secacy/agent-harness/internal/audit	(cached)
+ok  	github.com/secacy/agent-harness/internal/budget	(cached)
+ok  	github.com/secacy/agent-harness/internal/campaign	(cached)
+ok  	github.com/secacy/agent-harness/internal/deepseek	(cached)
+--- FAIL: TestDockerCancellationStopsCLIProcessGroup (6.03s)
+    --- FAIL: TestDockerCancellationStopsCLIProcessGroup/control (3.01s)
+        docker_process_test.go:73: CLI helper did not start
+    --- FAIL: TestDockerCancellationStopsCLIProcessGroup/attach (3.02s)
+        docker_process_test.go:73: CLI helper did not start
+FAIL
+FAIL	github.com/secacy/agent-harness/internal/execution	60.850s
+ok  	github.com/secacy/agent-harness/internal/quality	(cached)
+ok  	github.com/secacy/agent-harness/internal/recovery	(cached)
+ok  	github.com/secacy/agent-harness/internal/repotools	(cached)
+ok  	github.com/secacy/agent-harness/internal/runlimit	(cached)
+ok  	github.com/secacy/agent-harness/internal/stepresume	105.719s
+ok  	github.com/secacy/agent-harness/internal/task	(cached)
+ok  	github.com/secacy/agent-harness/internal/trace	(cached)
+ok  	github.com/secacy/agent-harness/internal/writer	(cached)
+ok  	github.com/secacy/agent-harness/scenarios/rpcx/acceptance	(cached)
+?   	github.com/secacy/agent-harness/scenarios/rpcx/acceptance/cmd/verify	[no test files]
+ok  	github.com/secacy/agent-harness/scenarios/rpcx/analysis	188.076s
+ok  	github.com/secacy/agent-harness/scenarios/rpcx/analysis/worker	(cached)
+ok  	github.com/secacy/agent-harness/scenarios/rpcx/analysisstudy	(cached)
+ok  	github.com/secacy/agent-harness/scenarios/rpcx/behavior	(cached)
+ok  	github.com/secacy/agent-harness/scenarios/rpcx/checks	125.202s
+?   	github.com/secacy/agent-harness/scenarios/rpcx/checks/cmd/verify	[no test files]
+ok  	github.com/secacy/agent-harness/scenarios/rpcx/gate	(cached)
+ok  	github.com/secacy/agent-harness/scenarios/rpcx/ghcli	(cached)
+ok  	github.com/secacy/agent-harness/scenarios/rpcx/ghcli/regression	(cached)
+ok  	github.com/secacy/agent-harness/scenarios/rpcx/ghcli/worker	(cached)
+ok  	github.com/secacy/agent-harness/scenarios/rpcx/goddd	68.853s
+ok  	github.com/secacy/agent-harness/scenarios/rpcx/l1	(cached)
+?   	github.com/secacy/agent-harness/scenarios/rpcx/l1/cmd/verify	[no test files]
+?   	github.com/secacy/agent-harness/scenarios/rpcx/l2	[no test files]
+ok  	github.com/secacy/agent-harness/scenarios/rpcx/l2/ablation	126.850s
+ok  	github.com/secacy/agent-harness/scenarios/rpcx/l2/baseline	126.390s
+?   	github.com/secacy/agent-harness/scenarios/rpcx/l2/cmd/summarize	[no test files]
+?   	github.com/secacy/agent-harness/scenarios/rpcx/l2/cmd/verify-baseline	[no test files]
+ok  	github.com/secacy/agent-harness/scenarios/rpcx/l2/evaluation	258.657s
+ok  	github.com/secacy/agent-harness/scenarios/rpcx/l2/gatevalue	(cached)
+ok  	github.com/secacy/agent-harness/scenarios/rpcx/l2/round	47.804s
+ok  	github.com/secacy/agent-harness/scenarios/rpcx/runner	564.437s
+ok  	github.com/secacy/agent-harness/scenarios/rpcx/t3data	(cached)
+ok  	github.com/secacy/agent-harness/scenarios/rpcx/testintegrity	(cached)
+ok  	github.com/secacy/agent-harness/scenarios/rpcx/translation	205.334s
+ok  	github.com/secacy/agent-harness/scenarios/rpcx/workouts	33.326s
+ok  	github.com/secacy/agent-harness/scripts/p1-reference-supplement	1.426s
+ok  	github.com/secacy/agent-harness/scripts/p3-eval	(cached)
+FAIL

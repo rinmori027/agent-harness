@@ -1,0 +1,2197 @@
+{
+  "version": 1,
+  "scope": "New post-P3 development sources and actual controlled/race/e2e/red/green/audit evidence, raw and Git exports. Original P3 index independently reverified. No new paid or unseen-sample experiment.",
+  "exclusions": [
+    "index itself",
+    "local closeout outputs containing this index digest",
+    "incidental Python bytecode",
+    "unrelated host power assertions"
+  ],
+  "files": [
+    {
+      "path": "cmd/harness/step.go",
+      "bytes": 12329,
+      "sha256": "0c7b519f3f4bd5b4c35a2b2bb1922aef8c3b96f948a071a7bb62f4aa9380e30c"
+    },
+    {
+      "path": "cmd/harness/step_deadline_test.go",
+      "bytes": 1734,
+      "sha256": "16456fedae62d38bdb460ee8c464f8bf7aa33043bb0aeb187786b183b5843da7"
+    },
+    {
+      "path": "cmd/harness/step_test.go",
+      "bytes": 18172,
+      "sha256": "51a4b09f997e170e9dd6566f02c26c1ab40e4e04bbb05b5fe0acf0328acbd3c0"
+    },
+    {
+      "path": "cmd/harness/step_transport_test.go",
+      "bytes": 4076,
+      "sha256": "cf3034f790089d68acfbcb83d894d3add8181e3a4a7ec72a61ebdfb1ce382956"
+    },
+    {
+      "path": "docs/README.md",
+      "bytes": 6359,
+      "sha256": "f1a3d149c2741ef9c28ce51ae0a5288ab9cf807f91e0b27ff041129bbab825d3"
+    },
+    {
+      "path": "docs/command.md",
+      "bytes": 16747,
+      "sha256": "b2820279f1a1ae82fba9a78f80c8103388b75089e58d4a5340699ec8956f9ebc"
+    },
+    {
+      "path": "docs/experiments/2026-11-02-postp3-reliability.md",
+      "bytes": 6118,
+      "sha256": "a9208ccb901d0089f39017ccf9bae5a1ad639dd6a2f4ce651ae9c76e965b9604"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/.gitattributes",
+      "bytes": 108,
+      "sha256": "336290a7dafb19dbd0cc85f7905e6044602c430fcc41d2a84a2ad3f3bcb3d77d"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/README.md",
+      "bytes": 1563,
+      "sha256": "035b63e4c0f09640b8f0e4fc855eca81eadb918ff5335d67f3f89ac99e94bba2"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/acceptance.json",
+      "bytes": 4085,
+      "sha256": "cc072ecf0222f17af67b9d2d11d71a7955dd3b521acd42b1c1789138cb88d287"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/eof-review/NOTES.md",
+      "bytes": 5407,
+      "sha256": "d00bbc25a36f9ccc3c71439471ba7d12525f6e017ef9cb2e8861b08a06dc165a"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/eof-review/actual-http-eof-tests.log",
+      "bytes": 363,
+      "sha256": "35486adac88a9c40cb595409241fc1a2621ba4e9feff5be2675d7a85f928cfde"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/eof-review/budget-persistence-probe-after-output.json",
+      "bytes": 1897,
+      "sha256": "77dc2d83bbe255ef4bfe3f90991ce078c2fc8fa808928dd6b32d22b9854f9305"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/eof-review/budget-persistence-probe-after/session/.writer.lock",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/eof-review/budget-persistence-probe-after/session/checkpoints/7942d26a5100328f4ecb90defb1fb4d0d83f8f0f2e99cfa4cf142a67b8ca8b15.json",
+      "bytes": 3437,
+      "sha256": "99263b8159f78b3e0c227f17efe1820f40c9eca2c3f5c7b92650a186250bdaa7"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/eof-review/budget-persistence-probe-after/session/checkpoints/89b8b904298d3ceb1bccd13687f0bbea70caca24dd5e0b5b79ef85383a5d000a.json",
+      "bytes": 2111,
+      "sha256": "e0b2465db0cb3356d88a3edd762aebf6305be7bba0622dc12662648538b3cbf9"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/eof-review/budget-persistence-probe-after/session/checkpoints/ff058a1ccb99df52d0e1fc37935b94620957c4ccd5058ba58f7ba78d286a47de.json",
+      "bytes": 2438,
+      "sha256": "0d9c8a1b5eea5e60b8e606da5d9e4d2b1ff44b00d06fb008a06ed2dc6e623e70"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/eof-review/budget-persistence-probe-after/session/generations/000001/activation.json",
+      "bytes": 945,
+      "sha256": "52461201362459b14272f98c3f4f77547ed6bbfd787fd0dee11e0b61deb53073"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/eof-review/budget-persistence-probe-after/session/generations/000001/budget/budget.json",
+      "bytes": 1242,
+      "sha256": "8e25936df7b32b1025947fd37d76f0ccfe5e2801d6c2347844630a6725ecd14f"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/eof-review/budget-persistence-probe-after/session/generations/000001/result.json",
+      "bytes": 2657,
+      "sha256": "e1473c67b574990382b235372fb7151b4843b1ddc77221b407ee3076976ef6e8"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/eof-review/budget-persistence-probe-after/session/generations/000001/started.json",
+      "bytes": 108,
+      "sha256": "7f51ae0ed39d6820a1b556c9e9a9c9163a0c0adcdbfe7b6d20bc82cbf11bb9ce"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/eof-review/budget-persistence-probe-after/session/generations/000001/trace.jsonl",
+      "bytes": 11132,
+      "sha256": "507819832903e21fb19f3451fbc6a5ee569843b1b0ecd6629d5da160fb7c9e6b"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/eof-review/budget-persistence-probe-after/session/head.json",
+      "bytes": 116,
+      "sha256": "85cca856d9ef817b713b24b5035fc122355b8621d92e8bea82e948afd79971b3"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/eof-review/budget-persistence-probe-after/session/session.json",
+      "bytes": 985,
+      "sha256": "3132ea3392590c6a141951fd404f55f5a0cc841cf0ef6a1efe62da7e5b1a089f"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/eof-review/budget-persistence-probe-output.json",
+      "bytes": 1764,
+      "sha256": "0451aed8d125764059dd93214ce2ff3c5be86d9fe4c762eaf438e5d38ee4035c"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/eof-review/budget-persistence-probe/session/.writer.lock",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/eof-review/budget-persistence-probe/session/checkpoints/6ce5af99f5332e6b8d4f31b50c396592fefcb6e2a1d2e932559dfbbfbd42a311.json",
+      "bytes": 3347,
+      "sha256": "e0540af89471d8a72c43acbb844bc1cf623c9655d1169071a2a5b1532d6e3a0b"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/eof-review/budget-persistence-probe/session/checkpoints/7842c8f575881ef5c214fc307295a6807003cd391c08b913aaee713abd1df172.json",
+      "bytes": 2111,
+      "sha256": "27dca641c732d02366a09aceffde1804853e27ee4fb79ef3e829fa74eff9096f"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/eof-review/budget-persistence-probe/session/checkpoints/7e1d50a5e27034abbbe42289d5518ad5a69f1b19fe261c50eb02f219ae70729e.json",
+      "bytes": 2438,
+      "sha256": "59f1e365d1ba5163518d35934fc2c21f2c58536258bcf1de7acf030f248fab6b"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/eof-review/budget-persistence-probe/session/checkpoints/b012cd551a0eaf5155dce34657458b33eb73cb3de0a973551818ee954d8dd1bc.json",
+      "bytes": 4390,
+      "sha256": "365c4ce4375ec44d268b9449f2244784b2aa5ac462ba3385142318cccab20de0"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/eof-review/budget-persistence-probe/session/checkpoints/bad97a882828079b8f130bf957eaf45f3837b72d26a5db3405732208abf68995.json",
+      "bytes": 3118,
+      "sha256": "b239d9be28667844a3cf04f030411e5ef8ca7fba440b610858434f8c985a7a48"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/eof-review/budget-persistence-probe/session/checkpoints/daa0bf07ffe7b898258d8990e209b24cf0015d0b3617b523b2c4ace9182479e1.json",
+      "bytes": 3483,
+      "sha256": "0103c5f44379e7091ef17e8c1f6b8deb5ae6e811fed78782d5cfb2c805d4168b"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/eof-review/budget-persistence-probe/session/generations/000001/activation.json",
+      "bytes": 944,
+      "sha256": "8877a16d120139b6defa4c552c567899f0fd3956ceb938359b7369baedf9b18b"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/eof-review/budget-persistence-probe/session/generations/000001/budget/budget.json",
+      "bytes": 1242,
+      "sha256": "1e19c120382ee2dff5680c8aa360776e241f7fe0ee37c0191874e3fbb07c88ec"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/eof-review/budget-persistence-probe/session/generations/000001/result.json",
+      "bytes": 2601,
+      "sha256": "32be1d050cd2dbf415d65bfaf1be2ddb7743f4f06bb5b5f46330178643744255"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/eof-review/budget-persistence-probe/session/generations/000001/started.json",
+      "bytes": 108,
+      "sha256": "d9db8a424268c9edecb8a19352c2a9bac0dc00f6069593eb307b266a20f7069e"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/eof-review/budget-persistence-probe/session/generations/000001/trace.jsonl",
+      "bytes": 10794,
+      "sha256": "38a81be1b95ff6f4cc4f8fe0fedbe57b28bafebfeece9c2d09915e39e1fb4a34"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/eof-review/budget-persistence-probe/session/generations/000002/activation.json",
+      "bytes": 2171,
+      "sha256": "a2f6f871d74afd1482b6f6fcb290ea1f767fa842e22ac60b4bad9cbbb04fac1b"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/eof-review/budget-persistence-probe/session/generations/000002/budget/budget.json",
+      "bytes": 1986,
+      "sha256": "405639ec42e39cc183243efa8efa2a6dcd81925d7a79ea5a6332c7b2c000cf2b"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/eof-review/budget-persistence-probe/session/generations/000002/result.json",
+      "bytes": 3593,
+      "sha256": "dab0a96e5663f17ca24875b7a3944f0325d10826e6863c1ef2547317ea842d11"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/eof-review/budget-persistence-probe/session/generations/000002/started.json",
+      "bytes": 108,
+      "sha256": "d9db8a424268c9edecb8a19352c2a9bac0dc00f6069593eb307b266a20f7069e"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/eof-review/budget-persistence-probe/session/generations/000002/trace.jsonl",
+      "bytes": 9522,
+      "sha256": "c0507c4e9cab1ef5675db9aa032fa36ef60a809a1a97024a3e62de9f4ede0478"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/eof-review/budget-persistence-probe/session/head.json",
+      "bytes": 116,
+      "sha256": "be70abdf321432179e03538539732f256e7ae87639de652c5e00d85fbb440000"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/eof-review/budget-persistence-probe/session/session.json",
+      "bytes": 973,
+      "sha256": "d1acb011859bafdd350b7cfb8a1288b1778de9ab75fe3e02791a952635c1f41b"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/eof-review/probe-after/main.go.txt",
+      "bytes": 3096,
+      "sha256": "aac6aaa3210cb5db3010738be63d5f41519e68919fa3e733ca6f3a1f17332d3b"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/eof-review/probe/main.go.txt",
+      "bytes": 3090,
+      "sha256": "90e2c37dd8b568555a3c3fb0ad2eb19731a18ae69ef89577352381cee8039279"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/eof-review/recovery-controls.log",
+      "bytes": 2690,
+      "sha256": "d63db22f91d05b62ccbd86b58e0d956b55460a1a74e44451baccf204438c07e1"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/eof-review/review-bindings.json",
+      "bytes": 2895,
+      "sha256": "6fa85f60dbcf9b420f3377b87def81bda3ee0d0afa01c6b3700b3a553da47457"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/evaluation/NOTES.md",
+      "bytes": 5446,
+      "sha256": "aa8fa096f22a694ade9294b2026e0f1cb4463b98fb0ca7999357977ad23efaed"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/evaluation/artifacts.json",
+      "bytes": 1147,
+      "sha256": "b338ea1cc89fbfdf8cd48bb64bc9868347fd8b41d2c34775e5005475988038e4"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/evaluation/green-reference.log",
+      "bytes": 1620,
+      "sha256": "4f993111feebc44eeefc42cf4f088f8f3df57658836597a37cb0fe96e1b8680d"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/evaluation/green-report.log",
+      "bytes": 1398,
+      "sha256": "b767e918b7b4c5ce6369507d234eb9ebc10be82bc0d029fb22926141e31af151"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/evaluation/original-evidence.json",
+      "bytes": 1092,
+      "sha256": "cc38da832d62e2d30d702f5652222843b3cd85144341be770cd8a86460855166"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/evaluation/red-reference.log",
+      "bytes": 4462,
+      "sha256": "146c7edebae671f71b73b05e53e2e025765b490f79685aefa19871514321409e"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/evaluation/red-report.log",
+      "bytes": 6997,
+      "sha256": "edfdf08b417cf4b033443bcb3e63100c6420d70661819a764e0b476546185ec8"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/host-time/NOTES.md",
+      "bytes": 996,
+      "sha256": "b68f34b8b100da9edd4003e679d1ab80a39e31c8c497b63b043ed67314745162"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/host-time/power-events.json",
+      "bytes": 1112,
+      "sha256": "34e195baa9226bf3877fdaf1b1f0362a21ea043ff2b077c3d2d9aa1a6d86c673"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/independent-review/FINAL-REVIEW.md",
+      "bytes": 6352,
+      "sha256": "ca72c8d04013c53714169d8b5d33f4af5bef4514045eb4230d9aed959d5715f7"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/independent-review/NOTES.md",
+      "bytes": 7723,
+      "sha256": "648a52faceab3389b88353294a9545786eaee58e2a664866e82a42b42149f958"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/independent-review/activation-2794543442/session/.writer.lock",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/independent-review/activation-2794543442/session/checkpoints/173fc2e0bbfc34e234b7fd7699ff0908f15d5f64987490d069212142d5bd5af3.json",
+      "bytes": 3671,
+      "sha256": "0407e8d37016a9fa2ab90f97f735db109dca2afc8b8dc5b55411ad8c7e748c6a"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/independent-review/activation-2794543442/session/checkpoints/31c224cf188dcc3699ee3312605627a5e30d12c4fc0bb547cffa0d8393efc2da.json",
+      "bytes": 2174,
+      "sha256": "e3f6858dcc38c6c545fd2aed8a886a50a793397f3fb7503535cb69b24bf5cceb"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/independent-review/activation-2794543442/session/checkpoints/8885670e8d1006216b829ce7cfee478e0450f585e217e49e9883750064db368f.json",
+      "bytes": 3276,
+      "sha256": "0a9fa9a1ee6bb98c1ced14af6459bbb77c954fe52b3ba02d35e4ec0153475422"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/independent-review/activation-2794543442/session/checkpoints/d42bfccb63cb6d87748a21a7b08a225410611ef72b73727e9030705f48041c5d.json",
+      "bytes": 2633,
+      "sha256": "e8f53c5c3036e43d9ee5783dd7c1fad8272aa4a29c479c4c06ca22ab88f63b2d"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/independent-review/activation-2794543442/session/checkpoints/d685d93c6c66f58146dceef5c75942f9b80577b9ff2f534163d50770a48e90f6.json",
+      "bytes": 4579,
+      "sha256": "9937320cf27dbee0f0d057d37a147c0ce79b80cfaf691e8468ef988b91fb946a"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/independent-review/activation-2794543442/session/checkpoints/fa15fa09976832ed75b319f9d25fee22529d6ad09433705d1c671372bc797f98.json",
+      "bytes": 3175,
+      "sha256": "53f6dfb123ad7f332b6fa025e46aac7e019ccfcdef0f2523c78842b0bbfaaf93"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/independent-review/activation-2794543442/session/generations/000001/activation.json",
+      "bytes": 942,
+      "sha256": "d394a137d8a140af92ff99303ba27fb4689c7385295215c3ef6cb1966a1808c9"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/independent-review/activation-2794543442/session/generations/000001/budget/budget.json",
+      "bytes": 1265,
+      "sha256": "a980d77931e39b8b924a29777b8d380260003e06f76932f1866d07fbae3019ff"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/independent-review/activation-2794543442/session/generations/000001/result.json.removed-by-control",
+      "bytes": 2344,
+      "sha256": "fb960c36424f6af657da3bf8d9927fe00dd8917104bcf5ab3140362d6cc11301"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/independent-review/activation-2794543442/session/generations/000001/started.json",
+      "bytes": 108,
+      "sha256": "dbeb85a7f0b67df9670494e10d35b2a474bb61fff7f55a289a297f2993b6e7b7"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/independent-review/activation-2794543442/session/generations/000001/trace.jsonl",
+      "bytes": 8912,
+      "sha256": "eabdeaec932531fb71d6b45e362abe648be1c99b98b427ba96995265aaab46e3"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/independent-review/activation-2794543442/session/generations/000002/activation.json",
+      "bytes": 2004,
+      "sha256": "47e063eb3e8c2b75ad6f31e979e5d3ff31ba8fd7a25c5e0b075ad14a6dd1b846"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/independent-review/activation-2794543442/session/generations/000002/budget/budget.json",
+      "bytes": 1941,
+      "sha256": "66ccba100179d1019fb2d44fe94ed8b5956188bbd3414d63711cb8f272edacd5"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/independent-review/activation-2794543442/session/generations/000002/result.json",
+      "bytes": 3697,
+      "sha256": "e22cc3f8de9b428cff0804e77047851dc18133eaeefc3e30fc7f6d5ead050827"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/independent-review/activation-2794543442/session/generations/000002/started.json",
+      "bytes": 108,
+      "sha256": "dbeb85a7f0b67df9670494e10d35b2a474bb61fff7f55a289a297f2993b6e7b7"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/independent-review/activation-2794543442/session/generations/000002/trace.jsonl",
+      "bytes": 10074,
+      "sha256": "3c8cd8d76bbe62932809fe50c23ca06a748e8b997d446a5306d8bddff57f7b51"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/independent-review/activation-2794543442/session/head.json",
+      "bytes": 116,
+      "sha256": "cb47f6fcc865cff5c5c78d2545afbee1db968eedfa2f7cbc51015929253cd529"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/independent-review/activation-2794543442/session/session.json",
+      "bytes": 954,
+      "sha256": "1ff1f4dfe79c359e1779273a72a978a3df388704495505df2cd29140b8503bb8"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/independent-review/activation-2794543442/workspace/value.txt",
+      "bytes": 9,
+      "sha256": "aaa8d3c8d74ad3e8f6b1772aa9c7e0eaa528cb42fc93599ce2f125b00d4c424c"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/independent-review/activation-2893875251/session/.writer.lock",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/independent-review/activation-2893875251/session/checkpoints/09b003ab07e805bd60a7034d5cd58d06b34da62260ff6c0840a11fbaeb6964b7.json",
+      "bytes": 2633,
+      "sha256": "2d9d3333437ba4989c696524b5f98381f28a27bf1aef16cb04aaf393804a592f"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/independent-review/activation-2893875251/session/checkpoints/32586c32abfcb9cd4c390587ad43fe463d816f945c0c4c6fb42bb228b8f3044c.json",
+      "bytes": 3276,
+      "sha256": "3679e0f137f2948749ffb4b1150c5dc7a8e56a3250545a521483d40e55c3ac2a"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/independent-review/activation-2893875251/session/checkpoints/44993d2775ff442fe4d48dc472426f09178dab9b7cf5c2597e2af36a47643332.json",
+      "bytes": 4579,
+      "sha256": "6c2811e9a5d455027e422bc195e56bd492b1d8084341aa35e2c36248bb8d500f"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/independent-review/activation-2893875251/session/checkpoints/80ec56193b61d39f6b8ff3fbf96cb4034ca6300856b9274e892c447874a96424.json",
+      "bytes": 3175,
+      "sha256": "0603de5fadec63118ff083d02af2d613486e8e6c460948d2e99c4e05cccece8f"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/independent-review/activation-2893875251/session/checkpoints/afb44ec62a3ef5791c1de6e31da7aca4113ba8e65aae4534b67cc68a229389a7.json",
+      "bytes": 3671,
+      "sha256": "639925300fe285455a5b9c73db9444835a8f64943a27d0c8887b64686912c30d"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/independent-review/activation-2893875251/session/checkpoints/e65b704b8326a973c78aefe9082022b77713b9770ca250970f0f4cec3b4a45ed.json",
+      "bytes": 2174,
+      "sha256": "7f3ab17c99c5edd568a1ce98efd2c9c8d7c56d5ce3cb849e133e85877ae89736"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/independent-review/activation-2893875251/session/generations/000001/activation.json",
+      "bytes": 943,
+      "sha256": "3e829e34f3470d64786cd8579e1a76e8cb892d2d472a31d3549887eb967726a9"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/independent-review/activation-2893875251/session/generations/000001/budget/budget.json",
+      "bytes": 1265,
+      "sha256": "25825bebf14a7d9e8420f5b62e0e4a801ff6c124f8fae0c1ab08a49eba4a6d37"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/independent-review/activation-2893875251/session/generations/000001/result.json.removed-by-control",
+      "bytes": 2344,
+      "sha256": "61a62228cd4f727d11cd7b8077e38df55f2d7b47a45ee08f593d6438ded5bd88"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/independent-review/activation-2893875251/session/generations/000001/started.json",
+      "bytes": 108,
+      "sha256": "924ab78911743b2d8aaa3a4e54eb42fce32bbdd68f20af1d28fdaa9d9479360d"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/independent-review/activation-2893875251/session/generations/000001/trace.jsonl",
+      "bytes": 8909,
+      "sha256": "9540144c9907815a44d697984e81b0d044d7d3ba4daa5af5618eec617126785b"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/independent-review/activation-2893875251/session/generations/000002/activation.json",
+      "bytes": 2005,
+      "sha256": "5343eb7999bbfad6ee6728690227f244af8116104828c6cfd96f800aa6491a0c"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/independent-review/activation-2893875251/session/generations/000002/budget/budget.json",
+      "bytes": 1941,
+      "sha256": "88712191e5785e3cbdeea52333a15027cb13e0a175ff1ef5b07ce0374f580d61"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/independent-review/activation-2893875251/session/generations/000002/result.json",
+      "bytes": 3697,
+      "sha256": "a1a43c83053fc34ceaeb14a2ee1ab5592e99af95bc4e6e66ca3990acf8f0145f"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/independent-review/activation-2893875251/session/generations/000002/started.json",
+      "bytes": 108,
+      "sha256": "924ab78911743b2d8aaa3a4e54eb42fce32bbdd68f20af1d28fdaa9d9479360d"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/independent-review/activation-2893875251/session/generations/000002/trace.jsonl",
+      "bytes": 10071,
+      "sha256": "e4bca37091635fcd3fe35a6bf3a0dd80b105ea9749bb0f5ecda336591517c73c"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/independent-review/activation-2893875251/session/head.json",
+      "bytes": 116,
+      "sha256": "864d2963a8ae1316acb6c86db372ca1bf3fc11e8e4f29b79c263f6f4422533fa"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/independent-review/activation-2893875251/session/session.json",
+      "bytes": 954,
+      "sha256": "09ba5cc9ec313ed46a6f2c0d401df93e68508fd4aef1e788797893009bc48219"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/independent-review/activation-2893875251/workspace/value.txt",
+      "bytes": 9,
+      "sha256": "aaa8d3c8d74ad3e8f6b1772aa9c7e0eaa528cb42fc93599ce2f125b00d4c424c"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/independent-review/activation-3852178493/session/.writer.lock",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/independent-review/activation-3852178493/session/checkpoints/299771a00e1d3ef58e4a858ddcdf45cdd2f14acaed9912529cd5fd165c39bf89.json",
+      "bytes": 2174,
+      "sha256": "94920cd1232bb709b13907a8526ac9a64f8018f24e2478545a5461855da0f9ac"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/independent-review/activation-3852178493/session/checkpoints/3cab1f200864d608098cb673ae84dda7b31aa6c86ac2d449fbe9ae6223d3cb50.json",
+      "bytes": 3175,
+      "sha256": "91c78cb86d1b6ecb4ca496add287b9f02bd4457ca26b134596bc347aa3b915b9"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/independent-review/activation-3852178493/session/checkpoints/44559a48146998c10d6cf88969192a1c0e0ddc8ed0aae1aa054764614a7cae51.json",
+      "bytes": 3276,
+      "sha256": "ea64013e2eacca1403fbb5ea4e81a7241df69b84fbb2f397b76a76d3dfb52381"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/independent-review/activation-3852178493/session/checkpoints/7460678641a86fbc96566e07c59bd341b796399af32cde83db87f382c20b1ed6.json",
+      "bytes": 4579,
+      "sha256": "1919a86a589df0b20f53d70832a85e12f048d6877aaf07bd721f11eb5d39853b"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/independent-review/activation-3852178493/session/checkpoints/b28f956638703e6cd15e91507acae61bfe06461ab5b34a5cb4a147cdc48d260e.json",
+      "bytes": 3671,
+      "sha256": "daec539b3bef196d155fc9cf78abde96f6200fab4d08a413313a851b434a729e"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/independent-review/activation-3852178493/session/checkpoints/e7788cb59ae7822aac4c4a7abece36340d43db7792f449909512957d20835fea.json",
+      "bytes": 2633,
+      "sha256": "bff3e8cbf2a8ad7b2573d2554e9f2fefa5925d7a34995ca8fb9c5028e81bc3f8"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/independent-review/activation-3852178493/session/generations/000001/activation.json",
+      "bytes": 943,
+      "sha256": "bdbb1359524ce86ea5a99215ef965f597601665a1b9599b115e47cb2dcf41b08"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/independent-review/activation-3852178493/session/generations/000001/budget/budget.json",
+      "bytes": 1265,
+      "sha256": "07e143713ee010f5ca564c9619aa9e445439031c216b0c9bb1cca210ee11a06f"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/independent-review/activation-3852178493/session/generations/000001/result.json.removed-by-control",
+      "bytes": 2344,
+      "sha256": "a792d80cf6b1db33be405ea4a7f603dd2bedb7ae07969ecfa4d8be41288c04f8"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/independent-review/activation-3852178493/session/generations/000001/started.json",
+      "bytes": 108,
+      "sha256": "9c8dbb1ae8f58b42031a8c2021846b401d2be089a48a3dfa224c6a7bdbdf5d69"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/independent-review/activation-3852178493/session/generations/000001/trace.jsonl",
+      "bytes": 8908,
+      "sha256": "8ce3788f696421aae96303f17c2a742767885bd33c6c7aae1d64ade8c1d58a89"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/independent-review/activation-3852178493/session/generations/000002/activation.json",
+      "bytes": 2005,
+      "sha256": "20b43f58c9df65e97bcd942137c3bc7a5ce65e0a98b7078039ad84716c176ab8"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/independent-review/activation-3852178493/session/generations/000002/budget/budget.json",
+      "bytes": 1941,
+      "sha256": "01d7c9c9d42ba119f7c021061a2ccca7596f5e0328da0779bcdc2999f393fa79"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/independent-review/activation-3852178493/session/generations/000002/result.json",
+      "bytes": 3697,
+      "sha256": "4ce2c6add64923b52a84ee232095d86b79c7f1b9b2fff50428e61272897da4ab"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/independent-review/activation-3852178493/session/generations/000002/started.json",
+      "bytes": 108,
+      "sha256": "9c8dbb1ae8f58b42031a8c2021846b401d2be089a48a3dfa224c6a7bdbdf5d69"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/independent-review/activation-3852178493/session/generations/000002/trace.jsonl",
+      "bytes": 10881,
+      "sha256": "b757b147556fd474469d842fef0b679a1ae8dc2bbbbd5a4fc3c764a6b0fcc9e8"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/independent-review/activation-3852178493/session/head.json",
+      "bytes": 116,
+      "sha256": "d79e5d41780d1cf057918641bc5e3f24f1516bf0739763cfd819c4cf2f153d76"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/independent-review/activation-3852178493/session/session.json",
+      "bytes": 954,
+      "sha256": "bac4612b38d9d86b24215ed6e2f8a0c10e114f7566096cc5a9e02047cf257adb"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/independent-review/activation-3852178493/workspace/value.txt",
+      "bytes": 9,
+      "sha256": "aaa8d3c8d74ad3e8f6b1772aa9c7e0eaa528cb42fc93599ce2f125b00d4c424c"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/independent-review/activation-702299885/session/.writer.lock",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/independent-review/activation-702299885/session/checkpoints/1915bb7efb21db74efa45032e2da122f3b0a4f651e1339e85ce3805ac73919c0.json",
+      "bytes": 3275,
+      "sha256": "0f4ecaae89c5eb20b37183af471561373f740eaaa157b4b9739c746fb5e75c2b"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/independent-review/activation-702299885/session/checkpoints/27521bcf73cc66e592f6577593d40ad84ced638931c8a5a0bed4c91853487873.json",
+      "bytes": 2633,
+      "sha256": "e583203348b08fac90bc555916aceebd8d5570cdc05be1eabfc80831f2046321"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/independent-review/activation-702299885/session/checkpoints/5eb0b4ffe9e4f3d71be8dbc27907cc1042e0b52c321e7787116b2ac960b13a0a.json",
+      "bytes": 3670,
+      "sha256": "e56d34921fa3b3bbe8d837d039660c12d770f43042e021dbe7d30e07011b5c97"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/independent-review/activation-702299885/session/checkpoints/7edd2ea79a90ff6897594fdc46d47e0c4ef748dc0f731828dbed89b8b222eb1a.json",
+      "bytes": 2174,
+      "sha256": "c2b0a1d06bb625d6b8386511a0c7d28bb29f3e7e7486eb622770a81d7b35ca68"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/independent-review/activation-702299885/session/checkpoints/ca8aeb1a00ee55d39af3b8b790ab1412006af009eaf67aa592a3aa154afec4d5.json",
+      "bytes": 3174,
+      "sha256": "218dfed024e66a8aa322d4407ff4b40dec81c43db15d934031c655713cfcdc94"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/independent-review/activation-702299885/session/checkpoints/f54c8bafc198543b61680a292fbf6349862978519885581f704c418867a81fc1.json",
+      "bytes": 4578,
+      "sha256": "31be0edbf71ea73f6c88b79b6261ee80d56c94a53ac22a047c8c6e4ca7515803"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/independent-review/activation-702299885/session/generations/000001/activation.json",
+      "bytes": 943,
+      "sha256": "ee2aa3195dd4ef5a7f7718b11adc474f51cd493d7b9f59aa2843b7d3aed24208"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/independent-review/activation-702299885/session/generations/000001/budget/budget.json",
+      "bytes": 1264,
+      "sha256": "9b23582eb62cf0f05c2bbae9af51b42400500cec8da7f0daf710cb5f3d33a415"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/independent-review/activation-702299885/session/generations/000001/result.json.removed-by-control",
+      "bytes": 2343,
+      "sha256": "513ce3fae25983a1751bb0b4fa00423fed5b764c1f867cdd9b0a56049dd33fb2"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/independent-review/activation-702299885/session/generations/000001/started.json",
+      "bytes": 108,
+      "sha256": "3a6d5a498f2722654e05ba10774755100995e9d406433b02181c69d70f0a5d03"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/independent-review/activation-702299885/session/generations/000001/trace.jsonl",
+      "bytes": 8910,
+      "sha256": "1bd7d924332f39225f0cd10fd49bc8c6618f1a3c4215e83c52b9e885f431d140"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/independent-review/activation-702299885/session/generations/000002/activation.json",
+      "bytes": 2004,
+      "sha256": "d0573577c36e7b86f462d04ced974dd76031c1e206394cf498e26a05c6536728"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/independent-review/activation-702299885/session/generations/000002/budget/budget.json",
+      "bytes": 1940,
+      "sha256": "13d444d2d5eea9708c985f376c36c3e654ec09953bf1685e910a32bebdc80156"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/independent-review/activation-702299885/session/generations/000002/result.json",
+      "bytes": 3696,
+      "sha256": "6389890dc526541dcb5529e2debec1e5ac34429f293f93b01a7bb8693f4ed7ce"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/independent-review/activation-702299885/session/generations/000002/started.json",
+      "bytes": 108,
+      "sha256": "3a6d5a498f2722654e05ba10774755100995e9d406433b02181c69d70f0a5d03"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/independent-review/activation-702299885/session/generations/000002/trace.jsonl",
+      "bytes": 10075,
+      "sha256": "c625c32c9e4605859b3df3becb46549472e35861e3dbd2e94faaa099a925d5f1"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/independent-review/activation-702299885/session/head.json",
+      "bytes": 116,
+      "sha256": "0502c3c448e5f34ededf958edbf4673c2c7ead27a4765b15a6a1435e204130da"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/independent-review/activation-702299885/session/session.json",
+      "bytes": 952,
+      "sha256": "840592de4191d42fbfa7970d336c7031137e182e9cea2800d21b2d931056afcf"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/independent-review/activation-702299885/workspace/value.txt",
+      "bytes": 9,
+      "sha256": "aaa8d3c8d74ad3e8f6b1772aa9c7e0eaa528cb42fc93599ce2f125b00d4c424c"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/independent-review/activation-repro.final.json",
+      "bytes": 382,
+      "sha256": "3d3af5ef06cbc1e3f6552b00690aaa8b53d9665b0e241c9f2e7cfc36de8914de"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/independent-review/activation-repro.fixed.json",
+      "bytes": 382,
+      "sha256": "f64ea3687f633407bb9913cb893ad4a8a1e682432c0c7b7cd0723e06ec557bbb"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/independent-review/activation-repro.go.txt",
+      "bytes": 3285,
+      "sha256": "cca9988990f9fecb91d6d8b667c9211d8c771ce280fa780beef3dd1419417af9"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/independent-review/activation-repro.json",
+      "bytes": 371,
+      "sha256": "ee72a16c0ab783a25c9e15a640752d8932b0f8e2140260daf2cc318fedc1fed0"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/independent-review/final-reply-cancel-repro.fixed.json",
+      "bytes": 147,
+      "sha256": "36bb13cfe843be14cf2491e2caa9219db9941960be2fe8906966e9cdc8606cb2"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/independent-review/final-reply-cancel-repro.go.txt",
+      "bytes": 1110,
+      "sha256": "91cdd35f1a62c2627c9b1cc8ad0e5a395a8fee862266839263f40276788f94e3"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/independent-review/final-reply-cancel-repro.json",
+      "bytes": 127,
+      "sha256": "fc89106e1ae741bf60ef77c87890339334a680cb03081094b4b8ee154518fa7f"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/independent-review/final-review-closed-source-digests.json",
+      "bytes": 887,
+      "sha256": "526126cbea5c72e20a42edf02e4d297ae9a34c04295dc8e9103b0c47762e37e4"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/independent-review/final-review-source-digests.json",
+      "bytes": 780,
+      "sha256": "a13cb7d0d60875b437d7f09426302cf41ab7fa0e66024644b89bb7c8a60a9b1c"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/independent-review/parent-cancel-repro.fixed.json",
+      "bytes": 69,
+      "sha256": "08382e1cd2934636083924912f77373db7581235fb423afd677128314c86682b"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/independent-review/parent-cancel-repro.go.txt",
+      "bytes": 425,
+      "sha256": "9164d98ec5669738b613e542ff0ee277ad6e8662384f03f25fbf42f3b9a3d94c"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/independent-review/parent-cancel-repro.json",
+      "bytes": 68,
+      "sha256": "35a3b70a4eaa830a13ebf81ac255768a8b69ddc89cd96c83fa6102afd34c736a"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/independent-review/reviewed-source-digests.json",
+      "bytes": 1218,
+      "sha256": "7f4adf3814c1dda39c32f60bc80101bba23eeb11d2f5c18024a6faee3cefb073"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/independent-review/reviewed-source-final-digests.json",
+      "bytes": 1245,
+      "sha256": "871b786d407852c699c03481bd2af5870a7df995a7b2cbb11a227ecb06871c16"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/independent-review/wait-child-wall-return-repro.fixed.json",
+      "bytes": 88,
+      "sha256": "b6a47ba58772a32ec59db25ef44083053b273c2276571a574b5bbfb6a848e7ac"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/independent-review/wait-child-wall-return-repro.json",
+      "bytes": 112,
+      "sha256": "c87bf45532e12693e9e2d4de40d6cc5307cae9a362d9c2b331c6932df4dcf7cb"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/independent-review/wait-child-wall-return-repro.py",
+      "bytes": 1047,
+      "sha256": "17c79294550c6a1b0077d11960ec686e2b16a4a1fd3d20ebc5ffe84341e986d6"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/resources/NOTES.md",
+      "bytes": 4736,
+      "sha256": "a7100c4f92be440d66c09aae1806b802aa3d0248737aa8ffce80540f33cb7ce9"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/resources/artifacts.json",
+      "bytes": 3341,
+      "sha256": "74fc162fa584d761d7d040eedf5b56487c028bc81752d05951495bd9ae4d7f6a"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/resources/controlled-regression.log",
+      "bytes": 614,
+      "sha256": "f13031b663e4f75b9085599a390fa2e7548faba85290a06c22105945e835ef72"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/resources/docker-preflight.json",
+      "bytes": 687,
+      "sha256": "08e6c963b23ee1753e913d9fb952771d1393044a6f1dda371a7bd86b92745091"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/resources/docker/owned-outage-2520657262/control-unavailable",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/resources/docker/owned-outage-2520657262/docker-outage-wrapper",
+      "bytes": 296,
+      "sha256": "5e371cc196beec5d20da589304b95e0750d4ed22ede7ba074cdfabf4986634c0"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/resources/docker/owned-outage-2520657262/outage-evidence.json",
+      "bytes": 2342,
+      "sha256": "59ba8aab797ac473d9a0341757153e5d7af28816a4b273d5916ab9b971d28443"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/resources/docker/owned-outage-2520657262/resources/ff2bb5fb8cb92d411809908ec44926f7/created.json",
+      "bytes": 199,
+      "sha256": "fc6d3d1971ec7ea43469ef59ef8175110c5b0d50510213f09a8dcf6afcb2a614"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/resources/docker/owned-outage-2520657262/resources/ff2bb5fb8cb92d411809908ec44926f7/dispatch.json",
+      "bytes": 113,
+      "sha256": "09448dca788e5f5f76027e85d663cad96d2ab299fd9341d5e6845a462018ba2f"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/resources/docker/owned-outage-2520657262/resources/ff2bb5fb8cb92d411809908ec44926f7/intent.json",
+      "bytes": 1029,
+      "sha256": "7f2286398aa963894a3cbb40e8ca861e0ca3f38cb2974e31a1ea2a825b998d4b"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/resources/docker/owned-outage-2520657262/resources/ff2bb5fb8cb92d411809908ec44926f7/removed.json",
+      "bytes": 199,
+      "sha256": "fc6d3d1971ec7ea43469ef59ef8175110c5b0d50510213f09a8dcf6afcb2a614"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/resources/docker/owned-outage-2520657262/resources/registry.json",
+      "bytes": 283,
+      "sha256": "47602635f5fd29aa9af4310f1fa6688a3611c8373839deacb209b9738fa5fa52"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/resources/execution-race-final.log",
+      "bytes": 64,
+      "sha256": "efb74112f7cb9c72c7b00e942313534c1605dd7f7a2ce52060489a8af4259e92"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/resources/execution-race.log",
+      "bytes": 64,
+      "sha256": "304939b8259643a4b06bf1518e11bb0072e247bd73a5a474f1fb6cab25631f3d"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/resources/process-group-after.log",
+      "bytes": 448,
+      "sha256": "d9b08039ff4d6c8576b2c7e91994d006a4bdf602144976f2a621f084243fa1b6"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/resources/process-group-before.log",
+      "bytes": 631,
+      "sha256": "124f5b20439a13c00ecebf7404e434b2ada07a91291061a562ed4438193b6a8b"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/resources/real-owned-outage.log",
+      "bytes": 352,
+      "sha256": "428124bb476fa99d18bed378139f589717dadb422fa13b1af4ba0d989d794827"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/review-exports.json",
+      "bytes": 49385,
+      "sha256": "5259ce7809cc0069ec733d47657181c98c799bbc5fc05ba3b2e8a85fb60e458c"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/runtime/additional-boundaries.log",
+      "bytes": 1646,
+      "sha256": "84c2129407271c82ab80679c00f1725a7175ee97c7169dd5714d1870811dbbbc"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/runtime/agent-final-race.log",
+      "bytes": 59,
+      "sha256": "87eaa4426090387056495ebc1098c495f5454916874c1aa0a89079d5b21d73c8"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/runtime/all-packages.log",
+      "bytes": 459340,
+      "sha256": "a2d30c16c198d2994a944cb3b6f07f66c11abaec7afabd94a2330aef847f1021"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/runtime/completion-audit-plan.json",
+      "bytes": 1964,
+      "sha256": "8c4189172f6822fa849d03f079fae68debcfbd3c8c6656012ab6f39e85e334a5"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/runtime/deadline-after.log",
+      "bytes": 178,
+      "sha256": "efa5d83d128970845cca358862defe7962f3f804f56a8a7c70b7ce73e3d5febb"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/runtime/deepseek-final-race.log",
+      "bytes": 62,
+      "sha256": "461671910217860f76dd5bd8e82415a358b887c1870045e7009ddeb463d9adc0"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/runtime/discovery-before.log",
+      "bytes": 318,
+      "sha256": "78355efe98edbf57bd50b49b97f1f01c3719a9e25defa82a497e915c91a0c212"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/runtime/docker-eof-end-to-end.log",
+      "bytes": 158,
+      "sha256": "c0e5af118eedd83366ffcec5c9735cd20fc17d25eb83300219be31faa31cf1fa"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/runtime/eof-controlled.log",
+      "bytes": 3359,
+      "sha256": "4c5f786d70829b1ec56ef679ab2ce040489c6d7da0730b6d5859b5ece5ca5363"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/runtime/eval-host-tests.log",
+      "bytes": 60,
+      "sha256": "d98b0286a7ce43b37b7232d93375a80fbbe83bc65afe20bfb9477abbf770db9a"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/runtime/execution-final-race.log",
+      "bytes": 64,
+      "sha256": "c0fdbb778c8fbc22f1338101cd911e2f65937222d64a7da5f1e2390a14128b46"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/runtime/initial-regression.log",
+      "bytes": 244,
+      "sha256": "07e035645e4eaa8ae76ad97ac1b668150588254904a56f0ad5c346dc1a768965"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/runtime/p3-preservation.json",
+      "bytes": 171,
+      "sha256": "262690e9a0038ce79fda76f532411da4594b9e501e688b50add084980104ccad"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/runtime/process-handshake-baseline.log",
+      "bytes": 868,
+      "sha256": "654ea2ccf3904d748a130707237d5d3d817be14be9226402c4585528be78f1c2"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/runtime/project-check-outcome.json",
+      "bytes": 1010,
+      "sha256": "e060794bbbf71844adf7e23ccbfcf25348b3944c6c91ccbc3f0b88fad4cfe5cd"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/runtime/project-packages.log",
+      "bytes": 3482,
+      "sha256": "3762274a156a292660d8777bb9ed9ff095cb17054f62b550fbc7916925ab4208"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/runtime/python-controlled.log",
+      "bytes": 4591,
+      "sha256": "e51b20e6ecb3b7abd79706d0ad1106ce0e1823226096a638b6f8da67673b4536"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/runtime/python-final-all.log",
+      "bytes": 5121,
+      "sha256": "8d707a39f68912a6887c4c5246f109f6d8afdaa806f176aac8ecc4df6da66b3c"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/runtime/python-final-observation.log",
+      "bytes": 4939,
+      "sha256": "695dbb3346c8f40d2943b71bd924c856d769d68e92d19f9de2db732d1410af34"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/runtime/python-final.log",
+      "bytes": 4783,
+      "sha256": "4019496b130338ba5c262afa9b62437b9e03f591680028afe89f228c591a3de8"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/runtime/recovery-controlled-final.log",
+      "bytes": 3692,
+      "sha256": "e5e742d6471c5b82cd541fea15bae3322d42451f6c24626c9aeafe525aba1a23"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/runtime/reference-report-docker-e2e-final.log",
+      "bytes": 278,
+      "sha256": "819a0b68c37a62f2302e1677e4e0515a82e4c5c92419550de028db8bf5d79d85"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/runtime/reference-report-docker-e2e.log",
+      "bytes": 278,
+      "sha256": "b410a393aa57d66cf90a3b493294d07a6a5a2d195dce53784a0cbfd05b8b2344"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/runtime/runtime-race.log",
+      "bytes": 367,
+      "sha256": "0cd653df50ded499785b3fe12559224f542f61f4342ca2be75cb26c2cb2f9022"
+    },
+    {
+      "path": "docs/experiments/postp3-reliability-v0.1.0/verify-closeout.py",
+      "bytes": 3670,
+      "sha256": "a95d9d1c66ee1068d1750e12dcbeca4777b5f1ba3dd550f7fb02bf25a44bc877"
+    },
+    {
+      "path": "docs/worklog/2026-11-02-postp3-reliability.md",
+      "bytes": 10827,
+      "sha256": "e99d152b1dd5f52671165582c454f336dac562d8f162a65d7e006f665ecec8a1"
+    },
+    {
+      "path": "internal/agent/continuation.go",
+      "bytes": 20896,
+      "sha256": "0952f2c7bdf966bab107f1c5ee196864b9618e5a28a74476def50d46c010b73e"
+    },
+    {
+      "path": "internal/agent/continuation_test.go",
+      "bytes": 17588,
+      "sha256": "f5f6353af3c858a8053c4e26a21cff916bf3d3599cf3cd46b7159e6b67fca9d0"
+    },
+    {
+      "path": "internal/agent/loop.go",
+      "bytes": 13183,
+      "sha256": "dbe3f0c82e043fb476edfb39b6912be05c338cf992c6a46df5f6a9eb44557b5e"
+    },
+    {
+      "path": "internal/agent/trace.go",
+      "bytes": 10618,
+      "sha256": "0f12923bb30c24b61282f45639a62a35a5d742e12e45f8f3c971043aef6e2ef9"
+    },
+    {
+      "path": "internal/budget/model.go",
+      "bytes": 4124,
+      "sha256": "34845143eb9d818d959758df049a1cb0a4164fcf8ad1391fa0125166084f026d"
+    },
+    {
+      "path": "internal/budget/trace_test.go",
+      "bytes": 9751,
+      "sha256": "333815c876ec8140cfd9bc8ca5f655ac0cf25b57eaedd8114c665cff977b8e12"
+    },
+    {
+      "path": "internal/deepseek/client.go",
+      "bytes": 6859,
+      "sha256": "e35a995187dd420b8138e4380d448d3b43bfb67888d1e2834986e9caac1f83cf"
+    },
+    {
+      "path": "internal/deepseek/client_test.go",
+      "bytes": 10984,
+      "sha256": "d08381d6528449214aab89bf8d930173442b8a3ae5aaa19a6097622edec91397"
+    },
+    {
+      "path": "internal/execution/README.md",
+      "bytes": 2963,
+      "sha256": "31fff2c9f52d623f64fa0ce5bd2bfcfbe2ed33854b94478ed410a31342ff2376"
+    },
+    {
+      "path": "internal/execution/docker.go",
+      "bytes": 10233,
+      "sha256": "4ec74a966b1dcb27883214cc643bbf8c828176e791980a0c19ad7d88411383ec"
+    },
+    {
+      "path": "internal/execution/docker_process_test.go",
+      "bytes": 4308,
+      "sha256": "0a5c35cbdc37627fb16509421058ffa8fe979d6119048ec7afcb5c70c6c8ec38"
+    },
+    {
+      "path": "internal/execution/process_other.go",
+      "bytes": 460,
+      "sha256": "83a0a427a709c2df792241c55819c1d5af2798863f4ac976e77f5a04dec4c53d"
+    },
+    {
+      "path": "internal/execution/process_unix.go",
+      "bytes": 722,
+      "sha256": "43e5576461b960ab6d406adf63276f307636a2fc3ac40b1bea9b70f45cc0bdb3"
+    },
+    {
+      "path": "internal/execution/resources_docker_test.go",
+      "bytes": 6332,
+      "sha256": "40596c7bff8a595c3d2aeaba4c6de364ad2d439eccd44e69ea51f041e3e7223f"
+    },
+    {
+      "path": "internal/execution/resources_test.go",
+      "bytes": 15977,
+      "sha256": "9e7eb24af8bf65b5fc5c78f9ea379900afee3239e2fc9fd4ad67bc0827c4d742"
+    },
+    {
+      "path": "internal/runlimit/deadline.go",
+      "bytes": 2935,
+      "sha256": "6f475a0d8846f45c6b18cbf3dd6b74acc0255a77f6c502064008fbfa2bee4ccf"
+    },
+    {
+      "path": "internal/runlimit/deadline_test.go",
+      "bytes": 2966,
+      "sha256": "ab93d4a98b408ee6304d65712267f7193e32d9e751e3d329d0a328e31dbaae14"
+    },
+    {
+      "path": "internal/stepresume/README.md",
+      "bytes": 6534,
+      "sha256": "7d1664a7334938c55e43095ad9bfc03c3e92327456e6bef827fbbf4f49ced5ef"
+    },
+    {
+      "path": "internal/stepresume/model_failure_test.go",
+      "bytes": 9518,
+      "sha256": "73c0d6d3f1580aa056f2c13f2fe2efe962ba9af4d545d44825fb844c1dfa053c"
+    },
+    {
+      "path": "internal/stepresume/session.go",
+      "bytes": 26817,
+      "sha256": "5857e4acd431405b03f94ff63839112c3e120080121a45eb337cc4aa5d6b7212"
+    },
+    {
+      "path": "runs/postp3-closeout/verify.py",
+      "bytes": 3670,
+      "sha256": "a95d9d1c66ee1068d1750e12dcbeca4777b5f1ba3dd550f7fb02bf25a44bc877"
+    },
+    {
+      "path": "runs/postp3-eof-review/NOTES.md",
+      "bytes": 5407,
+      "sha256": "d00bbc25a36f9ccc3c71439471ba7d12525f6e017ef9cb2e8861b08a06dc165a"
+    },
+    {
+      "path": "runs/postp3-eof-review/actual-http-eof-tests.log",
+      "bytes": 363,
+      "sha256": "35486adac88a9c40cb595409241fc1a2621ba4e9feff5be2675d7a85f928cfde"
+    },
+    {
+      "path": "runs/postp3-eof-review/budget-persistence-probe-after-output.json",
+      "bytes": 1897,
+      "sha256": "77dc2d83bbe255ef4bfe3f90991ce078c2fc8fa808928dd6b32d22b9854f9305"
+    },
+    {
+      "path": "runs/postp3-eof-review/budget-persistence-probe-after/session/.writer.lock",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "runs/postp3-eof-review/budget-persistence-probe-after/session/checkpoints/7942d26a5100328f4ecb90defb1fb4d0d83f8f0f2e99cfa4cf142a67b8ca8b15.json",
+      "bytes": 3437,
+      "sha256": "99263b8159f78b3e0c227f17efe1820f40c9eca2c3f5c7b92650a186250bdaa7"
+    },
+    {
+      "path": "runs/postp3-eof-review/budget-persistence-probe-after/session/checkpoints/89b8b904298d3ceb1bccd13687f0bbea70caca24dd5e0b5b79ef85383a5d000a.json",
+      "bytes": 2111,
+      "sha256": "e0b2465db0cb3356d88a3edd762aebf6305be7bba0622dc12662648538b3cbf9"
+    },
+    {
+      "path": "runs/postp3-eof-review/budget-persistence-probe-after/session/checkpoints/ff058a1ccb99df52d0e1fc37935b94620957c4ccd5058ba58f7ba78d286a47de.json",
+      "bytes": 2438,
+      "sha256": "0d9c8a1b5eea5e60b8e606da5d9e4d2b1ff44b00d06fb008a06ed2dc6e623e70"
+    },
+    {
+      "path": "runs/postp3-eof-review/budget-persistence-probe-after/session/generations/000001/activation.json",
+      "bytes": 945,
+      "sha256": "52461201362459b14272f98c3f4f77547ed6bbfd787fd0dee11e0b61deb53073"
+    },
+    {
+      "path": "runs/postp3-eof-review/budget-persistence-probe-after/session/generations/000001/budget/budget.json",
+      "bytes": 1242,
+      "sha256": "8e25936df7b32b1025947fd37d76f0ccfe5e2801d6c2347844630a6725ecd14f"
+    },
+    {
+      "path": "runs/postp3-eof-review/budget-persistence-probe-after/session/generations/000001/result.json",
+      "bytes": 2657,
+      "sha256": "e1473c67b574990382b235372fb7151b4843b1ddc77221b407ee3076976ef6e8"
+    },
+    {
+      "path": "runs/postp3-eof-review/budget-persistence-probe-after/session/generations/000001/started.json",
+      "bytes": 108,
+      "sha256": "7f51ae0ed39d6820a1b556c9e9a9c9163a0c0adcdbfe7b6d20bc82cbf11bb9ce"
+    },
+    {
+      "path": "runs/postp3-eof-review/budget-persistence-probe-after/session/generations/000001/trace.jsonl",
+      "bytes": 11132,
+      "sha256": "507819832903e21fb19f3451fbc6a5ee569843b1b0ecd6629d5da160fb7c9e6b"
+    },
+    {
+      "path": "runs/postp3-eof-review/budget-persistence-probe-after/session/head.json",
+      "bytes": 116,
+      "sha256": "85cca856d9ef817b713b24b5035fc122355b8621d92e8bea82e948afd79971b3"
+    },
+    {
+      "path": "runs/postp3-eof-review/budget-persistence-probe-after/session/session.json",
+      "bytes": 985,
+      "sha256": "3132ea3392590c6a141951fd404f55f5a0cc841cf0ef6a1efe62da7e5b1a089f"
+    },
+    {
+      "path": "runs/postp3-eof-review/budget-persistence-probe-output.json",
+      "bytes": 1764,
+      "sha256": "0451aed8d125764059dd93214ce2ff3c5be86d9fe4c762eaf438e5d38ee4035c"
+    },
+    {
+      "path": "runs/postp3-eof-review/budget-persistence-probe/session/.writer.lock",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "runs/postp3-eof-review/budget-persistence-probe/session/checkpoints/6ce5af99f5332e6b8d4f31b50c396592fefcb6e2a1d2e932559dfbbfbd42a311.json",
+      "bytes": 3347,
+      "sha256": "e0540af89471d8a72c43acbb844bc1cf623c9655d1169071a2a5b1532d6e3a0b"
+    },
+    {
+      "path": "runs/postp3-eof-review/budget-persistence-probe/session/checkpoints/7842c8f575881ef5c214fc307295a6807003cd391c08b913aaee713abd1df172.json",
+      "bytes": 2111,
+      "sha256": "27dca641c732d02366a09aceffde1804853e27ee4fb79ef3e829fa74eff9096f"
+    },
+    {
+      "path": "runs/postp3-eof-review/budget-persistence-probe/session/checkpoints/7e1d50a5e27034abbbe42289d5518ad5a69f1b19fe261c50eb02f219ae70729e.json",
+      "bytes": 2438,
+      "sha256": "59f1e365d1ba5163518d35934fc2c21f2c58536258bcf1de7acf030f248fab6b"
+    },
+    {
+      "path": "runs/postp3-eof-review/budget-persistence-probe/session/checkpoints/b012cd551a0eaf5155dce34657458b33eb73cb3de0a973551818ee954d8dd1bc.json",
+      "bytes": 4390,
+      "sha256": "365c4ce4375ec44d268b9449f2244784b2aa5ac462ba3385142318cccab20de0"
+    },
+    {
+      "path": "runs/postp3-eof-review/budget-persistence-probe/session/checkpoints/bad97a882828079b8f130bf957eaf45f3837b72d26a5db3405732208abf68995.json",
+      "bytes": 3118,
+      "sha256": "b239d9be28667844a3cf04f030411e5ef8ca7fba440b610858434f8c985a7a48"
+    },
+    {
+      "path": "runs/postp3-eof-review/budget-persistence-probe/session/checkpoints/daa0bf07ffe7b898258d8990e209b24cf0015d0b3617b523b2c4ace9182479e1.json",
+      "bytes": 3483,
+      "sha256": "0103c5f44379e7091ef17e8c1f6b8deb5ae6e811fed78782d5cfb2c805d4168b"
+    },
+    {
+      "path": "runs/postp3-eof-review/budget-persistence-probe/session/generations/000001/activation.json",
+      "bytes": 944,
+      "sha256": "8877a16d120139b6defa4c552c567899f0fd3956ceb938359b7369baedf9b18b"
+    },
+    {
+      "path": "runs/postp3-eof-review/budget-persistence-probe/session/generations/000001/budget/budget.json",
+      "bytes": 1242,
+      "sha256": "1e19c120382ee2dff5680c8aa360776e241f7fe0ee37c0191874e3fbb07c88ec"
+    },
+    {
+      "path": "runs/postp3-eof-review/budget-persistence-probe/session/generations/000001/result.json",
+      "bytes": 2601,
+      "sha256": "32be1d050cd2dbf415d65bfaf1be2ddb7743f4f06bb5b5f46330178643744255"
+    },
+    {
+      "path": "runs/postp3-eof-review/budget-persistence-probe/session/generations/000001/started.json",
+      "bytes": 108,
+      "sha256": "d9db8a424268c9edecb8a19352c2a9bac0dc00f6069593eb307b266a20f7069e"
+    },
+    {
+      "path": "runs/postp3-eof-review/budget-persistence-probe/session/generations/000001/trace.jsonl",
+      "bytes": 10794,
+      "sha256": "38a81be1b95ff6f4cc4f8fe0fedbe57b28bafebfeece9c2d09915e39e1fb4a34"
+    },
+    {
+      "path": "runs/postp3-eof-review/budget-persistence-probe/session/generations/000002/activation.json",
+      "bytes": 2171,
+      "sha256": "a2f6f871d74afd1482b6f6fcb290ea1f767fa842e22ac60b4bad9cbbb04fac1b"
+    },
+    {
+      "path": "runs/postp3-eof-review/budget-persistence-probe/session/generations/000002/budget/budget.json",
+      "bytes": 1986,
+      "sha256": "405639ec42e39cc183243efa8efa2a6dcd81925d7a79ea5a6332c7b2c000cf2b"
+    },
+    {
+      "path": "runs/postp3-eof-review/budget-persistence-probe/session/generations/000002/result.json",
+      "bytes": 3593,
+      "sha256": "dab0a96e5663f17ca24875b7a3944f0325d10826e6863c1ef2547317ea842d11"
+    },
+    {
+      "path": "runs/postp3-eof-review/budget-persistence-probe/session/generations/000002/started.json",
+      "bytes": 108,
+      "sha256": "d9db8a424268c9edecb8a19352c2a9bac0dc00f6069593eb307b266a20f7069e"
+    },
+    {
+      "path": "runs/postp3-eof-review/budget-persistence-probe/session/generations/000002/trace.jsonl",
+      "bytes": 9522,
+      "sha256": "c0507c4e9cab1ef5675db9aa032fa36ef60a809a1a97024a3e62de9f4ede0478"
+    },
+    {
+      "path": "runs/postp3-eof-review/budget-persistence-probe/session/head.json",
+      "bytes": 116,
+      "sha256": "be70abdf321432179e03538539732f256e7ae87639de652c5e00d85fbb440000"
+    },
+    {
+      "path": "runs/postp3-eof-review/budget-persistence-probe/session/session.json",
+      "bytes": 973,
+      "sha256": "d1acb011859bafdd350b7cfb8a1288b1778de9ab75fe3e02791a952635c1f41b"
+    },
+    {
+      "path": "runs/postp3-eof-review/probe-after/main.go",
+      "bytes": 3096,
+      "sha256": "aac6aaa3210cb5db3010738be63d5f41519e68919fa3e733ca6f3a1f17332d3b"
+    },
+    {
+      "path": "runs/postp3-eof-review/probe/main.go",
+      "bytes": 3090,
+      "sha256": "90e2c37dd8b568555a3c3fb0ad2eb19731a18ae69ef89577352381cee8039279"
+    },
+    {
+      "path": "runs/postp3-eof-review/recovery-controls.log",
+      "bytes": 2690,
+      "sha256": "d63db22f91d05b62ccbd86b58e0d956b55460a1a74e44451baccf204438c07e1"
+    },
+    {
+      "path": "runs/postp3-eof-review/review-bindings.json",
+      "bytes": 2895,
+      "sha256": "6fa85f60dbcf9b420f3377b87def81bda3ee0d0afa01c6b3700b3a553da47457"
+    },
+    {
+      "path": "runs/postp3-evaluation/NOTES.md",
+      "bytes": 5446,
+      "sha256": "aa8fa096f22a694ade9294b2026e0f1cb4463b98fb0ca7999357977ad23efaed"
+    },
+    {
+      "path": "runs/postp3-evaluation/green-reference.log",
+      "bytes": 1620,
+      "sha256": "4f993111feebc44eeefc42cf4f088f8f3df57658836597a37cb0fe96e1b8680d"
+    },
+    {
+      "path": "runs/postp3-evaluation/green-report.log",
+      "bytes": 1398,
+      "sha256": "b767e918b7b4c5ce6369507d234eb9ebc10be82bc0d029fb22926141e31af151"
+    },
+    {
+      "path": "runs/postp3-evaluation/original-evidence.json",
+      "bytes": 1092,
+      "sha256": "cc38da832d62e2d30d702f5652222843b3cd85144341be770cd8a86460855166"
+    },
+    {
+      "path": "runs/postp3-evaluation/red-baseline/scripts/p2-report.py",
+      "bytes": 52524,
+      "sha256": "792f9cc31ffb97482ac29a2e1bd2790b958a5ef83207e0b6dc43cd13e20df985"
+    },
+    {
+      "path": "runs/postp3-evaluation/red-baseline/scripts/p3-reference.py",
+      "bytes": 11784,
+      "sha256": "d6906f7acfaf0e8e65b6abc585922d70ce0cdcd9a4e38e27013e22fd849df909"
+    },
+    {
+      "path": "runs/postp3-evaluation/red-baseline/scripts/p3-report.py",
+      "bytes": 20492,
+      "sha256": "5bd53568634b81e1f029341152930974e8c26490c465975f4bb25abfe1c8af51"
+    },
+    {
+      "path": "runs/postp3-evaluation/red-baseline/scripts/p3-run.py",
+      "bytes": 17721,
+      "sha256": "a047b2e4aa2b2a7495413a919b7d2d71ed323002a092fbe9039fa6ea0fb056e7"
+    },
+    {
+      "path": "runs/postp3-evaluation/red-baseline/scripts/test_p3_reference.py",
+      "bytes": 13164,
+      "sha256": "37128a8d9fbdf9d52e8ffef2454d55c90564a8f86edc9212a15e6cfb3b3c75a8"
+    },
+    {
+      "path": "runs/postp3-evaluation/red-baseline/scripts/test_p3_report.py",
+      "bytes": 10186,
+      "sha256": "9df19fdc9f8c800388887aaeab79421fee4b787ffdc2df8bd39cd51ae8d0933b"
+    },
+    {
+      "path": "runs/postp3-evaluation/red-reference.log",
+      "bytes": 4462,
+      "sha256": "146c7edebae671f71b73b05e53e2e025765b490f79685aefa19871514321409e"
+    },
+    {
+      "path": "runs/postp3-evaluation/red-report.log",
+      "bytes": 6997,
+      "sha256": "edfdf08b417cf4b033443bcb3e63100c6420d70661819a764e0b476546185ec8"
+    },
+    {
+      "path": "runs/postp3-host-time-investigation/NOTES.md",
+      "bytes": 996,
+      "sha256": "b68f34b8b100da9edd4003e679d1ab80a39e31c8c497b63b043ed67314745162"
+    },
+    {
+      "path": "runs/postp3-host-time-investigation/power-events.json",
+      "bytes": 1112,
+      "sha256": "34e195baa9226bf3877fdaf1b1f0362a21ea043ff2b077c3d2d9aa1a6d86c673"
+    },
+    {
+      "path": "runs/postp3-process-baseline/baseline.json",
+      "bytes": 270,
+      "sha256": "bac7a19d4ba495416febf44fde4c833ddff20f760f206c9573d0e64badaaaae2"
+    },
+    {
+      "path": "runs/postp3-process-baseline/execution/README.md",
+      "bytes": 2963,
+      "sha256": "31fff2c9f52d623f64fa0ce5bd2bfcfbe2ed33854b94478ed410a31342ff2376"
+    },
+    {
+      "path": "runs/postp3-process-baseline/execution/docker.go",
+      "bytes": 9876,
+      "sha256": "4a412aa9e1a7ca1c88df3599dbc1eaf123502d3bc70a1d62316f8d00986f1ce0"
+    },
+    {
+      "path": "runs/postp3-process-baseline/execution/docker_process_test.go",
+      "bytes": 4308,
+      "sha256": "0a5c35cbdc37627fb16509421058ffa8fe979d6119048ec7afcb5c70c6c8ec38"
+    },
+    {
+      "path": "runs/postp3-process-baseline/execution/docker_resources.go",
+      "bytes": 9976,
+      "sha256": "52810694e79b1b44c91d9d4a0a4ab4fe7572780a1872986e1a8f8f63ebaef171"
+    },
+    {
+      "path": "runs/postp3-process-baseline/execution/execution_test.go",
+      "bytes": 8563,
+      "sha256": "4f14eab519721545c328b8bd684f7377e5fee436889bb6ece478a50967b69497"
+    },
+    {
+      "path": "runs/postp3-process-baseline/execution/limited.go",
+      "bytes": 906,
+      "sha256": "615bc1f6d9e86ecdcbff058ccef9c14c0d7b9f719034ac6f68ef597f8aab0fda"
+    },
+    {
+      "path": "runs/postp3-process-baseline/execution/limited_test.go",
+      "bytes": 2973,
+      "sha256": "a77ea13856b7f75befbe2949f93ec3d154d9edf0ad5321bb07300a10ac0645fd"
+    },
+    {
+      "path": "runs/postp3-process-baseline/execution/local.go",
+      "bytes": 3038,
+      "sha256": "54142993252a67ea2e6c273b299621a1734bdce003fc8c590ba69504e5b99d25"
+    },
+    {
+      "path": "runs/postp3-process-baseline/execution/process_other.go",
+      "bytes": 460,
+      "sha256": "83a0a427a709c2df792241c55819c1d5af2798863f4ac976e77f5a04dec4c53d"
+    },
+    {
+      "path": "runs/postp3-process-baseline/execution/process_unix.go",
+      "bytes": 722,
+      "sha256": "43e5576461b960ab6d406adf63276f307636a2fc3ac40b1bea9b70f45cc0bdb3"
+    },
+    {
+      "path": "runs/postp3-process-baseline/execution/resource_guard.go",
+      "bytes": 948,
+      "sha256": "3fa98d98289b47db4d951b208557647c76935adea7bd9dadbd32f548fc0d128b"
+    },
+    {
+      "path": "runs/postp3-process-baseline/execution/resources.go",
+      "bytes": 12371,
+      "sha256": "f39f025961edfa205ecd0615a71dcc5160a3870ec0ed3058050856897d7f6268"
+    },
+    {
+      "path": "runs/postp3-process-baseline/execution/resources_docker_test.go",
+      "bytes": 6332,
+      "sha256": "40596c7bff8a595c3d2aeaba4c6de364ad2d439eccd44e69ea51f041e3e7223f"
+    },
+    {
+      "path": "runs/postp3-process-baseline/execution/resources_test.go",
+      "bytes": 15977,
+      "sha256": "9e7eb24af8bf65b5fc5c78f9ea379900afee3239e2fc9fd4ad67bc0827c4d742"
+    },
+    {
+      "path": "runs/postp3-process-baseline/execution/types.go",
+      "bytes": 1257,
+      "sha256": "71964b4ef863ff07c8b866a4e1a5eb930436a8b6a0e66a22f0d0f1c6c76ee2de"
+    },
+    {
+      "path": "runs/postp3-reliability/additional-boundaries.log",
+      "bytes": 1646,
+      "sha256": "84c2129407271c82ab80679c00f1725a7175ee97c7169dd5714d1870811dbbbc"
+    },
+    {
+      "path": "runs/postp3-reliability/agent-final-race.log",
+      "bytes": 59,
+      "sha256": "87eaa4426090387056495ebc1098c495f5454916874c1aa0a89079d5b21d73c8"
+    },
+    {
+      "path": "runs/postp3-reliability/all-packages.log",
+      "bytes": 459340,
+      "sha256": "a2d30c16c198d2994a944cb3b6f07f66c11abaec7afabd94a2330aef847f1021"
+    },
+    {
+      "path": "runs/postp3-reliability/completion-audit-plan.json",
+      "bytes": 1964,
+      "sha256": "8c4189172f6822fa849d03f079fae68debcfbd3c8c6656012ab6f39e85e334a5"
+    },
+    {
+      "path": "runs/postp3-reliability/deadline-after.log",
+      "bytes": 178,
+      "sha256": "efa5d83d128970845cca358862defe7962f3f804f56a8a7c70b7ce73e3d5febb"
+    },
+    {
+      "path": "runs/postp3-reliability/deepseek-final-race.log",
+      "bytes": 62,
+      "sha256": "461671910217860f76dd5bd8e82415a358b887c1870045e7009ddeb463d9adc0"
+    },
+    {
+      "path": "runs/postp3-reliability/discovery-before.log",
+      "bytes": 318,
+      "sha256": "78355efe98edbf57bd50b49b97f1f01c3719a9e25defa82a497e915c91a0c212"
+    },
+    {
+      "path": "runs/postp3-reliability/docker-eof-end-to-end.log",
+      "bytes": 158,
+      "sha256": "c0e5af118eedd83366ffcec5c9735cd20fc17d25eb83300219be31faa31cf1fa"
+    },
+    {
+      "path": "runs/postp3-reliability/eof-controlled.log",
+      "bytes": 3359,
+      "sha256": "4c5f786d70829b1ec56ef679ab2ce040489c6d7da0730b6d5859b5ece5ca5363"
+    },
+    {
+      "path": "runs/postp3-reliability/eval-host-tests.log",
+      "bytes": 60,
+      "sha256": "d98b0286a7ce43b37b7232d93375a80fbbe83bc65afe20bfb9477abbf770db9a"
+    },
+    {
+      "path": "runs/postp3-reliability/execution-final-race.log",
+      "bytes": 64,
+      "sha256": "c0fdbb778c8fbc22f1338101cd911e2f65937222d64a7da5f1e2390a14128b46"
+    },
+    {
+      "path": "runs/postp3-reliability/initial-regression.log",
+      "bytes": 244,
+      "sha256": "07e035645e4eaa8ae76ad97ac1b668150588254904a56f0ad5c346dc1a768965"
+    },
+    {
+      "path": "runs/postp3-reliability/p3-preservation.json",
+      "bytes": 171,
+      "sha256": "262690e9a0038ce79fda76f532411da4594b9e501e688b50add084980104ccad"
+    },
+    {
+      "path": "runs/postp3-reliability/process-handshake-baseline.log",
+      "bytes": 868,
+      "sha256": "654ea2ccf3904d748a130707237d5d3d817be14be9226402c4585528be78f1c2"
+    },
+    {
+      "path": "runs/postp3-reliability/project-check-outcome.json",
+      "bytes": 1010,
+      "sha256": "e060794bbbf71844adf7e23ccbfcf25348b3944c6c91ccbc3f0b88fad4cfe5cd"
+    },
+    {
+      "path": "runs/postp3-reliability/project-packages.log",
+      "bytes": 3482,
+      "sha256": "3762274a156a292660d8777bb9ed9ff095cb17054f62b550fbc7916925ab4208"
+    },
+    {
+      "path": "runs/postp3-reliability/python-controlled.log",
+      "bytes": 4591,
+      "sha256": "e51b20e6ecb3b7abd79706d0ad1106ce0e1823226096a638b6f8da67673b4536"
+    },
+    {
+      "path": "runs/postp3-reliability/python-final-all.log",
+      "bytes": 5121,
+      "sha256": "8d707a39f68912a6887c4c5246f109f6d8afdaa806f176aac8ecc4df6da66b3c"
+    },
+    {
+      "path": "runs/postp3-reliability/python-final-observation.log",
+      "bytes": 4939,
+      "sha256": "695dbb3346c8f40d2943b71bd924c856d769d68e92d19f9de2db732d1410af34"
+    },
+    {
+      "path": "runs/postp3-reliability/python-final.log",
+      "bytes": 4783,
+      "sha256": "4019496b130338ba5c262afa9b62437b9e03f591680028afe89f228c591a3de8"
+    },
+    {
+      "path": "runs/postp3-reliability/recovery-controlled-final.log",
+      "bytes": 3692,
+      "sha256": "e5e742d6471c5b82cd541fea15bae3322d42451f6c24626c9aeafe525aba1a23"
+    },
+    {
+      "path": "runs/postp3-reliability/reference-report-docker-e2e-final.log",
+      "bytes": 278,
+      "sha256": "819a0b68c37a62f2302e1677e4e0515a82e4c5c92419550de028db8bf5d79d85"
+    },
+    {
+      "path": "runs/postp3-reliability/reference-report-docker-e2e.log",
+      "bytes": 278,
+      "sha256": "b410a393aa57d66cf90a3b493294d07a6a5a2d195dce53784a0cbfd05b8b2344"
+    },
+    {
+      "path": "runs/postp3-reliability/runtime-race.log",
+      "bytes": 367,
+      "sha256": "0cd653df50ded499785b3fe12559224f542f61f4342ca2be75cb26c2cb2f9022"
+    },
+    {
+      "path": "runs/postp3-resources/NOTES.md",
+      "bytes": 4736,
+      "sha256": "a7100c4f92be440d66c09aae1806b802aa3d0248737aa8ffce80540f33cb7ce9"
+    },
+    {
+      "path": "runs/postp3-resources/artifacts.json",
+      "bytes": 3341,
+      "sha256": "74fc162fa584d761d7d040eedf5b56487c028bc81752d05951495bd9ae4d7f6a"
+    },
+    {
+      "path": "runs/postp3-resources/controlled-regression.log",
+      "bytes": 614,
+      "sha256": "f13031b663e4f75b9085599a390fa2e7548faba85290a06c22105945e835ef72"
+    },
+    {
+      "path": "runs/postp3-resources/docker-preflight.json",
+      "bytes": 687,
+      "sha256": "08e6c963b23ee1753e913d9fb952771d1393044a6f1dda371a7bd86b92745091"
+    },
+    {
+      "path": "runs/postp3-resources/docker/owned-outage-2520657262/control-unavailable",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "runs/postp3-resources/docker/owned-outage-2520657262/docker-outage-wrapper",
+      "bytes": 296,
+      "sha256": "5e371cc196beec5d20da589304b95e0750d4ed22ede7ba074cdfabf4986634c0"
+    },
+    {
+      "path": "runs/postp3-resources/docker/owned-outage-2520657262/outage-evidence.json",
+      "bytes": 2342,
+      "sha256": "59ba8aab797ac473d9a0341757153e5d7af28816a4b273d5916ab9b971d28443"
+    },
+    {
+      "path": "runs/postp3-resources/docker/owned-outage-2520657262/resources/ff2bb5fb8cb92d411809908ec44926f7/created.json",
+      "bytes": 199,
+      "sha256": "fc6d3d1971ec7ea43469ef59ef8175110c5b0d50510213f09a8dcf6afcb2a614"
+    },
+    {
+      "path": "runs/postp3-resources/docker/owned-outage-2520657262/resources/ff2bb5fb8cb92d411809908ec44926f7/dispatch.json",
+      "bytes": 113,
+      "sha256": "09448dca788e5f5f76027e85d663cad96d2ab299fd9341d5e6845a462018ba2f"
+    },
+    {
+      "path": "runs/postp3-resources/docker/owned-outage-2520657262/resources/ff2bb5fb8cb92d411809908ec44926f7/intent.json",
+      "bytes": 1029,
+      "sha256": "7f2286398aa963894a3cbb40e8ca861e0ca3f38cb2974e31a1ea2a825b998d4b"
+    },
+    {
+      "path": "runs/postp3-resources/docker/owned-outage-2520657262/resources/ff2bb5fb8cb92d411809908ec44926f7/removed.json",
+      "bytes": 199,
+      "sha256": "fc6d3d1971ec7ea43469ef59ef8175110c5b0d50510213f09a8dcf6afcb2a614"
+    },
+    {
+      "path": "runs/postp3-resources/docker/owned-outage-2520657262/resources/registry.json",
+      "bytes": 283,
+      "sha256": "47602635f5fd29aa9af4310f1fa6688a3611c8373839deacb209b9738fa5fa52"
+    },
+    {
+      "path": "runs/postp3-resources/execution-race-final.log",
+      "bytes": 64,
+      "sha256": "efb74112f7cb9c72c7b00e942313534c1605dd7f7a2ce52060489a8af4259e92"
+    },
+    {
+      "path": "runs/postp3-resources/execution-race.log",
+      "bytes": 64,
+      "sha256": "304939b8259643a4b06bf1518e11bb0072e247bd73a5a474f1fb6cab25631f3d"
+    },
+    {
+      "path": "runs/postp3-resources/process-group-after.log",
+      "bytes": 448,
+      "sha256": "d9b08039ff4d6c8576b2c7e91994d006a4bdf602144976f2a621f084243fa1b6"
+    },
+    {
+      "path": "runs/postp3-resources/process-group-before.log",
+      "bytes": 631,
+      "sha256": "124f5b20439a13c00ecebf7404e434b2ada07a91291061a562ed4438193b6a8b"
+    },
+    {
+      "path": "runs/postp3-resources/real-owned-outage.log",
+      "bytes": 352,
+      "sha256": "428124bb476fa99d18bed378139f589717dadb422fa13b1af4ba0d989d794827"
+    },
+    {
+      "path": "runs/postp3-review/FINAL-REVIEW.md",
+      "bytes": 6352,
+      "sha256": "ca72c8d04013c53714169d8b5d33f4af5bef4514045eb4230d9aed959d5715f7"
+    },
+    {
+      "path": "runs/postp3-review/NOTES.md",
+      "bytes": 7723,
+      "sha256": "648a52faceab3389b88353294a9545786eaee58e2a664866e82a42b42149f958"
+    },
+    {
+      "path": "runs/postp3-review/activation-2794543442/session/.writer.lock",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "runs/postp3-review/activation-2794543442/session/checkpoints/173fc2e0bbfc34e234b7fd7699ff0908f15d5f64987490d069212142d5bd5af3.json",
+      "bytes": 3671,
+      "sha256": "0407e8d37016a9fa2ab90f97f735db109dca2afc8b8dc5b55411ad8c7e748c6a"
+    },
+    {
+      "path": "runs/postp3-review/activation-2794543442/session/checkpoints/31c224cf188dcc3699ee3312605627a5e30d12c4fc0bb547cffa0d8393efc2da.json",
+      "bytes": 2174,
+      "sha256": "e3f6858dcc38c6c545fd2aed8a886a50a793397f3fb7503535cb69b24bf5cceb"
+    },
+    {
+      "path": "runs/postp3-review/activation-2794543442/session/checkpoints/8885670e8d1006216b829ce7cfee478e0450f585e217e49e9883750064db368f.json",
+      "bytes": 3276,
+      "sha256": "0a9fa9a1ee6bb98c1ced14af6459bbb77c954fe52b3ba02d35e4ec0153475422"
+    },
+    {
+      "path": "runs/postp3-review/activation-2794543442/session/checkpoints/d42bfccb63cb6d87748a21a7b08a225410611ef72b73727e9030705f48041c5d.json",
+      "bytes": 2633,
+      "sha256": "e8f53c5c3036e43d9ee5783dd7c1fad8272aa4a29c479c4c06ca22ab88f63b2d"
+    },
+    {
+      "path": "runs/postp3-review/activation-2794543442/session/checkpoints/d685d93c6c66f58146dceef5c75942f9b80577b9ff2f534163d50770a48e90f6.json",
+      "bytes": 4579,
+      "sha256": "9937320cf27dbee0f0d057d37a147c0ce79b80cfaf691e8468ef988b91fb946a"
+    },
+    {
+      "path": "runs/postp3-review/activation-2794543442/session/checkpoints/fa15fa09976832ed75b319f9d25fee22529d6ad09433705d1c671372bc797f98.json",
+      "bytes": 3175,
+      "sha256": "53f6dfb123ad7f332b6fa025e46aac7e019ccfcdef0f2523c78842b0bbfaaf93"
+    },
+    {
+      "path": "runs/postp3-review/activation-2794543442/session/generations/000001/activation.json",
+      "bytes": 942,
+      "sha256": "d394a137d8a140af92ff99303ba27fb4689c7385295215c3ef6cb1966a1808c9"
+    },
+    {
+      "path": "runs/postp3-review/activation-2794543442/session/generations/000001/budget/budget.json",
+      "bytes": 1265,
+      "sha256": "a980d77931e39b8b924a29777b8d380260003e06f76932f1866d07fbae3019ff"
+    },
+    {
+      "path": "runs/postp3-review/activation-2794543442/session/generations/000001/result.json.removed-by-control",
+      "bytes": 2344,
+      "sha256": "fb960c36424f6af657da3bf8d9927fe00dd8917104bcf5ab3140362d6cc11301"
+    },
+    {
+      "path": "runs/postp3-review/activation-2794543442/session/generations/000001/started.json",
+      "bytes": 108,
+      "sha256": "dbeb85a7f0b67df9670494e10d35b2a474bb61fff7f55a289a297f2993b6e7b7"
+    },
+    {
+      "path": "runs/postp3-review/activation-2794543442/session/generations/000001/trace.jsonl",
+      "bytes": 8912,
+      "sha256": "eabdeaec932531fb71d6b45e362abe648be1c99b98b427ba96995265aaab46e3"
+    },
+    {
+      "path": "runs/postp3-review/activation-2794543442/session/generations/000002/activation.json",
+      "bytes": 2004,
+      "sha256": "47e063eb3e8c2b75ad6f31e979e5d3ff31ba8fd7a25c5e0b075ad14a6dd1b846"
+    },
+    {
+      "path": "runs/postp3-review/activation-2794543442/session/generations/000002/budget/budget.json",
+      "bytes": 1941,
+      "sha256": "66ccba100179d1019fb2d44fe94ed8b5956188bbd3414d63711cb8f272edacd5"
+    },
+    {
+      "path": "runs/postp3-review/activation-2794543442/session/generations/000002/result.json",
+      "bytes": 3697,
+      "sha256": "e22cc3f8de9b428cff0804e77047851dc18133eaeefc3e30fc7f6d5ead050827"
+    },
+    {
+      "path": "runs/postp3-review/activation-2794543442/session/generations/000002/started.json",
+      "bytes": 108,
+      "sha256": "dbeb85a7f0b67df9670494e10d35b2a474bb61fff7f55a289a297f2993b6e7b7"
+    },
+    {
+      "path": "runs/postp3-review/activation-2794543442/session/generations/000002/trace.jsonl",
+      "bytes": 10074,
+      "sha256": "3c8cd8d76bbe62932809fe50c23ca06a748e8b997d446a5306d8bddff57f7b51"
+    },
+    {
+      "path": "runs/postp3-review/activation-2794543442/session/head.json",
+      "bytes": 116,
+      "sha256": "cb47f6fcc865cff5c5c78d2545afbee1db968eedfa2f7cbc51015929253cd529"
+    },
+    {
+      "path": "runs/postp3-review/activation-2794543442/session/session.json",
+      "bytes": 954,
+      "sha256": "1ff1f4dfe79c359e1779273a72a978a3df388704495505df2cd29140b8503bb8"
+    },
+    {
+      "path": "runs/postp3-review/activation-2794543442/workspace/value.txt",
+      "bytes": 9,
+      "sha256": "aaa8d3c8d74ad3e8f6b1772aa9c7e0eaa528cb42fc93599ce2f125b00d4c424c"
+    },
+    {
+      "path": "runs/postp3-review/activation-2893875251/session/.writer.lock",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "runs/postp3-review/activation-2893875251/session/checkpoints/09b003ab07e805bd60a7034d5cd58d06b34da62260ff6c0840a11fbaeb6964b7.json",
+      "bytes": 2633,
+      "sha256": "2d9d3333437ba4989c696524b5f98381f28a27bf1aef16cb04aaf393804a592f"
+    },
+    {
+      "path": "runs/postp3-review/activation-2893875251/session/checkpoints/32586c32abfcb9cd4c390587ad43fe463d816f945c0c4c6fb42bb228b8f3044c.json",
+      "bytes": 3276,
+      "sha256": "3679e0f137f2948749ffb4b1150c5dc7a8e56a3250545a521483d40e55c3ac2a"
+    },
+    {
+      "path": "runs/postp3-review/activation-2893875251/session/checkpoints/44993d2775ff442fe4d48dc472426f09178dab9b7cf5c2597e2af36a47643332.json",
+      "bytes": 4579,
+      "sha256": "6c2811e9a5d455027e422bc195e56bd492b1d8084341aa35e2c36248bb8d500f"
+    },
+    {
+      "path": "runs/postp3-review/activation-2893875251/session/checkpoints/80ec56193b61d39f6b8ff3fbf96cb4034ca6300856b9274e892c447874a96424.json",
+      "bytes": 3175,
+      "sha256": "0603de5fadec63118ff083d02af2d613486e8e6c460948d2e99c4e05cccece8f"
+    },
+    {
+      "path": "runs/postp3-review/activation-2893875251/session/checkpoints/afb44ec62a3ef5791c1de6e31da7aca4113ba8e65aae4534b67cc68a229389a7.json",
+      "bytes": 3671,
+      "sha256": "639925300fe285455a5b9c73db9444835a8f64943a27d0c8887b64686912c30d"
+    },
+    {
+      "path": "runs/postp3-review/activation-2893875251/session/checkpoints/e65b704b8326a973c78aefe9082022b77713b9770ca250970f0f4cec3b4a45ed.json",
+      "bytes": 2174,
+      "sha256": "7f3ab17c99c5edd568a1ce98efd2c9c8d7c56d5ce3cb849e133e85877ae89736"
+    },
+    {
+      "path": "runs/postp3-review/activation-2893875251/session/generations/000001/activation.json",
+      "bytes": 943,
+      "sha256": "3e829e34f3470d64786cd8579e1a76e8cb892d2d472a31d3549887eb967726a9"
+    },
+    {
+      "path": "runs/postp3-review/activation-2893875251/session/generations/000001/budget/budget.json",
+      "bytes": 1265,
+      "sha256": "25825bebf14a7d9e8420f5b62e0e4a801ff6c124f8fae0c1ab08a49eba4a6d37"
+    },
+    {
+      "path": "runs/postp3-review/activation-2893875251/session/generations/000001/result.json.removed-by-control",
+      "bytes": 2344,
+      "sha256": "61a62228cd4f727d11cd7b8077e38df55f2d7b47a45ee08f593d6438ded5bd88"
+    },
+    {
+      "path": "runs/postp3-review/activation-2893875251/session/generations/000001/started.json",
+      "bytes": 108,
+      "sha256": "924ab78911743b2d8aaa3a4e54eb42fce32bbdd68f20af1d28fdaa9d9479360d"
+    },
+    {
+      "path": "runs/postp3-review/activation-2893875251/session/generations/000001/trace.jsonl",
+      "bytes": 8909,
+      "sha256": "9540144c9907815a44d697984e81b0d044d7d3ba4daa5af5618eec617126785b"
+    },
+    {
+      "path": "runs/postp3-review/activation-2893875251/session/generations/000002/activation.json",
+      "bytes": 2005,
+      "sha256": "5343eb7999bbfad6ee6728690227f244af8116104828c6cfd96f800aa6491a0c"
+    },
+    {
+      "path": "runs/postp3-review/activation-2893875251/session/generations/000002/budget/budget.json",
+      "bytes": 1941,
+      "sha256": "88712191e5785e3cbdeea52333a15027cb13e0a175ff1ef5b07ce0374f580d61"
+    },
+    {
+      "path": "runs/postp3-review/activation-2893875251/session/generations/000002/result.json",
+      "bytes": 3697,
+      "sha256": "a1a43c83053fc34ceaeb14a2ee1ab5592e99af95bc4e6e66ca3990acf8f0145f"
+    },
+    {
+      "path": "runs/postp3-review/activation-2893875251/session/generations/000002/started.json",
+      "bytes": 108,
+      "sha256": "924ab78911743b2d8aaa3a4e54eb42fce32bbdd68f20af1d28fdaa9d9479360d"
+    },
+    {
+      "path": "runs/postp3-review/activation-2893875251/session/generations/000002/trace.jsonl",
+      "bytes": 10071,
+      "sha256": "e4bca37091635fcd3fe35a6bf3a0dd80b105ea9749bb0f5ecda336591517c73c"
+    },
+    {
+      "path": "runs/postp3-review/activation-2893875251/session/head.json",
+      "bytes": 116,
+      "sha256": "864d2963a8ae1316acb6c86db372ca1bf3fc11e8e4f29b79c263f6f4422533fa"
+    },
+    {
+      "path": "runs/postp3-review/activation-2893875251/session/session.json",
+      "bytes": 954,
+      "sha256": "09ba5cc9ec313ed46a6f2c0d401df93e68508fd4aef1e788797893009bc48219"
+    },
+    {
+      "path": "runs/postp3-review/activation-2893875251/workspace/value.txt",
+      "bytes": 9,
+      "sha256": "aaa8d3c8d74ad3e8f6b1772aa9c7e0eaa528cb42fc93599ce2f125b00d4c424c"
+    },
+    {
+      "path": "runs/postp3-review/activation-3852178493/session/.writer.lock",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "runs/postp3-review/activation-3852178493/session/checkpoints/299771a00e1d3ef58e4a858ddcdf45cdd2f14acaed9912529cd5fd165c39bf89.json",
+      "bytes": 2174,
+      "sha256": "94920cd1232bb709b13907a8526ac9a64f8018f24e2478545a5461855da0f9ac"
+    },
+    {
+      "path": "runs/postp3-review/activation-3852178493/session/checkpoints/3cab1f200864d608098cb673ae84dda7b31aa6c86ac2d449fbe9ae6223d3cb50.json",
+      "bytes": 3175,
+      "sha256": "91c78cb86d1b6ecb4ca496add287b9f02bd4457ca26b134596bc347aa3b915b9"
+    },
+    {
+      "path": "runs/postp3-review/activation-3852178493/session/checkpoints/44559a48146998c10d6cf88969192a1c0e0ddc8ed0aae1aa054764614a7cae51.json",
+      "bytes": 3276,
+      "sha256": "ea64013e2eacca1403fbb5ea4e81a7241df69b84fbb2f397b76a76d3dfb52381"
+    },
+    {
+      "path": "runs/postp3-review/activation-3852178493/session/checkpoints/7460678641a86fbc96566e07c59bd341b796399af32cde83db87f382c20b1ed6.json",
+      "bytes": 4579,
+      "sha256": "1919a86a589df0b20f53d70832a85e12f048d6877aaf07bd721f11eb5d39853b"
+    },
+    {
+      "path": "runs/postp3-review/activation-3852178493/session/checkpoints/b28f956638703e6cd15e91507acae61bfe06461ab5b34a5cb4a147cdc48d260e.json",
+      "bytes": 3671,
+      "sha256": "daec539b3bef196d155fc9cf78abde96f6200fab4d08a413313a851b434a729e"
+    },
+    {
+      "path": "runs/postp3-review/activation-3852178493/session/checkpoints/e7788cb59ae7822aac4c4a7abece36340d43db7792f449909512957d20835fea.json",
+      "bytes": 2633,
+      "sha256": "bff3e8cbf2a8ad7b2573d2554e9f2fefa5925d7a34995ca8fb9c5028e81bc3f8"
+    },
+    {
+      "path": "runs/postp3-review/activation-3852178493/session/generations/000001/activation.json",
+      "bytes": 943,
+      "sha256": "bdbb1359524ce86ea5a99215ef965f597601665a1b9599b115e47cb2dcf41b08"
+    },
+    {
+      "path": "runs/postp3-review/activation-3852178493/session/generations/000001/budget/budget.json",
+      "bytes": 1265,
+      "sha256": "07e143713ee010f5ca564c9619aa9e445439031c216b0c9bb1cca210ee11a06f"
+    },
+    {
+      "path": "runs/postp3-review/activation-3852178493/session/generations/000001/result.json.removed-by-control",
+      "bytes": 2344,
+      "sha256": "a792d80cf6b1db33be405ea4a7f603dd2bedb7ae07969ecfa4d8be41288c04f8"
+    },
+    {
+      "path": "runs/postp3-review/activation-3852178493/session/generations/000001/started.json",
+      "bytes": 108,
+      "sha256": "9c8dbb1ae8f58b42031a8c2021846b401d2be089a48a3dfa224c6a7bdbdf5d69"
+    },
+    {
+      "path": "runs/postp3-review/activation-3852178493/session/generations/000001/trace.jsonl",
+      "bytes": 8908,
+      "sha256": "8ce3788f696421aae96303f17c2a742767885bd33c6c7aae1d64ade8c1d58a89"
+    },
+    {
+      "path": "runs/postp3-review/activation-3852178493/session/generations/000002/activation.json",
+      "bytes": 2005,
+      "sha256": "20b43f58c9df65e97bcd942137c3bc7a5ce65e0a98b7078039ad84716c176ab8"
+    },
+    {
+      "path": "runs/postp3-review/activation-3852178493/session/generations/000002/budget/budget.json",
+      "bytes": 1941,
+      "sha256": "01d7c9c9d42ba119f7c021061a2ccca7596f5e0328da0779bcdc2999f393fa79"
+    },
+    {
+      "path": "runs/postp3-review/activation-3852178493/session/generations/000002/result.json",
+      "bytes": 3697,
+      "sha256": "4ce2c6add64923b52a84ee232095d86b79c7f1b9b2fff50428e61272897da4ab"
+    },
+    {
+      "path": "runs/postp3-review/activation-3852178493/session/generations/000002/started.json",
+      "bytes": 108,
+      "sha256": "9c8dbb1ae8f58b42031a8c2021846b401d2be089a48a3dfa224c6a7bdbdf5d69"
+    },
+    {
+      "path": "runs/postp3-review/activation-3852178493/session/generations/000002/trace.jsonl",
+      "bytes": 10881,
+      "sha256": "b757b147556fd474469d842fef0b679a1ae8dc2bbbbd5a4fc3c764a6b0fcc9e8"
+    },
+    {
+      "path": "runs/postp3-review/activation-3852178493/session/head.json",
+      "bytes": 116,
+      "sha256": "d79e5d41780d1cf057918641bc5e3f24f1516bf0739763cfd819c4cf2f153d76"
+    },
+    {
+      "path": "runs/postp3-review/activation-3852178493/session/session.json",
+      "bytes": 954,
+      "sha256": "bac4612b38d9d86b24215ed6e2f8a0c10e114f7566096cc5a9e02047cf257adb"
+    },
+    {
+      "path": "runs/postp3-review/activation-3852178493/workspace/value.txt",
+      "bytes": 9,
+      "sha256": "aaa8d3c8d74ad3e8f6b1772aa9c7e0eaa528cb42fc93599ce2f125b00d4c424c"
+    },
+    {
+      "path": "runs/postp3-review/activation-702299885/session/.writer.lock",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "runs/postp3-review/activation-702299885/session/checkpoints/1915bb7efb21db74efa45032e2da122f3b0a4f651e1339e85ce3805ac73919c0.json",
+      "bytes": 3275,
+      "sha256": "0f4ecaae89c5eb20b37183af471561373f740eaaa157b4b9739c746fb5e75c2b"
+    },
+    {
+      "path": "runs/postp3-review/activation-702299885/session/checkpoints/27521bcf73cc66e592f6577593d40ad84ced638931c8a5a0bed4c91853487873.json",
+      "bytes": 2633,
+      "sha256": "e583203348b08fac90bc555916aceebd8d5570cdc05be1eabfc80831f2046321"
+    },
+    {
+      "path": "runs/postp3-review/activation-702299885/session/checkpoints/5eb0b4ffe9e4f3d71be8dbc27907cc1042e0b52c321e7787116b2ac960b13a0a.json",
+      "bytes": 3670,
+      "sha256": "e56d34921fa3b3bbe8d837d039660c12d770f43042e021dbe7d30e07011b5c97"
+    },
+    {
+      "path": "runs/postp3-review/activation-702299885/session/checkpoints/7edd2ea79a90ff6897594fdc46d47e0c4ef748dc0f731828dbed89b8b222eb1a.json",
+      "bytes": 2174,
+      "sha256": "c2b0a1d06bb625d6b8386511a0c7d28bb29f3e7e7486eb622770a81d7b35ca68"
+    },
+    {
+      "path": "runs/postp3-review/activation-702299885/session/checkpoints/ca8aeb1a00ee55d39af3b8b790ab1412006af009eaf67aa592a3aa154afec4d5.json",
+      "bytes": 3174,
+      "sha256": "218dfed024e66a8aa322d4407ff4b40dec81c43db15d934031c655713cfcdc94"
+    },
+    {
+      "path": "runs/postp3-review/activation-702299885/session/checkpoints/f54c8bafc198543b61680a292fbf6349862978519885581f704c418867a81fc1.json",
+      "bytes": 4578,
+      "sha256": "31be0edbf71ea73f6c88b79b6261ee80d56c94a53ac22a047c8c6e4ca7515803"
+    },
+    {
+      "path": "runs/postp3-review/activation-702299885/session/generations/000001/activation.json",
+      "bytes": 943,
+      "sha256": "ee2aa3195dd4ef5a7f7718b11adc474f51cd493d7b9f59aa2843b7d3aed24208"
+    },
+    {
+      "path": "runs/postp3-review/activation-702299885/session/generations/000001/budget/budget.json",
+      "bytes": 1264,
+      "sha256": "9b23582eb62cf0f05c2bbae9af51b42400500cec8da7f0daf710cb5f3d33a415"
+    },
+    {
+      "path": "runs/postp3-review/activation-702299885/session/generations/000001/result.json.removed-by-control",
+      "bytes": 2343,
+      "sha256": "513ce3fae25983a1751bb0b4fa00423fed5b764c1f867cdd9b0a56049dd33fb2"
+    },
+    {
+      "path": "runs/postp3-review/activation-702299885/session/generations/000001/started.json",
+      "bytes": 108,
+      "sha256": "3a6d5a498f2722654e05ba10774755100995e9d406433b02181c69d70f0a5d03"
+    },
+    {
+      "path": "runs/postp3-review/activation-702299885/session/generations/000001/trace.jsonl",
+      "bytes": 8910,
+      "sha256": "1bd7d924332f39225f0cd10fd49bc8c6618f1a3c4215e83c52b9e885f431d140"
+    },
+    {
+      "path": "runs/postp3-review/activation-702299885/session/generations/000002/activation.json",
+      "bytes": 2004,
+      "sha256": "d0573577c36e7b86f462d04ced974dd76031c1e206394cf498e26a05c6536728"
+    },
+    {
+      "path": "runs/postp3-review/activation-702299885/session/generations/000002/budget/budget.json",
+      "bytes": 1940,
+      "sha256": "13d444d2d5eea9708c985f376c36c3e654ec09953bf1685e910a32bebdc80156"
+    },
+    {
+      "path": "runs/postp3-review/activation-702299885/session/generations/000002/result.json",
+      "bytes": 3696,
+      "sha256": "6389890dc526541dcb5529e2debec1e5ac34429f293f93b01a7bb8693f4ed7ce"
+    },
+    {
+      "path": "runs/postp3-review/activation-702299885/session/generations/000002/started.json",
+      "bytes": 108,
+      "sha256": "3a6d5a498f2722654e05ba10774755100995e9d406433b02181c69d70f0a5d03"
+    },
+    {
+      "path": "runs/postp3-review/activation-702299885/session/generations/000002/trace.jsonl",
+      "bytes": 10075,
+      "sha256": "c625c32c9e4605859b3df3becb46549472e35861e3dbd2e94faaa099a925d5f1"
+    },
+    {
+      "path": "runs/postp3-review/activation-702299885/session/head.json",
+      "bytes": 116,
+      "sha256": "0502c3c448e5f34ededf958edbf4673c2c7ead27a4765b15a6a1435e204130da"
+    },
+    {
+      "path": "runs/postp3-review/activation-702299885/session/session.json",
+      "bytes": 952,
+      "sha256": "840592de4191d42fbfa7970d336c7031137e182e9cea2800d21b2d931056afcf"
+    },
+    {
+      "path": "runs/postp3-review/activation-702299885/workspace/value.txt",
+      "bytes": 9,
+      "sha256": "aaa8d3c8d74ad3e8f6b1772aa9c7e0eaa528cb42fc93599ce2f125b00d4c424c"
+    },
+    {
+      "path": "runs/postp3-review/activation-repro.final.json",
+      "bytes": 382,
+      "sha256": "3d3af5ef06cbc1e3f6552b00690aaa8b53d9665b0e241c9f2e7cfc36de8914de"
+    },
+    {
+      "path": "runs/postp3-review/activation-repro.fixed.json",
+      "bytes": 382,
+      "sha256": "f64ea3687f633407bb9913cb893ad4a8a1e682432c0c7b7cd0723e06ec557bbb"
+    },
+    {
+      "path": "runs/postp3-review/activation-repro.go",
+      "bytes": 3285,
+      "sha256": "cca9988990f9fecb91d6d8b667c9211d8c771ce280fa780beef3dd1419417af9"
+    },
+    {
+      "path": "runs/postp3-review/activation-repro.json",
+      "bytes": 371,
+      "sha256": "ee72a16c0ab783a25c9e15a640752d8932b0f8e2140260daf2cc318fedc1fed0"
+    },
+    {
+      "path": "runs/postp3-review/final-reply-cancel-repro.fixed.json",
+      "bytes": 147,
+      "sha256": "36bb13cfe843be14cf2491e2caa9219db9941960be2fe8906966e9cdc8606cb2"
+    },
+    {
+      "path": "runs/postp3-review/final-reply-cancel-repro.go",
+      "bytes": 1110,
+      "sha256": "91cdd35f1a62c2627c9b1cc8ad0e5a395a8fee862266839263f40276788f94e3"
+    },
+    {
+      "path": "runs/postp3-review/final-reply-cancel-repro.json",
+      "bytes": 127,
+      "sha256": "fc89106e1ae741bf60ef77c87890339334a680cb03081094b4b8ee154518fa7f"
+    },
+    {
+      "path": "runs/postp3-review/final-review-closed-source-digests.json",
+      "bytes": 887,
+      "sha256": "526126cbea5c72e20a42edf02e4d297ae9a34c04295dc8e9103b0c47762e37e4"
+    },
+    {
+      "path": "runs/postp3-review/final-review-source-digests.json",
+      "bytes": 780,
+      "sha256": "a13cb7d0d60875b437d7f09426302cf41ab7fa0e66024644b89bb7c8a60a9b1c"
+    },
+    {
+      "path": "runs/postp3-review/parent-cancel-repro.fixed.json",
+      "bytes": 69,
+      "sha256": "08382e1cd2934636083924912f77373db7581235fb423afd677128314c86682b"
+    },
+    {
+      "path": "runs/postp3-review/parent-cancel-repro.go",
+      "bytes": 425,
+      "sha256": "9164d98ec5669738b613e542ff0ee277ad6e8662384f03f25fbf42f3b9a3d94c"
+    },
+    {
+      "path": "runs/postp3-review/parent-cancel-repro.json",
+      "bytes": 68,
+      "sha256": "35a3b70a4eaa830a13ebf81ac255768a8b69ddc89cd96c83fa6102afd34c736a"
+    },
+    {
+      "path": "runs/postp3-review/reviewed-source-digests.json",
+      "bytes": 1218,
+      "sha256": "7f4adf3814c1dda39c32f60bc80101bba23eeb11d2f5c18024a6faee3cefb073"
+    },
+    {
+      "path": "runs/postp3-review/reviewed-source-final-digests.json",
+      "bytes": 1245,
+      "sha256": "871b786d407852c699c03481bd2af5870a7df995a7b2cbb11a227ecb06871c16"
+    },
+    {
+      "path": "runs/postp3-review/wait-child-wall-return-repro.fixed.json",
+      "bytes": 88,
+      "sha256": "b6a47ba58772a32ec59db25ef44083053b273c2276571a574b5bbfb6a848e7ac"
+    },
+    {
+      "path": "runs/postp3-review/wait-child-wall-return-repro.json",
+      "bytes": 112,
+      "sha256": "c87bf45532e12693e9e2d4de40d6cc5307cae9a362d9c2b331c6932df4dcf7cb"
+    },
+    {
+      "path": "runs/postp3-review/wait-child-wall-return-repro.py",
+      "bytes": 1047,
+      "sha256": "17c79294550c6a1b0077d11960ec686e2b16a4a1fd3d20ebc5ffe84341e986d6"
+    },
+    {
+      "path": "scripts/p3-eval/README.md",
+      "bytes": 9219,
+      "sha256": "397ebb33f8ba48098fe38c5b5a14dc834c17190f0af1f010808cb888f5bdfd20"
+    },
+    {
+      "path": "scripts/p3-reference.py",
+      "bytes": 12911,
+      "sha256": "ad131d110ecba986a732bf1d7c1f982361c605d687ee251c556df68b7f653dcb"
+    },
+    {
+      "path": "scripts/p3-report.py",
+      "bytes": 21193,
+      "sha256": "69c8939e4a0de0664e6e5ace238aead3d4bf14bb2e703625c83773c14a8230cf"
+    },
+    {
+      "path": "scripts/p3-run.py",
+      "bytes": 19853,
+      "sha256": "9c086a52a326459e2ec0de3ae40e0088db56ccb34b8d5fbdb7729ace9884b2db"
+    },
+    {
+      "path": "scripts/test_p3_calibration.py",
+      "bytes": 9554,
+      "sha256": "ceddee062453ca35fc486a69c374f9b30c35b30e5c1347a85e3ea93ae6566ed3"
+    },
+    {
+      "path": "scripts/test_p3_reference.py",
+      "bytes": 14286,
+      "sha256": "0e7e1570accefb9a21d9678b11346e9697ab49e966391a93877f9704ad43687b"
+    },
+    {
+      "path": "scripts/test_p3_report.py",
+      "bytes": 10186,
+      "sha256": "9df19fdc9f8c800388887aaeab79421fee4b787ffdc2df8bd39cd51ae8d0933b"
+    },
+    {
+      "path": "scripts/test_p3_run.py",
+      "bytes": 13698,
+      "sha256": "763c94caa6c2567e28c21ba185a76cbc07dd48e7c280073ee15ec38074f92a80"
+    }
+  ]
+}

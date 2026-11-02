@@ -1,0 +1,78 @@
+{
+  "status": "accepted_with_documented_limits",
+  "requirements": [
+    {
+      "requirement": "计时与截止核查/修复",
+      "status": "proved",
+      "evidence": "runtime/discovery-before.log; runtime/deadline-after.log; runtime/runtime-race.log; independent-review/FINAL-REVIEW.md; host-time/power-events.json"
+    },
+    {
+      "requirement": "资源未知安全停止且恢复可验证",
+      "status": "proved",
+      "evidence": "resources/NOTES.md; resources/real-owned-outage.log; runtime/execution-final-race.log; runtime/process-handshake-baseline.log"
+    },
+    {
+      "requirement": "EOF恢复不重复结算或丢未知",
+      "status": "proved",
+      "evidence": "runtime/docker-eof-end-to-end.log; runtime/recovery-controlled-final.log; runtime/additional-boundaries.log; eof-review/NOTES.md"
+    },
+    {
+      "requirement": "参考路径/报告准确区分失败、缺失、未知",
+      "status": "proved",
+      "evidence": "evaluation/NOTES.md; runtime/python-final-all.log; runtime/reference-report-docker-e2e-final.log"
+    },
+    {
+      "requirement": "先复现归因和权衡，限制/未确认根因保留",
+      "status": "proved",
+      "evidence": "../../worklog/2026-11-02-postp3-reliability.md; host-time/NOTES.md; resources/NOTES.md"
+    },
+    {
+      "requirement": "保留P3冻结材料和原结果，同仓不冒充泛化",
+      "status": "proved",
+      "evidence": "runtime/p3-preservation.json; original p3-complete and p3-freeze-v0.1.0 unchanged"
+    },
+    {
+      "requirement": "不扩展迁移能力、不追加付费实验",
+      "status": "proved",
+      "evidence": "scenarios diff empty; synthetic localhost model controls only; current-source manifests and actual command evidence"
+    },
+    {
+      "requirement": "通过后完整工作单元提交并停止",
+      "status": "proved",
+      "evidence": "96b0746; 9f4bfa6; aff6862; final result/index Git closure verified by main workflow"
+    }
+  ],
+  "remaining_limits": [
+    "Host cannot execute cancellation while suspended; cooperative cancellation and bounded observation, not hard real-time.",
+    "Historical sleep is confirmed; exact full clock discrepancy/provider EOF/OrbStack causal chains not independently established.",
+    "External Docker availability and deliberately detached processes not guaranteed.",
+    "Explicit new-model retry only for trustworthy newly classified pure transport failure; old unknown remains charged conservatively.",
+    "Oracle setup shape failures can remain unknown; not coverage of every legal import shape.",
+    "Expanded command had one helper-readiness failure; corrected current execution whole-package race passes; no rewrite to a globally green broad run."
+  ],
+  "paid_model_calls": 0,
+  "historical_p3_reruns": 0,
+  "migration_rule_changes": false,
+  "independent_review_scope": "Different-context agents on shared filesystem reviewed concrete counterexamples; main workflow verifies all Goal evidence and final Git/index closure.",
+  "expanded_check": {
+    "command": [
+      "go",
+      "test",
+      "./cmd/...",
+      "./internal/...",
+      "./scenarios/...",
+      "./scripts/..."
+    ],
+    "exit_code": 1,
+    "passing_packages": 38,
+    "failing_packages": [
+      "github.com/secacy/agent-harness/internal/execution"
+    ],
+    "failure": "Docker control/attach helper startup not ready within original 3-second setup bound; no lifecycle assertion reached",
+    "resolution": "Replaced Python startup/fixed delay with shell ready/release handshake. Same tests against original Docker implementation fail three lifecycle assertions; current execution full race passes. Initial broad command remains failed; no all-green broad-command claim.",
+    "fixed_regression": "execution-final-race.log",
+    "original_behavior_counterexample": "process-handshake-baseline.log",
+    "runner_passed_seconds": "564.437",
+    "scope": "No scenarios source changed; relevant production paths separately covered by final runtime/deepseek/agent/execution race and actual HTTP/Docker end-to-end controls."
+  }
+}

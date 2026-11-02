@@ -1,0 +1,21 @@
+{
+  "command": [
+    "go",
+    "test",
+    "./cmd/...",
+    "./internal/...",
+    "./scenarios/...",
+    "./scripts/..."
+  ],
+  "exit_code": 1,
+  "passing_packages": 38,
+  "failing_packages": [
+    "github.com/secacy/agent-harness/internal/execution"
+  ],
+  "failure": "Docker control/attach helper startup not ready within original 3-second setup bound; no lifecycle assertion reached",
+  "resolution": "Replaced Python startup/fixed delay with shell ready/release handshake. Same tests against original Docker implementation fail three lifecycle assertions; current execution full race passes. Initial broad command remains failed; no all-green broad-command claim.",
+  "fixed_regression": "execution-final-race.log",
+  "original_behavior_counterexample": "process-handshake-baseline.log",
+  "runner_passed_seconds": "564.437",
+  "scope": "No scenarios source changed; relevant production paths separately covered by final runtime/deepseek/agent/execution race and actual HTTP/Docker end-to-end controls."
+}

@@ -1,0 +1,13 @@
+test_actual_receipts_pass (test_p4_verify.ReceiptControls.test_actual_receipts_pass) ... ok
+test_changed_intent_cannot_reuse_removal (test_p4_verify.ReceiptControls.test_changed_intent_cannot_reuse_removal) ... ok
+test_checked_box_cannot_replace_protected_write_denial (test_p4_verify.ReceiptControls.test_checked_box_cannot_replace_protected_write_denial) ... ok
+test_cpu_checkbox_cannot_replace_enforcement (test_p4_verify.ReceiptControls.test_cpu_checkbox_cannot_replace_enforcement) ... ok
+test_daemon_error_does_not_prove_absence (test_p4_verify.ReceiptControls.test_daemon_error_does_not_prove_absence) ... ok
+test_missing_case_cannot_shrink_denominator (test_p4_verify.ReceiptControls.test_missing_case_cannot_shrink_denominator) ... ok
+test_unknown_cleanup_cannot_pass (test_p4_verify.ReceiptControls.test_unknown_cleanup_cannot_pass) ... ok
+test_wrong_fixture_digest_cannot_pass (test_p4_verify.ReceiptControls.test_wrong_fixture_digest_cannot_pass) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 0.286s
+
+OK

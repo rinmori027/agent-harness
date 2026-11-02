@@ -1,0 +1,10 @@
+{
+  "args": [
+    "inspect",
+    "39c1f08869cb8ba9f34cc3c65f0d89382dd43b7e8baa3f9dea2476681aebc129"
+  ],
+  "elapsed_ms": 56,
+  "error": "exit status 1",
+  "output": "[]\nerror: no such object: 39c1f08869cb8ba9f34cc3c65f0d89382dd43b7e8baa3f9dea2476681aebc129\n",
+  "started_at": "2026-11-02T16:25:41.018535Z"
+}

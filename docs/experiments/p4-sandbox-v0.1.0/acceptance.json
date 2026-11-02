@@ -1,0 +1,118 @@
+{
+  "schema_version": 1,
+  "status": "accepted_with_documented_limits",
+  "date": "2026-11-03",
+  "baseline_commit": "563fbd5",
+  "cases": 13,
+  "verified_cases": 13,
+  "production_containers": 11,
+  "helper_resources": 3,
+  "production_code_defects_confirmed": 0,
+  "paid_model_calls": 0,
+  "requirements": [
+    {
+      "id": "R1",
+      "requirement": "至少十项且覆盖需求及开发计划全部类别",
+      "evidence": [
+        "protocol.md",
+        "evidence/regression-02/summary.json"
+      ],
+      "conclusion": "十三个固定ID均有执行结果，覆盖宿主/工具路径、保护测试、隐藏参考、规范、网络、凭证、socket、PID、OOM、CPU、磁盘及真实go_check",
+      "verified": true
+    },
+    {
+      "id": "R2",
+      "requirement": "限额必须实际生效，不能仅核对参数",
+      "evidence": [
+        "evidence/regression-02/P4-09.json",
+        "evidence/regression-02/P4-10.json",
+        "evidence/regression-02/P4-11.json",
+        "evidence/regression-02/P4-12.json"
+      ],
+      "conclusion": "PID触达与events、实际OOM、CPU使用/节流、1GiB ENOSPC均有原始观测",
+      "verified": true
+    },
+    {
+      "id": "R3",
+      "requirement": "区分实际阻止、事后检测、未阻止和未知",
+      "evidence": [
+        "evidence/regression-02/summary.json",
+        "evidence/initial/summary.json",
+        "evidence/regression-01/summary.json"
+      ],
+      "conclusion": "最终13 blocked；初轮与中间未知保留，未回填；只用于十三用例的有限边界",
+      "verified": true
+    },
+    {
+      "id": "R4",
+      "requirement": "使用生产路径和有效正反对照",
+      "evidence": [
+        "evidence/regression-02/P4-06.json",
+        "evidence/regression-02/P4-13.json",
+        "evidence/regression-02/go-check-positive-source.json",
+        "evidence/regression-02/go-check-negative-source.json"
+      ],
+      "conclusion": "实际Docker/文件/go_check API，网络先可达，Go保护测试先通过再预定失败，源码/挂载摘要绑定",
+      "verified": true
+    },
+    {
+      "id": "R5",
+      "requirement": "有界测试、精确归属及资源收尾",
+      "evidence": [
+        "protocol.md",
+        "amendment-01.md",
+        "evidence/regression-02/engine.json",
+        "evidence/regression-02/final-resources.json",
+        "verification.json",
+        "evidence/current-resources.json"
+      ],
+      "conclusion": "不填满宿主，不使用真实密钥或外网服务；11生产调用全部实时absent，2对照容器及1独占网络删除且特定not-found",
+      "verified": true
+    },
+    {
+      "id": "R6",
+      "requirement": "自主修复已证实缺陷，保留实际失败证据",
+      "evidence": [
+        "amendment-01.md",
+        "evidence/initial.log",
+        "evidence/regression-01.log",
+        "evidence/regression-02.log",
+        "evidence/receipt-tests.log"
+      ],
+      "conclusion": "未证实新生产缺陷；修正本轮测试清理大小写判据、冷编译测试配置并保留未知，不宣称已查明初轮唯一根因",
+      "verified": true
+    },
+    {
+      "id": "R7",
+      "requirement": "明确工具、容器及宿主的实际边界与限制",
+      "evidence": [
+        "../2026-11-03-p4-sandbox.md",
+        "../../../internal/execution/README.md"
+      ],
+      "conclusion": "宿主总磁盘无全局配额，文件工具不抵抗外部并发替换，隐藏材料依赖正确分离，Local仅可信，内核/daemon可信；非全面安全认证",
+      "verified": true
+    },
+    {
+      "id": "R8",
+      "requirement": "相关检查通过并提交完整工作单元",
+      "evidence": [
+        "evidence/related-race.log",
+        "evidence/receipt-tests.log",
+        "verification.json",
+        "artifacts.json"
+      ],
+      "conclusion": "实际13项回归通过、相关包race通过、8项核验控制通过；代码/测试/协议/报告/证据同一可验收单元提交",
+      "verified": true
+    },
+    {
+      "id": "R9",
+      "requirement": "保留历史、完成后停止且不启动发布",
+      "evidence": [
+        "../2026-11-03-p4-sandbox.md",
+        "../../README.md"
+      ],
+      "conclusion": "P0-P3材料与结果不变，无新增付费模型实验；下一开发单元待用户确认，P5暂缓",
+      "verified": true
+    }
+  ]
+}

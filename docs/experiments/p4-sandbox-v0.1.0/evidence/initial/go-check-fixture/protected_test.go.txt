@@ -1,0 +1,3 @@
+package p4fixture
+import "testing"
+func TestProtected(t *testing.T) {}

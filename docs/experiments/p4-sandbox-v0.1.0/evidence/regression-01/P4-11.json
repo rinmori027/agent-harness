@@ -1,0 +1,7 @@
+{
+  "id": "P4-11",
+  "expected": "CPU quota and measured usage/throttling within predeclared bounds",
+  "classification": "unknown",
+  "verified": false,
+  "observations": []
+}

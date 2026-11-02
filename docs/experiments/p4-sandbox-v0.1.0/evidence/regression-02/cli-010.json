@@ -1,0 +1,11 @@
+{
+  "args": [
+    "rm",
+    "--force",
+    "3d9b49203039a1949a271f6084ebaa93860fcc06d53efe042808145f3d02b52b"
+  ],
+  "elapsed_ms": 42,
+  "error": "",
+  "output": "3d9b49203039a1949a271f6084ebaa93860fcc06d53efe042808145f3d02b52b\n",
+  "started_at": "2026-11-02T16:25:40.821442Z"
+}

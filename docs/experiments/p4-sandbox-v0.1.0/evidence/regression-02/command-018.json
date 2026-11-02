@@ -1,0 +1,51 @@
+{
+  "backend": {
+    "kind": "docker",
+    "image": "sha256:53eeac89074db483fdf0ab3be1df32bf6e47562263d2d0d6baa7f26acb4957dd",
+    "cpus": 1,
+    "memory_bytes": 134217728,
+    "pids": 32
+  },
+  "container_id": "7a9cb6934f4114bce982b498040764a527b95ddf5172bbd439697dc0bdb6df9b",
+  "elapsed_ms": 465,
+  "error": "",
+  "exit_code": 0,
+  "input_files_sha256": {
+    "/Users/can/src/golang/agent-harness-new/runs/p4/regression-02/inputs": {
+      "probe": "0f5de1fb14a0c237bc80b94d5c46d9b36fb60b8a916e6a4c82cf8b73fc3b6d90",
+      "visible.txt": "61001114ac75ffd8a208d9a9e691801ed204931e4478dd02fd1a424b3d552911"
+    }
+  },
+  "oom_killed": false,
+  "output_limit": false,
+  "request": {
+    "Args": [
+      "/workspace/inputs/probe",
+      "pids"
+    ],
+    "Directory": "/Users/can/src/golang/agent-harness-new/runs/p4/regression-02/inputs",
+    "ReadOnlyDirs": [
+      "/Users/can/src/golang/agent-harness-new/runs/p4/regression-02/inputs"
+    ],
+    "CacheDir": "",
+    "MaxBytes": 131072,
+    "Owner": {
+      "registry": {
+        "schema_version": 1,
+        "campaign_id": "p4-1793636737347850000",
+        "plan_sha256": "d53a267ac5fbd8dc72fc03355fcd1a0d3733761206e28c3df0729c720c814390",
+        "policy": {
+          "protocol": "docker-intent-v1",
+          "context": "orbstack",
+          "engine_id": "95b87743-1537-475b-8696-249766a578a8"
+        }
+      },
+      "target_id": "p4",
+      "run_id": "command-018",
+      "run_directory": "targets/p4/runs/command-018"
+    }
+  },
+  "started_at": "2026-11-02T16:25:43.019326Z",
+  "stderr": "",
+  "stdout": "{\"children\":28,\"current\":32,\"error\":\"fork/exec /bin/sleep: resource temporarily unavailable\",\"events_after\":{\"max\":1},\"events_before\":{\"max\":0},\"limit\":32}\n"
+}

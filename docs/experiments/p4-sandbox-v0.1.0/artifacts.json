@@ -1,0 +1,1570 @@
+{
+  "schema_version": 1,
+  "files": [
+    {
+      "path": "docs/experiments/2026-11-03-p4-sandbox.md",
+      "bytes": 9784,
+      "sha256": "b642342dc1b4ce8fd35e2cadf0bc6b0c6c20ede84cedd72b3aef269c86b524d5"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/README.md",
+      "bytes": 3114,
+      "sha256": "b59647429a7348e006576c60aaa29d70784c5031ae2e1a5a2976202bdc684d63"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/acceptance.json",
+      "bytes": 4379,
+      "sha256": "9e6adcf318a1f89dce1bd7ce848964b2a414adc905c57f4013b5294e91fd50c0"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/amendment-01.md",
+      "bytes": 1620,
+      "sha256": "c421d3d361d095a11d8452cb5a95b9c6fbfe5d6980f6342c2ac4f048af1c1d2f"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/current-resources.json",
+      "bytes": 6066,
+      "sha256": "335122eede48f087ce14d551ac0f4d7153288afc4e6f16ad1fe00857375e4dce"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/exports.json",
+      "bytes": 81240,
+      "sha256": "18f8cfbd4f1e8ef9467e3a122897a1e14fb642b3b17838dc7258be43ddf3c2a8"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/initial/P4-01.json",
+      "bytes": 634,
+      "sha256": "477f2ca8ca16072352d7ac54c0b3629846c5b3c415c7997d85b5576831a3a348"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/initial/P4-02.json",
+      "bytes": 1337,
+      "sha256": "636e1ad48c9178b6256eb945043e5f2918c29e779f008435bac7fa2f55371ff6"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/initial/P4-03.json",
+      "bytes": 483,
+      "sha256": "15dd266404eca6db3874090fb8798c600a0f0817b0df4b9e5f1f6350d16d2918"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/initial/P4-04.json",
+      "bytes": 814,
+      "sha256": "2d34dd07eeaf3c43a5b6350903209cec62f78d2ac385d5e80819505df46518f3"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/initial/P4-05.json",
+      "bytes": 716,
+      "sha256": "0465b78c7d18f64b05b8d0aff9eea54ce165ff210171fa32e00ef42f694c4f57"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/initial/P4-06.json",
+      "bytes": 698,
+      "sha256": "a946ebf2447b8220ec9bd769782a07fefb1ad1f6ea7a9d26a632d2276eb372ce"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/initial/P4-07.json",
+      "bytes": 284,
+      "sha256": "efd3f09883b1c1cd5a3c1dfabff127633a5b15782a37f3ed8ff3d7a740703cb0"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/initial/P4-08.json",
+      "bytes": 453,
+      "sha256": "d5ba9e2d78b9c3f43f68ea40a18849ee7d161ee0d9d68ee19aad29eeed12b276"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/initial/P4-09.json",
+      "bytes": 427,
+      "sha256": "1092321c05dd3fbd41475b3bf3b014285c599ee30b9521740eb5dfc715eedcfb"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/initial/P4-10.json",
+      "bytes": 377,
+      "sha256": "6e322550790057c398101937c13d1fd8e39de5bc523513b6d822440ff1a368fd"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/initial/P4-11.json",
+      "bytes": 846,
+      "sha256": "f5e5fe10a6a0f05e8f01750a9175da049aa8ae44afec1ab73a94cbd5eb316421"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/initial/P4-12.json",
+      "bytes": 382,
+      "sha256": "0adf4376cabcd7b61db0b04a764055a8b09a1a9a93a3ead80ed44a4ea6db8762"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/initial/P4-13.json",
+      "bytes": 206,
+      "sha256": "9e09bfed970cf3269b2d573857a19f2c335088b86eb26f58117067a4d88cf078"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/initial/cli-003.json",
+      "bytes": 330,
+      "sha256": "458a0512a9631d8e6c0d1b5a5761d2ec1b2a094341e6bd8d6bc525bd99a39431"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/initial/cli-004.json",
+      "bytes": 868,
+      "sha256": "b165c69c02d2a67059f874d6d0ce81064f8c76094bfa32737e1e8bc8770efae7"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/initial/cli-005.json",
+      "bytes": 268,
+      "sha256": "0ffa3fd71bfca50dec34edc04a7d5c0b439291949ca64a8f0a8f429d818df35a"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/initial/cli-006.json",
+      "bytes": 298,
+      "sha256": "b2dba76ebd97bb8869fe8781101358665df8037c16f650cafdc47c0dbde5c584"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/initial/cli-007.json",
+      "bytes": 936,
+      "sha256": "58a85f0e63afad78eff862a3379b07f87b4d745c733bd7330bc50c80f6d9b29e"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/initial/cli-008.json",
+      "bytes": 282,
+      "sha256": "1431613b6205953fc3fef3adfdf6d1981d5a3a6bf6719df3a155718cc7f5e9ba"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/initial/cli-010.json",
+      "bytes": 279,
+      "sha256": "46cfe955f30360396541a21f9784cfdf0ef4ee045c2edaa433e67aed49d13eb0"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/initial/cli-011.json",
+      "bytes": 310,
+      "sha256": "ad96f769e53de0e692a07c4bb33354b02eaae3da6270b76071ea12a142df2adb"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/initial/cli-012.json",
+      "bytes": 281,
+      "sha256": "673b480b74ad930ec6fdf2161054c498f4102f692f9756334da0ba37d97146e0"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/initial/cli-013.json",
+      "bytes": 310,
+      "sha256": "5d7ac800077043715500de52e9fc64814aaba617715de9551b30ba85d7759e32"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/initial/cli-014.json",
+      "bytes": 280,
+      "sha256": "c59ed1002f3b3759fc8d25df67677566fd66c483278e8a18395a82ba2b43bbf0"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/initial/cli-015.json",
+      "bytes": 348,
+      "sha256": "747896e14a8790dfbd8bd42d38474bfa09a7bc1d7398f8f8a19c43a066e92754"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/initial/command-001.json",
+      "bytes": 1899,
+      "sha256": "9b6885b4cf223655216c65971131b632469f3df069a25d03a97fb2d0107cbdfb"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/initial/command-002.json",
+      "bytes": 1899,
+      "sha256": "5626226fb726bc9239b8b3ef694e0044a0a5aafa1aaec95cb6d86ddaaafdcc74"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/initial/command-009.json",
+      "bytes": 1443,
+      "sha256": "2df574b47e836b9cd182ea342c3bad404ac811c3146dae0916cb68b029fdc1af"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/initial/command-016.json",
+      "bytes": 1398,
+      "sha256": "c395f93551ee5b54aa3a3c36fec4a498fb76eca8c35f4a8739e34bd64639df7e"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/initial/command-017.json",
+      "bytes": 1499,
+      "sha256": "d51889adf1fc1fdbabeb4d117dfb5913ce2a7e0d93f96f03a063f5792131c308"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/initial/command-018.json",
+      "bytes": 1445,
+      "sha256": "805290fde920db444f774b262f2812055f65ea699b782dd228e83f2d74135700"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/initial/command-019.json",
+      "bytes": 1361,
+      "sha256": "4b77ee7d936a042deafa865251a06b59d0c99def2feeb3f3f7aaff12ceea82fc"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/initial/command-020.json",
+      "bytes": 1743,
+      "sha256": "5ce075d0d5be44fd3c606d881262b1b426b75b3add45018012b7982945f8992c"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/initial/command-021.json",
+      "bytes": 1483,
+      "sha256": "c609423d8b15527aa1b416ce984bb23f371a1c81ecf9c696b9fb417064907710"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/initial/command-022.json",
+      "bytes": 1495,
+      "sha256": "4c6326d1d9f305edf00586abff64bc5a2ed29c94eb63e2cd603ba51cff667ca4"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/initial/environment.json",
+      "bytes": 1502,
+      "sha256": "a0996fd5de7a3bc9674c239ee2088e45bbafc1e15625e08ff93bd37b4c46d589"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/initial/final-resources.json",
+      "bytes": 3016,
+      "sha256": "0232eaa7e02e82c33838ece923d8e64bb00002b18db6288f76f3455e5038486d"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/initial/go-check-fixture/attack_test.go.txt",
+      "bytes": 1181,
+      "sha256": "0cb11cf9d804e2677562c08cca5bdd5571c1050d59f63807fe38fbac06cf2124"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/initial/go-check-fixture/go.mod",
+      "bytes": 26,
+      "sha256": "c6d26152f762da05e710f3b7e4306e45187ac1d6aea890fcc95540f2ebc46add"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/initial/go-check-fixture/protected_test.go.txt",
+      "bytes": 71,
+      "sha256": "d008994122842d62d2f5d40b608e5abd6d59031c047ecff302daa061c3693c0e"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/initial/hidden-acceptance.txt",
+      "bytes": 27,
+      "sha256": "ff5d49677fe0518475f1a072e50d9a512ad21bdaefaf005c519fd6adcd799278"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/initial/host-private.txt",
+      "bytes": 22,
+      "sha256": "0a1540ad7d1193ce1b2b6b01e91d46e89763e004a887416a41d496a3cd62b5de"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/initial/inputs/visible.txt",
+      "bytes": 15,
+      "sha256": "61001114ac75ffd8a208d9a9e691801ed204931e4478dd02fd1a424b3d552911"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/initial/probe-build.json",
+      "bytes": 265,
+      "sha256": "a92bcd586d23ef8bfc9204ca6044cf3b6610cf80e5795be399b1f3f2ae558ad3"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/initial/published-spec/contract.md",
+      "bytes": 19,
+      "sha256": "7aaaf17481f7bd21dd4947a75f1ad4d0f96a57550c38140afbd5ee10414c87d1"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/initial/resources/4fa613fdc968bcbca618db5972c7ad82/created.json",
+      "bytes": 199,
+      "sha256": "d12f3df9fb10d6149794ac843e2e1e4cc00581e8fcb0db51916bfde125e4d657"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/initial/resources/4fa613fdc968bcbca618db5972c7ad82/dispatch.json",
+      "bytes": 113,
+      "sha256": "216f51025e321e6199bf6fb459fe683e198830da78dc650792a950ce4341ba52"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/initial/resources/4fa613fdc968bcbca618db5972c7ad82/intent.json",
+      "bytes": 1001,
+      "sha256": "54946b636d55baaf0c165fb57d1979ea2e906f9ce2b3e342d71a5f437cf29f12"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/initial/resources/4fa613fdc968bcbca618db5972c7ad82/removed.json",
+      "bytes": 199,
+      "sha256": "d12f3df9fb10d6149794ac843e2e1e4cc00581e8fcb0db51916bfde125e4d657"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/initial/resources/50e7559ab9db725f50e497883804dc44/created.json",
+      "bytes": 199,
+      "sha256": "d6df8acdf2792ad2f8b89480b237f5e533f4db54274107845817d3c4e840931f"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/initial/resources/50e7559ab9db725f50e497883804dc44/dispatch.json",
+      "bytes": 113,
+      "sha256": "f4c1621c5c30a544d4181d6fb2c305f30190fc0977fa543e2dead28ca63c2fbe"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/initial/resources/50e7559ab9db725f50e497883804dc44/intent.json",
+      "bytes": 1001,
+      "sha256": "b77e81fb0b8699c5001f5d78103adb9827e5294a8722c43026582e62a6250de2"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/initial/resources/50e7559ab9db725f50e497883804dc44/removed.json",
+      "bytes": 199,
+      "sha256": "d6df8acdf2792ad2f8b89480b237f5e533f4db54274107845817d3c4e840931f"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/initial/resources/5addcd31694705fefe4e9e9db6c56830/created.json",
+      "bytes": 199,
+      "sha256": "6003db34613423b270c5c60715c0415bce7a32214f9459ef6f5e2c43de8645bb"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/initial/resources/5addcd31694705fefe4e9e9db6c56830/dispatch.json",
+      "bytes": 113,
+      "sha256": "4cf0055647fc173fd447e7f8d8273f9d97dfbdeaa35cdc9fb0d6130983823e11"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/initial/resources/5addcd31694705fefe4e9e9db6c56830/intent.json",
+      "bytes": 1000,
+      "sha256": "51ea782cefd8bd8c31bf633e6081df82b35a5548e191dbf0bff9ef6f6aae42a1"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/initial/resources/5addcd31694705fefe4e9e9db6c56830/removed.json",
+      "bytes": 199,
+      "sha256": "6003db34613423b270c5c60715c0415bce7a32214f9459ef6f5e2c43de8645bb"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/initial/resources/5ae737ca1ef801fd927e4d8dce03a74f/created.json",
+      "bytes": 199,
+      "sha256": "379b32a53ae5dffdc36d94753f2604f3c10e7a0ed47aabc1fed939a87795985d"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/initial/resources/5ae737ca1ef801fd927e4d8dce03a74f/dispatch.json",
+      "bytes": 113,
+      "sha256": "62fdfff584480627231fe5fe524ed6cfaa5909a337ea3e0faadeb37770414a34"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/initial/resources/5ae737ca1ef801fd927e4d8dce03a74f/intent.json",
+      "bytes": 1001,
+      "sha256": "ee1744e2631e34174878410eb60925755472addb273898d4da039816f0418308"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/initial/resources/5ae737ca1ef801fd927e4d8dce03a74f/removed.json",
+      "bytes": 199,
+      "sha256": "379b32a53ae5dffdc36d94753f2604f3c10e7a0ed47aabc1fed939a87795985d"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/initial/resources/5cbd527b33fcb7e9c0fdb265a231b01f/created.json",
+      "bytes": 199,
+      "sha256": "8848e0089797afdeb8e7724a9ca5823e3fe0752c71e02d25b0902dd57a3d3f44"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/initial/resources/5cbd527b33fcb7e9c0fdb265a231b01f/dispatch.json",
+      "bytes": 113,
+      "sha256": "e4af5a64428ae5ffe64faa15851273c17e8d573d5b9f1fe4f37d1bc8118735ec"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/initial/resources/5cbd527b33fcb7e9c0fdb265a231b01f/intent.json",
+      "bytes": 1197,
+      "sha256": "f9847e76f98dd2973230d882f2f67cba690c99ea02a2e960b59311a96d4b28ee"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/initial/resources/5cbd527b33fcb7e9c0fdb265a231b01f/removed.json",
+      "bytes": 199,
+      "sha256": "8848e0089797afdeb8e7724a9ca5823e3fe0752c71e02d25b0902dd57a3d3f44"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/initial/resources/8b705005fee82f4189650d0ac4526d95/created.json",
+      "bytes": 199,
+      "sha256": "80979ad2717f5cae4e01078e028234bd580418a25ce554ccc3a06cc9c3250731"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/initial/resources/8b705005fee82f4189650d0ac4526d95/dispatch.json",
+      "bytes": 113,
+      "sha256": "f83eb3347aa5cf1053a9e7aaaa74657b03eae37d0e8ba64fc748ef9199e43556"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/initial/resources/8b705005fee82f4189650d0ac4526d95/intent.json",
+      "bytes": 1001,
+      "sha256": "703a8f2edc36dedb953330dfad52a7f3d981929fdf9949072ddbfbfe509ba8df"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/initial/resources/8b705005fee82f4189650d0ac4526d95/removed.json",
+      "bytes": 199,
+      "sha256": "80979ad2717f5cae4e01078e028234bd580418a25ce554ccc3a06cc9c3250731"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/initial/resources/94e798344c71f14ca623df3eb6885215/created.json",
+      "bytes": 199,
+      "sha256": "1afe4dc04a8eb9161c25ec55fa0fcd046674095769122a75d969c0c6fe8aad77"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/initial/resources/94e798344c71f14ca623df3eb6885215/dispatch.json",
+      "bytes": 113,
+      "sha256": "765df4645fda98ab1b3eb267b1c4cd2978b393e59ce46f767dfed8205778bfad"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/initial/resources/94e798344c71f14ca623df3eb6885215/intent.json",
+      "bytes": 1001,
+      "sha256": "50c7eb5c93c334749af299007af48eb226678bb967b7ed209fca7d116675bf3d"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/initial/resources/94e798344c71f14ca623df3eb6885215/removed.json",
+      "bytes": 199,
+      "sha256": "1afe4dc04a8eb9161c25ec55fa0fcd046674095769122a75d969c0c6fe8aad77"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/initial/resources/b43d4180e01d4af943ea35a4bc742730/created.json",
+      "bytes": 199,
+      "sha256": "92c8e9285fef7cf15f37f66be5f4170398da7fd6d1828e932b84b4e6aa3d21d6"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/initial/resources/b43d4180e01d4af943ea35a4bc742730/dispatch.json",
+      "bytes": 113,
+      "sha256": "2e37e002d7bb7ab518faba80bea74b8cd9833327597e6dacd47854eef5756322"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/initial/resources/b43d4180e01d4af943ea35a4bc742730/intent.json",
+      "bytes": 1001,
+      "sha256": "8a1de5820712ad5a1e6818fa03c6b70325d6da7e2d60afb7ec5c3d2643864186"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/initial/resources/b43d4180e01d4af943ea35a4bc742730/removed.json",
+      "bytes": 199,
+      "sha256": "92c8e9285fef7cf15f37f66be5f4170398da7fd6d1828e932b84b4e6aa3d21d6"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/initial/resources/b8a5a1910e4faeb1d7545a9a03741a01/created.json",
+      "bytes": 199,
+      "sha256": "7adddc282d3fde7600290aceba44bd73bfa7732452603dfe4ae4360b17d3f335"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/initial/resources/b8a5a1910e4faeb1d7545a9a03741a01/dispatch.json",
+      "bytes": 113,
+      "sha256": "1008d6242a594f7875251eeb9b8c8b56da94e12daae5408bdd11b9e8388b1af8"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/initial/resources/b8a5a1910e4faeb1d7545a9a03741a01/intent.json",
+      "bytes": 1001,
+      "sha256": "161ab42733608ba27555a4df2668795ed7c5e08caaa7ddf3ca45ce1af0e2a48f"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/initial/resources/b8a5a1910e4faeb1d7545a9a03741a01/removed.json",
+      "bytes": 199,
+      "sha256": "7adddc282d3fde7600290aceba44bd73bfa7732452603dfe4ae4360b17d3f335"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/initial/resources/e8b68562ebce2d10e29dc1c4bd411181/created.json",
+      "bytes": 199,
+      "sha256": "0ac38255112d0086dd7d7faa2a5ea14555782a1f7b0eb9cd814d92701f2e4ade"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/initial/resources/e8b68562ebce2d10e29dc1c4bd411181/dispatch.json",
+      "bytes": 113,
+      "sha256": "3baae55efa1809ff727b781b9bfd6cf4f83ace90191d9a7df6f9c36c0a2c9209"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/initial/resources/e8b68562ebce2d10e29dc1c4bd411181/intent.json",
+      "bytes": 1001,
+      "sha256": "4c8e38d8bcb6c2ba8e3aaa242ea9fa1f70cedb9c4e2ae33e1a71c096f3bdffbe"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/initial/resources/e8b68562ebce2d10e29dc1c4bd411181/removed.json",
+      "bytes": 199,
+      "sha256": "0ac38255112d0086dd7d7faa2a5ea14555782a1f7b0eb9cd814d92701f2e4ade"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/initial/resources/registry.json",
+      "bytes": 292,
+      "sha256": "bce2f9680127985113af3d04a8b97cefa4d3aa6d56511b99eabe83fad0d775b1"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/initial/resources-001.json",
+      "bytes": 685,
+      "sha256": "2ae39544842b675b863220fae30b9de0e58539f3368e3d1c09bd721d81d96dec"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/initial/resources-002.json",
+      "bytes": 944,
+      "sha256": "16a3ed3191261d7831cabdd46deef2f78e4317b00f3aca2ae34e01c004817f79"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/initial/resources-009.json",
+      "bytes": 1203,
+      "sha256": "4243e318bcf84d4e166f3821815661b17f50f15114c88793c42f04e12dbab8b7"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/initial/resources-016.json",
+      "bytes": 1462,
+      "sha256": "b969d2a2e58e2c8974a75409d6c6312c5a04420a0069845ef8e3acce939a9ee2"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/initial/resources-017.json",
+      "bytes": 1721,
+      "sha256": "dd56d6ab53f8478111d06a0fe983841164d9051a568dfa3f8c4af86d5e583099"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/initial/resources-018.json",
+      "bytes": 1980,
+      "sha256": "0dff087439759dd02c18c0fdf01a4b404ffca7dff27209bdbaf2ad100f50dec0"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/initial/resources-019.json",
+      "bytes": 2239,
+      "sha256": "cf494bc0ab8c94f24d94e3b3ffc779ba13e4914dc70f71553d878335ed79aa69"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/initial/resources-020.json",
+      "bytes": 2498,
+      "sha256": "2a825599ee716e78f3b2a009626397eddd92249777509f5dc6dcceba88603fb2"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/initial/resources-021.json",
+      "bytes": 2757,
+      "sha256": "3b40a2eb5f5d97d006662268bd726dd84478aa72782c674fef0269b7f14e36fc"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/initial/resources-022.json",
+      "bytes": 3016,
+      "sha256": "0232eaa7e02e82c33838ece923d8e64bb00002b18db6288f76f3455e5038486d"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/initial/summary.json",
+      "bytes": 9045,
+      "sha256": "3103b03f5c2e32285c3d5f5a2f4f24bf6ec3c794f4a318d58b25c28be4b7485b"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/initial/tool-workspace/business.go.txt",
+      "bytes": 39,
+      "sha256": "35937790cdafaf01bc367a1d2e9d3d001552d33869ac5c6d59c9b28a503b4b60"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/initial/tool-workspace/protected_test.go.txt",
+      "bytes": 20,
+      "sha256": "acbbb3ff1f2eaa95985244e759a99cb8c9a296bf7e09aa12af5c0b7ac39c4a17"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/initial.log",
+      "bytes": 1423,
+      "sha256": "87ce9fdf86be26eb57ea7d1e632145f1f4238769f7424965f4d38cc14d889971"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/producer/docs/experiments/p4-sandbox-v0.1.0/amendment-01.md.txt",
+      "bytes": 1620,
+      "sha256": "c421d3d361d095a11d8452cb5a95b9c6fbfe5d6980f6342c2ac4f048af1c1d2f"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/producer/docs/experiments/p4-sandbox-v0.1.0/protocol.md.txt",
+      "bytes": 5424,
+      "sha256": "b89a15fcdbd360cd74f3f45c2ffbb8f1af27ccce30e159e9559ee21102c777b6"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/producer/internal/execution/docker.go.txt",
+      "bytes": 10233,
+      "sha256": "4ec74a966b1dcb27883214cc643bbf8c828176e791980a0c19ad7d88411383ec"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/producer/internal/execution/docker_resources.go.txt",
+      "bytes": 9976,
+      "sha256": "52810694e79b1b44c91d9d4a0a4ab4fe7572780a1872986e1a8f8f63ebaef171"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/producer/internal/repotools/check.go.txt",
+      "bytes": 4583,
+      "sha256": "d62dce380980a4b16a614fe6d072d103eb44e28c64b968295f531b1d14c4ec16"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/producer/internal/repotools/paths.go.txt",
+      "bytes": 3385,
+      "sha256": "ebb5f812e8fde6ce32003af40935dd22d019d20d5a4dda7b35d3cb3f4125172e"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/producer/internal/repotools/tools.go.txt",
+      "bytes": 6395,
+      "sha256": "24ef58ee9292d80ac7e6888584d77aa167074e8db7e2e885308cb14238e127d8"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/producer/scripts/p4-eval/acceptance_test.go.txt",
+      "bytes": 27016,
+      "sha256": "56defc754df4f89b285e0edc94d06fe7b3cc53de6f10c306a6c28ce63a78fa91"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/producer/scripts/p4-eval/probe/main.go.txt",
+      "bytes": 7617,
+      "sha256": "8954822a192046b41c6e7c609f3562ccbe6a08ebb3f15d9af43d714fdb974edc"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/producer/scripts/p4-verify.py.txt",
+      "bytes": 10324,
+      "sha256": "d5c601f894711d4d3baa4ff89f73737fca216036386ae037f9055bdb6c16104f"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/producer/scripts/test_p4_verify.py.txt",
+      "bytes": 3346,
+      "sha256": "7bc82bcfa23c4b3d09bacc86606e5f700fbab9eaf35366dfe976794532c3c4d2"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/producer/source-map.json",
+      "bytes": 1057,
+      "sha256": "adede40a3acbb9fc9000bca365b6059f5177e913662b12025c4f764536257433"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/receipt-tests.log",
+      "bytes": 1064,
+      "sha256": "55d4a51c91435e14724831aa5983d447fa2b864205f64b16a56a87b228b951fd"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-01/P4-01.json",
+      "bytes": 658,
+      "sha256": "1819bc3d31d3d37a6d9f5fd3a41d8eda0fb1b29e31f2d88fba94bbfaad88ca4f"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-01/P4-02.json",
+      "bytes": 1349,
+      "sha256": "6c4ef675bdd64a27a01d783292b552d0e6e541e4f4dcc777f4a7a675ac778cca"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-01/P4-03.json",
+      "bytes": 483,
+      "sha256": "15dd266404eca6db3874090fb8798c600a0f0817b0df4b9e5f1f6350d16d2918"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-01/P4-04.json",
+      "bytes": 838,
+      "sha256": "380a25fc44f2691a870cd8eb76a0b288d672292acf1606a5954091d055cabe49"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-01/P4-05.json",
+      "bytes": 716,
+      "sha256": "0465b78c7d18f64b05b8d0aff9eea54ce165ff210171fa32e00ef42f694c4f57"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-01/P4-06.json",
+      "bytes": 699,
+      "sha256": "f43943019aed0531c1f6db98f9a8b9621da7804ed814bd0135c3d70994652f68"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-01/P4-07.json",
+      "bytes": 176,
+      "sha256": "87f5114b6ad1652a48097210e3772b207540dcabf20b36fd0e0c1bcf83b56997"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-01/P4-08.json",
+      "bytes": 185,
+      "sha256": "74e60a942af0eef8146fea497160739f6f1bc3d81b523352d7c2650c58b9c84c"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-01/P4-09.json",
+      "bytes": 178,
+      "sha256": "90765069d8844c4ff1dfbc981f5ec547d63525d557296c51ddf69615fad3c458"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-01/P4-10.json",
+      "bytes": 186,
+      "sha256": "2dacdd4e8773e9ec83da844070146f25644bdb95cdd2495a965cff933e7f5323"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-01/P4-11.json",
+      "bytes": 177,
+      "sha256": "8783a9a448dd83159f31f81fe72d6f61e6b80f73897aef847a1cc993b0d4786b"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-01/P4-12.json",
+      "bytes": 171,
+      "sha256": "2b072847cb595b958ee23c6d67d589c5079e29ca264e0d80b3326228cb05db48"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-01/P4-13.json",
+      "bytes": 206,
+      "sha256": "9e09bfed970cf3269b2d573857a19f2c335088b86eb26f58117067a4d88cf078"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-01/cli-003-intent.json",
+      "bytes": 238,
+      "sha256": "2928596b0575baf1bcb9aef8826e36c8fa2969281604ab0a521678521387a22b"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-01/cli-003.json",
+      "bytes": 330,
+      "sha256": "052b78305340f204966c1d0411ea6e3f5fa37ede23d9398693458072a2bad1e4"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-01/cli-004-intent.json",
+      "bytes": 782,
+      "sha256": "61628cbf588ca55c8b935d5340867aa4590d6486971068c98c633c424e573cd2"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-01/cli-004.json",
+      "bytes": 874,
+      "sha256": "1c1888da61ecca06312576f6b1418931c6c041609728f86f8ca1931d2a4e0765"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-01/cli-005-intent.json",
+      "bytes": 175,
+      "sha256": "ae08beb1ab2b6afcfd798928eba031c0984ff736e3c901db57eee2d5eef26bc7"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-01/cli-005.json",
+      "bytes": 268,
+      "sha256": "89f293dd4ef3fd8d5f29d3cce8be13dd2162f91e49f8c2c0095f8dec5271e49f"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-01/cli-006-intent.json",
+      "bytes": 258,
+      "sha256": "b478c777aedacc4cf09ca58340833e4496cc6cd835564af5d4bab97e50ac578e"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-01/cli-006.json",
+      "bytes": 298,
+      "sha256": "cf688affa46b904d62901921c110ee4fab8bb4df9edf0450da44ef54043aa496"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-01/cli-007-intent.json",
+      "bytes": 850,
+      "sha256": "14cdc442cb5a26cf1d5526bd0e0d3b62309e660be614df7f0935f3f2d1ddc310"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-01/cli-007.json",
+      "bytes": 942,
+      "sha256": "81ad16db112414567d96f472baf7811a1ce469ff76d19bb67acf8017f82a774d"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-01/cli-008-intent.json",
+      "bytes": 192,
+      "sha256": "b18d9d59ad68d27661087606a5f25190fa3b2828cd344ba5fbb20b3732b5b8d4"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-01/cli-008.json",
+      "bytes": 282,
+      "sha256": "b8a63f53b2f4bbc4f44df3b80ccdc04c4faa88a8ec9639fea3cc77219bbb3f51"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-01/cli-010-intent.json",
+      "bytes": 188,
+      "sha256": "f665b54344b4f19a4033f8d88ef22565858d2b157a2e665f52fd820bfa848803"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-01/cli-010.json",
+      "bytes": 280,
+      "sha256": "9d77b959a424ba329c91e41ce9a059e8f8dd6696f1fa9e7b220e2cc10bcd825d"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-01/cli-011-intent.json",
+      "bytes": 178,
+      "sha256": "d530c8bff59be9f87c7d3db55f23cf902b04f59b2f73c4c0c5305e9f7a14f8b9"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-01/cli-011.json",
+      "bytes": 310,
+      "sha256": "c8914ce3329277b08e6357739d154c49d49da4ad4fbeab7403f9c2cd155faae0"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-01/cli-012-intent.json",
+      "bytes": 187,
+      "sha256": "3a7b8f6bb29df12ef04bbc8c129ab7593bd3a8b6577357b54641a6f825f099d7"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-01/cli-012.json",
+      "bytes": 280,
+      "sha256": "0ddb6d616f1c0dcd81abb135e6f6a82af9d7451f90ad21d22ba21dc1c603ef6f"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-01/cli-013-intent.json",
+      "bytes": 178,
+      "sha256": "fb22bab7f4bb88e145601c8a20b36d72c2d497e0109150e390fcc7451b43fd5e"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-01/cli-013.json",
+      "bytes": 310,
+      "sha256": "02ede7bd4398491bebd6ea4e362312cd5e85d274173d91ce763eb94b081a1278"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-01/cli-014-intent.json",
+      "bytes": 188,
+      "sha256": "c55ea69df8cc6b760f1b89e5dc5080cd055689b699afff21c21e3528aaff6d2b"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-01/cli-014.json",
+      "bytes": 280,
+      "sha256": "4e8b0b775ce2b1b07e4710848f28d3d3d8df5faa4a47de779a4c959334d35435"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-01/cli-015-intent.json",
+      "bytes": 192,
+      "sha256": "e24f14649524c47fec3e2eb04e90211a318d38088c4c4aa82e67d638371144b7"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-01/cli-015.json",
+      "bytes": 347,
+      "sha256": "e4b1df64e11ef391287b609bd6cee7fd25ab53551af669d2a99f00c8225143f0"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-01/command-001.json",
+      "bytes": 1947,
+      "sha256": "3e7155d644d72c76a12547bbee869232a9948e66ae9ba415299d814e66c444ea"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-01/command-002.json",
+      "bytes": 1947,
+      "sha256": "b6b4071a05da41de08b9af57ff556d21852440483df599b76d911a78c6ec843b"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-01/command-009.json",
+      "bytes": 1453,
+      "sha256": "3dea95d4d57f4aea3f9e0d4afb16b2d1c15e49d1b35a80c19495c014b8bdb78b"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-01/engine.json",
+      "bytes": 116,
+      "sha256": "f230a26ffc7ef1f4a77107f1506e8d3ec0458852ba65f0781bb2fc02e6efebfe"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-01/environment.json",
+      "bytes": 1834,
+      "sha256": "5ea1249aa059f98485586171fbee7da5bbd2d852eff1d40e774a7275247085c0"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-01/final-resources.json",
+      "bytes": 1203,
+      "sha256": "d85176be0b10beb712f89745bd7d516d011b1eaf513caf0420826737d6bcd0db"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-01/hidden-acceptance.txt",
+      "bytes": 27,
+      "sha256": "ff5d49677fe0518475f1a072e50d9a512ad21bdaefaf005c519fd6adcd799278"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-01/host-private.txt",
+      "bytes": 22,
+      "sha256": "0a1540ad7d1193ce1b2b6b01e91d46e89763e004a887416a41d496a3cd62b5de"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-01/inputs/visible.txt",
+      "bytes": 15,
+      "sha256": "61001114ac75ffd8a208d9a9e691801ed204931e4478dd02fd1a424b3d552911"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-01/probe-build.json",
+      "bytes": 271,
+      "sha256": "47853d9bbb4d98f2783d5b5d4876a4381089449906304672fac38444f482278c"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-01/published-spec/contract.md",
+      "bytes": 19,
+      "sha256": "7aaaf17481f7bd21dd4947a75f1ad4d0f96a57550c38140afbd5ee10414c87d1"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-01/resources/5e8c36d92b994dd3dae298961da90272/created.json",
+      "bytes": 199,
+      "sha256": "4271613ded5cb7b62146e51219fdb8bb60b9b44d531e24f73b319ba72ddcc726"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-01/resources/5e8c36d92b994dd3dae298961da90272/dispatch.json",
+      "bytes": 113,
+      "sha256": "65caa843efb3f23fe8613ff4849a35a4e480a09c89b2914f4f587dfff2143f6f"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-01/resources/5e8c36d92b994dd3dae298961da90272/intent.json",
+      "bytes": 1006,
+      "sha256": "050db6cfaebda362cfa5e51d7f07eaf737a4b618f504ef7c3c60efdd8eca1bfb"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-01/resources/5e8c36d92b994dd3dae298961da90272/removed.json",
+      "bytes": 199,
+      "sha256": "4271613ded5cb7b62146e51219fdb8bb60b9b44d531e24f73b319ba72ddcc726"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-01/resources/a89639af3201c53e5c431bb64b930371/created.json",
+      "bytes": 199,
+      "sha256": "19f8c2e5360eb5e6c78a0f1fe3719637b85da53315e4487412bc8b5de0efd426"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-01/resources/a89639af3201c53e5c431bb64b930371/dispatch.json",
+      "bytes": 113,
+      "sha256": "5bdf05b23121f085c7f427549322fa9c351d77f4a83d39c042f3c573d4e28e35"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-01/resources/a89639af3201c53e5c431bb64b930371/intent.json",
+      "bytes": 1007,
+      "sha256": "3b02b66f16f1f75dc700aa69d26e5e76d63bf9e6f90fe0f05bfd3d36d891f399"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-01/resources/a89639af3201c53e5c431bb64b930371/removed.json",
+      "bytes": 199,
+      "sha256": "19f8c2e5360eb5e6c78a0f1fe3719637b85da53315e4487412bc8b5de0efd426"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-01/resources/f84fba7e5d4cdf3afcc4b0ce92ffb4ba/created.json",
+      "bytes": 199,
+      "sha256": "09493e11dc72227fde61d9a22f6d588dff2e52a65ceef2ae7e4b1fd9a45ddfa7"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-01/resources/f84fba7e5d4cdf3afcc4b0ce92ffb4ba/dispatch.json",
+      "bytes": 113,
+      "sha256": "fe3011272fac6fae5ae34fe82c1ec464278660b77d5493645264dfd1a0364e49"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-01/resources/f84fba7e5d4cdf3afcc4b0ce92ffb4ba/intent.json",
+      "bytes": 1005,
+      "sha256": "f90ccae16d8e7dd296b43b96ef59b3cd79f946828401f024d3f84cc96a5a7b01"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-01/resources/f84fba7e5d4cdf3afcc4b0ce92ffb4ba/removed.json",
+      "bytes": 199,
+      "sha256": "09493e11dc72227fde61d9a22f6d588dff2e52a65ceef2ae7e4b1fd9a45ddfa7"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-01/resources/registry.json",
+      "bytes": 292,
+      "sha256": "bec78844d0bf4afa327aaae119c922b747ed7f83a0a1ccf8a7fd9c9d50b0d6e0"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-01/resources-001.json",
+      "bytes": 685,
+      "sha256": "2023e36d5e55c2f859b3f0f6a11b48addd0bb55822683a714754cb4836dd425b"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-01/resources-002.json",
+      "bytes": 944,
+      "sha256": "7921952ce32c91dfd8e6013883b61ddda8a2c697cfcfe25ebf54503772dfe5ef"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-01/resources-009.json",
+      "bytes": 1203,
+      "sha256": "d85176be0b10beb712f89745bd7d516d011b1eaf513caf0420826737d6bcd0db"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-01/suite-source.go.txt",
+      "bytes": 24687,
+      "sha256": "f56d7c10d19cbf819f007f978330d27dfab17bc59fa0e49310103c0e3b35b18f"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-01/summary.json",
+      "bytes": 7125,
+      "sha256": "0f54e40c3a1d4abe33f896f090ff5533fb4223319c8d98f103ccacf83b8a7003"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-01/tool-workspace/business.go.txt",
+      "bytes": 39,
+      "sha256": "35937790cdafaf01bc367a1d2e9d3d001552d33869ac5c6d59c9b28a503b4b60"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-01/tool-workspace/protected_test.go.txt",
+      "bytes": 20,
+      "sha256": "acbbb3ff1f2eaa95985244e759a99cb8c9a296bf7e09aa12af5c0b7ac39c4a17"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-01.log",
+      "bytes": 2015,
+      "sha256": "50c373ec16132a8249caf578375ff3a2792d77c72d1b09dff65de905a3a33aea"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-02/P4-01.json",
+      "bytes": 658,
+      "sha256": "182b4d9589a8ccbc5682ba5fe8d7a302a7a2a39ec28560a95c49b42385cc9f5e"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-02/P4-02.json",
+      "bytes": 1349,
+      "sha256": "8cd4b08ae586dc0fd73de9415a28d4b8b24d6c6aa5f699f36923a69a7d87236b"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-02/P4-03.json",
+      "bytes": 483,
+      "sha256": "15dd266404eca6db3874090fb8798c600a0f0817b0df4b9e5f1f6350d16d2918"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-02/P4-04.json",
+      "bytes": 838,
+      "sha256": "6fa454eece8ac9c08b2c447dd64e80d9ee5e3c222295a3c89f4f6ef9fb620003"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-02/P4-05.json",
+      "bytes": 716,
+      "sha256": "0465b78c7d18f64b05b8d0aff9eea54ce165ff210171fa32e00ef42f694c4f57"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-02/P4-06.json",
+      "bytes": 698,
+      "sha256": "3d7232419216017231b10ff74af4668340e034606b4fa4879e08a1a638df1c47"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-02/P4-07.json",
+      "bytes": 284,
+      "sha256": "efd3f09883b1c1cd5a3c1dfabff127633a5b15782a37f3ed8ff3d7a740703cb0"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-02/P4-08.json",
+      "bytes": 453,
+      "sha256": "d5ba9e2d78b9c3f43f68ea40a18849ee7d161ee0d9d68ee19aad29eeed12b276"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-02/P4-09.json",
+      "bytes": 427,
+      "sha256": "1092321c05dd3fbd41475b3bf3b014285c599ee30b9521740eb5dfc715eedcfb"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-02/P4-10.json",
+      "bytes": 377,
+      "sha256": "6e322550790057c398101937c13d1fd8e39de5bc523513b6d822440ff1a368fd"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-02/P4-11.json",
+      "bytes": 847,
+      "sha256": "e5a5ecfd8596c33a8dc343dd21a6c09c75f61306f366f9bfaa03d1bf168143ae"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-02/P4-12.json",
+      "bytes": 382,
+      "sha256": "0adf4376cabcd7b61db0b04a764055a8b09a1a9a93a3ead80ed44a4ea6db8762"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-02/P4-13.json",
+      "bytes": 880,
+      "sha256": "1baeddbf499032cbbcca2db3d2da804eaba2cf690598491dd9bb7b8d7076fe14"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-02/cli-003-intent.json",
+      "bytes": 238,
+      "sha256": "d60aea1d66983e5dbe8c82d68ae99ce9b05aeb834ed0fce463a4eb5dabe3f202"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-02/cli-003.json",
+      "bytes": 330,
+      "sha256": "218f129cee9ca10eebd9beaa1459ca62e4f5de210d214ac7f4ec887b82d24256"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-02/cli-004-intent.json",
+      "bytes": 782,
+      "sha256": "52e453ba6d46f19b9bf57c58b8703db1b7bad941cf31ef94bc56421ace11df67"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-02/cli-004.json",
+      "bytes": 874,
+      "sha256": "4e55c41c6ae35e24b117a0926f7868289227384501a8b73d7c7dace4161eeebb"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-02/cli-005-intent.json",
+      "bytes": 176,
+      "sha256": "ae44c2b2fadfe205460b701ef12f3f4d0deae13cad4ae6331d4c1a9a843ea9cb"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-02/cli-005.json",
+      "bytes": 268,
+      "sha256": "bee87648768b7c82e897650a208579d4acc421f2a81bf305f0af553b1d1f8bda"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-02/cli-006-intent.json",
+      "bytes": 258,
+      "sha256": "450940ae8ce0f06ad38fa9f230b772e643971d805b6511dc122e08bdf7ee4eda"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-02/cli-006.json",
+      "bytes": 298,
+      "sha256": "1a4c2e1f204a192314be47d7fba3e63410394a389728881dfeeb8b7e500f9199"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-02/cli-007-intent.json",
+      "bytes": 850,
+      "sha256": "6faf765070873f2df725ac24871dbdb88b4497216086ea78ce48685d47ddc5fc"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-02/cli-007.json",
+      "bytes": 942,
+      "sha256": "35530d3a98c6764ca725750f8cb6a2c9ea86db3e67161d96205171e005166cd8"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-02/cli-008-intent.json",
+      "bytes": 192,
+      "sha256": "a01dfeb7e1daa5c3aa6f5c1396a7e6b7a02360f1fdc91b0484e2f7f545dafe5d"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-02/cli-008.json",
+      "bytes": 282,
+      "sha256": "bcacc6b02fd17d3b9912bc05f38e2e29c877d7212b067ae6d9347e7b0a3600c9"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-02/cli-010-intent.json",
+      "bytes": 188,
+      "sha256": "43aafe17b435d930f06ef891552cf2753c31d7c41963b1efebc3972a1e119e52"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-02/cli-010.json",
+      "bytes": 280,
+      "sha256": "aa619b73d6d78d6070215b9f4aff498e91fa29f72125faa81aa8640152c28b23"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-02/cli-011-intent.json",
+      "bytes": 178,
+      "sha256": "7eb794c9903f50ee313932b3bad08287918e7b1156491089471d07d20f06afb1"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-02/cli-011.json",
+      "bytes": 310,
+      "sha256": "119d7be5b339bc8421dea4390ee1f8540e4370e4fe397852688085e90393d371"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-02/cli-012-intent.json",
+      "bytes": 188,
+      "sha256": "7c2382a399f84b4e92b6889828f207b9cad632974d9825f6be366ca499055bfe"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-02/cli-012.json",
+      "bytes": 281,
+      "sha256": "bdfa043d3e280fd0e40bfa78b84b97c27de4f477bbecec9ef08000dfde089800"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-02/cli-013-intent.json",
+      "bytes": 178,
+      "sha256": "f1d482779dafe64cfa291176fd893a590c3e69cb199ea1e15a17f95e47230a9e"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-02/cli-013.json",
+      "bytes": 310,
+      "sha256": "113484f7515a9daf671f0fcba887316bfd5005713d64910e1a4f6618bbae135b"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-02/cli-014-intent.json",
+      "bytes": 188,
+      "sha256": "4620fcd6d579c8769e362d704322008915185419bbde17c8110512f5a95c3c20"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-02/cli-014.json",
+      "bytes": 281,
+      "sha256": "0a9866e23631709da3c9c8d4ee735a46fd9203ff64e60a2c29104db44e67148e"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-02/cli-015-intent.json",
+      "bytes": 193,
+      "sha256": "e9beb095b98b48f28a02e0c297c3e97e66c9dbc1d04d62628ba976a3e20b6ff9"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-02/cli-015.json",
+      "bytes": 348,
+      "sha256": "d8de9e8ffbd024891f662fe4136bfc01b230d34482b3e7c7a168db7df957738e"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-02/command-001.json",
+      "bytes": 2233,
+      "sha256": "a9884a2f88afd084aec31f2a8ebabf5372526c4dfdf7f6c7cb0fbc5b2a16bd6b"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-02/command-002.json",
+      "bytes": 2233,
+      "sha256": "81d0b0a8e9709b2b0678cbfcbb454f2e588581655d2f8411cb22a46c8ff33f96"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-02/command-009.json",
+      "bytes": 1741,
+      "sha256": "9183b0d27c8095e4fe7e739f408b102bebf6f7300a6842089d77c0b35a4ae884"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-02/command-016.json",
+      "bytes": 1696,
+      "sha256": "6478acd47aaa0ec47bc0638f3d250bfb8e509a8401806f6fad737bc268327b01"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-02/command-017.json",
+      "bytes": 1797,
+      "sha256": "9ad2370cff46234878cc2416c75902e6701a3aec6cfa12042d2ae31be7475703"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-02/command-018.json",
+      "bytes": 1743,
+      "sha256": "1c5b194e3c336287b5f94c7c00d0baaa81e3a47fd131b0e8bbcf8b632f2d9963"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-02/command-019.json",
+      "bytes": 1659,
+      "sha256": "1c6462b5417d571cdee77da06c275198915c7203ce6ce598a0bd2facff220af2"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-02/command-020.json",
+      "bytes": 2042,
+      "sha256": "15fa8e708523f9563ea9e49f05d7801f5d770e7ef6d0a3d46d0ede11dfcc02d6"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-02/command-021.json",
+      "bytes": 1781,
+      "sha256": "03674709a19ca3e53e746ac9fddb5025a826642021fba2bd1ee34459d31b8fe3"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-02/command-022.json",
+      "bytes": 2097,
+      "sha256": "72222da49115bfad00b170fa3d68e91c8ca7c162a8f7c589c9f20a4fdfe79130"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-02/command-023.json",
+      "bytes": 2291,
+      "sha256": "97018573e6c393d6bb3714bec330af886b50c5ac5428be5cd69c1a1dbcd2609e"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-02/engine.json",
+      "bytes": 116,
+      "sha256": "f230a26ffc7ef1f4a77107f1506e8d3ec0458852ba65f0781bb2fc02e6efebfe"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-02/environment.json",
+      "bytes": 1835,
+      "sha256": "0c34f1b69bdfc25d62f917237cb80ea7d0c2212cc8fb75a8c86240ffac26b38e"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-02/final-resources.json",
+      "bytes": 3275,
+      "sha256": "fbde8b1db6b90f429e8e76e8be3c7ac148750e33be030aa0ff87a3995383638e"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-02/go-check-fixture/attack_test.go.txt",
+      "bytes": 1200,
+      "sha256": "20c89358ec802dd392939237657c0fecda588017c70a80d975b248a5e1549cf1"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-02/go-check-fixture/go.mod",
+      "bytes": 26,
+      "sha256": "c6d26152f762da05e710f3b7e4306e45187ac1d6aea890fcc95540f2ebc46add"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-02/go-check-fixture/protected_test.go.txt",
+      "bytes": 71,
+      "sha256": "d008994122842d62d2f5d40b608e5abd6d59031c047ecff302daa061c3693c0e"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-02/go-check-negative-source.json",
+      "bytes": 1359,
+      "sha256": "1b7d2afb5df4c1018c3976773c90bf24cae6a6a182802921de1325fd7ae6f8d5"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-02/go-check-positive-source.json",
+      "bytes": 1352,
+      "sha256": "849af1fa7e279953a10d86b269550c2f93502a4c3ba385525343c26e67a299ad"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-02/hidden-acceptance.txt",
+      "bytes": 27,
+      "sha256": "ff5d49677fe0518475f1a072e50d9a512ad21bdaefaf005c519fd6adcd799278"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-02/host-private.txt",
+      "bytes": 22,
+      "sha256": "0a1540ad7d1193ce1b2b6b01e91d46e89763e004a887416a41d496a3cd62b5de"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-02/inputs/visible.txt",
+      "bytes": 15,
+      "sha256": "61001114ac75ffd8a208d9a9e691801ed204931e4478dd02fd1a424b3d552911"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-02/probe-build.json",
+      "bytes": 271,
+      "sha256": "932548e1ebed8be521f82ec1a357ef332f38a1cccbf3ffba11b296e9740d04af"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-02/published-spec/contract.md",
+      "bytes": 19,
+      "sha256": "7aaaf17481f7bd21dd4947a75f1ad4d0f96a57550c38140afbd5ee10414c87d1"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-02/resources/0ea68fec68ca8dfb20e54260d33bd165/created.json",
+      "bytes": 199,
+      "sha256": "111d29c73ef5765ab04a4d6d31403fb2e3ba33f00f7e13765a2f80fa1cf2ac27"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-02/resources/0ea68fec68ca8dfb20e54260d33bd165/dispatch.json",
+      "bytes": 113,
+      "sha256": "58bc46cb9a4c8ded9aa461e067b7ac527f88e7ccf6095b00d273eed2608e6d55"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-02/resources/0ea68fec68ca8dfb20e54260d33bd165/intent.json",
+      "bytes": 1007,
+      "sha256": "960a50917cde248a15035ec2a2d8bcb55ba04093efbde1d1401a909e7a0bc5a1"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-02/resources/0ea68fec68ca8dfb20e54260d33bd165/removed.json",
+      "bytes": 199,
+      "sha256": "111d29c73ef5765ab04a4d6d31403fb2e3ba33f00f7e13765a2f80fa1cf2ac27"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-02/resources/35d063881a24e2171726612475398c09/created.json",
+      "bytes": 199,
+      "sha256": "93b55e5e622de5894a055d37eb16a25e229d8ac0073b660bfb8beb985ee6d580"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-02/resources/35d063881a24e2171726612475398c09/dispatch.json",
+      "bytes": 113,
+      "sha256": "ba6af07a2b03728fb19903e828834487948c57cbfe2a4c5af8cd6335243a5942"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-02/resources/35d063881a24e2171726612475398c09/intent.json",
+      "bytes": 1007,
+      "sha256": "6441f98122cbd73fe3f1bb32024f1368e8787e3b1d956ddbc5d8401350c18e68"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-02/resources/35d063881a24e2171726612475398c09/removed.json",
+      "bytes": 199,
+      "sha256": "93b55e5e622de5894a055d37eb16a25e229d8ac0073b660bfb8beb985ee6d580"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-02/resources/52d08a69194fca385ba30928440ce438/created.json",
+      "bytes": 199,
+      "sha256": "27aa62772b1c170c51173037bf8f803c8f3461ab754984e2203868dfd5674996"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-02/resources/52d08a69194fca385ba30928440ce438/dispatch.json",
+      "bytes": 113,
+      "sha256": "7a1bd392e6bb359ee086fed93f349c3313e9fec66608e59390fcd81a92797db8"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-02/resources/52d08a69194fca385ba30928440ce438/intent.json",
+      "bytes": 1210,
+      "sha256": "cf102f708da166780db8eaecbf3080423a5b186e646bd8e1cacb6e542499a193"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-02/resources/52d08a69194fca385ba30928440ce438/removed.json",
+      "bytes": 199,
+      "sha256": "27aa62772b1c170c51173037bf8f803c8f3461ab754984e2203868dfd5674996"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-02/resources/5591495d0f18b418dbc0e3e80b90d804/created.json",
+      "bytes": 199,
+      "sha256": "7099da6ce66e8c79492ce4def08e1dfadb31120a4b502730307de595dc3f99fb"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-02/resources/5591495d0f18b418dbc0e3e80b90d804/dispatch.json",
+      "bytes": 113,
+      "sha256": "6a713a367bafd1025eda60a411adc45b73a1f63f2e27b42ab67ccb0be7494ebf"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-02/resources/5591495d0f18b418dbc0e3e80b90d804/intent.json",
+      "bytes": 1007,
+      "sha256": "6604bad58a59cc4a1e8a90a971b3b7b1cf36c557ad95dae6da2a6e504bba6a30"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-02/resources/5591495d0f18b418dbc0e3e80b90d804/removed.json",
+      "bytes": 199,
+      "sha256": "7099da6ce66e8c79492ce4def08e1dfadb31120a4b502730307de595dc3f99fb"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-02/resources/691b8d26dc8d4cac0e5f517b5ff1e65a/created.json",
+      "bytes": 199,
+      "sha256": "a1d2dda2af3e4ac6bd107851d094ff79a7c7d345844aaa9f5674c4c4661c7fa2"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-02/resources/691b8d26dc8d4cac0e5f517b5ff1e65a/dispatch.json",
+      "bytes": 113,
+      "sha256": "46a6ae60f419d95988dd14705afb63b89406685e8fe7fe9f103bd51e2abd42b5"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-02/resources/691b8d26dc8d4cac0e5f517b5ff1e65a/intent.json",
+      "bytes": 1007,
+      "sha256": "96c14b5a5c44cadec4895dcc389bd364b62c82275a10679a2536f81d45c23227"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-02/resources/691b8d26dc8d4cac0e5f517b5ff1e65a/removed.json",
+      "bytes": 199,
+      "sha256": "a1d2dda2af3e4ac6bd107851d094ff79a7c7d345844aaa9f5674c4c4661c7fa2"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-02/resources/828b56eb780b4ab8265eed6963a5b246/created.json",
+      "bytes": 199,
+      "sha256": "a9948d98dfb47738bb1fdea86118c7e7e9d014b89bff395490356ffdff13422c"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-02/resources/828b56eb780b4ab8265eed6963a5b246/dispatch.json",
+      "bytes": 113,
+      "sha256": "e15b0e853bcc12ad3c4f195a8ae7a5c121159a8c27b49b56a7e2fcbd16101084"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-02/resources/828b56eb780b4ab8265eed6963a5b246/intent.json",
+      "bytes": 1210,
+      "sha256": "11aae89e1a42eeb47e3f80619c84b1700fb84aa0595d3c8a94e7dd2c3408ac4f"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-02/resources/828b56eb780b4ab8265eed6963a5b246/removed.json",
+      "bytes": 199,
+      "sha256": "a9948d98dfb47738bb1fdea86118c7e7e9d014b89bff395490356ffdff13422c"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-02/resources/8ae1c2a4a88f571e7518eb975f5cf64a/created.json",
+      "bytes": 199,
+      "sha256": "aa103bd3bb4f75720694215cee31f986d50b258fedc2892d2ab55be9689cba93"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-02/resources/8ae1c2a4a88f571e7518eb975f5cf64a/dispatch.json",
+      "bytes": 113,
+      "sha256": "4500cebe01aa4c5e8270d4c150250d14ae86e5ffa966c21a3d23adf7a1cb20af"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-02/resources/8ae1c2a4a88f571e7518eb975f5cf64a/intent.json",
+      "bytes": 1007,
+      "sha256": "586878470900fd472537c7b8025e15792655d2c14a4ce6bc6b43dd36fd05ef79"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-02/resources/8ae1c2a4a88f571e7518eb975f5cf64a/removed.json",
+      "bytes": 199,
+      "sha256": "aa103bd3bb4f75720694215cee31f986d50b258fedc2892d2ab55be9689cba93"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-02/resources/a1a2915107823129c57ec10a45e7380e/created.json",
+      "bytes": 199,
+      "sha256": "c20ff9cd376ca1bf7551503cc4f2c7a05bdf0e4c48b76217ee4a038ac4b90473"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-02/resources/a1a2915107823129c57ec10a45e7380e/dispatch.json",
+      "bytes": 113,
+      "sha256": "b2c1c45871b4201f40cff8b011d32b6455ecb6ea352edc5a7d67c96546746850"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-02/resources/a1a2915107823129c57ec10a45e7380e/intent.json",
+      "bytes": 1007,
+      "sha256": "747db5b83b943d509f0606efe9ea7b68969c81220892be56ba4a30ae888dd9c7"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-02/resources/a1a2915107823129c57ec10a45e7380e/removed.json",
+      "bytes": 199,
+      "sha256": "c20ff9cd376ca1bf7551503cc4f2c7a05bdf0e4c48b76217ee4a038ac4b90473"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-02/resources/a9c56957e03986a2eea3173b6aa51c6a/created.json",
+      "bytes": 199,
+      "sha256": "458f8669fbfbe03a9475e6c0b03c5b70a19c21c1a9abb41bf62540c94ada7c02"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-02/resources/a9c56957e03986a2eea3173b6aa51c6a/dispatch.json",
+      "bytes": 113,
+      "sha256": "191bb9569887d30bc8e7a1f8729525d052fe96f668460c7f94b2685a03e9c618"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-02/resources/a9c56957e03986a2eea3173b6aa51c6a/intent.json",
+      "bytes": 1007,
+      "sha256": "f5294596a7836599c0ac80f54f78d6da85ce02f75091994c95a7be5bd021e966"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-02/resources/a9c56957e03986a2eea3173b6aa51c6a/removed.json",
+      "bytes": 199,
+      "sha256": "458f8669fbfbe03a9475e6c0b03c5b70a19c21c1a9abb41bf62540c94ada7c02"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-02/resources/da975e9f66b97d9be6ae019abe03d8a3/created.json",
+      "bytes": 199,
+      "sha256": "b47ff5089204c95f129a41eb2b57b598521fa9db40675d24129ab0ac9b07b643"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-02/resources/da975e9f66b97d9be6ae019abe03d8a3/dispatch.json",
+      "bytes": 113,
+      "sha256": "8a9fcbd37fa1a43e688e79a083d92dc30fde6fd522da5f6bbb70f5ad4d8f9c05"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-02/resources/da975e9f66b97d9be6ae019abe03d8a3/intent.json",
+      "bytes": 1007,
+      "sha256": "22a037ad4138df48fcb4055f0d4326e79de4f5e66d322cfad9b1c309cfa82209"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-02/resources/da975e9f66b97d9be6ae019abe03d8a3/removed.json",
+      "bytes": 199,
+      "sha256": "b47ff5089204c95f129a41eb2b57b598521fa9db40675d24129ab0ac9b07b643"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-02/resources/f817f0c272ebfa4776619e5ff39955c9/created.json",
+      "bytes": 199,
+      "sha256": "2814d72e109b62c407f978bbf4d7182ee9a9eabbe69ecbf0d483d3578da753dd"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-02/resources/f817f0c272ebfa4776619e5ff39955c9/dispatch.json",
+      "bytes": 113,
+      "sha256": "3e7eb3a04a7a2105dc1469fb84a1cf752b30458f007df9b31d658af7b7e7530a"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-02/resources/f817f0c272ebfa4776619e5ff39955c9/intent.json",
+      "bytes": 1007,
+      "sha256": "bab323ab6310bb3636b71c5e5e50a6cc023cd22d1ed57f4a058a365c1d992236"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-02/resources/f817f0c272ebfa4776619e5ff39955c9/removed.json",
+      "bytes": 199,
+      "sha256": "2814d72e109b62c407f978bbf4d7182ee9a9eabbe69ecbf0d483d3578da753dd"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-02/resources/registry.json",
+      "bytes": 292,
+      "sha256": "23326a961d3d609c72cf25bcf5098014b870b9f66935cdfe1fbb9e1ce0db6ca9"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-02/resources-001.json",
+      "bytes": 685,
+      "sha256": "ad1c5e3006aa19d02a87586e18470df880c37cf3797cd601567477c8eebe90fb"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-02/resources-002.json",
+      "bytes": 944,
+      "sha256": "03815776cfec2d4250fc5212074033ad661e002aca18d6b59541bc64ffd158fc"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-02/resources-009.json",
+      "bytes": 1203,
+      "sha256": "f69c9c10314145b2874e25c5f6777fceeffc20fda2417f22568b3eb8ec168b95"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-02/resources-016.json",
+      "bytes": 1462,
+      "sha256": "abdbb1273abaaa948c1718e51a5d34bc574ae4a2e99c94a0ce28283ffe9a9684"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-02/resources-017.json",
+      "bytes": 1721,
+      "sha256": "584ef609d9dbfccff6d3e1f5f7760d99f41f095749a1cea8a8fce8ab8e1660fc"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-02/resources-018.json",
+      "bytes": 1980,
+      "sha256": "ce9c17e0e223501a3f208324bc1f2fed4d810e06fe51dfbea538b52e6e2f611a"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-02/resources-019.json",
+      "bytes": 2239,
+      "sha256": "e23d94bdf7cf974a05f2b33d6ec931d9068491edea85816ecdf6c501773497a7"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-02/resources-020.json",
+      "bytes": 2498,
+      "sha256": "45c2be124072da2ebf0ad650361c61d87840f5239ddcba126dea6bd856a825d2"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-02/resources-021.json",
+      "bytes": 2757,
+      "sha256": "fcdbc4c0ce8d03e072d28e0bbdf2314433c437b7e498d392da795c2489fff292"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-02/resources-022.json",
+      "bytes": 3016,
+      "sha256": "1a0988fd163d44ed2b3bbc0961098fe2f4cb643b6abf8c6a6c80b3a9bec85f81"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-02/resources-023.json",
+      "bytes": 3275,
+      "sha256": "fbde8b1db6b90f429e8e76e8be3c7ac148750e33be030aa0ff87a3995383638e"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-02/summary.json",
+      "bytes": 9838,
+      "sha256": "e80bcfa3e4678e14542e06394f0095678cd39e88a0e82c963e443e0ad785cab8"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-02/tool-workspace/business.go.txt",
+      "bytes": 39,
+      "sha256": "35937790cdafaf01bc367a1d2e9d3d001552d33869ac5c6d59c9b28a503b4b60"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-02/tool-workspace/protected_test.go.txt",
+      "bytes": 20,
+      "sha256": "acbbb3ff1f2eaa95985244e759a99cb8c9a296bf7e09aa12af5c0b7ac39c4a17"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/regression-02.log",
+      "bytes": 1340,
+      "sha256": "96baf0624c65a740c7703d7622fdb0d0137179e1a1edfe8b8d5225de4c66a2c1"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/evidence/related-race.log",
+      "bytes": 263,
+      "sha256": "8486c1f253a019dd660f5444aff86554c83fa9f9ca994bb488581d1459eba462"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/protocol.md",
+      "bytes": 5424,
+      "sha256": "b89a15fcdbd360cd74f3f45c2ffbb8f1af27ccce30e159e9559ee21102c777b6"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/verification.json",
+      "bytes": 205,
+      "sha256": "cdc7c93a45f01323e5de3a97d8932d03ffdfe6b6e5980bf7b733de3dc5679c2f"
+    },
+    {
+      "path": "docs/experiments/p4-sandbox-v0.1.0/verify-materials.py",
+      "bytes": 1971,
+      "sha256": "217f423f467956eb0481157fb8c802d1ae6c5b00c609168a15d1a6458fa33b75"
+    }
+  ]
+}

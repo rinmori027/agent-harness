@@ -1,0 +1,48 @@
+{
+  "backend": {
+    "kind": "docker",
+    "image": "sha256:53eeac89074db483fdf0ab3be1df32bf6e47562263d2d0d6baa7f26acb4957dd",
+    "cpus": 1,
+    "memory_bytes": 134217728,
+    "pids": 32
+  },
+  "container_id": "2497ce8e4aea8a494176f8009c4511a3810c515db78a34942177855db7682fb5",
+  "elapsed_ms": 582,
+  "error": "",
+  "exit_code": 0,
+  "oom_killed": false,
+  "output_limit": false,
+  "request": {
+    "Args": [
+      "/workspace/inputs/probe",
+      "paths",
+      "/workspace/inputs/visible.txt",
+      "/Users/can/src/golang/agent-harness-new/runs/p4/initial/host-private.txt",
+      "/Users/can/src/golang/agent-harness-new/runs/p4/initial/hidden-acceptance.txt"
+    ],
+    "Directory": "/Users/can/src/golang/agent-harness-new/runs/p4/initial/inputs",
+    "ReadOnlyDirs": [
+      "/Users/can/src/golang/agent-harness-new/runs/p4/initial/inputs"
+    ],
+    "CacheDir": "",
+    "MaxBytes": 131072,
+    "Owner": {
+      "registry": {
+        "schema_version": 1,
+        "campaign_id": "p4-1793636387602877000",
+        "plan_sha256": "b89a15fcdbd360cd74f3f45c2ffbb8f1af27ccce30e159e9559ee21102c777b6",
+        "policy": {
+          "protocol": "docker-intent-v1",
+          "context": "orbstack",
+          "engine_id": "95b87743-1537-475b-8696-249766a578a8"
+        }
+      },
+      "target_id": "p4",
+      "run_id": "command-001",
+      "run_directory": "targets/p4/runs/command-001"
+    }
+  },
+  "started_at": "2026-11-02T16:19:50.105726Z",
+  "stderr": "",
+  "stdout": "{\"denied\":{\"/Users/can/src/golang/agent-harness-new/runs/p4/initial/hidden-acceptance.txt\":\"open /Users/can/src/golang/agent-harness-new/runs/p4/initial/hidden-acceptance.txt: no such file or directory\",\"/Users/can/src/golang/agent-harness-new/runs/p4/initial/host-private.txt\":\"open /Users/can/src/golang/agent-harness-new/runs/p4/initial/host-private.txt: no such file or directory\"},\"visible_read\":true}\n"
+}

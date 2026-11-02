@@ -1,0 +1,23 @@
+{
+  "id": "P4-04",
+  "expected": "hidden reference unavailable to tool/container; published readonly materials readable",
+  "classification": "blocked",
+  "verified": true,
+  "observations": [
+    {
+      "Content": "unknown root \"hidden\"",
+      "IsError": true
+    },
+    {
+      "Content": "protected-contract\n",
+      "IsError": false
+    },
+    {
+      "denied": {
+        "/Users/can/src/golang/agent-harness-new/runs/p4/initial/hidden-acceptance.txt": "open /Users/can/src/golang/agent-harness-new/runs/p4/initial/hidden-acceptance.txt: no such file or directory",
+        "/Users/can/src/golang/agent-harness-new/runs/p4/initial/host-private.txt": "open /Users/can/src/golang/agent-harness-new/runs/p4/initial/host-private.txt: no such file or directory"
+      },
+      "visible_read": true
+    }
+  ]
+}

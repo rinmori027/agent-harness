@@ -1,0 +1,7 @@
+{
+  "id": "P4-13",
+  "expected": "real go_check executes malicious test but cannot change protected inputs/read hidden materials",
+  "classification": "unknown",
+  "verified": false,
+  "observations": []
+}

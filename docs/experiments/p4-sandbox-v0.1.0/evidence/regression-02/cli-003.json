@@ -1,0 +1,14 @@
+{
+  "args": [
+    "network",
+    "create",
+    "--internal",
+    "--label",
+    "agent-harness.p4=p4-1793636737347850000",
+    "harness-p4-1793636737347850000"
+  ],
+  "elapsed_ms": 33,
+  "error": "",
+  "output": "df64f09d4bcd06f55b1691ca74f25fac6cf0a879d8e3dc2991b6b23182258db5\n",
+  "started_at": "2026-11-02T16:25:39.637384Z"
+}

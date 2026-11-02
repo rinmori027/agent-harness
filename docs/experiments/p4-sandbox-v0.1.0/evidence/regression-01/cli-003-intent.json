@@ -1,0 +1,12 @@
+{
+  "args": [
+    "network",
+    "create",
+    "--internal",
+    "--label",
+    "agent-harness.p4=p4-1793636588011775000",
+    "harness-p4-1793636588011775000"
+  ],
+  "context": "orbstack",
+  "started_at": "2026-11-02T16:23:09.893008Z"
+}

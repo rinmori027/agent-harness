@@ -1,0 +1,10 @@
+{
+  "args": [
+    "inspect",
+    "--format",
+    "{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}",
+    "39c1f08869cb8ba9f34cc3c65f0d89382dd43b7e8baa3f9dea2476681aebc129"
+  ],
+  "context": "orbstack",
+  "started_at": "2026-11-02T16:25:39.815786Z"
+}

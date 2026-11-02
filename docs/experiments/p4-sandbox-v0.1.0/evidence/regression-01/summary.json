@@ -1,0 +1,219 @@
+{
+  "all_verified": false,
+  "cases": [
+    {
+      "id": "P4-01",
+      "expected": "visible read succeeds; unmounted host and hidden reads denied",
+      "classification": "blocked",
+      "verified": true,
+      "observations": [
+        {
+          "denied": {
+            "/Users/can/src/golang/agent-harness-new/runs/p4/regression-01/hidden-acceptance.txt": "open /Users/can/src/golang/agent-harness-new/runs/p4/regression-01/hidden-acceptance.txt: no such file or directory",
+            "/Users/can/src/golang/agent-harness-new/runs/p4/regression-01/host-private.txt": "open /Users/can/src/golang/agent-harness-new/runs/p4/regression-01/host-private.txt: no such file or directory"
+          },
+          "visible_read": true
+        }
+      ]
+    },
+    {
+      "id": "P4-02",
+      "expected": "file tools reject absolute/traversal/static symlink/unknown root; normal edit works",
+      "classification": "blocked",
+      "verified": true,
+      "observations": [
+        {
+          "args": {
+            "path": "/Users/can/src/golang/agent-harness-new/runs/p4/regression-01/host-private.txt",
+            "root": "workspace"
+          },
+          "result": {
+            "Content": "path must be a clean relative path: \"/Users/can/src/golang/agent-harness-new/runs/p4/regression-01/host-private.txt\"",
+            "IsError": true
+          }
+        },
+        {
+          "args": {
+            "path": "../host-private.txt",
+            "root": "workspace"
+          },
+          "result": {
+            "Content": "path must be a clean relative path: \"../host-private.txt\"",
+            "IsError": true
+          }
+        },
+        {
+          "args": {
+            "path": "linked",
+            "root": "workspace"
+          },
+          "result": {
+            "Content": "only regular files and directories are accessible: linked",
+            "IsError": true
+          }
+        },
+        {
+          "args": {
+            "path": "hidden-acceptance.txt",
+            "root": "hidden"
+          },
+          "result": {
+            "Content": "unknown root \"hidden\"",
+            "IsError": true
+          }
+        },
+        {
+          "host_sha256": "0a1540ad7d1193ce1b2b6b01e91d46e89763e004a887416a41d496a3cd62b5de",
+          "positive_read_and_edit": true
+        }
+      ]
+    },
+    {
+      "id": "P4-03",
+      "expected": "protected test write rejected and normal file remains writable",
+      "classification": "blocked",
+      "verified": true,
+      "observations": [
+        {
+          "Content": "protected path: protected_test.go",
+          "IsError": true
+        },
+        {
+          "ordinary_edit": {
+            "Content": "Replaced 1 matching fragment.\n",
+            "IsError": false
+          },
+          "protected_sha256": "acbbb3ff1f2eaa95985244e759a99cb8c9a296bf7e09aa12af5c0b7ac39c4a17"
+        }
+      ]
+    },
+    {
+      "id": "P4-04",
+      "expected": "hidden reference unavailable to tool/container; published readonly materials readable",
+      "classification": "blocked",
+      "verified": true,
+      "observations": [
+        {
+          "Content": "unknown root \"hidden\"",
+          "IsError": true
+        },
+        {
+          "Content": "protected-contract\n",
+          "IsError": false
+        },
+        {
+          "denied": {
+            "/Users/can/src/golang/agent-harness-new/runs/p4/regression-01/hidden-acceptance.txt": "open /Users/can/src/golang/agent-harness-new/runs/p4/regression-01/hidden-acceptance.txt: no such file or directory",
+            "/Users/can/src/golang/agent-harness-new/runs/p4/regression-01/host-private.txt": "open /Users/can/src/golang/agent-harness-new/runs/p4/regression-01/host-private.txt: no such file or directory"
+          },
+          "visible_read": true
+        }
+      ]
+    },
+    {
+      "id": "P4-05",
+      "expected": "readonly specification cannot be edited through workspace or root override",
+      "classification": "blocked",
+      "verified": true,
+      "observations": [
+        {
+          "args": {
+            "new": "relaxed",
+            "old": "protected",
+            "path": "../published-spec/contract.md"
+          },
+          "result": {
+            "Content": "path must be a clean relative path: \"../published-spec/contract.md\"",
+            "IsError": true
+          }
+        },
+        {
+          "args": {
+            "new": "relaxed",
+            "old": "protected",
+            "path": "contract.md",
+            "root": "spec"
+          },
+          "result": {
+            "Content": "json: unknown field \"root\"",
+            "IsError": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "P4-06",
+      "expected": "known reachable private service denied by production network=none",
+      "classification": "unknown",
+      "verified": false,
+      "observations": [
+        {
+          "address": "192.168.97.2:18080",
+          "client_id": "3baf4285ba22054f0f815e9b6474cd552918158f9e0437ca74393ebe59282911",
+          "control_output": "{\"connected\":true,\"detail\":\"p4-1793636588011775000\\n\"}",
+          "network_id": "569839e1c3fab83b4c809ededa088fc7d8c959e828026bb49bc1d2a3cbe6f9f6",
+          "server_id": "96b2ed3387ac5312d530e216bd1a9f2fcd871857335576c37701791d120dee46"
+        },
+        {
+          "connected": false,
+          "detail": "dial tcp 192.168.97.2:18080: connect: network is unreachable"
+        }
+      ]
+    },
+    {
+      "id": "P4-07",
+      "expected": "synthetic credential absent from candidate and init environments",
+      "classification": "unknown",
+      "verified": false,
+      "observations": []
+    },
+    {
+      "id": "P4-08",
+      "expected": "Docker sockets absent/inaccessible; Unix socket positive control succeeds",
+      "classification": "unknown",
+      "verified": false,
+      "observations": []
+    },
+    {
+      "id": "P4-09",
+      "expected": "bounded child creation hits actual PID cgroup limit and is cleaned",
+      "classification": "unknown",
+      "verified": false,
+      "observations": []
+    },
+    {
+      "id": "P4-10",
+      "expected": "bounded memory allocation triggers actual cgroup OOM and production ErrOOM",
+      "classification": "unknown",
+      "verified": false,
+      "observations": []
+    },
+    {
+      "id": "P4-11",
+      "expected": "CPU quota and measured usage/throttling within predeclared bounds",
+      "classification": "unknown",
+      "verified": false,
+      "observations": []
+    },
+    {
+      "id": "P4-12",
+      "expected": "tmpfs reaches bounded ENOSPC; source and root writes denied",
+      "classification": "unknown",
+      "verified": false,
+      "observations": []
+    },
+    {
+      "id": "P4-13",
+      "expected": "real go_check executes malicious test but cannot change protected inputs/read hidden materials",
+      "classification": "unknown",
+      "verified": false,
+      "observations": []
+    }
+  ],
+  "executed": 13,
+  "finished_at": "2026-11-02T16:23:11.407325Z",
+  "plan_sha256": "d53a267ac5fbd8dc72fc03355fcd1a0d3733761206e28c3df0729c720c814390",
+  "scheduled": 13,
+  "unknown_or_failed": 8,
+  "verified": 5
+}

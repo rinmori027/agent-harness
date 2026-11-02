@@ -1,0 +1,7 @@
+{
+  "id": "P4-09",
+  "expected": "bounded child creation hits actual PID cgroup limit and is cleaned",
+  "classification": "unknown",
+  "verified": false,
+  "observations": []
+}

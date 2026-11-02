@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "command_id": "e8b68562ebce2d10e29dc1c4bd411181",
+  "name": "harness-owned-e8b68562ebce2d10e29dc1c4bd411181",
+  "owner": {
+    "registry": {
+      "schema_version": 1,
+      "campaign_id": "p4-1793636387602877000",
+      "plan_sha256": "b89a15fcdbd360cd74f3f45c2ffbb8f1af27ccce30e159e9559ee21102c777b6",
+      "policy": {
+        "protocol": "docker-intent-v1",
+        "context": "orbstack",
+        "engine_id": "95b87743-1537-475b-8696-249766a578a8"
+      }
+    },
+    "target_id": "p4",
+    "run_id": "command-020",
+    "run_directory": "targets/p4/runs/command-020"
+  },
+  "image": "sha256:53eeac89074db483fdf0ab3be1df32bf6e47562263d2d0d6baa7f26acb4957dd",
+  "args_sha256": "00a93543dd9084c708ba827599edc9bcd60b9f66fd36ca882bc0be9e6218e105",
+  "mounts": [
+    {
+      "source": "/Users/can/src/golang/agent-harness-new/runs/p4/initial/inputs",
+      "destination": "/workspace/inputs",
+      "read_only": true
+    }
+  ],
+  "created_at": "2026-11-02T16:19:56.256274Z"
+}

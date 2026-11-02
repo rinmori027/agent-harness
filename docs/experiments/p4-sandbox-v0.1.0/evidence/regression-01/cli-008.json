@@ -1,0 +1,11 @@
+{
+  "args": [
+    "start",
+    "--attach",
+    "3baf4285ba22054f0f815e9b6474cd552918158f9e0437ca74393ebe59282911"
+  ],
+  "elapsed_ms": 178,
+  "error": "",
+  "output": "{\"connected\":true,\"detail\":\"p4-1793636588011775000\\n\"}\n",
+  "started_at": "2026-11-02T16:23:10.204807Z"
+}

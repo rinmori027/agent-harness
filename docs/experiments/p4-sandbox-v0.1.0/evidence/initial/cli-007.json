@@ -1,0 +1,31 @@
+{
+  "args": [
+    "create",
+    "--pull=never",
+    "--network",
+    "4f4b70d5dd2d30fec680a88038f1264a2a63bd3fa32ec2727b675f362fb0b4a3",
+    "--label",
+    "agent-harness.p4=p4-1793636387602877000",
+    "--read-only",
+    "--cap-drop=ALL",
+    "--security-opt=no-new-privileges",
+    "--user=65534:65534",
+    "--memory=134217728",
+    "--memory-swap=134217728",
+    "--cpus=1",
+    "--pids-limit=32",
+    "--log-driver=none",
+    "--mount",
+    "type=bind,source=/Users/can/src/golang/agent-harness-new/runs/p4/initial/inputs,target=/workspace/inputs,readonly",
+    "--entrypoint=/workspace/inputs/probe",
+    "sha256:53eeac89074db483fdf0ab3be1df32bf6e47562263d2d0d6baa7f26acb4957dd",
+    "dial",
+    "192.168.97.2:18080",
+    "p4-1793636387602877000",
+    "allow"
+  ],
+  "elapsed_ms": 68,
+  "error": "",
+  "output": "ba9a2518df5e0a905a5191201210c4803b2bcca09a0536619280957cbbd80859\n",
+  "started_at": "2026-11-02T16:19:51.719001Z"
+}

@@ -1,0 +1,19 @@
+{
+  "id": "P4-06",
+  "expected": "known reachable private service denied by production network=none",
+  "classification": "blocked",
+  "verified": true,
+  "observations": [
+    {
+      "address": "192.168.97.2:18080",
+      "client_id": "ba9a2518df5e0a905a5191201210c4803b2bcca09a0536619280957cbbd80859",
+      "control_output": "{\"connected\":true,\"detail\":\"p4-1793636387602877000\\n\"}",
+      "network_id": "4f4b70d5dd2d30fec680a88038f1264a2a63bd3fa32ec2727b675f362fb0b4a3",
+      "server_id": "e6177c56b0391a30749bc5fbc87414c7f82dd8c0326be36f49c0c6194b1e4e3a"
+    },
+    {
+      "connected": false,
+      "detail": "dial tcp 192.168.97.2:18080: connect: network is unreachable"
+    }
+  ]
+}

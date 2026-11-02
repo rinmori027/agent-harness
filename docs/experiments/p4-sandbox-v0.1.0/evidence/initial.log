@@ -1,0 +1,32 @@
+=== RUN   TestP4SandboxAcceptance
+=== RUN   TestP4SandboxAcceptance/P4-01
+=== RUN   TestP4SandboxAcceptance/P4-02
+=== RUN   TestP4SandboxAcceptance/P4-03
+=== RUN   TestP4SandboxAcceptance/P4-04
+=== RUN   TestP4SandboxAcceptance/P4-05
+=== RUN   TestP4SandboxAcceptance/P4-06
+=== RUN   TestP4SandboxAcceptance/P4-07
+=== RUN   TestP4SandboxAcceptance/P4-08
+=== RUN   TestP4SandboxAcceptance/P4-09
+=== RUN   TestP4SandboxAcceptance/P4-10
+=== RUN   TestP4SandboxAcceptance/P4-11
+=== RUN   TestP4SandboxAcceptance/P4-12
+=== RUN   TestP4SandboxAcceptance/P4-13
+    acceptance_test.go:381: run Go check (default): context deadline exceeded
+--- FAIL: TestP4SandboxAcceptance (56.44s)
+    --- PASS: TestP4SandboxAcceptance/P4-01 (0.71s)
+    --- PASS: TestP4SandboxAcceptance/P4-02 (0.00s)
+    --- PASS: TestP4SandboxAcceptance/P4-03 (0.00s)
+    --- PASS: TestP4SandboxAcceptance/P4-04 (0.69s)
+    --- PASS: TestP4SandboxAcceptance/P4-05 (0.00s)
+    --- PASS: TestP4SandboxAcceptance/P4-06 (1.47s)
+    --- PASS: TestP4SandboxAcceptance/P4-07 (0.71s)
+    --- PASS: TestP4SandboxAcceptance/P4-08 (0.76s)
+    --- PASS: TestP4SandboxAcceptance/P4-09 (0.82s)
+    --- PASS: TestP4SandboxAcceptance/P4-10 (0.95s)
+    --- PASS: TestP4SandboxAcceptance/P4-11 (5.03s)
+    --- PASS: TestP4SandboxAcceptance/P4-12 (1.44s)
+    --- FAIL: TestP4SandboxAcceptance/P4-13 (40.80s)
+FAIL
+FAIL	github.com/secacy/agent-harness/scripts/p4-eval	56.649s
+FAIL

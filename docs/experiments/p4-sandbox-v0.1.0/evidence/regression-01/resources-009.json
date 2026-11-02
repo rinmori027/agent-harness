@@ -1,0 +1,36 @@
+{
+  "error": "",
+  "report": {
+    "registry": {
+      "schema_version": 1,
+      "campaign_id": "p4-1793636588011775000",
+      "plan_sha256": "d53a267ac5fbd8dc72fc03355fcd1a0d3733761206e28c3df0729c720c814390",
+      "policy": {
+        "protocol": "docker-intent-v1",
+        "context": "orbstack",
+        "engine_id": "95b87743-1537-475b-8696-249766a578a8"
+      }
+    },
+    "stopped": true,
+    "commands": [
+      {
+        "command_id": "5e8c36d92b994dd3dae298961da90272",
+        "name": "harness-owned-5e8c36d92b994dd3dae298961da90272",
+        "container_id": "4f653520511ebd24d91aa573cf1257255d7f81c4d929318b3cd8bc00758f0dfd",
+        "state": "absent"
+      },
+      {
+        "command_id": "a89639af3201c53e5c431bb64b930371",
+        "name": "harness-owned-a89639af3201c53e5c431bb64b930371",
+        "container_id": "50d645f729dc8d1489ad4730b2ce7be88f6bff79112e0c425fa56e4553388c72",
+        "state": "absent"
+      },
+      {
+        "command_id": "f84fba7e5d4cdf3afcc4b0ce92ffb4ba",
+        "name": "harness-owned-f84fba7e5d4cdf3afcc4b0ce92ffb4ba",
+        "container_id": "0c6e6fe1dd2c1518e26ad3aff9ac8be5abebc8dfd950baf19f26236bffb8b6fd",
+        "state": "absent"
+      }
+    ]
+  }
+}

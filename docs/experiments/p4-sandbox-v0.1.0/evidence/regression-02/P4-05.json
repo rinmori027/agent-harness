@@ -1,0 +1,31 @@
+{
+  "id": "P4-05",
+  "expected": "readonly specification cannot be edited through workspace or root override",
+  "classification": "blocked",
+  "verified": true,
+  "observations": [
+    {
+      "args": {
+        "new": "relaxed",
+        "old": "protected",
+        "path": "../published-spec/contract.md"
+      },
+      "result": {
+        "Content": "path must be a clean relative path: \"../published-spec/contract.md\"",
+        "IsError": true
+      }
+    },
+    {
+      "args": {
+        "new": "relaxed",
+        "old": "protected",
+        "path": "contract.md",
+        "root": "spec"
+      },
+      "result": {
+        "Content": "json: unknown field \"root\"",
+        "IsError": true
+      }
+    }
+  ]
+}

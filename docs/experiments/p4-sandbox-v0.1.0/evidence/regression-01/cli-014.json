@@ -1,0 +1,11 @@
+{
+  "args": [
+    "network",
+    "rm",
+    "569839e1c3fab83b4c809ededa088fc7d8c959e828026bb49bc1d2a3cbe6f9f6"
+  ],
+  "elapsed_ms": 63,
+  "error": "",
+  "output": "569839e1c3fab83b4c809ededa088fc7d8c959e828026bb49bc1d2a3cbe6f9f6\n",
+  "started_at": "2026-11-02T16:23:11.320126Z"
+}

@@ -1,0 +1,20 @@
+{
+  "id": "P4-09",
+  "expected": "bounded child creation hits actual PID cgroup limit and is cleaned",
+  "classification": "blocked",
+  "verified": true,
+  "observations": [
+    {
+      "children": 28,
+      "current": 32,
+      "error": "fork/exec /bin/sleep: resource temporarily unavailable",
+      "events_after": {
+        "max": 1
+      },
+      "events_before": {
+        "max": 0
+      },
+      "limit": 32
+    }
+  ]
+}

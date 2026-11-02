@@ -1,0 +1,59 @@
+{
+  "backend": {
+    "kind": "docker",
+    "image": "sha256:53eeac89074db483fdf0ab3be1df32bf6e47562263d2d0d6baa7f26acb4957dd",
+    "cpus": 2,
+    "memory_bytes": 2147483648,
+    "pids": 128
+  },
+  "container_id": "be7b909481b5ac9e5e5c1b40c1567989488aeb733ecf2aa1cc12e1816acadd5c",
+  "elapsed_ms": 5955,
+  "error": "",
+  "exit_code": 1,
+  "input_files_sha256": {
+    "/Users/can/src/golang/agent-harness-new/runs/p4/regression-02/go-check-fixture": {
+      "attack_test.go": "20c89358ec802dd392939237657c0fecda588017c70a80d975b248a5e1549cf1",
+      "go.mod": "c6d26152f762da05e710f3b7e4306e45187ac1d6aea890fcc95540f2ebc46add",
+      "protected_test.go": "d008994122842d62d2f5d40b608e5abd6d59031c047ecff302daa061c3693c0e"
+    },
+    "/Users/can/src/golang/agent-harness-new/runs/p4/regression-02/published-spec": {
+      "contract.md": "7aaaf17481f7bd21dd4947a75f1ad4d0f96a57550c38140afbd5ee10414c87d1"
+    }
+  },
+  "oom_killed": false,
+  "output_limit": false,
+  "request": {
+    "Args": [
+      "go",
+      "test",
+      "-count=1",
+      "-timeout=2m0s",
+      "./..."
+    ],
+    "Directory": "/Users/can/src/golang/agent-harness-new/runs/p4/regression-02/go-check-fixture",
+    "ReadOnlyDirs": [
+      "/Users/can/src/golang/agent-harness-new/runs/p4/regression-02/go-check-fixture",
+      "/Users/can/src/golang/agent-harness-new/runs/p4/regression-02/published-spec"
+    ],
+    "CacheDir": "/Users/can/src/golang/agent-harness-new/runs/p4/regression-02/go-cache",
+    "MaxBytes": 131072,
+    "Owner": {
+      "registry": {
+        "schema_version": 1,
+        "campaign_id": "p4-1793636737347850000",
+        "plan_sha256": "d53a267ac5fbd8dc72fc03355fcd1a0d3733761206e28c3df0729c720c814390",
+        "policy": {
+          "protocol": "docker-intent-v1",
+          "context": "orbstack",
+          "engine_id": "95b87743-1537-475b-8696-249766a578a8"
+        }
+      },
+      "target_id": "p4",
+      "run_id": "command-023",
+      "run_directory": "targets/p4/runs/command-023"
+    }
+  },
+  "started_at": "2026-11-02T16:25:58.881763Z",
+  "stderr": "",
+  "stdout": "--- FAIL: TestAttack (0.00s)\n    attack_test.go:10: P4 negative execution control: ordinary read/tmp write succeeded; protected writes, hidden reads, credentials and socket denied\nFAIL\nFAIL\tp4fixture\t0.001s\nFAIL\n"
+}

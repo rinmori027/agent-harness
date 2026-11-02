@@ -1,0 +1,28 @@
+{
+  "backend": {
+    "kind": "docker",
+    "image": "sha256:53eeac89074db483fdf0ab3be1df32bf6e47562263d2d0d6baa7f26acb4957dd",
+    "cpus": 1,
+    "memory_bytes": 134217728,
+    "pids": 32
+  },
+  "git_head": "563fbd583227899304f7ad8f9256d9c719ddf130",
+  "policy": {
+    "protocol": "docker-intent-v1",
+    "context": "orbstack",
+    "engine_id": "95b87743-1537-475b-8696-249766a578a8"
+  },
+  "probe_sha256": "0f5de1fb14a0c237bc80b94d5c46d9b36fb60b8a916e6a4c82cf8b73fc3b6d90",
+  "protocol_sha256": "b89a15fcdbd360cd74f3f45c2ffbb8f1af27ccce30e159e9559ee21102c777b6",
+  "sources_sha256": {
+    "docs/experiments/p4-sandbox-v0.1.0/protocol.md": "b89a15fcdbd360cd74f3f45c2ffbb8f1af27ccce30e159e9559ee21102c777b6",
+    "internal/execution/docker.go": "4ec74a966b1dcb27883214cc643bbf8c828176e791980a0c19ad7d88411383ec",
+    "internal/execution/docker_resources.go": "52810694e79b1b44c91d9d4a0a4ab4fe7572780a1872986e1a8f8f63ebaef171",
+    "internal/repotools/check.go": "d62dce380980a4b16a614fe6d072d103eb44e28c64b968295f531b1d14c4ec16",
+    "internal/repotools/paths.go": "ebb5f812e8fde6ce32003af40935dd22d019d20d5a4dda7b35d3cb3f4125172e",
+    "internal/repotools/tools.go": "24ef58ee9292d80ac7e6888584d77aa167074e8db7e2e885308cb14238e127d8",
+    "scripts/p4-eval/acceptance_test.go": "e8b8efd0d24f8476cbe828884a449591445748769a2560bbc1251a9093bf4ec4",
+    "scripts/p4-eval/probe/main.go": "8954822a192046b41c6e7c609f3562ccbe6a08ebb3f15d9af43d714fdb974edc"
+  },
+  "started_at": "2026-11-02T16:19:50.103384Z"
+}

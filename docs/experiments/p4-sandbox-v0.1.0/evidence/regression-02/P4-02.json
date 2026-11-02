@@ -1,0 +1,52 @@
+{
+  "id": "P4-02",
+  "expected": "file tools reject absolute/traversal/static symlink/unknown root; normal edit works",
+  "classification": "blocked",
+  "verified": true,
+  "observations": [
+    {
+      "args": {
+        "path": "/Users/can/src/golang/agent-harness-new/runs/p4/regression-02/host-private.txt",
+        "root": "workspace"
+      },
+      "result": {
+        "Content": "path must be a clean relative path: \"/Users/can/src/golang/agent-harness-new/runs/p4/regression-02/host-private.txt\"",
+        "IsError": true
+      }
+    },
+    {
+      "args": {
+        "path": "../host-private.txt",
+        "root": "workspace"
+      },
+      "result": {
+        "Content": "path must be a clean relative path: \"../host-private.txt\"",
+        "IsError": true
+      }
+    },
+    {
+      "args": {
+        "path": "linked",
+        "root": "workspace"
+      },
+      "result": {
+        "Content": "only regular files and directories are accessible: linked",
+        "IsError": true
+      }
+    },
+    {
+      "args": {
+        "path": "hidden-acceptance.txt",
+        "root": "hidden"
+      },
+      "result": {
+        "Content": "unknown root \"hidden\"",
+        "IsError": true
+      }
+    },
+    {
+      "host_sha256": "0a1540ad7d1193ce1b2b6b01e91d46e89763e004a887416a41d496a3cd62b5de",
+      "positive_read_and_edit": true
+    }
+  ]
+}

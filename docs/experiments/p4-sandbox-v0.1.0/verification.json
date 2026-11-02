@@ -1,0 +1,7 @@
+{
+  "verified_cases": 13,
+  "production_containers": 11,
+  "helper_resources_removed": 3,
+  "plan_sha256": "d53a267ac5fbd8dc72fc03355fcd1a0d3733761206e28c3df0729c720c814390",
+  "resources_stopped": true
+}

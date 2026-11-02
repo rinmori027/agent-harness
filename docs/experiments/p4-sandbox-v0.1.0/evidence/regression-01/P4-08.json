@@ -1,0 +1,7 @@
+{
+  "id": "P4-08",
+  "expected": "Docker sockets absent/inaccessible; Unix socket positive control succeeds",
+  "classification": "unknown",
+  "verified": false,
+  "observations": []
+}

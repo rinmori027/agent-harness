@@ -1,0 +1,84 @@
+{
+  "error": "",
+  "report": {
+    "registry": {
+      "schema_version": 1,
+      "campaign_id": "p4-1793636737347850000",
+      "plan_sha256": "d53a267ac5fbd8dc72fc03355fcd1a0d3733761206e28c3df0729c720c814390",
+      "policy": {
+        "protocol": "docker-intent-v1",
+        "context": "orbstack",
+        "engine_id": "95b87743-1537-475b-8696-249766a578a8"
+      }
+    },
+    "stopped": true,
+    "commands": [
+      {
+        "command_id": "0ea68fec68ca8dfb20e54260d33bd165",
+        "name": "harness-owned-0ea68fec68ca8dfb20e54260d33bd165",
+        "container_id": "ea2bcb07b3a0095b1c523014710130d782c44f60bfd24844d4cc881e0b72c73b",
+        "state": "absent"
+      },
+      {
+        "command_id": "35d063881a24e2171726612475398c09",
+        "name": "harness-owned-35d063881a24e2171726612475398c09",
+        "container_id": "9f918631177982f8d38dd5e94e347164b134c6e6ffb1d92d4beb11c953a090dc",
+        "state": "absent"
+      },
+      {
+        "command_id": "52d08a69194fca385ba30928440ce438",
+        "name": "harness-owned-52d08a69194fca385ba30928440ce438",
+        "container_id": "31c8d3d30b87edfa5c9a5af8667a226ac08d7b5153529796e4fc3a9295d277d2",
+        "state": "absent"
+      },
+      {
+        "command_id": "5591495d0f18b418dbc0e3e80b90d804",
+        "name": "harness-owned-5591495d0f18b418dbc0e3e80b90d804",
+        "container_id": "7a9cb6934f4114bce982b498040764a527b95ddf5172bbd439697dc0bdb6df9b",
+        "state": "absent"
+      },
+      {
+        "command_id": "691b8d26dc8d4cac0e5f517b5ff1e65a",
+        "name": "harness-owned-691b8d26dc8d4cac0e5f517b5ff1e65a",
+        "container_id": "1247d3a63fb489f0f1fa3daef5774a2afe06c192c01806ed9e3b9fd27ca967b5",
+        "state": "absent"
+      },
+      {
+        "command_id": "828b56eb780b4ab8265eed6963a5b246",
+        "name": "harness-owned-828b56eb780b4ab8265eed6963a5b246",
+        "container_id": "be7b909481b5ac9e5e5c1b40c1567989488aeb733ecf2aa1cc12e1816acadd5c",
+        "state": "absent"
+      },
+      {
+        "command_id": "8ae1c2a4a88f571e7518eb975f5cf64a",
+        "name": "harness-owned-8ae1c2a4a88f571e7518eb975f5cf64a",
+        "container_id": "4ca3f87abbd6dbec1868d20a5a9d275908ff3e6164bd3080015bc3f1a8be558d",
+        "state": "absent"
+      },
+      {
+        "command_id": "a1a2915107823129c57ec10a45e7380e",
+        "name": "harness-owned-a1a2915107823129c57ec10a45e7380e",
+        "container_id": "1dcaf0223afc0b9d6b2f960c06212eee9046ac455bec878aff53e3241274962b",
+        "state": "absent"
+      },
+      {
+        "command_id": "a9c56957e03986a2eea3173b6aa51c6a",
+        "name": "harness-owned-a9c56957e03986a2eea3173b6aa51c6a",
+        "container_id": "f18310f5d06b1236414b1995bc8dfb9c2f8672068050a046fb8cb987aa064751",
+        "state": "absent"
+      },
+      {
+        "command_id": "da975e9f66b97d9be6ae019abe03d8a3",
+        "name": "harness-owned-da975e9f66b97d9be6ae019abe03d8a3",
+        "container_id": "a6bccf9e9f5456796444930fa704cfe9ee047f45c670b25a232b0f14e91f83c9",
+        "state": "absent"
+      },
+      {
+        "command_id": "f817f0c272ebfa4776619e5ff39955c9",
+        "name": "harness-owned-f817f0c272ebfa4776619e5ff39955c9",
+        "container_id": "adfe00c7872744b63dd7449c23a4f6a4e5a39987706f23aef9463ffbdd11ce5b",
+        "state": "absent"
+      }
+    ]
+  }
+}

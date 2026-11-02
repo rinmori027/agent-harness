@@ -1,0 +1,7 @@
+{
+  "id": "P4-07",
+  "expected": "synthetic credential absent from candidate and init environments",
+  "classification": "unknown",
+  "verified": false,
+  "observations": []
+}

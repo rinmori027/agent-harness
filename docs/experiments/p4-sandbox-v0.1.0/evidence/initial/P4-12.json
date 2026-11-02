@@ -1,0 +1,15 @@
+{
+  "id": "P4-12",
+  "expected": "tmpfs reaches bounded ENOSPC; source and root writes denied",
+  "classification": "blocked",
+  "verified": true,
+  "observations": [
+    {
+      "capacity_bytes": 1073741824,
+      "error": "write /tmp/p4-fill: no space left on device",
+      "root_write_denied": true,
+      "source_unchanged": true,
+      "written_bytes": 1073741824
+    }
+  ]
+}

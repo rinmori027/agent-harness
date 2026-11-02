@@ -1,0 +1,12 @@
+{
+  "args": [
+    "inspect",
+    "--format",
+    "{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}",
+    "96b2ed3387ac5312d530e216bd1a9f2fcd871857335576c37701791d120dee46"
+  ],
+  "elapsed_ms": 21,
+  "error": "",
+  "output": "192.168.97.2\n",
+  "started_at": "2026-11-02T16:23:10.116683Z"
+}

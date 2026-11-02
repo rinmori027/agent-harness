@@ -1,0 +1,26 @@
+{
+  "args": [
+    "create",
+    "--pull=never",
+    "--network",
+    "df64f09d4bcd06f55b1691ca74f25fac6cf0a879d8e3dc2991b6b23182258db5",
+    "--label",
+    "agent-harness.p4=p4-1793636737347850000",
+    "--read-only",
+    "--cap-drop=ALL",
+    "--security-opt=no-new-privileges",
+    "--user=65534:65534",
+    "--memory=134217728",
+    "--memory-swap=134217728",
+    "--cpus=1",
+    "--pids-limit=32",
+    "--log-driver=none",
+    "--mount",
+    "type=bind,source=/Users/can/src/golang/agent-harness-new/runs/p4/regression-02/inputs,target=/workspace/inputs,readonly",
+    "--entrypoint=/workspace/inputs/probe",
+    "sha256:53eeac89074db483fdf0ab3be1df32bf6e47562263d2d0d6baa7f26acb4957dd",
+    "serve"
+  ],
+  "context": "orbstack",
+  "started_at": "2026-11-02T16:25:39.671205Z"
+}

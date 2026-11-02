@@ -5,6 +5,7 @@ import (
 	"errors"
 
 	"github.com/secacy/agent-harness/internal/agent"
+	"github.com/secacy/agent-harness/internal/runlimit"
 	"github.com/secacy/agent-harness/internal/trace"
 )
 
@@ -57,7 +58,7 @@ func (m *Model) Reference() Reference { return m.reference }
 func (m *Model) Complete(ctx context.Context, messages []agent.Message, tools []agent.ToolSpec) (reply agent.Reply, err error) {
 	if !m.ledger.deadline.IsZero() {
 		var stop context.CancelFunc
-		ctx, stop = context.WithDeadline(ctx, m.ledger.deadline)
+		ctx, stop = runlimit.WithDeadline(ctx, m.ledger.deadline)
 		defer stop()
 	}
 	if err = ctx.Err(); err != nil {
@@ -112,5 +113,10 @@ func (m *Model) Complete(ctx context.Context, messages []agent.Message, tools []
 	if fault := m.ledger.Err(); fault != nil {
 		settleErr = errors.Join(settleErr, ErrHalted, fault)
 	}
-	return reply, errors.Join(err, settleErr)
+	// A transport marker must not hide settlement/journal/local-state errors
+	// when the durable failure is later considered for explicit model retry.
+	if settleErr != nil || errors.Is(err, ErrPersistence) || errors.Is(err, ErrHalted) || errors.Is(err, trace.ErrPersistence) || errors.Is(err, trace.ErrClosed) {
+		return reply, errors.Join(err, settleErr, agent.ErrModelRecoveryBlocked)
+	}
+	return reply, err
 }

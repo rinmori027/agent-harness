@@ -86,6 +86,21 @@ class P3ReferenceTests(unittest.TestCase):
         self.assertEqual(row["truth"], "unknown")
         self.assertFalse(row["reference_started"])
 
+    def test_zero_exit_interrupted_reference_and_resource_audit_stay_unknown(self):
+        def interrupted_child(args, output, env, timeout):
+            value = self.reference_child()(args, output, env, timeout)
+            return {**value, "interruption": "TimeoutExpired"}
+        with patch.object(p, "child", side_effect=interrupted_child):
+            row = r.evaluate_slot(self.f, self.repo, self.slot, self.root / "reference-late-host")
+        self.assertEqual(row["truth"], "unknown")
+        self.assertEqual(row["classification"], "reference_host_failure")
+        (self.slot / "resource-audit/finished.json").write_text(json.dumps({"exit_code": 0, "interruption": "TimeoutExpired"}))
+        with patch.object(p, "child", side_effect=AssertionError("late resource audit dispatched oracle")):
+            row = r.evaluate_slot(self.f, self.repo, self.slot, self.root / "reference-late-resources")
+        self.assertEqual(row["truth"], "unknown")
+        self.assertEqual(row["classification"], "execution_resources_unknown")
+        self.assertFalse(row["reference_started"])
+
     def test_failed_test_is_kept_as_counterexample(self):
         with patch.object(p, "child", side_effect=self.reference_child(failure=True)):
             row = r.evaluate_slot(self.f, self.repo, self.slot, self.root / "reference-failed")

@@ -28,6 +28,8 @@ type stepFixture struct {
 	posts           atomic.Int32
 	changedMetadata atomic.Bool
 	blockSecond     atomic.Bool
+	truncateSecond  atomic.Bool
+	malformedSecond atomic.Bool
 }
 
 func newStepFixture(t *testing.T) *stepFixture {
@@ -76,6 +78,15 @@ func newStepFixture(t *testing.T) *stepFixture {
 			}
 			if err := json.NewDecoder(r.Body).Decode(&request); err != nil || request.Model != "test-step-model" {
 				t.Errorf("request: %+v err=%v", request, err)
+			}
+			if n == 2 && f.truncateSecond.Load() {
+				w.Header().Set("Content-Length", "1000")
+				io.WriteString(w, `{"choices":`)
+				return
+			}
+			if n == 2 && f.malformedSecond.Load() {
+				io.WriteString(w, `{`)
+				return
 			}
 			if n == 2 && f.blockSecond.Load() {
 				<-r.Context().Done()

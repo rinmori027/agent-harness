@@ -25,6 +25,8 @@ func TestDockerCancellationStopsCLIProcessGroup(t *testing.T) {
 		t.Run(stage, func(t *testing.T) {
 			dir := t.TempDir()
 			ready, late, pid := filepath.Join(dir, "ready"), filepath.Join(dir, "late"), filepath.Join(dir, "pid")
+			release := filepath.Join(dir, "release")
+			t.Setenv("HARNESS_DOCKER_CHILD_RELEASE", release)
 			t.Setenv("HARNESS_DOCKER_CHILD_READY", ready)
 			t.Setenv("HARNESS_DOCKER_CHILD_LATE", late)
 			t.Setenv("HARNESS_DOCKER_CHILD_PID", pid)
@@ -34,7 +36,7 @@ case "$1" in
 create) printf fake-container; exit 0 ;;
 rm) exit 0 ;;
 info|start)
- python3 -c 'import os,time,pathlib; pathlib.Path(os.environ["HARNESS_DOCKER_CHILD_PID"]).write_text(str(os.getpid())); pathlib.Path(os.environ["HARNESS_DOCKER_CHILD_READY"]).touch(); time.sleep(0.4); pathlib.Path(os.environ["HARNESS_DOCKER_CHILD_LATE"]).touch()' >/dev/null 2>&1 &
+ /bin/sh -c 'printf "%s" "$$" > "$HARNESS_DOCKER_CHILD_PID"; : > "$HARNESS_DOCKER_CHILD_READY"; while [ ! -f "$HARNESS_DOCKER_CHILD_RELEASE" ]; do sleep 0.01; done; : > "$HARNESS_DOCKER_CHILD_LATE"' >/dev/null 2>&1 &
  wait
  ;;
 *) exit 2 ;;
@@ -64,10 +66,15 @@ esac
 					done <- err
 				}
 			}()
-			until := time.Now().Add(3 * time.Second)
+			until := time.Now().Add(15 * time.Second)
 			for {
 				if _, err := os.Stat(ready); err == nil {
 					break
+				}
+				select {
+				case err := <-done:
+					t.Fatalf("CLI exited before helper readiness: %v", err)
+				default:
 				}
 				if time.Now().After(until) {
 					t.Fatal("CLI helper did not start")
@@ -83,6 +90,9 @@ esac
 			case <-time.After(2 * time.Second):
 				t.Fatal("canceled CLI did not return")
 			}
+			if err := os.WriteFile(release, nil, 0600); err != nil {
+				t.Fatal(err)
+			}
 			time.Sleep(500 * time.Millisecond)
 			if _, err := os.Stat(late); !errors.Is(err, os.ErrNotExist) {
 				t.Fatal("Docker CLI helper continued work after cancellation", err)
@@ -94,11 +104,13 @@ esac
 func TestDockerControlSuccessStopsRemainingCLIHelper(t *testing.T) {
 	dir := t.TempDir()
 	ready, late := filepath.Join(dir, "ready"), filepath.Join(dir, "late")
+	release := filepath.Join(dir, "release")
+	t.Setenv("HARNESS_DOCKER_CHILD_RELEASE", release)
 	t.Setenv("HARNESS_DOCKER_CHILD_READY", ready)
 	t.Setenv("HARNESS_DOCKER_CHILD_LATE", late)
 	binary := filepath.Join(dir, "docker-double")
 	script := `#!/bin/sh
-python3 -c 'import os,time,pathlib; pathlib.Path(os.environ["HARNESS_DOCKER_CHILD_READY"]).touch(); time.sleep(0.4); pathlib.Path(os.environ["HARNESS_DOCKER_CHILD_LATE"]).touch()' >/dev/null 2>&1 &
+/bin/sh -c ': > "$HARNESS_DOCKER_CHILD_READY"; while [ ! -f "$HARNESS_DOCKER_CHILD_RELEASE" ]; do sleep 0.01; done; : > "$HARNESS_DOCKER_CHILD_LATE"' >/dev/null 2>&1 &
 while [ ! -f "$HARNESS_DOCKER_CHILD_READY" ]; do sleep 0.01; done
 printf completed
 `
@@ -106,11 +118,14 @@ printf completed
 		t.Fatal(err)
 	}
 	d := &Docker{binary: binary}
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 	output, err := d.control(ctx, "info")
 	if err != nil || string(output) != "completed" {
 		t.Fatal(string(output), err)
+	}
+	if err := os.WriteFile(release, nil, 0600); err != nil {
+		t.Fatal(err)
 	}
 	time.Sleep(500 * time.Millisecond)
 	if _, err := os.Stat(late); !errors.Is(err, os.ErrNotExist) {

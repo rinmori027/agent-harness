@@ -47,3 +47,5 @@ Docker 对照真实执行一次错误测试和一次正确测试，核对失败�
 当前开发版保留测试事件中的构建/包级失败，只有实际命名测试失败或冻结保护/模块身份违规才直接提供候选fail证据。隐藏参考编译/setup非零且没有实际断言反例时，记 `unknown/reference_compile_or_setup_failure`；无构建/断言证据的非零退出记 `reference_execution_failure_without_test_counterexample`。这不能替代候选自己的构建归因，也没有自动改写隐藏import或加入兼容模块。更多合法形状需要在下份协议中预冻结独立参考及负对照。
 
 报告器将未启动参考的缺少候选摘要记为 `reference_candidate_binding=missing`，保留缺失诊断；已存在的摘要不相等仍拒绝。缺失项可核验真实独立复核，但仍须绑定当前候选清单、原参考结果及全部证据，行为验证缺失不能变pass。历史报告的原flags不修改。实际离线Go的合法/v2、旧路径参考setup失败、新准备兼容参考通过及不改候选对照见[回归材料](../../docs/experiments/postp3-reliability-v0.1.0/evaluation/NOTES.md)。
+
+当前开发调度器的子进程等待采用绝对wall与elapsed较早超时，并每100ms重查，避免仅靠平台monotonic计时遗漏睡眠/墙钟前跳。新finished收据保留兼容的 `wall_ms`（原monotonic口径），另存 `utc_elapsed_ms`、`clock_delta_ms` 和 `timeout_basis`；不能把历史收据补成新格式，也不能由时差自动推定故障原因。取消后的信号/精确资源清理仍是另行有界收尾。

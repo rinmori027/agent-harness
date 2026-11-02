@@ -242,3 +242,24 @@ func TestClientLengthReplyStopsLoop(t *testing.T) {
 		t.Fatalf("truncated reply was lost or executed: %+v %v", result, err)
 	}
 }
+
+func TestTruncatedErrorResponseCannotBecomeRetryableTransport(t *testing.T) {
+	for _, status := range []int{http.StatusOK, http.StatusUnauthorized, http.StatusTooManyRequests} {
+		t.Run(fmt.Sprint(status), func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("Content-Length", "1000")
+				w.WriteHeader(status)
+				io.WriteString(w, `{"partial":`)
+			}))
+			defer server.Close()
+			client := newTestClient(t, server.URL+"/chat/completions")
+			_, err := client.Complete(context.Background(), initialMessages(), nil)
+			if !errors.Is(err, io.ErrUnexpectedEOF) {
+				t.Fatal("expected real response truncation", err)
+			}
+			if errors.Is(err, agent.ErrModelTransport) != (status == http.StatusOK) {
+				t.Fatal("HTTP rejection became retryable transport", status, err)
+			}
+		})
+	}
+}

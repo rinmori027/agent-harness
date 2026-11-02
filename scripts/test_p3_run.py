@@ -6,7 +6,7 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import patch, Mock
 
 sys.dont_write_bytecode = True
 spec = importlib.util.spec_from_file_location("p3_run", Path(__file__).with_name("p3-run.py"))
@@ -137,6 +137,21 @@ class P3RunTests(unittest.TestCase):
         self.assertEqual(len(list(output.glob("*/not-started.json"))), 8)
         self.assertIn("resources", p.read(output / "execution-finished.json")["stop_reason"])
 
+    def test_zero_exit_interrupted_observations_stop_further_dispatch(self):
+        for stage in ("configuration-check", "generation", "resource-audit"):
+            with self.subTest(stage=stage):
+                digest = self.save()
+                auth = self.root / (stage + "-authorization.json")
+                p.publish(auth, {"protocol_sha256": digest, "model": "deepseek-flash", "authorized": True, "authorized_usd": "33", "user_answer": "synthetic only"})
+                def child(args, output, env, timeout):
+                    output.mkdir()
+                    return {"exit_code": 0, "interruption": "TimeoutExpired" if output.name == stage else None}
+                output = self.root / (stage + "-run")
+                with patch.object(p, "key_from_env", return_value="synthetic-key"), patch.object(p, "metadata", return_value=b"metadata"), patch.object(p, "child", side_effect=child):
+                    p.execute(self.freeze, digest, auth, output)
+                self.assertEqual(len(list(output.glob("*/not-started.json"))), 9 if stage == "configuration-check" else 8)
+                self.assertTrue(p.read(output / "execution-finished.json")["stop_reason"])
+
     def test_duplicate_json_and_path_escape_rejected(self):
         self.path.write_text('{"authorized":false,"authorized":true}')
         with self.assertRaisesRegex(ValueError, "duplicate"):
@@ -166,6 +181,29 @@ class P3RunTests(unittest.TestCase):
     def test_reserved_protected_destination_can_be_absent(self):
         self.freeze["repositories"][0]["protected_paths"].append("hidden_test.go")
         p.verify(self.path, self.save())
+
+    def test_child_wall_jump_and_backward_jump_cannot_extend_timeout(self):
+        for wall, elapsed in [(2000, 10), (900, 30)]:
+            process = Mock(args=["controlled-child"])
+            with patch.object(p.time, "time", return_value=wall), patch.object(p.time, "monotonic", return_value=elapsed):
+                with self.assertRaises(p.subprocess.TimeoutExpired):
+                    p.wait_child(process, 5, started_wall=1000, started_monotonic=10)
+            process.wait.assert_not_called()
+
+    def test_child_returning_after_wall_cutoff_keeps_timeout_without_signaling_dead_pid(self):
+        wall = [1000]
+        process = Mock(args=["controlled-child"], pid=123, returncode=0)
+        process.poll.return_value = 0
+        def late_return(**kwargs):
+            wall[0] += 100
+            return 0
+        process.wait.side_effect = late_return
+        with patch.object(p.subprocess, "Popen", return_value=process), patch.object(p.time, "time", side_effect=lambda: wall[0]), patch.object(p.time, "monotonic", return_value=10), patch.object(p.os, "killpg") as kill:
+            result = p.child(["controlled-child"], self.root / "late-child", {}, 5)
+        self.assertEqual(result["interruption"], "TimeoutExpired")
+        self.assertEqual(result["exit_code"], 0)
+        self.assertEqual(result["utc_elapsed_ms"], 100000)
+        kill.assert_not_called()
 
     def test_actual_child_failure_timeout_and_existing_evidence(self):
         output = self.root / "child-failed"

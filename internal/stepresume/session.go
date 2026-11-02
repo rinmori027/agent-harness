@@ -15,6 +15,7 @@ import (
 
 	"github.com/secacy/agent-harness/internal/agent"
 	"github.com/secacy/agent-harness/internal/budget"
+	"github.com/secacy/agent-harness/internal/runlimit"
 	"github.com/secacy/agent-harness/internal/trace"
 	"github.com/secacy/agent-harness/internal/writer"
 )
@@ -109,6 +110,7 @@ type activation struct {
 	Resources          ResourceEvidence `json:"resources"`
 	Resolution         string           `json:"resolution"`
 	IdempotencyProof   string           `json:"idempotency_proof,omitempty"`
+	SourceResultSHA256 string           `json:"source_result_sha256,omitempty"`
 }
 
 type receipt struct {
@@ -229,6 +231,8 @@ func Start(ctx context.Context, c Config, initial []agent.Message) (agent.Result
 	if err = ctx.Err(); err != nil {
 		return agent.Result{}, err
 	}
+	ctx, cancel := runlimit.WithDeadline(ctx, id.Deadline)
+	defer cancel()
 	if !id.Deadline.After(time.Now()) {
 		return agent.Result{}, context.DeadlineExceeded
 	}
@@ -271,10 +275,30 @@ func Start(ctx context.Context, c Config, initial []agent.Message) (agent.Result
 // latest generation's disk ledger. It never restores budget from an older step.
 // Completed session receipts are read-only reentries, including failure receipts.
 func Resume(ctx context.Context, c Config) (agent.Result, error) {
+	return resume(ctx, c, false)
+}
+
+// RetryModelFailure is an explicit new-spending action for an authenticated
+// returned transport failure. Ordinary Resume remains a read-only terminal
+// reentry. Historical untyped errors are not guessed from their message text.
+func RetryModelFailure(ctx context.Context, c Config) (agent.Result, error) {
+	return resume(ctx, c, true)
+}
+
+func resume(ctx context.Context, c Config, retryModel bool) (agent.Result, error) {
 	c, id, err := normalize(c)
 	if err != nil {
 		return agent.Result{}, err
 	}
+	if retryModel && !id.Deadline.After(time.Now()) {
+		return agent.Result{}, context.DeadlineExceeded
+	}
+	controlDeadline := id.Deadline
+	if !controlDeadline.After(time.Now()) {
+		controlDeadline = time.Now().Add(30 * time.Second)
+	}
+	ctx, cancel := runlimit.WithDeadline(ctx, controlDeadline)
+	defer cancel()
 	l, err := writer.Open(c.Directory)
 	if err != nil {
 		return agent.Result{}, err
@@ -305,6 +329,7 @@ func Resume(ctx context.Context, c Config) (agent.Result, error) {
 	if err != nil {
 		return agent.Result{}, err
 	}
+	sourceResultSHA := ""
 	var latest receipt
 	if err = readRecord(s.genPath(s.generation, "result.json"), &latest); err == nil {
 		if latest.Version != 1 || latest.Generation != s.generation || latest.IdentitySHA256 != digest(id) || budget.ValidateSnapshot(latest.Budget) != nil {
@@ -332,12 +357,23 @@ func Resume(ctx context.Context, c Config) (agent.Result, error) {
 		if latest.Error == "" && (s.last.Continuation.Phase != agent.PhaseDone || digest(s.last.Continuation.Result) != digest(latest.Result)) {
 			return agent.Result{}, ErrUnsafeResume
 		}
-		if latest.Error != "" {
-			return latest.Result, fmt.Errorf("recorded session failure: %s", latest.Error)
+		if !retryModel {
+			if latest.Error != "" {
+				return latest.Result, fmt.Errorf("recorded session failure: %s", latest.Error)
+			}
+			return latest.Result, nil
 		}
-		return latest.Result, nil
+		if s.last.Continuation.Failure == nil || latest.Error != s.last.Continuation.Failure.Message || digest(latest.Result) != digest(s.last.Continuation.Result) {
+			return agent.Result{}, errors.Join(ErrUnsafeResume, errors.New("failed receipt does not match terminal checkpoint"))
+		}
+		if _, err = agent.ResolveModelFailure(s.last.Continuation); err != nil {
+			return agent.Result{}, errors.Join(ErrUnsafeResume, err)
+		}
+		sourceResultSHA = digest(latest)
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return agent.Result{}, err
+	} else if retryModel {
+		return agent.Result{}, errors.Join(ErrUnsafeResume, errors.New("explicit model retry requires a complete failed receipt"))
 	}
 	if err = ctx.Err(); err != nil {
 		return agent.Result{}, err
@@ -360,44 +396,51 @@ func Resume(ctx context.Context, c Config) (agent.Result, error) {
 	}
 	state := s.last.Continuation
 	resolution, proof := "continue", ""
-	switch state.Phase {
-	case agent.PhaseModelInFlight:
+	if retryModel {
 		if err = s.last.Workspace.Matches(ctx, id.Workspace); err == nil {
-			state, err = agent.ResolveModelInterruption(state)
+			state, err = agent.ResolveModelFailure(state)
 		}
-		resolution = "model_request_unknown_new_attempt"
-	case agent.PhaseToolInFlight:
-		call := state.Pending[state.NextTool]
-		switch id.Effects[call.Name] {
-		case ReadOnly:
-			err = s.last.Workspace.Matches(ctx, id.Workspace)
-			resolution = "retry_read_only"
-		case WorkspaceWrite:
-			err = s.last.Workspace.Restore(ctx, id.Workspace)
-			resolution = "restore_workspace_before_retry"
-		case External:
-			if c.RetryExternal == nil {
-				err = errors.New("external tool has no idempotency proof")
-			} else {
-				proof, err = c.RetryExternal(ctx, call)
-				if err == nil && proof == "" {
-					err = errors.New("empty external idempotency proof")
+		resolution = "retry_returned_model_transport"
+	} else {
+		switch state.Phase {
+		case agent.PhaseModelInFlight:
+			if err = s.last.Workspace.Matches(ctx, id.Workspace); err == nil {
+				state, err = agent.ResolveModelInterruption(state)
+			}
+			resolution = "model_request_unknown_new_attempt"
+		case agent.PhaseToolInFlight:
+			call := state.Pending[state.NextTool]
+			switch id.Effects[call.Name] {
+			case ReadOnly:
+				err = s.last.Workspace.Matches(ctx, id.Workspace)
+				resolution = "retry_read_only"
+			case WorkspaceWrite:
+				err = s.last.Workspace.Restore(ctx, id.Workspace)
+				resolution = "restore_workspace_before_retry"
+			case External:
+				if c.RetryExternal == nil {
+					err = errors.New("external tool has no idempotency proof")
+				} else {
+					proof, err = c.RetryExternal(ctx, call)
+					if err == nil && proof == "" {
+						err = errors.New("empty external idempotency proof")
+					}
 				}
+				if err == nil {
+					err = s.last.Workspace.Matches(ctx, id.Workspace)
+				}
+				resolution = "retry_external_with_host_proof"
+			default:
+				// Unknown tool calls are rejected by Loop without executing anything.
+				err = s.last.Workspace.Matches(ctx, id.Workspace)
+				resolution = "retry_unknown_tool_rejection"
 			}
 			if err == nil {
-				err = s.last.Workspace.Matches(ctx, id.Workspace)
+				state, err = agent.ResolveToolInterruption(state)
 			}
-			resolution = "retry_external_with_host_proof"
 		default:
-			// Unknown tool calls are rejected by Loop without executing anything.
 			err = s.last.Workspace.Matches(ctx, id.Workspace)
-			resolution = "retry_unknown_tool_rejection"
 		}
-		if err == nil {
-			state, err = agent.ResolveToolInterruption(state)
-		}
-	default:
-		err = s.last.Workspace.Matches(ctx, id.Workspace)
 	}
 	if err != nil {
 		return agent.Result{}, errors.Join(ErrUnsafeResume, err)
@@ -424,7 +467,7 @@ func Resume(ctx context.Context, c Config) (agent.Result, error) {
 	if err = mkdir(s.genPath(s.generation)); err != nil {
 		return agent.Result{}, err
 	}
-	a := activation{1, s.generation, at, digest(id), digest(s.last), digest(current), seed, e, resolution, proof}
+	a := activation{Version: 1, Generation: s.generation, CreatedAt: at, IdentitySHA256: digest(id), CheckpointSHA256: digest(s.last), SourceBudgetSHA256: digest(current), Seed: seed, Resources: e, Resolution: resolution, IdempotencyProof: proof, SourceResultSHA256: sourceResultSHA}
 	if err = publish(s.genPath(s.generation, "activation.json"), a, false, nil); err != nil {
 		return agent.Result{}, err
 	}
@@ -490,6 +533,29 @@ func (s *session) validateGenerations(current budget.Snapshot) error {
 		}
 		if digest(cp) != a.CheckpointSHA256 || cp.IdentitySHA256 != digest(s.id) || cp.Generation >= g || agent.ValidateContinuation(cp.Continuation) != nil {
 			return ErrUnsafeResume
+		}
+		if a.Resolution == "retry_returned_model_transport" {
+			var failed receipt
+			if err = readRecord(s.genPath(g-1, "result.json"), &failed); err != nil {
+				return err
+			}
+			if a.SourceResultSHA256 == "" || digest(failed) != a.SourceResultSHA256 || failed.Version != 1 || failed.Generation != g-1 ||
+				failed.IdentitySHA256 != digest(s.id) || failed.CheckpointSHA256 != digest(cp) || digest(failed.Budget) != digest(source) ||
+				cp.Continuation.Failure == nil || failed.Error != cp.Continuation.Failure.Message || digest(failed.Result) != digest(cp.Continuation.Result) {
+				return ErrUnsafeResume
+			}
+			if _, err = agent.ResolveModelFailure(cp.Continuation); err != nil {
+				return errors.Join(ErrUnsafeResume, err)
+			}
+		} else {
+			// A normal interrupted activation cannot originate from a completed
+			// failure, nor bypass an existing terminal receipt by relabeling resolution.
+			if a.SourceResultSHA256 != "" || cp.Continuation.Phase == agent.PhaseDone {
+				return ErrUnsafeResume
+			}
+			if _, err := os.Lstat(s.genPath(g-1, "result.json")); !errors.Is(err, os.ErrNotExist) {
+				return errors.Join(ErrUnsafeResume, err)
+			}
 		}
 		if err = extendsBudget(cp.Budget, source, s.id); err != nil {
 			return err
@@ -595,7 +661,7 @@ func (s *session) save(ctx context.Context, c agent.Continuation) error {
 }
 
 func (s *session) run(parent context.Context, state *agent.Continuation, initial []agent.Message) (agent.Result, error) {
-	ctx, cancel := context.WithDeadline(parent, s.id.Deadline)
+	ctx, cancel := runlimit.WithDeadline(parent, s.id.Deadline)
 	defer cancel()
 	loop := s.config.Loop
 	wrapped, err := budget.NewModel(s.ledger, "task", fmt.Sprintf("run-%06d", s.generation), loop.Model)

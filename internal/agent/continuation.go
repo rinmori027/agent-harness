@@ -110,6 +110,29 @@ func ResolveModelInterruption(c Continuation) (Continuation, error) {
 	return c, ValidateContinuation(c)
 }
 
+// ResolveModelFailure explicitly reopens only a returned, durably classified
+// transport failure with no usable reply/usage. The host must authenticate the
+// failed receipt, latest ledger, unchanged workspace, deadline and quiescent
+// resources. This transformation does not authorize spending or change limits.
+func ResolveModelFailure(c Continuation) (Continuation, error) {
+	if err := ValidateContinuation(c); err != nil {
+		return Continuation{}, err
+	}
+	if c.Phase != PhaseDone || c.Result.Reason != ExitFailed || c.Failure == nil ||
+		!errors.Is(c.Failure, ErrModelTransport) || len(c.Failure.Kinds) != 1 ||
+		c.Result.ModelCalls == 0 || len(c.Pending) != 0 ||
+		c.Result.Usage[len(c.Result.Usage)-1] != nil ||
+		c.Result.Messages[len(c.Result.Messages)-1].Role != RoleUser {
+		return Continuation{}, fmt.Errorf("%w: no retryable returned model transport failure", ErrInvalidInput)
+	}
+	c = cloneContinuation(c)
+	c.Result.Reason = ""
+	c.Failure = nil
+	c.Phase = PhaseModelInFlight
+	c.Result.Usage = c.Result.Usage[:len(c.Result.Usage)-1]
+	return ResolveModelInterruption(c)
+}
+
 // ResolveToolInterruption only transforms execution state. The caller must
 // first prove replay safety (for example read-only execution, restored isolated
 // workspace, or an external idempotency receipt). It does not grant that proof.
@@ -400,6 +423,11 @@ func (l Loop) runContinuation(ctx context.Context, c Continuation, resumed bool)
 			}
 			message := Message{Role: RoleAssistant, Content: reply.Content, ToolCalls: append([]ToolCall(nil), reply.ToolCalls...)}
 			c.Result.Messages = append(c.Result.Messages, message)
+			// A usable final response still cannot complete after cancellation. Keep
+			// the observed reply/usage in Result, as the non-checkpointed loop does.
+			if err := l.checkContext(ctx, "after_model"); err != nil {
+				return stopWithError(ctx, c.Result, err)
+			}
 			if finalOnly && len(message.ToolCalls) > 0 {
 				return stopWithError(ctx, c.Result, fmt.Errorf("%w: tools disabled for final response", ErrProtocol))
 			}

@@ -14,6 +14,7 @@ import (
 	"github.com/secacy/agent-harness/internal/deepseek"
 	"github.com/secacy/agent-harness/internal/execution"
 	"github.com/secacy/agent-harness/internal/repotools"
+	"github.com/secacy/agent-harness/internal/runlimit"
 	"github.com/secacy/agent-harness/internal/stepresume"
 	"github.com/secacy/agent-harness/internal/writer"
 )
@@ -23,6 +24,7 @@ func runStep(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	f.SetOutput(stderr)
 	path := f.String("config", "", "step session request JSON")
 	resume := f.Bool("resume", false, "resume the original session with cumulative budgets and deadline")
+	retryModel := f.Bool("retry-model-error", false, "explicitly retry a recorded model transport failure as a newly budgeted attempt; requires resume")
 	check := f.Bool("check", false, "validate local inputs without credentials, network, execution or writing")
 	cleanup := f.Bool("cleanup-resources", false, "allow exact owned Docker cleanup under both original writer locks during resume")
 	if err := f.Parse(args); err != nil {
@@ -31,14 +33,19 @@ func runStep(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		}
 		return 2
 	}
-	if *path == "" || f.NArg() != 0 || *check && *resume || *cleanup && (!*resume || *check) {
-		fmt.Fprintln(stderr, "a config file and no positional arguments are required; check/resume are exclusive and cleanup requires resume")
+	if *path == "" || f.NArg() != 0 || *check && *resume || *cleanup && (!*resume || *check) || *retryModel && (!*resume || *check) {
+		fmt.Fprintln(stderr, "a config file and no positional arguments are required; check/resume are exclusive and cleanup/model retry require resume")
 		return 2
 	}
 	c, err := loadStepRequest(*path)
 	if err != nil {
 		fmt.Fprintln(stderr, err)
 		return 2
+	}
+	if !*check {
+		var cancel context.CancelFunc
+		ctx, cancel = stepExecutionContext(ctx, c, *resume)
+		defer cancel()
 	}
 	if _, err := stepresume.Capture(ctx, c.Workspace); err != nil {
 		fmt.Fprintln(stderr, err)
@@ -56,7 +63,7 @@ func runStep(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stdout, "Step configuration and local inputs valid; model capabilities and live execution resources were not queried.")
 		return 0
 	}
-	result, err := executeStep(ctx, c, *resume, *cleanup)
+	result, err := executeStep(ctx, c, *resume, *cleanup, *retryModel)
 	if result.Reason != "" {
 		fmt.Fprintf(stdout, "Session: %s\nAgent result: %s; cumulative model attempts=%d tool attempts=%d\n", filepath.Join(c.RootDirectory, "session"), result.Reason, result.ModelCalls, result.ToolCalls)
 	}
@@ -73,14 +80,16 @@ func runStep(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	return 0
 }
 
-func executeStep(ctx context.Context, c stepRequest, resume, cleanup bool) (agent.Result, error) {
+func executeStep(ctx context.Context, c stepRequest, resume, cleanup, retryModel bool) (agent.Result, error) {
 	var empty agent.Result
 	if err := ctx.Err(); err != nil {
 		return empty, err
 	}
-	if !resume && !c.Deadline.After(time.Now()) {
+	if (!resume || retryModel) && !c.Deadline.After(time.Now()) {
 		return empty, context.DeadlineExceeded
 	}
+	ctx, cancel := stepExecutionContext(ctx, c, resume)
+	defer cancel()
 	var lease *writer.Lease
 	var err error
 	if resume {
@@ -260,6 +269,9 @@ func executeStep(ctx context.Context, c stepRequest, resume, cleanup bool) (agen
 		ResourceScope: "step-host-" + binding, Effects: effects, Profile: host.Capabilities.Profile, BudgetLimits: c.Budget, Deadline: c.Deadline,
 		Loop: agent.Loop{ModelName: c.Model.Name, Model: model, Executor: tools, Tools: tools.Specs(), Limits: c.Limits.agentLimits(), CompletionPolicy: c.CompletionPolicy}}
 	config.CheckResources = stepResources(host, docker, lease, cleanup, config.ResourceScope)
+	if retryModel {
+		return stepresume.RetryModelFailure(ctx, config)
+	}
 	if resume {
 		return stepresume.Resume(ctx, config)
 	}
@@ -284,4 +296,15 @@ func stepSaveRevalidation(root string, c deepseek.Capabilities) error {
 		return err
 	}
 	return stepWriteJSON(filepath.Join(dir, "capabilities.json"), c)
+}
+
+// New work includes local input capture, discovery and backend initialization.
+// Historical reentry after expiry has a separate bounded inspection/cleanup
+// window, and stepresume still refuses new activation after the original cutoff.
+func stepExecutionContext(parent context.Context, c stepRequest, resume bool) (context.Context, context.CancelFunc) {
+	deadline := c.Deadline
+	if resume && !deadline.After(time.Now()) {
+		deadline = time.Now().Add(30 * time.Second)
+	}
+	return runlimit.WithDeadline(parent, deadline)
 }

@@ -1,0 +1,36 @@
+=== RUN   TestExplicitTransportRecoveryCanFailAgainWithoutRefundingUnknown
+--- PASS: TestExplicitTransportRecoveryCanFailAgainWithoutRefundingUnknown (1.18s)
+=== RUN   TestExplicitTransportRecoveryRejectsUnsafeInputs
+=== RUN   TestExplicitTransportRecoveryRejectsUnsafeInputs/workspace
+=== RUN   TestExplicitTransportRecoveryRejectsUnsafeInputs/resources
+=== RUN   TestExplicitTransportRecoveryRejectsUnsafeInputs/receipt
+=== RUN   TestExplicitTransportRecoveryRejectsUnsafeInputs/untyped
+=== RUN   TestExplicitTransportRecoveryRejectsUnsafeInputs/budget
+=== RUN   TestExplicitTransportRecoveryRejectsUnsafeInputs/expired
+=== RUN   TestExplicitTransportRecoveryRejectsUnsafeInputs/missing-receipt
+--- PASS: TestExplicitTransportRecoveryRejectsUnsafeInputs (4.67s)
+    --- PASS: TestExplicitTransportRecoveryRejectsUnsafeInputs/workspace (0.92s)
+    --- PASS: TestExplicitTransportRecoveryRejectsUnsafeInputs/resources (0.71s)
+    --- PASS: TestExplicitTransportRecoveryRejectsUnsafeInputs/receipt (0.90s)
+    --- PASS: TestExplicitTransportRecoveryRejectsUnsafeInputs/untyped (0.60s)
+    --- PASS: TestExplicitTransportRecoveryRejectsUnsafeInputs/budget (0.52s)
+    --- PASS: TestExplicitTransportRecoveryRejectsUnsafeInputs/expired (0.53s)
+    --- PASS: TestExplicitTransportRecoveryRejectsUnsafeInputs/missing-receipt (0.50s)
+=== RUN   TestTransportRecoveryProvenanceCannotBeDowngraded
+=== RUN   TestTransportRecoveryProvenanceCannotBeDowngraded/receipt-deleted
+=== RUN   TestTransportRecoveryProvenanceCannotBeDowngraded/receipt-changed
+=== RUN   TestTransportRecoveryProvenanceCannotBeDowngraded/resolution-downgraded
+--- PASS: TestTransportRecoveryProvenanceCannotBeDowngraded (2.88s)
+    --- PASS: TestTransportRecoveryProvenanceCannotBeDowngraded/receipt-deleted (0.96s)
+    --- PASS: TestTransportRecoveryProvenanceCannotBeDowngraded/receipt-changed (0.95s)
+    --- PASS: TestTransportRecoveryProvenanceCannotBeDowngraded/resolution-downgraded (0.97s)
+=== RUN   TestExplicitTransportRecoveryCannotBypassModelOrTokenBudget
+=== RUN   TestExplicitTransportRecoveryCannotBypassModelOrTokenBudget/calls
+=== RUN   TestExplicitTransportRecoveryCannotBypassModelOrTokenBudget/tokens
+=== RUN   TestExplicitTransportRecoveryCannotBypassModelOrTokenBudget/model-attempts
+--- PASS: TestExplicitTransportRecoveryCannotBypassModelOrTokenBudget (2.18s)
+    --- PASS: TestExplicitTransportRecoveryCannotBypassModelOrTokenBudget/calls (0.72s)
+    --- PASS: TestExplicitTransportRecoveryCannotBypassModelOrTokenBudget/tokens (0.73s)
+    --- PASS: TestExplicitTransportRecoveryCannotBypassModelOrTokenBudget/model-attempts (0.73s)
+PASS
+ok  	github.com/secacy/agent-harness/internal/stepresume	11.693s

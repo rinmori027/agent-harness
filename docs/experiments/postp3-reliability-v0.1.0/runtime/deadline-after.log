@@ -1,0 +1,3 @@
+ok  	github.com/secacy/agent-harness/internal/runlimit	0.494s
+ok  	github.com/secacy/agent-harness/internal/budget	1.473s
+ok  	github.com/secacy/agent-harness/cmd/harness	1.675s

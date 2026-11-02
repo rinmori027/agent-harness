@@ -1,0 +1,14 @@
+=== RUN   TestDockerCancellationStopsCLIProcessGroup
+=== RUN   TestDockerCancellationStopsCLIProcessGroup/control
+    docker_process_test.go:98: Docker CLI helper continued work after cancellation <nil>
+=== RUN   TestDockerCancellationStopsCLIProcessGroup/attach
+    docker_process_test.go:98: Docker CLI helper continued work after cancellation <nil>
+--- FAIL: TestDockerCancellationStopsCLIProcessGroup (1.68s)
+    --- FAIL: TestDockerCancellationStopsCLIProcessGroup/control (0.75s)
+    --- FAIL: TestDockerCancellationStopsCLIProcessGroup/attach (0.93s)
+=== RUN   TestDockerControlSuccessStopsRemainingCLIHelper
+    docker_process_test.go:132: Docker CLI left a helper running after successful exit <nil>
+--- FAIL: TestDockerControlSuccessStopsRemainingCLIHelper (0.81s)
+FAIL
+FAIL	github.com/secacy/agent-harness/runs/postp3-process-baseline/execution	4.195s
+FAIL

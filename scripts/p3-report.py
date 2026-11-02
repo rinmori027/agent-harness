@@ -43,7 +43,7 @@ def normalized_request(value):
 def audit_child(f, operation, path, directory):
     directory.parent.mkdir(exist_ok=True)
     result = p.child([str(p.relative(p.ROOT, f["eval_host"]["path"])), operation, str(path)], directory, p.environment("unused-no-model"), 60)
-    p.require(result["exit_code"] == 0 and not result.get("interruption"), f"{operation} integrity audit failed")
+    p.require(p.observed_success(result), f"{operation} integrity audit failed")
     return p.read(directory / "stdout.log")
 
 
@@ -92,7 +92,7 @@ def verify_truth(f, slot, run, reference, reviews, output, row):
         expected_initial = normalized_request(config)["initial"]
         p.require(audit["initial"] == expected_initial, "session initial messages differ from freeze")
         row.update(execution=receipt["result"]["Reason"], model_attempts=receipt["result"]["ModelCalls"], tool_attempts=receipt["result"]["ToolCalls"], receipt_sha256=p.sha(result_path))
-        row["delivered"] = row["execution"] == "completed" and not receipt.get("error") and row.get("generation", {}).get("exit_code") == 0
+        row["delivered"] = row["execution"] == "completed" and not receipt.get("error") and p.observed_success(row.get("generation", {"exit_code": None}))
     if not reference_path.exists():
         return
     ref = p.read(reference_path)
@@ -121,7 +121,7 @@ def verify_truth(f, slot, run, reference, reviews, output, row):
         actual = p.read(report_path)
         p.require(p.read(oracle / "request.json") == request and actual["config"] == request, "reference request/config changed")
         args = [str(p.relative(p.ROOT, f["eval_host"]["path"])), "check", "--config", str(oracle / "request.json"), "--output", str(check)]
-        p.require(p.read(oracle / "host/intent.json")["command"] == args and p.read(oracle / "host/started.json")["command"] == args and p.read(oracle / "host/finished.json")["exit_code"] == 0, "reference host execution provenance differs")
+        p.require(p.read(oracle / "host/intent.json")["command"] == args and p.read(oracle / "host/started.json")["command"] == args and p.observed_success(p.read(oracle / "host/finished.json")), "reference host execution provenance differs")
         audited = audit_child(f, "audit-check", check, output / slot / "reference-audit")
         p.require(audited["valid"] is True and audited["resources"]["stopped"] is True, "reference execution is not valid/quiescent now")
         original = p.relative(p.relative(p.ROOT, repo["materials"]), repo["roots"]["workspace"])
@@ -186,7 +186,7 @@ def outcome(f, slot, run, reference, reviews, output):
         audit_dir = output / slot
         audit_dir.mkdir()
         audit = p.child([str(p.relative(p.ROOT, f["eval_host"]["path"])), "audit-budget", str(ledger_path)], audit_dir / "budget-audit", p.environment("unused-no-model"), 20)
-        p.require(audit["exit_code"] == 0, "Go budget integrity audit failed")
+        p.require(p.observed_success(audit), "Go budget integrity audit failed")
         p.require(p.read(audit_dir / "budget-audit/stdout.log") == ledger, "Go audit did not observe the same disk ledger")
         row["budget"] = computed_budget
         # Call IDs are local to a ledger (every campaign starts at call-1).

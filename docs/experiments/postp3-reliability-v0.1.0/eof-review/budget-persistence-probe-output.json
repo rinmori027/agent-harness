@@ -1,0 +1,55 @@
+{
+  "first_error": "model call 1: model transport failed\nunexpected EOF\npersist budget ledger: open /Users/can/src/golang/agent-harness-new/runs/postp3-eof-review/budget-persistence-probe/session/generations/000001/budget/.budget-1262804157: permission denied\nbudget admission halted\npersist budget ledger: open /Users/can/src/golang/agent-harness-new/runs/postp3-eof-review/budget-persistence-probe/session/generations/000001/budget/.budget-1262804157: permission denied",
+  "first_failure": {
+    "CompletionPolicy": "",
+    "Failure": null,
+    "Initial": [
+      {
+        "Content": "synthetic persistence review",
+        "IsError": false,
+        "Role": "user",
+        "ToolCallID": "",
+        "ToolCalls": null
+      }
+    ],
+    "InterruptedModels": null,
+    "InterruptedTools": null,
+    "Limits": {
+      "MaxModelCalls": 4,
+      "MaxToolCalls": 1
+    },
+    "ModelName": "synthetic-model",
+    "NextTool": 0,
+    "Pending": null,
+    "Phase": "model_inflight",
+    "Result": {
+      "Messages": [
+        {
+          "Content": "synthetic persistence review",
+          "IsError": false,
+          "Role": "user",
+          "ToolCallID": "",
+          "ToolCalls": null
+        },
+        {
+          "Content": "Harness budget (current run):\nModel calls remaining: 4 (including this call).\nTool calls remaining: 1.",
+          "IsError": false,
+          "Role": "user",
+          "ToolCallID": "",
+          "ToolCalls": null
+        }
+      ],
+      "ModelCalls": 1,
+      "Reason": "",
+      "ToolCalls": 0,
+      "Usage": null
+    },
+    "Tools": null,
+    "Version": 1
+  },
+  "first_is_budget_persistence": true,
+  "first_reason": "failed",
+  "retry_error": "\u003cnil\u003e",
+  "retry_reason": "completed",
+  "total_model_calls": 2
+}

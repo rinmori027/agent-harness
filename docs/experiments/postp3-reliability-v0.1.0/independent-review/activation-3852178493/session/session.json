@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "directory": "/Users/can/src/golang/agent-harness-new/runs/postp3-review/activation-3852178493/session",
+  "workspace": "/Users/can/src/golang/agent-harness-new/runs/postp3-review/activation-3852178493/workspace",
+  "binding_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "resource_scope": "controlled-no-process",
+  "effects": {},
+  "model_name": "review",
+  "tools": null,
+  "limits": {
+    "MaxModelCalls": 8,
+    "MaxToolCalls": 8
+  },
+  "completion_policy": "final-response-v1",
+  "profile": {
+    "provider": "controlled",
+    "endpoint": "fixture://postp3-review",
+    "model": "review",
+    "context_tokens": 128,
+    "max_output_tokens": 32,
+    "source_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "verified_at": "2026-11-01T00:00:00Z"
+  },
+  "budget_limits": {
+    "max_calls": 8,
+    "max_tokens": 2000
+  },
+  "deadline": "2026-11-02T02:26:24.354354Z"
+}

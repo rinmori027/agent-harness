@@ -1,0 +1,126 @@
+{
+  "version": 1,
+  "sequence": 3,
+  "generation": 1,
+  "previous": "e7788cb59ae7822aac4c4a7abece36340d43db7792f449909512957d20835fea",
+  "identity_sha256": "165a903498aa9307ed5cb0ad2a05fd654735f30f7a2cf8371e33109ac0c098c4",
+  "continuation": {
+    "Version": 1,
+    "ModelName": "review",
+    "Tools": null,
+    "Limits": {
+      "MaxModelCalls": 8,
+      "MaxToolCalls": 8
+    },
+    "CompletionPolicy": "final-response-v1",
+    "Initial": [
+      {
+        "Role": "user",
+        "Content": "controlled review",
+        "ToolCalls": null,
+        "ToolCallID": "",
+        "IsError": false
+      }
+    ],
+    "Result": {
+      "Reason": "failed",
+      "Messages": [
+        {
+          "Role": "user",
+          "Content": "controlled review",
+          "ToolCalls": null,
+          "ToolCallID": "",
+          "IsError": false
+        },
+        {
+          "Role": "user",
+          "Content": "Harness budget (current run):\nModel calls remaining: 8 (including this call).\nTool calls remaining: 8.\nCompletion policy: final-response-v1. The last model call is reserved for a final response. Tool-enabled model calls remaining: 7.",
+          "ToolCalls": null,
+          "ToolCallID": "",
+          "IsError": false
+        }
+      ],
+      "ModelCalls": 1,
+      "ToolCalls": 0,
+      "Usage": [
+        null
+      ]
+    },
+    "Phase": "done",
+    "Pending": null,
+    "NextTool": 0,
+    "InterruptedModels": null,
+    "InterruptedTools": null,
+    "Failure": {
+      "Message": "model call 1: model transport failed\ncontrolled EOF",
+      "Kinds": [
+        "model_transport"
+      ]
+    }
+  },
+  "workspace": [
+    {
+      "path": ".",
+      "mode": 448,
+      "directory": true
+    },
+    {
+      "path": "value.txt",
+      "mode": 384,
+      "data": "dW5jaGFuZ2Vk"
+    }
+  ],
+  "budget": {
+    "schema_version": 1,
+    "campaign_id": "step-165a903498aa9307ed5cb0ad2a05fd65",
+    "revision": 4,
+    "profile": {
+      "provider": "controlled",
+      "endpoint": "fixture://postp3-review",
+      "model": "review",
+      "context_tokens": 128,
+      "max_output_tokens": 32,
+      "source_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "verified_at": "2026-11-01T00:00:00Z"
+    },
+    "limits": {
+      "max_calls": 8,
+      "max_tokens": 2000
+    },
+    "totals": {
+      "calls": 1,
+      "known_tokens": 0,
+      "reserved_tokens": 0,
+      "unknown_tokens": 160
+    },
+    "targets": {
+      "task": {
+        "limits": {
+          "max_calls": 8,
+          "max_tokens": 2000
+        },
+        "run_id": "run-000001",
+        "totals": {
+          "calls": 1,
+          "known_tokens": 0,
+          "reserved_tokens": 0,
+          "unknown_tokens": 160
+        }
+      }
+    },
+    "calls": [
+      {
+        "id": "call-1",
+        "target_id": "task",
+        "run_id": "run-000001",
+        "input_sha256": "55fbed20e3bcc76eed89e97c3ebf8b2a8249e69fa625e8961f696cbf221a4fad",
+        "reserved_tokens": 160,
+        "state": "unknown",
+        "outcome": "model_error",
+        "created_at": "2026-11-02T02:25:24.511551Z",
+        "updated_at": "2026-11-02T02:25:24.530599Z"
+      }
+    ],
+    "rejections": []
+  }
+}

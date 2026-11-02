@@ -1,0 +1,95 @@
+{
+  "version": 1,
+  "sequence": 1,
+  "generation": 1,
+  "previous": "",
+  "identity_sha256": "6d7efaf25baa46829155ac809ef5d166859a61c3ab21b275a58765d79f8f99f5",
+  "continuation": {
+    "Version": 1,
+    "ModelName": "synthetic-model",
+    "Tools": null,
+    "Limits": {
+      "MaxModelCalls": 4,
+      "MaxToolCalls": 1
+    },
+    "CompletionPolicy": "",
+    "Initial": [
+      {
+        "Role": "user",
+        "Content": "synthetic persistence review",
+        "ToolCalls": null,
+        "ToolCallID": "",
+        "IsError": false
+      }
+    ],
+    "Result": {
+      "Reason": "",
+      "Messages": [
+        {
+          "Role": "user",
+          "Content": "synthetic persistence review",
+          "ToolCalls": null,
+          "ToolCallID": "",
+          "IsError": false
+        }
+      ],
+      "ModelCalls": 0,
+      "ToolCalls": 0,
+      "Usage": null
+    },
+    "Phase": "model_ready",
+    "Pending": null,
+    "NextTool": 0,
+    "InterruptedModels": null,
+    "InterruptedTools": null,
+    "Failure": null
+  },
+  "workspace": [
+    {
+      "path": ".",
+      "mode": 448,
+      "directory": true
+    }
+  ],
+  "budget": {
+    "schema_version": 1,
+    "campaign_id": "step-6d7efaf25baa46829155ac809ef5d166",
+    "revision": 2,
+    "profile": {
+      "provider": "synthetic",
+      "endpoint": "localhost-no-network",
+      "model": "synthetic-model",
+      "context_tokens": 64,
+      "max_output_tokens": 16,
+      "source_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "verified_at": "2026-11-02T02:25:36.374992Z"
+    },
+    "limits": {
+      "max_calls": 5,
+      "max_tokens": 1000
+    },
+    "totals": {
+      "calls": 0,
+      "known_tokens": 0,
+      "reserved_tokens": 0,
+      "unknown_tokens": 0
+    },
+    "targets": {
+      "task": {
+        "limits": {
+          "max_calls": 5,
+          "max_tokens": 1000
+        },
+        "run_id": "run-000001",
+        "totals": {
+          "calls": 0,
+          "known_tokens": 0,
+          "reserved_tokens": 0,
+          "unknown_tokens": 0
+        }
+      }
+    },
+    "calls": [],
+    "rejections": []
+  }
+}

@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"testing"
+	"time"
 
 	"github.com/secacy/agent-harness/internal/trace"
 )
@@ -403,5 +404,54 @@ func TestContinuationPersistsReturnedModelAndToolFailuresAsTerminal(t *testing.T
 				t.Fatalf("terminal failure retried: %+v %v", got, gotErr)
 			}
 		})
+	}
+}
+
+func TestCheckpointedFinalReplyCannotCompleteAfterCancellation(t *testing.T) {
+	for _, mode := range []string{"cancel", "deadline"} {
+		t.Run(mode, func(t *testing.T) {
+			ctx, cancel := context.WithCancel(context.Background())
+			if mode == "deadline" {
+				ctx, cancel = context.WithTimeout(context.Background(), 10*time.Millisecond)
+			}
+			defer cancel()
+			l := Loop{ModelName: "late-final", Limits: Limits{3, 3}, Tools: testTools(),
+				Model: modelFunc(func(context.Context, []Message, []ToolSpec) (Reply, error) {
+					if mode == "cancel" {
+						cancel()
+					} else {
+						<-ctx.Done()
+					}
+					return Reply{Content: "observed reply", Finish: FinishStop, Usage: &Usage{InputTokens: 1, OutputTokens: 1, TotalTokens: 2}}, nil
+				}), Executor: executorFunc(func(context.Context, ToolCall) (ToolResult, error) {
+					t.Fatal("unexpected tool")
+					return ToolResult{}, nil
+				}),
+				Checkpoint: func(_ context.Context, c Continuation) error { return ValidateContinuation(c) }}
+			r, err := l.Run(ctx, testInitial())
+			want := ExitCancelled
+			cause := context.Canceled
+			if mode == "deadline" {
+				want = ExitDeadlineExceeded
+				cause = context.DeadlineExceeded
+			}
+			if r.Reason != want || !errors.Is(err, cause) || r.Messages[len(r.Messages)-1].Content != "observed reply" || len(r.Usage) != 1 || r.Usage[0].TotalTokens != 2 {
+				t.Fatalf("late reply lost or completed: %+v %v", r, err)
+			}
+		})
+	}
+}
+func TestReturnedTransportFailureWithLocalEvidenceErrorsCannotBeResolved(t *testing.T) {
+	for _, local := range []error{ErrModelRecoveryBlocked, trace.ErrClosed, trace.ErrPersistence, trace.ErrInvalid} {
+		var saved Continuation
+		l := Loop{ModelName: "blocked-retry", Limits: Limits{2, 2}, Tools: testTools(), Model: modelFunc(func(context.Context, []Message, []ToolSpec) (Reply, error) {
+			return Reply{}, errors.Join(ErrModelTransport, local)
+		}), Executor: executorFunc(func(context.Context, ToolCall) (ToolResult, error) { return ToolResult{}, nil }), Checkpoint: func(_ context.Context, c Continuation) error { saved = c; return nil }}
+		if _, err := l.Run(context.Background(), testInitial()); !errors.Is(err, local) {
+			t.Fatal(err)
+		}
+		if _, err := ResolveModelFailure(saved); err == nil {
+			t.Fatal("local failure treated as pure model transport", local)
+		}
 	}
 }

@@ -1,0 +1,3 @@
+package main
+import("context";"encoding/json";"os";"runtime";"time";"github.com/secacy/agent-harness/internal/runlimit")
+func main(){runtime.GOMAXPROCS(1);p,cancel:=context.WithCancel(context.Background());ctx,stop:=runlimit.WithDeadline(p,time.Now().Add(time.Hour));defer stop();cancel();json.NewEncoder(os.Stdout).Encode(map[string]any{"parent_cancelled":p.Err()!=nil,"child_err_before_observer_schedule":ctx.Err()==nil})}

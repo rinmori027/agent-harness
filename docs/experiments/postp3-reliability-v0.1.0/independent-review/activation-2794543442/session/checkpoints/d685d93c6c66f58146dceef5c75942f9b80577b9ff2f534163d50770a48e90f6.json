@@ -1,0 +1,173 @@
+{
+  "version": 1,
+  "sequence": 6,
+  "generation": 2,
+  "previous": "173fc2e0bbfc34e234b7fd7699ff0908f15d5f64987490d069212142d5bd5af3",
+  "identity_sha256": "f18fee9801d1145508694a2bcbfff5489e0d304fb3f8b4b2e27274a92bbef2bb",
+  "continuation": {
+    "Version": 1,
+    "ModelName": "review",
+    "Tools": null,
+    "Limits": {
+      "MaxModelCalls": 8,
+      "MaxToolCalls": 8
+    },
+    "CompletionPolicy": "final-response-v1",
+    "Initial": [
+      {
+        "Role": "user",
+        "Content": "controlled review",
+        "ToolCalls": null,
+        "ToolCallID": "",
+        "IsError": false
+      }
+    ],
+    "Result": {
+      "Reason": "completed",
+      "Messages": [
+        {
+          "Role": "user",
+          "Content": "controlled review",
+          "ToolCalls": null,
+          "ToolCallID": "",
+          "IsError": false
+        },
+        {
+          "Role": "user",
+          "Content": "Harness budget (current run):\nModel calls remaining: 8 (including this call).\nTool calls remaining: 8.\nCompletion policy: final-response-v1. The last model call is reserved for a final response. Tool-enabled model calls remaining: 7.",
+          "ToolCalls": null,
+          "ToolCallID": "",
+          "IsError": false
+        },
+        {
+          "Role": "user",
+          "Content": "Harness budget (current run):\nModel calls remaining: 7 (including this call).\nTool calls remaining: 8.\nCompletion policy: final-response-v1. The last model call is reserved for a final response. Tool-enabled model calls remaining: 6.",
+          "ToolCalls": null,
+          "ToolCallID": "",
+          "IsError": false
+        },
+        {
+          "Role": "assistant",
+          "Content": "done",
+          "ToolCalls": null,
+          "ToolCallID": "",
+          "IsError": false
+        }
+      ],
+      "ModelCalls": 2,
+      "ToolCalls": 0,
+      "Usage": [
+        null,
+        {
+          "InputTokens": 1,
+          "OutputTokens": 1,
+          "TotalTokens": 2,
+          "CacheHitTokens": null,
+          "CacheMissTokens": null
+        }
+      ]
+    },
+    "Phase": "done",
+    "Pending": null,
+    "NextTool": 0,
+    "InterruptedModels": [
+      {
+        "ModelCall": 1,
+        "MessageCount": 2
+      }
+    ],
+    "InterruptedTools": null,
+    "Failure": null
+  },
+  "workspace": [
+    {
+      "path": ".",
+      "mode": 448,
+      "directory": true
+    },
+    {
+      "path": "value.txt",
+      "mode": 384,
+      "data": "dW5jaGFuZ2Vk"
+    }
+  ],
+  "budget": {
+    "schema_version": 2,
+    "campaign_id": "step-f18fee9801d1145508694a2bcbfff548",
+    "revision": 8,
+    "profile": {
+      "provider": "controlled",
+      "endpoint": "fixture://postp3-review",
+      "model": "review",
+      "context_tokens": 128,
+      "max_output_tokens": 32,
+      "source_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "verified_at": "2026-11-01T00:00:00Z"
+    },
+    "limits": {
+      "max_calls": 8,
+      "max_tokens": 2000
+    },
+    "totals": {
+      "calls": 2,
+      "known_tokens": 2,
+      "reserved_tokens": 0,
+      "unknown_tokens": 160
+    },
+    "targets": {
+      "task": {
+        "limits": {
+          "max_calls": 8,
+          "max_tokens": 2000
+        },
+        "run_id": "run-000002",
+        "run_ids": [
+          "run-000001",
+          "run-000002"
+        ],
+        "totals": {
+          "calls": 2,
+          "known_tokens": 2,
+          "reserved_tokens": 0,
+          "unknown_tokens": 160
+        }
+      }
+    },
+    "calls": [
+      {
+        "id": "call-1",
+        "target_id": "task",
+        "run_id": "run-000001",
+        "input_sha256": "55fbed20e3bcc76eed89e97c3ebf8b2a8249e69fa625e8961f696cbf221a4fad",
+        "reserved_tokens": 160,
+        "state": "unknown",
+        "outcome": "model_error",
+        "created_at": "2026-11-02T02:21:41.981512Z",
+        "updated_at": "2026-11-02T02:21:41.999445Z"
+      },
+      {
+        "id": "call-2",
+        "target_id": "task",
+        "run_id": "run-000002",
+        "input_sha256": "895759933b8740bd638347a9891cf704fe2368d0783fbb1badb12c8496412f06",
+        "reserved_tokens": 160,
+        "state": "settled",
+        "usage": {
+          "InputTokens": 1,
+          "OutputTokens": 1,
+          "TotalTokens": 2,
+          "CacheHitTokens": null,
+          "CacheMissTokens": null
+        },
+        "outcome": "reply",
+        "created_at": "2026-11-02T02:21:42.187439Z",
+        "updated_at": "2026-11-02T02:21:42.205466Z"
+      }
+    ],
+    "rejections": [],
+    "recovery_ids": [
+      "resume-000002"
+    ],
+    "recovery_revision": 5
+  }
+}

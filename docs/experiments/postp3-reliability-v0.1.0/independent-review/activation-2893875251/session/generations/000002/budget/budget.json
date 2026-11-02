@@ -1,0 +1,79 @@
+{
+  "schema_version": 2,
+  "campaign_id": "step-5b7bc948beefa16db242d39e08f07da0",
+  "revision": 8,
+  "profile": {
+    "provider": "controlled",
+    "endpoint": "fixture://postp3-review",
+    "model": "review",
+    "context_tokens": 128,
+    "max_output_tokens": 32,
+    "source_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "verified_at": "2026-11-01T00:00:00Z"
+  },
+  "limits": {
+    "max_calls": 8,
+    "max_tokens": 2000
+  },
+  "totals": {
+    "calls": 2,
+    "known_tokens": 2,
+    "reserved_tokens": 0,
+    "unknown_tokens": 160
+  },
+  "targets": {
+    "task": {
+      "limits": {
+        "max_calls": 8,
+        "max_tokens": 2000
+      },
+      "run_id": "run-000002",
+      "run_ids": [
+        "run-000001",
+        "run-000002"
+      ],
+      "totals": {
+        "calls": 2,
+        "known_tokens": 2,
+        "reserved_tokens": 0,
+        "unknown_tokens": 160
+      }
+    }
+  },
+  "calls": [
+    {
+      "id": "call-1",
+      "target_id": "task",
+      "run_id": "run-000001",
+      "input_sha256": "55fbed20e3bcc76eed89e97c3ebf8b2a8249e69fa625e8961f696cbf221a4fad",
+      "reserved_tokens": 160,
+      "state": "unknown",
+      "outcome": "model_error",
+      "created_at": "2026-11-02T02:22:54.135546Z",
+      "updated_at": "2026-11-02T02:22:54.156524Z"
+    },
+    {
+      "id": "call-2",
+      "target_id": "task",
+      "run_id": "run-000002",
+      "input_sha256": "895759933b8740bd638347a9891cf704fe2368d0783fbb1badb12c8496412f06",
+      "reserved_tokens": 160,
+      "state": "settled",
+      "usage": {
+        "InputTokens": 1,
+        "OutputTokens": 1,
+        "TotalTokens": 2,
+        "CacheHitTokens": null,
+        "CacheMissTokens": null
+      },
+      "outcome": "reply",
+      "created_at": "2026-11-02T02:22:54.382585Z",
+      "updated_at": "2026-11-02T02:22:54.402551Z"
+    }
+  ],
+  "rejections": [],
+  "recovery_ids": [
+    "resume-000002"
+  ],
+  "recovery_revision": 5
+}

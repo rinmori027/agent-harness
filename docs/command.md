@@ -102,7 +102,17 @@ runs/harness-step step --config examples/step-session.json --resume
 runs/harness-step step --config examples/step-session.json --resume --cleanup-resources
 ```
 
-恢复从已提交的工具位置继续，保留已知及未知占用和原绝对期限；预算耗尽正确停止。具有终态收据时重入只返回历史结果，不重新生成。输出位于 `root_directory/session`，宿主描述符、原模型能力材料、重验证据及资源收据在其父目录。
+恢复从已提交的工具位置继续，保留已知及未知占用和原绝对期限；预算耗尽正确停止。普通 `--resume` 在具有终态收据时只返回历史结果，不重新生成。输出位于 `root_directory/session`，宿主描述符、原模型能力材料、重验证据及资源收据在其父目录。
+
+已返回的模型传输失败（如HTTP响应截断）可在操作者明确授权新增调用后显式恢复；CLI参数本身不代替实验所需的模型/费用授权：
+
+```sh
+runs/harness-step step --config examples/step-session.json --resume --retry-model-error
+```
+
+只有新版记录的、无可用回复/usage且没有预算/trace本地错误的传输失败可进入该路径，不根据历史错误文本猜测。它从已提交工具之后继续，用新代/新调用消耗剩余额度，原未知占用不退还；原失败收据/账本/trace保留，新代绑定原收据。原截止已过、工作区或资源不安全、累计上限耗尽时不能靠该参数继续。普通失败、鉴权/协议错误、工具错误和正常完成不会被重新生成。
+
+实际运行的本地输入捕获、能力查询、后端初始化和agent执行均受原截止约束：比较绝对UTC和创建限时上下文时的剩余elapsed时间，较早到期者停止新工作。UTC跳变在下一次取消检查或进程获得调度后约100ms的观察周期识别；暂停宿主期间无法执行取消，不响应ctx的系统调用也不受合作式取消保证。清理及持久化收尾可以在截止后继续；已过期终态的检查/精确清理使用独立最多30秒的控制上下文，不延长生成deadline。
 
 输入/只读材料、二进制、原模型配置或执行环境漂移会拒绝恢复。当前模型重验采用完整 metadata 响应摘要一致的保守口径，因此无关字段变化也可能阻塞；重验另存证据，不覆盖原 Profile 时间。不要在中断后重编译覆盖原二进制，也不要调整 deadline 或预算来重试原 session。具体状态、部分发布和无法自动恢复的边界见 [stepresume](../internal/stepresume/README.md)；旧 [recovery](../internal/recovery/README.md) API 仍是整代重跑。
 

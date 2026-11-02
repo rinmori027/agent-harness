@@ -1,0 +1,83 @@
+{
+  "version": 1,
+  "generation": 1,
+  "identity_sha256": "6d7efaf25baa46829155ac809ef5d166859a61c3ab21b275a58765d79f8f99f5",
+  "checkpoint_sha256": "7942d26a5100328f4ecb90defb1fb4d0d83f8f0f2e99cfa4cf142a67b8ca8b15",
+  "result": {
+    "Reason": "failed",
+    "Messages": [
+      {
+        "Role": "user",
+        "Content": "synthetic persistence review",
+        "ToolCalls": null,
+        "ToolCallID": "",
+        "IsError": false
+      },
+      {
+        "Role": "user",
+        "Content": "Harness budget (current run):\nModel calls remaining: 4 (including this call).\nTool calls remaining: 1.",
+        "ToolCalls": null,
+        "ToolCallID": "",
+        "IsError": false
+      }
+    ],
+    "ModelCalls": 1,
+    "ToolCalls": 0,
+    "Usage": [
+      null
+    ]
+  },
+  "error": "model call 1: model transport failed\nunexpected EOF\npersist budget ledger: open /Users/can/src/golang/agent-harness-new/runs/postp3-eof-review/budget-persistence-probe-after/session/generations/000001/budget/.budget-2254878532: permission denied\nbudget admission halted\npersist budget ledger: open /Users/can/src/golang/agent-harness-new/runs/postp3-eof-review/budget-persistence-probe-after/session/generations/000001/budget/.budget-2254878532: permission denied\nmodel retry blocked by local state failure",
+  "budget": {
+    "schema_version": 1,
+    "campaign_id": "step-6d7efaf25baa46829155ac809ef5d166",
+    "revision": 3,
+    "profile": {
+      "provider": "synthetic",
+      "endpoint": "localhost-no-network",
+      "model": "synthetic-model",
+      "context_tokens": 64,
+      "max_output_tokens": 16,
+      "source_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "verified_at": "2026-11-02T02:25:36.374992Z"
+    },
+    "limits": {
+      "max_calls": 5,
+      "max_tokens": 1000
+    },
+    "totals": {
+      "calls": 1,
+      "known_tokens": 0,
+      "reserved_tokens": 80,
+      "unknown_tokens": 0
+    },
+    "targets": {
+      "task": {
+        "limits": {
+          "max_calls": 5,
+          "max_tokens": 1000
+        },
+        "run_id": "run-000001",
+        "totals": {
+          "calls": 1,
+          "known_tokens": 0,
+          "reserved_tokens": 80,
+          "unknown_tokens": 0
+        }
+      }
+    },
+    "calls": [
+      {
+        "id": "call-1",
+        "target_id": "task",
+        "run_id": "run-000001",
+        "input_sha256": "7a67f44a9241481c3ceb910c6ac063562ab89abb33e623339ccb51675bb4e049",
+        "reserved_tokens": 80,
+        "state": "reserved",
+        "created_at": "2026-11-02T02:25:36.558973Z",
+        "updated_at": "2026-11-02T02:25:36.558973Z"
+      }
+    ],
+    "rejections": []
+  }
+}

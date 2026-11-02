@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "generation": 1,
+  "created_at": "2026-11-02T02:25:24.392536Z",
+  "identity_sha256": "165a903498aa9307ed5cb0ad2a05fd654735f30f7a2cf8371e33109ac0c098c4",
+  "checkpoint_sha256": "",
+  "source_budget_sha256": "",
+  "seed": {
+    "schema_version": 0,
+    "campaign_id": "",
+    "revision": 0,
+    "profile": {
+      "provider": "",
+      "endpoint": "",
+      "model": "",
+      "context_tokens": 0,
+      "max_output_tokens": 0,
+      "source_sha256": "",
+      "verified_at": "0001-01-01T00:00:00Z"
+    },
+    "limits": {
+      "max_calls": 0,
+      "max_tokens": 0
+    },
+    "totals": {
+      "calls": 0,
+      "known_tokens": 0,
+      "reserved_tokens": 0,
+      "unknown_tokens": 0
+    },
+    "targets": null,
+    "calls": null,
+    "rejections": null
+  },
+  "resources": {
+    "scope": "controlled-no-process",
+    "quiescent": true,
+    "checked_at": "2026-11-02T10:25:24.367623+08:00"
+  },
+  "resolution": "initial"
+}

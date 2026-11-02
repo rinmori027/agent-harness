@@ -1,0 +1,7 @@
+package main
+import("context";"encoding/json";"fmt";"os";"github.com/secacy/agent-harness/internal/agent")
+type model struct { cancel context.CancelFunc }
+func(m model)Complete(context.Context,[]agent.Message,[]agent.ToolSpec)(agent.Reply,error){m.cancel();return agent.Reply{Content:"response arrived at cancellation",Finish:agent.FinishStop},nil}
+type executor struct{}
+func(executor)Execute(context.Context,agent.ToolCall)(agent.ToolResult,error){panic("no tool")}
+func main(){ctx,cancel:=context.WithCancel(context.Background());defer cancel();loop:=agent.Loop{ModelName:"controlled",Model:model{cancel},Executor:executor{},Limits:agent.Limits{MaxModelCalls:2,MaxToolCalls:2},CompletionPolicy:agent.FinalResponseV1,Checkpoint:func(context.Context,agent.Continuation)error{return nil}};result,err:=loop.Run(ctx,[]agent.Message{{Role:agent.RoleUser,Content:"controlled final response"}});json.NewEncoder(os.Stdout).Encode(map[string]any{"result":result.Reason,"error":fmt.Sprint(err),"context_error":fmt.Sprint(ctx.Err()),"cancellation_reported_as_completion":err==nil&&result.Reason==agent.ExitCompleted})}

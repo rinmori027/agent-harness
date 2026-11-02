@@ -1,0 +1,4 @@
+=== RUN   TestStepDockerExplicitEOFRecovery
+--- PASS: TestStepDockerExplicitEOFRecovery (7.72s)
+PASS
+ok  	github.com/secacy/agent-harness/cmd/harness	10.197s

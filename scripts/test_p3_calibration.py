@@ -112,6 +112,25 @@ class P3CalibrationTests(unittest.TestCase):
             self.assertTrue(valid["delivered"])
             self.assertEqual(valid["truth"], "pass")
             self.assertEqual(valid["budget"]["calls"], 2)
+            finished_path = directory / "generation/finished.json"
+            original_finish = finished_path.read_bytes()
+            interrupted = p.read(finished_path)
+            interrupted["interruption"] = "TimeoutExpired"
+            finished_path.write_text(json.dumps(interrupted))
+            late = outcome("report-late-zero-exit")
+            self.assertFalse(late["delivered"])
+            self.assertEqual(late["truth"], "pass")  # Candidate quality is separate from timely delivery.
+            finished_path.write_bytes(original_finish)
+            reference_finish = oracle / "host/finished.json"
+            original_reference_finish = reference_finish.read_bytes()
+            interrupted = p.read(reference_finish)
+            interrupted["interruption"] = "TimeoutExpired"
+            reference_finish.write_text(json.dumps(interrupted))
+            late_reference = outcome("report-late-reference")
+            self.assertEqual(late_reference["truth"], "unknown")
+            self.assertTrue(late_reference["errors"])
+            self.assertEqual(late_reference["budget"]["known_tokens"], 24)
+            reference_finish.write_bytes(original_reference_finish)
             candidate = directory / "inputs/workspace/value.go"
             unchanged = candidate.read_bytes()
             candidate.write_bytes(unchanged.replace(b"Value = 2", b"Value = 3"))

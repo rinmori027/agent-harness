@@ -195,13 +195,38 @@ def request(f, repo, inputs, host, deadline):
             "protected_paths": repo["protected_paths"], "execution": f["execution"]}
 
 
+def observed_success(result):
+    """A zero process status cannot erase an interrupted observation."""
+    return result["exit_code"] == 0 and not result.get("interruption")
+
+
+def wait_child(process, timeout, started_wall=None, started_monotonic=None):
+    """The earlier absolute-wall or elapsed cutoff wins; recheck after sleep."""
+    started_wall = time.time() if started_wall is None else started_wall
+    started_monotonic = time.monotonic() if started_monotonic is None else started_monotonic
+    while True:
+        remaining = min(timeout - (time.time() - started_wall),
+                        timeout - (time.monotonic() - started_monotonic))
+        if remaining <= 0:
+            raise subprocess.TimeoutExpired(process.args, timeout)
+        try:
+            code = process.wait(timeout=min(0.1, remaining))
+        except subprocess.TimeoutExpired:
+            continue
+        # A wait may return after host sleep or a wall jump. A terminal child
+        # is not evidence that it finished within the configured cutoff.
+        if time.time() - started_wall >= timeout or time.monotonic() - started_monotonic >= timeout:
+            raise subprocess.TimeoutExpired(process.args, timeout)
+        return code
+
+
 def child(args, output, env, timeout):
     """One child, one immutable start/finish pair. Existing output cannot be reused."""
     output.mkdir(mode=0o700)
     publish(output / "intent.json", {"command": args, "timeout_seconds": timeout, "created_at": now()})
     with (output / "stdout.log").open("xb") as stdout, (output / "stderr.log").open("xb") as stderr:
         process = subprocess.Popen(args, cwd=ROOT, env=env, stdout=stdout, stderr=stderr, start_new_session=True)
-        started = time.monotonic()
+        started, started_wall = time.monotonic(), time.time()
         try:
             publish(output / "started.json", {"command": args, "pid": process.pid, "started_at": now()})
         except BaseException:
@@ -210,16 +235,29 @@ def child(args, output, env, timeout):
             raise
         interruption = None
         try:
-            code = process.wait(timeout=timeout)
+            code = wait_child(process, timeout, started_wall, started)
         except (subprocess.TimeoutExpired, KeyboardInterrupt) as e:
             interruption = type(e).__name__
-            os.killpg(process.pid, signal.SIGINT)
-            try:
-                code = process.wait(timeout=25)
-            except subprocess.TimeoutExpired:
-                os.killpg(process.pid, signal.SIGKILL)
-                code = process.wait(timeout=10)
-        result = {"exit_code": code, "finished_at": now(), "wall_ms": round((time.monotonic() - started) * 1000), "interruption": interruption}
+            if process.poll() is not None:
+                code = process.returncode
+            else:
+                try:
+                    os.killpg(process.pid, signal.SIGINT)
+                except ProcessLookupError:
+                    pass  # Exited between poll and signal; still retain timeout.
+                try:
+                    code = wait_child(process, 25)
+                except subprocess.TimeoutExpired:
+                    try:
+                        os.killpg(process.pid, signal.SIGKILL)
+                    except ProcessLookupError:
+                        pass
+                    code = process.wait(timeout=10)
+        elapsed_ms = round((time.monotonic() - started) * 1000)
+        utc_elapsed_ms = round((time.time() - started_wall) * 1000)
+        result = {"exit_code": code, "finished_at": now(), "wall_ms": elapsed_ms,
+                  "utc_elapsed_ms": utc_elapsed_ms, "clock_delta_ms": utc_elapsed_ms - elapsed_ms,
+                  "timeout_basis": "earlier_absolute_wall_or_elapsed", "interruption": interruption}
         publish(output / "finished.json", result)
     return result
 
@@ -264,15 +302,17 @@ def execute(f, freeze_sha, authorization, output):
         # Local check reads no credentials and performs no network/execution.
         args = [str(relative(ROOT, f["harness"]["path"])), "step", "--config", str(directory / "request.json")]
         checked = child(args + ["--check"], directory / "configuration-check", environment("configuration-only"), 30)
-        if checked["exit_code"] != 0:
-            publish(directory / "not-started.json", {"slot": slot, "kind": "input_rejected", "reason": "frozen local configuration rejected", "at": now()})
+        if not observed_success(checked):
+            if checked.get("interruption"):
+                stop_reason = "configuration observation interrupted; no remaining slot dispatched"
+            publish(directory / "not-started.json", {"slot": slot, "kind": "campaign_stopped" if stop_reason else "input_rejected", "reason": stop_reason or "frozen local configuration rejected", "at": now()})
             continue
         result = child(args, directory / "generation", environment(key), f["limits"]["timeout_seconds"] + 10)
         # Read-only reconciliation under original locks; never --resume a slot.
         # Missing host evidence also blocks further dispatch conservatively.
         audit = child([str(relative(ROOT, f["eval_host"]["path"])), "resources", str(directory / "host")],
                       directory / "resource-audit", environment("not-used"), 30)
-        if audit["exit_code"] != 0:
+        if not observed_success(audit):
             stop_reason = "step execution resources were not independently confirmed stopped"
         if result["interruption"]:
             stop_reason = "generation observation interrupted; original slot retained and no remaining slot dispatched"

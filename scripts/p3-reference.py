@@ -128,7 +128,7 @@ def evaluate_slot(f, repo, directory, output):
         return result
     if not (directory / "generation/finished.json").exists():
         return result
-    if not (directory / "resource-audit/finished.json").exists() or p.read(directory / "resource-audit/finished.json")["exit_code"] != 0:
+    if not (directory / "resource-audit/finished.json").exists() or not p.observed_success(p.read(directory / "resource-audit/finished.json")):
         result["classification"] = "execution_resources_unknown"
         return result
     observed = p.read(directory / "resource-audit/stdout.log")
@@ -178,7 +178,7 @@ def evaluate_slot(f, repo, directory, output):
     args = [str(p.relative(p.ROOT, f["eval_host"]["path"])), "check", "--config", str(output / "request.json"), "--output", str(output / "check")]
     host = p.child(args, output / "host", p.environment("unused-reference-no-model"), 215)
     report_path = output / "check/report.json"
-    if host["exit_code"] != 0 or not report_path.exists():
+    if not p.observed_success(host) or not report_path.exists():
         result.update(classification="reference_host_failure", host_result=host)
         return result
     report = p.read(report_path)

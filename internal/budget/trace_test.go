@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -236,5 +237,34 @@ func TestReservationTraceEndFailureRetainsReservationWithoutDispatch(t *testing.
 	// The source remains a real partial log rather than synthetic completion.
 	if info, err := os.Stat(path); err != nil || info.Size() == 0 {
 		t.Fatalf("%v %v", info, err)
+	}
+}
+
+func TestEOFAfterTraceClosureCannotBeRetriedAsPureTransport(t *testing.T) {
+	ledger := newLedger(t, 3, 300)
+	recorder, ctx, _ := budgetTrace(t)
+	calls := 0
+	model, err := NewModel(ledger, "a", "run-a", controlledModel{profile: testProfile(), complete: func(context.Context, []agent.Message, []agent.ToolSpec) (agent.Reply, error) {
+		calls++
+		if err := recorder.Close(); err != nil {
+			t.Fatal(err)
+		}
+		return agent.Reply{}, errors.Join(agent.ErrModelTransport, io.ErrUnexpectedEOF)
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := model.Complete(ctx, nil, nil); !errors.Is(err, agent.ErrModelTransport) || !errors.Is(err, trace.ErrClosed) || !errors.Is(err, agent.ErrModelRecoveryBlocked) {
+		t.Fatal("local failure hidden by EOF", err)
+	}
+	before := disk(t, ledger)
+	if before.Totals.Calls != 1 || before.Totals.UnknownTokens != 100 || before.Totals.ReservedTokens != 0 {
+		t.Fatal(before.Totals)
+	}
+	if _, err := model.Complete(ctx, nil, nil); !errors.Is(err, trace.ErrClosed) {
+		t.Fatal(err)
+	}
+	if calls != 1 || !reflect.DeepEqual(before, disk(t, ledger)) {
+		t.Fatal("trace failure admitted more work or lost unknown")
 	}
 }

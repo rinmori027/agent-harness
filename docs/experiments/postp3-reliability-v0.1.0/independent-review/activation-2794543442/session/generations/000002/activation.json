@@ -1,0 +1,73 @@
+{
+  "checkpoint_sha256": "fa15fa09976832ed75b319f9d25fee22529d6ad09433705d1c671372bc797f98",
+  "created_at": "2026-11-02T02:21:42.060677Z",
+  "generation": 2,
+  "identity_sha256": "f18fee9801d1145508694a2bcbfff5489e0d304fb3f8b4b2e27274a92bbef2bb",
+  "resolution": "continue",
+  "resources": {
+    "checked_at": "2026-11-02T10:21:42.059714+08:00",
+    "quiescent": true,
+    "scope": "controlled-no-process"
+  },
+  "seed": {
+    "calls": [
+      {
+        "created_at": "2026-11-02T02:21:41.981512Z",
+        "id": "call-1",
+        "input_sha256": "55fbed20e3bcc76eed89e97c3ebf8b2a8249e69fa625e8961f696cbf221a4fad",
+        "outcome": "model_error",
+        "reserved_tokens": 160,
+        "run_id": "run-000001",
+        "state": "unknown",
+        "target_id": "task",
+        "updated_at": "2026-11-02T02:21:41.999445Z"
+      }
+    ],
+    "campaign_id": "step-f18fee9801d1145508694a2bcbfff548",
+    "limits": {
+      "max_calls": 8,
+      "max_tokens": 2000
+    },
+    "profile": {
+      "context_tokens": 128,
+      "endpoint": "fixture://postp3-review",
+      "max_output_tokens": 32,
+      "model": "review",
+      "provider": "controlled",
+      "source_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "verified_at": "2026-11-01T00:00:00Z"
+    },
+    "recovery_ids": [
+      "resume-000002"
+    ],
+    "recovery_revision": 5,
+    "rejections": [],
+    "revision": 5,
+    "schema_version": 2,
+    "targets": {
+      "task": {
+        "limits": {
+          "max_calls": 8,
+          "max_tokens": 2000
+        },
+        "run_ids": [
+          "run-000001"
+        ],
+        "totals": {
+          "calls": 1,
+          "known_tokens": 0,
+          "reserved_tokens": 0,
+          "unknown_tokens": 160
+        }
+      }
+    },
+    "totals": {
+      "calls": 1,
+      "known_tokens": 0,
+      "reserved_tokens": 0,
+      "unknown_tokens": 160
+    }
+  },
+  "source_budget_sha256": "d0fc463dcfa8c732ee6a99a027402df2fc1074b24d86c45d7aa505c854ba57cb",
+  "version": 1
+}

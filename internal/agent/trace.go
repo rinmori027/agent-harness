@@ -34,7 +34,7 @@ var errorKinds = []struct {
 	name string
 	err  error
 }{
-	{"budget", ErrModelBudget}, {"protocol", ErrProtocol}, {"truncated", ErrOutputTruncated},
+	{"model_transport", ErrModelTransport}, {"model_recovery_blocked", ErrModelRecoveryBlocked}, {"trace_persistence", trace.ErrPersistence}, {"trace_closed", trace.ErrClosed}, {"trace_invalid", trace.ErrInvalid}, {"budget", ErrModelBudget}, {"protocol", ErrProtocol}, {"truncated", ErrOutputTruncated},
 	{"invalid_input", ErrInvalidInput}, {"cancelled", context.Canceled}, {"timeout", context.DeadlineExceeded},
 }
 

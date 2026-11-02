@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "directory": "/Users/can/src/golang/agent-harness-new/runs/postp3-eof-review/budget-persistence-probe-after/session",
+  "workspace": "/Users/can/src/golang/agent-harness-new/runs/postp3-eof-review/budget-persistence-probe-after/workspace",
+  "binding_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "resource_scope": "trusted-empty-resources",
+  "effects": {},
+  "model_name": "synthetic-model",
+  "tools": null,
+  "limits": {
+    "MaxModelCalls": 4,
+    "MaxToolCalls": 1
+  },
+  "completion_policy": "",
+  "profile": {
+    "provider": "synthetic",
+    "endpoint": "localhost-no-network",
+    "model": "synthetic-model",
+    "context_tokens": 64,
+    "max_output_tokens": 16,
+    "source_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "verified_at": "2026-11-02T02:25:36.374992Z"
+  },
+  "budget_limits": {
+    "max_calls": 5,
+    "max_tokens": 1000
+  },
+  "deadline": "2026-11-02T02:26:36.374993Z"
+}

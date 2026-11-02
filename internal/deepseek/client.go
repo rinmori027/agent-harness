@@ -152,12 +152,17 @@ func (c *Client) Complete(ctx context.Context, messages []agent.Message, tools [
 	request.Header.Set("Authorization", "Bearer "+c.apiKey)
 	response, err := c.httpClient.Do(request)
 	if err != nil {
-		return agent.Reply{}, fmt.Errorf("send completion request: %w", err)
+		return agent.Reply{}, transportFailure(ctx, "send completion request", err)
 	}
 	defer response.Body.Close()
 	data, err := io.ReadAll(io.LimitReader(response.Body, maxResponseBytes+1))
 	if err != nil {
-		return agent.Reply{}, fmt.Errorf("read completion response: %w", err)
+		// An observed HTTP rejection remains a rejection even when its diagnostic
+		// body is truncated. It must not acquire permission for a transport retry.
+		if response.StatusCode != http.StatusOK {
+			return agent.Reply{}, fmt.Errorf("read HTTP %d completion error response: %w", response.StatusCode, err)
+		}
+		return agent.Reply{}, transportFailure(ctx, "read completion response", err)
 	}
 	if response.StatusCode != http.StatusOK {
 		message := "unexpected response status"
@@ -190,4 +195,14 @@ func (c *Client) BudgetProfile() (budget.Profile, error) {
 		return budget.Profile{}, errors.New("DeepSeek budget profile has not been verified by the host")
 	}
 	return *c.budgetProfile, nil
+}
+
+// A lost transport response is not proof that the provider did no work. The
+// budget wrapper retains its reservation as unknown. Never retry in this client.
+func transportFailure(ctx context.Context, operation string, err error) error {
+	wrapped := fmt.Errorf("%s: %w", operation, err)
+	if ctx.Err() != nil {
+		return errors.Join(wrapped, ctx.Err())
+	}
+	return errors.Join(agent.ErrModelTransport, wrapped)
 }

@@ -14,6 +14,10 @@ var (
 	ErrInvalidInput    = errors.New("invalid agent input")
 	ErrProtocol        = errors.New("invalid model reply")
 	ErrOutputTruncated = errors.New("model output truncated")
+	// ErrModelTransport identifies a returned transport failure without a usable
+	// model reply. It authorizes no retry; a trusted host must decide separately.
+	ErrModelTransport       = errors.New("model transport failed")
+	ErrModelRecoveryBlocked = errors.New("model retry blocked by local state failure")
 )
 
 // 临近上限时提示收尾，硬预算仍由循环统一检查。

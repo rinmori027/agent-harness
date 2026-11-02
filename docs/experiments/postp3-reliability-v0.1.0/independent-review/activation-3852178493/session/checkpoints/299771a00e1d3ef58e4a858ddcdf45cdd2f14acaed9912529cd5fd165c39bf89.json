@@ -1,0 +1,100 @@
+{
+  "version": 1,
+  "sequence": 1,
+  "generation": 1,
+  "previous": "",
+  "identity_sha256": "165a903498aa9307ed5cb0ad2a05fd654735f30f7a2cf8371e33109ac0c098c4",
+  "continuation": {
+    "Version": 1,
+    "ModelName": "review",
+    "Tools": null,
+    "Limits": {
+      "MaxModelCalls": 8,
+      "MaxToolCalls": 8
+    },
+    "CompletionPolicy": "final-response-v1",
+    "Initial": [
+      {
+        "Role": "user",
+        "Content": "controlled review",
+        "ToolCalls": null,
+        "ToolCallID": "",
+        "IsError": false
+      }
+    ],
+    "Result": {
+      "Reason": "",
+      "Messages": [
+        {
+          "Role": "user",
+          "Content": "controlled review",
+          "ToolCalls": null,
+          "ToolCallID": "",
+          "IsError": false
+        }
+      ],
+      "ModelCalls": 0,
+      "ToolCalls": 0,
+      "Usage": null
+    },
+    "Phase": "model_ready",
+    "Pending": null,
+    "NextTool": 0,
+    "InterruptedModels": null,
+    "InterruptedTools": null,
+    "Failure": null
+  },
+  "workspace": [
+    {
+      "path": ".",
+      "mode": 448,
+      "directory": true
+    },
+    {
+      "path": "value.txt",
+      "mode": 384,
+      "data": "dW5jaGFuZ2Vk"
+    }
+  ],
+  "budget": {
+    "schema_version": 1,
+    "campaign_id": "step-165a903498aa9307ed5cb0ad2a05fd65",
+    "revision": 2,
+    "profile": {
+      "provider": "controlled",
+      "endpoint": "fixture://postp3-review",
+      "model": "review",
+      "context_tokens": 128,
+      "max_output_tokens": 32,
+      "source_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "verified_at": "2026-11-01T00:00:00Z"
+    },
+    "limits": {
+      "max_calls": 8,
+      "max_tokens": 2000
+    },
+    "totals": {
+      "calls": 0,
+      "known_tokens": 0,
+      "reserved_tokens": 0,
+      "unknown_tokens": 0
+    },
+    "targets": {
+      "task": {
+        "limits": {
+          "max_calls": 8,
+          "max_tokens": 2000
+        },
+        "run_id": "run-000001",
+        "totals": {
+          "calls": 0,
+          "known_tokens": 0,
+          "reserved_tokens": 0,
+          "unknown_tokens": 0
+        }
+      }
+    },
+    "calls": [],
+    "rejections": []
+  }
+}

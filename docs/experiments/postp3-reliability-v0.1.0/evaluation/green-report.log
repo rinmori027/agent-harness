@@ -1,0 +1,13 @@
+test_absent_ledger_stays_unknown_instead_of_zero (test_p3_report.P3ReportTests.test_absent_ledger_stays_unknown_instead_of_zero) ... ok
+test_changed_reference_digest_is_rejected_not_treated_as_missing (test_p3_report.P3ReportTests.test_changed_reference_digest_is_rejected_not_treated_as_missing) ... ok
+test_duplicate_call_or_lost_occupancy_is_not_accepted (test_p3_report.P3ReportTests.test_duplicate_call_or_lost_occupancy_is_not_accepted) ... ok
+test_executed_or_conclusive_reference_cannot_omit_candidate_binding (test_p3_report.P3ReportTests.test_executed_or_conclusive_reference_cannot_omit_candidate_binding) ... ok
+test_known_usage_and_conservative_occupancy_are_separate (test_p3_report.P3ReportTests.test_known_usage_and_conservative_occupancy_are_separate) ... ok
+test_missing_reference_binding_does_not_relax_independent_review_binding (test_p3_report.P3ReportTests.test_missing_reference_binding_does_not_relax_independent_review_binding) ... ok
+test_missing_reference_digest_stays_unknown_and_reads_current_bound_review (test_p3_report.P3ReportTests.test_missing_reference_digest_stays_unknown_and_reads_current_bound_review) ... ok
+test_nine_observed_nonstarts_preserve_denominator_and_na (test_p3_report.P3ReportTests.test_nine_observed_nonstarts_preserve_denominator_and_na) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 0.041s
+
+OK

@@ -1,0 +1,27 @@
+{
+  "scope": "Read-only original P3 evidence; no candidate execution or historical rewriting",
+  "files": [
+    {
+      "path": "runs/p3-reference-v0.1.0-2026-11-02/miniflux-02/result.json",
+      "sha256": "9dbe8b2655924cd5c78effb218b28cf57bfd3b4647ef5f85149e6385bfa70ea0"
+    },
+    {
+      "path": "runs/p3-reference-v0.1.0-2026-11-02/miniflux-02/check/stdout.log",
+      "sha256": "3558c7ea5353668aecbe96a271ac152b495b46de0626d82a8b1b95ddd0ff806c"
+    },
+    {
+      "path": "runs/p3-reference-v0.1.0-2026-11-02/miniflux-03/result.json",
+      "sha256": "a2a4825f1553ef159956d86318cd79014b713b60f4e36787042570ee34620e1d"
+    },
+    {
+      "path": "docs/experiments/2026-11-02-p3-final.md",
+      "sha256": "b222027de9f5120c657291df0e90d66a6f2ffe4034dea413fded8f7d44a1554e"
+    },
+    {
+      "path": "docs/experiments/p3-formal-v0.1.0/machine/summary.json",
+      "sha256": "8f74c505bf4066c1d2228dc95f3d26fb382c93a784852f37ae921bc9cacd972e"
+    }
+  ],
+  "p3_freeze_commit": "58566275dacf93bbe4f517b4bff2007e135f61b3",
+  "p3_complete_commit": "85df22288e4f813c678529fb78b6d8e26b829beb"
+}

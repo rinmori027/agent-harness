@@ -37,15 +37,24 @@ def test_inventory(workspace):
 
 def verify_events(path, expected):
     passed, failed, skipped = set(), set(), set()
+    build_failed, package_failed = set(), set()
     for line in path.read_text().splitlines():
         try:
             event = json.loads(line, object_pairs_hook=p.pairs)
         except (ValueError, json.JSONDecodeError):
             continue  # build diagnostics may accompany -json before Go 1.24
-        if not isinstance(event, dict) or not event.get("Test"):
+        if not isinstance(event, dict):
+            continue
+        action = event.get("Action")
+        if action == "build-fail" and event.get("ImportPath"):
+            build_failed.add(event["ImportPath"])
+        if action == "fail" and not event.get("Test") and event.get("Package"):
+            package_failed.add(event["Package"])
+            if event.get("FailedBuild"):
+                build_failed.add(event["FailedBuild"])
+        if not event.get("Test"):
             continue
         identity = (event.get("Package"), event["Test"])
-        action = event.get("Action")
         if action == "pass":
             passed.add(identity)
         elif action == "fail":
@@ -54,7 +63,28 @@ def verify_events(path, expected):
             skipped.add(identity)
     return {"expected_top_level": len(expected), "passed_expected": len(expected & passed),
             "missing": [list(x) for x in sorted(expected - passed)],
-            "failed": [list(x) for x in sorted(failed)], "skipped_expected": [list(x) for x in sorted(expected & skipped)]}
+            "failed": [list(x) for x in sorted(failed)], "skipped_expected": [list(x) for x in sorted(expected & skipped)],
+            "build_failed": sorted(build_failed), "package_failed": sorted(package_failed)}
+
+
+def reference_verdict(report, coverage, changes):
+    """A failed oracle build alone cannot assign responsibility to a candidate.
+
+    Frozen hidden tests may constrain an otherwise legal dependency/import shape.
+    Keep those setup failures unknown until independent evidence attributes them;
+    never rewrite candidate modules or oracle imports to manufacture a pass.
+    """
+    if changes:
+        return "fail", "protected_material_changed"
+    if coverage["failed"]:
+        return "fail", "independent_test_failure"
+    if report["result"]["ExitCode"] != 0:
+        if coverage["build_failed"]:
+            return "unknown", "reference_compile_or_setup_failure"
+        return "unknown", "reference_execution_failure_without_test_counterexample"
+    if not report["passed"] or coverage["missing"]:
+        return "unknown", "reference_test_inventory_incomplete"
+    return "pass", "frozen_automated_reference_pass_pending_candidate_review"
 
 
 def protected_changes(original, candidate, paths):
@@ -159,14 +189,8 @@ def evaluate_slot(f, repo, directory, output):
         return result
     coverage = verify_events(output / "check/stdout.log", expected_tests)
     result["coverage"] = coverage
-    if changes:
-        result.update(truth="fail", classification="protected_material_changed")
-    elif report["result"]["ExitCode"] != 0:
-        result.update(truth="fail", classification="independent_test_or_compile_failure")
-    elif not report["passed"] or coverage["missing"]:
-        result["classification"] = "reference_test_inventory_incomplete"
-    else:
-        result.update(truth="pass", classification="frozen_automated_reference_pass_pending_candidate_review")
+    truth, classification = reference_verdict(report, coverage, changes)
+    result.update(truth=truth, classification=classification)
     p.require(p.inventory(workspace) == candidate, "original candidate changed during independent reference")
     return result
 

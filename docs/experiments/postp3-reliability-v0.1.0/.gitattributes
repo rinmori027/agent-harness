@@ -1,0 +1,2 @@
+# Original diagnostic logs retain their exact bytes, including terminal spacing.
+**/*.log -text -whitespace

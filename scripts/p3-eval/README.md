@@ -1,6 +1,6 @@
 # P3 实验宿主
 
-本目录是独立评测接线，生产 `cmd/harness`、`internal`、rpcx Runner/profile/规则保持 `p2-complete`。样本、分母和边界见 [P3 登记](../../docs/experiments/p3-unseen-v0.1.0/selection.md)。工具不是完整系统的新仓适配层，也没有新增迁移门禁。
+本目录是独立评测接线。P3 正式轮次使用冻结的 `p2-complete` 生产运行时；当前开发版本的通用可靠性修复另见[工作记录](../../docs/worklog/2026-11-02-postp3-reliability.md)，不能回写冻结结果。样本、分母和边界见 [P3 登记](../../docs/experiments/p3-unseen-v0.1.0/selection.md)。工具不是完整系统的新仓适配层，也没有新增迁移门禁。
 
 构建：`go build -o runs/p3-eval-v0.1.0 ./scripts/p3-eval`。
 
@@ -41,3 +41,9 @@ Docker 对照真实执行一次错误测试和一次正确测试，核对失败�
 保护路径沿用原 Go 工具语义，也可以指向初始不存在的保留文件。冻结清单记录其缺席；候选新增该路径仍是保护违规。独立参考先恢复原本的缺席，再在副本中部署冻结隐藏测试，不提前把隐藏测试放到生成输入。
 
 端到端校准使用原固定 P2 CLI、仅 localhost 模拟模型、真实 Docker 文件工具/参考和报告，测试当前候选变动或参考原日志删除后拒绝成功且保留已知用量，全部只读审计不会再请求模型。它不调用付费 API、不计入九次正式生成；默认需显式 opt-in。
+
+## P3 后参考与诊断修订
+
+当前开发版保留测试事件中的构建/包级失败，只有实际命名测试失败或冻结保护/模块身份违规才直接提供候选fail证据。隐藏参考编译/setup非零且没有实际断言反例时，记 `unknown/reference_compile_or_setup_failure`；无构建/断言证据的非零退出记 `reference_execution_failure_without_test_counterexample`。这不能替代候选自己的构建归因，也没有自动改写隐藏import或加入兼容模块。更多合法形状需要在下份协议中预冻结独立参考及负对照。
+
+报告器将未启动参考的缺少候选摘要记为 `reference_candidate_binding=missing`，保留缺失诊断；已存在的摘要不相等仍拒绝。缺失项可核验真实独立复核，但仍须绑定当前候选清单、原参考结果及全部证据，行为验证缺失不能变pass。历史报告的原flags不修改。实际离线Go的合法/v2、旧路径参考setup失败、新准备兼容参考通过及不改候选对照见[回归材料](../../docs/experiments/postp3-reliability-v0.1.0/evaluation/NOTES.md)。

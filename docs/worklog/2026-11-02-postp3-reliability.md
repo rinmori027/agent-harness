@@ -18,3 +18,9 @@
 另证实一个宿主实现缺口：Docker control/attach取消只杀CLI，派生helper仍可在调用结束后写文件。原实现两分支均失败；修复复用macOS/Linux现有进程组取消和结束收尾。主动脱离进程组的后代、其他平台不在这一保证内，CLI退出不代表容器已回收。
 
 验收：真实子进程control/attach取消及正常退出helper收尾通过；受控daemon down→guard封闭→错误engine拒绝→恢复后present→exact ID清理→fresh absent→旧guard仍封闭→新guard可用通过，无关资源保留。独占新建真实Docker容器经私有wrapper故障注入也实测present→removed→absent，1.58秒，未重启/重配置daemon。`go test -race ./internal/execution -count=1`最终全包通过（29.734秒）。原调查/权衡、红绿日志、资源归属/回收证据及摘要等字节导出至[资源材料](../experiments/postp3-reliability-v0.1.0/resources/NOTES.md)，原始材料在本地 `runs/postp3-resources/`。此单元不证明历史OrbStack根因已解决。
+
+## 参考归因与报告诊断单元
+
+已证实旧参考将合法/v2候选因旧import隐藏测试导致的setup失败直接判fail；旧报告将缺摘要误报摘要不同，并跳过实际独立复核。选用通用保守证据分类：实际命名测试失败、保护材料/模块违规仍fail；无法归责的参考编译/setup保持unknown。没有改写隐藏import、候选模块或兼容shim，未声称恢复所有合法形状的自动覆盖。
+
+报告缺摘要另记missing并保留诊断；真实摘要不同仍拒绝，独立复核仍须绑定当前候选/原参考结果/实际证据，行为缺失不能变pass。原版本红对照已复现两项问题，参考9项与报告8项受控回归通过，其中真实本地Go离线对照证明合法/v2候选自身通过、旧路径参考setup失败为unknown、新准备兼容参考实际执行通过且候选不变。调查、取舍、红绿日志及原证据摘要等字节导出见[评测材料](../experiments/postp3-reliability-v0.1.0/evaluation/NOTES.md)。这些是新开发控制，没有重跑原P3候选或改写原真值。

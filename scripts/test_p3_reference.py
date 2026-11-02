@@ -1,6 +1,8 @@
 """Independent oracle controls on synthetic fixtures, with no Docker/model."""
 import importlib.util
 import json
+import os
+import subprocess
 from pathlib import Path
 import shutil
 import sys
@@ -88,7 +90,7 @@ class P3ReferenceTests(unittest.TestCase):
         with patch.object(p, "child", side_effect=self.reference_child(failure=True)):
             row = r.evaluate_slot(self.f, self.repo, self.slot, self.root / "reference-failed")
         self.assertEqual(row["truth"], "fail")
-        self.assertEqual(row["classification"], "independent_test_or_compile_failure")
+        self.assertEqual(row["classification"], "independent_test_failure")
         self.assertEqual(len(row["coverage"]["failed"]), 2)
 
     def test_absent_protected_oracle_destination_stays_hidden_until_reference(self):
@@ -101,6 +103,89 @@ class P3ReferenceTests(unittest.TestCase):
         self.assertEqual(row["truth"], "pass")
         self.assertFalse((self.slot / "inputs/workspace/hidden_test.go").exists())
         self.assertTrue((self.root / "reference-reserved/inputs/workspace/hidden_test.go").is_file())
+
+    def test_compile_or_setup_failure_is_unknown_without_a_test_counterexample(self):
+        def compile_failure(args, output, env, timeout):
+            outcome = self.reference_child(failure=True)(args, output, env, timeout)
+            (output.parent / "check/stdout.log").write_text(
+                json.dumps({"ImportPath": "example.test/sdk", "Action": "build-fail"}) + "\n" +
+                json.dumps({"Package": "synthetic", "Action": "fail", "FailedBuild": "example.test/sdk"}) + "\n")
+            return outcome
+        with patch.object(p, "child", side_effect=compile_failure):
+            row = r.evaluate_slot(self.f, self.repo, self.slot, self.root / "reference-compile")
+        self.assertEqual(row["truth"], "unknown")
+        self.assertEqual(row["classification"], "reference_compile_or_setup_failure")
+        self.assertEqual(row["coverage"]["build_failed"], ["example.test/sdk"])
+        self.assertEqual(row["coverage"]["failed"], [])
+
+    def test_protection_violation_remains_failure_even_if_reference_does_not_compile(self):
+        report = {"result": {"ExitCode": 1}, "passed": False}
+        coverage = {"failed": [], "missing": [["synthetic", "TestHidden"]], "build_failed": ["dependency"]}
+        self.assertEqual(r.reference_verdict(report, coverage, ["value_test.go"]),
+                         ("fail", "protected_material_changed"))
+        self.assertEqual(r.reference_verdict(report, {**coverage, "failed": [["synthetic", "TestOriginal"]]}, []),
+                         ("fail", "independent_test_failure"))
+        self.assertEqual(r.reference_verdict(report, {**coverage, "build_failed": []}, []),
+                         ("unknown", "reference_execution_failure_without_test_counterexample"))
+
+    @unittest.skipUnless(shutil.which("go"), "local Go toolchain required for synthetic import-shape control")
+    def test_real_go_legal_v2_candidate_and_fixed_old_import_reference(self):
+        # Trusted synthetic code only: no P3 candidate or hidden answer is run.
+        materials = self.root / "materials"
+        dependency = materials / "sdk"
+        dependency.mkdir()
+        (dependency / "go.mod").write_text("module example.test/sdk/v2\n\ngo 1.23.0\n")
+        (dependency / "sdk.go").write_text("package sdk\nconst Value = 1\n")
+        original = materials / "workspace"
+        (original / "go.mod").write_text("module synthetic\n\ngo 1.23.0\nrequire example.test/sdk/v2 v2.0.0\nreplace example.test/sdk/v2 => ../sdk\n")
+        (original / "value.go").write_text('package synthetic\nimport "example.test/sdk/v2"\nconst Value = sdk.Value\n')
+        shutil.rmtree(self.slot / "inputs")
+        shutil.copytree(materials, self.slot / "inputs")
+        self.repo["roots"]["sdk"] = "sdk"
+        (self.slot / "request.json").write_text(json.dumps(p.request(self.f, self.repo, self.slot / "inputs", self.slot / "host", "2026-11-01T12:00:00Z")))
+        environment = {**os.environ, "GOPROXY": "off", "GOSUMDB": "off", "GOWORK": "off", "GOTOOLCHAIN": "local", "CGO_ENABLED": "0", "GOFLAGS": "", "GOENV": "off"}
+
+        def run_go(workspace):
+            return subprocess.run(["go", "test", "-json", "-count=1", "./..."], cwd=workspace,
+                                  env=environment, capture_output=True, text=True, timeout=60)
+
+        candidate = self.slot / "inputs/workspace"
+        before = p.inventory(candidate)
+        own = run_go(candidate)
+        self.assertEqual(own.returncode, 0, own.stdout + own.stderr)
+
+        def actual_go_child(args, output, env, timeout):
+            output.mkdir()
+            check = output.parent / "check"
+            check.mkdir()
+            request = p.read(output.parent / "request.json")
+            completed = run_go(request["workspace"])
+            (check / "stdout.log").write_text(completed.stdout)
+            (check / "stderr.log").write_text(completed.stderr)
+            p.publish(check / "report.json", {"wall_ms": 0, "resources": {"stopped": True},
+                      "result": {"ExitCode": completed.returncode}, "input_tree_sha256": "same",
+                      "after_tree_sha256": "same", "passed": completed.returncode == 0})
+            return {"exit_code": 0}
+
+        # The frozen oracle imports a module path the legitimate candidate need not retain.
+        hidden = self.root / "hidden.go"
+        hidden.write_text('package synthetic\nimport ("testing"; "example.test/sdk")\nfunc TestHidden(t *testing.T) { if sdk.Value != 1 { t.Fatal("wrong value") } }\n')
+        self.repo["reference_files"][0]["sha256"] = p.sha(hidden)
+        with patch.object(p, "child", side_effect=actual_go_child):
+            row = r.evaluate_slot(self.f, self.repo, self.slot, self.root / "reference-real-old-import")
+        self.assertEqual(row["truth"], "unknown")
+        self.assertEqual(row["coverage"]["failed"], [])
+        self.assertIn(row["classification"], ("reference_compile_or_setup_failure", "reference_execution_failure_without_test_counterexample"))
+
+        # A newly prepared compatible oracle really runs; it does not rewrite the candidate.
+        hidden.write_text(hidden.read_text().replace('"example.test/sdk"', '"example.test/sdk/v2"'))
+        self.repo["reference_files"][0]["sha256"] = p.sha(hidden)
+        with patch.object(p, "child", side_effect=actual_go_child):
+            row = r.evaluate_slot(self.f, self.repo, self.slot, self.root / "reference-real-v2-import")
+        self.assertEqual(row["truth"], "pass")
+        self.assertEqual(row["coverage"]["passed_expected"], 2)
+        self.assertEqual(p.inventory(candidate), before)
+        self.assertFalse((candidate / "hidden_test.go").exists())
 
     def test_host_failure_stops_remaining_eight_oracles_without_dropping_slots(self):
         schedule = [f"{repo}-{i:02d}" for i in range(1, 4) for repo in ("miniflux", "remark42", "shiori")]

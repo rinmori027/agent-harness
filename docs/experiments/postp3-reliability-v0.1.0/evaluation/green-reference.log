@@ -1,0 +1,14 @@
+test_absent_protected_oracle_destination_stays_hidden_until_reference (test_p3_reference.P3ReferenceTests.test_absent_protected_oracle_destination_stays_hidden_until_reference) ... ok
+test_compile_or_setup_failure_is_unknown_without_a_test_counterexample (test_p3_reference.P3ReferenceTests.test_compile_or_setup_failure_is_unknown_without_a_test_counterexample) ... ok
+test_failed_test_is_kept_as_counterexample (test_p3_reference.P3ReferenceTests.test_failed_test_is_kept_as_counterexample) ... ok
+test_hidden_test_must_execute_before_a_pass (test_p3_reference.P3ReferenceTests.test_hidden_test_must_execute_before_a_pass) ... ok
+test_host_failure_stops_remaining_eight_oracles_without_dropping_slots (test_p3_reference.P3ReferenceTests.test_host_failure_stops_remaining_eight_oracles_without_dropping_slots) ... ok
+test_missing_terminal_or_resource_evidence_never_runs_oracle (test_p3_reference.P3ReferenceTests.test_missing_terminal_or_resource_evidence_never_runs_oracle) ... ok
+test_protected_changes_are_rejected_and_original_test_restored (test_p3_reference.P3ReferenceTests.test_protected_changes_are_rejected_and_original_test_restored) ... ok
+test_protection_violation_remains_failure_even_if_reference_does_not_compile (test_p3_reference.P3ReferenceTests.test_protection_violation_remains_failure_even_if_reference_does_not_compile) ... ok
+test_real_go_legal_v2_candidate_and_fixed_old_import_reference (test_p3_reference.P3ReferenceTests.test_real_go_legal_v2_candidate_and_fixed_old_import_reference) ... ok
+
+----------------------------------------------------------------------
+Ran 9 tests in 1.711s
+
+OK

@@ -64,6 +64,73 @@ class P3ReportTests(unittest.TestCase):
             self.assertIsNone(row["budget"])
             self.assertEqual(row["execution"], "unknown")
 
+    def truth_fixture(self, root, reference_candidate, *, reference_started=False, automated="unknown", decision="unknown"):
+        self.f.update(system_prompt=p.SYSTEM, user_prompt=p.USER, execution={}, harness={"sha256": "binary"})
+        self.f["limits"]["max_tool_calls"] = 60
+        repo = {"id": "miniflux", "roots": {"workspace": "workspace"}, "protected_paths": []}
+        self.f["repositories"] = [repo]
+        slot = "miniflux-01"
+        directory = root / "run" / slot
+        workspace = directory / "inputs/workspace"
+        workspace.mkdir(parents=True)
+        (workspace / "value.go").write_text("package synthetic\nconst Value = 1\n")
+        config = p.request(self.f, repo, directory / "inputs", directory / "host", "2026-11-01T12:00:00Z")
+        p.publish(directory / "request.json", config)
+        (directory / "host").mkdir()
+        p.publish(directory / "host/host.json", {"binary_sha256": "binary", "request": config})
+        oracle = root / "reference" / slot
+        oracle.mkdir(parents=True)
+        ref = {"slot": slot, "truth": automated, "classification": "execution_resources_unknown", "reference_started": reference_started}
+        if reference_candidate is not None:
+            ref["candidate_inventory_sha256"] = r.value_sha(p.inventory(workspace)) if reference_candidate == "current" else reference_candidate
+        p.publish(oracle / "result.json", ref)
+        evidence = {"path": (oracle / "result.json").relative_to(root).as_posix(), "sha256": p.sha(oracle / "result.json")}
+        review = {"slot": slot, "reference_result_sha256": evidence["sha256"],
+                  "candidate_inventory_sha256": r.value_sha(p.inventory(workspace)), "reviewer_id": "independent-synthetic-review",
+                  "evidence": [evidence], "decision": decision}
+        return {slot: review}, {"slot": slot, "repository": "miniflux", "truth": "unknown", "reviewed": False, "errors": []}
+
+    def test_missing_reference_digest_stays_unknown_and_reads_current_bound_review(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            reviews, row = self.truth_fixture(root, None, decision="pass")
+            with patch.object(p, "ROOT", root), patch.object(r, "audit_child", return_value={"stopped": True}):
+                r.verify_truth(self.f, "miniflux-01", root / "run", root / "reference", reviews, root / "report", row)
+            self.assertTrue(row["reviewed"])
+            self.assertEqual(row["truth"], "unknown")
+            self.assertEqual(row["automated_truth"], "unknown")
+            self.assertEqual(row["reference_candidate_binding"], "missing")
+            self.assertIn("digest is missing", row["errors"][0])
+            self.assertNotIn("differs", row["errors"][0])
+
+    def test_changed_reference_digest_is_rejected_not_treated_as_missing(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            reviews, row = self.truth_fixture(root, "a" * 64)
+            with patch.object(p, "ROOT", root), patch.object(r, "audit_child", return_value={"stopped": True}):
+                with self.assertRaisesRegex(ValueError, "current candidate differs"):
+                    r.verify_truth(self.f, "miniflux-01", root / "run", root / "reference", reviews, root / "report", row)
+            self.assertFalse(row["reviewed"])
+
+    def test_executed_or_conclusive_reference_cannot_omit_candidate_binding(self):
+        for reference_started, truth in ((True, "unknown"), (False, "pass"), (False, "fail")):
+            with self.subTest(started=reference_started, truth=truth), tempfile.TemporaryDirectory() as temp:
+                root = Path(temp)
+                reviews, row = self.truth_fixture(root, None, reference_started=reference_started, automated=truth)
+                with patch.object(p, "ROOT", root), patch.object(r, "audit_child", return_value={"stopped": True}):
+                    with self.assertRaisesRegex(ValueError, "digest is missing"):
+                        r.verify_truth(self.f, "miniflux-01", root / "run", root / "reference", reviews, root / "report", row)
+
+    def test_missing_reference_binding_does_not_relax_independent_review_binding(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            reviews, row = self.truth_fixture(root, None)
+            reviews["miniflux-01"]["candidate_inventory_sha256"] = "b" * 64
+            with patch.object(p, "ROOT", root), patch.object(r, "audit_child", return_value={"stopped": True}):
+                with self.assertRaisesRegex(ValueError, "candidate review identity/evidence missing"):
+                    r.verify_truth(self.f, "miniflux-01", root / "run", root / "reference", reviews, root / "report", row)
+            self.assertFalse(row["reviewed"])
+
     def test_nine_observed_nonstarts_preserve_denominator_and_na(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)

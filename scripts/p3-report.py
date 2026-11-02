@@ -97,10 +97,20 @@ def verify_truth(f, slot, run, reference, reviews, output, row):
         return
     ref = p.read(reference_path)
     p.require(ref["slot"] == slot, "reference is bound to another slot")
-    oracle_not_started = not ref.get("reference_started") and ref["truth"] == "unknown" and ref["classification"] == "reference_not_started_after_host_failure"
-    if not oracle_not_started:
-        p.require(ref.get("candidate_inventory_sha256") == value_sha(candidate), "current candidate differs from reference input")
     row.update(reference_classification=ref["classification"], reference_result_sha256=p.sha(reference_path))
+    reference_candidate = ref.get("candidate_inventory_sha256")
+    if reference_candidate is None:
+        # Early resource/setup stops can precede the first candidate snapshot.
+        # This is missing execution evidence, not evidence of a changed tree.
+        p.require(not ref.get("reference_started") and ref["truth"] == "unknown",
+                  "reference candidate inventory digest is missing for an executed or conclusive reference")
+        row["reference_candidate_binding"] = "missing"
+        row["errors"].append("reference candidate inventory digest is missing; behavioral reference did not start")
+    else:
+        p.require(isinstance(reference_candidate, str) and len(reference_candidate) == 64
+                  and all(c in "0123456789abcdef" for c in reference_candidate), "reference candidate inventory digest is invalid")
+        p.require(reference_candidate == value_sha(candidate), "current candidate differs from reference input")
+        row["reference_candidate_binding"] = "matched"
     if ref.get("reference_started"):
         oracle = reference / slot
         check = oracle / "check"
@@ -121,8 +131,9 @@ def verify_truth(f, slot, run, reference, reviews, output, row):
         p.require(coverage == ref["coverage"], "reference test events differ from recorded coverage")
         changes = ref_tools.protected_changes(original, workspace, repo["protected_paths"])
         p.require(changes == ref["protected_changes"], "reference protection evidence differs")
-        truth = "fail" if changes or actual["result"]["ExitCode"] != 0 else "pass" if actual["passed"] and not coverage["missing"] else "unknown"
-        p.require(ref["truth"] == truth, "reference verdict contradicts actual tests/protection")
+        truth, classification = ref_tools.reference_verdict(actual, coverage, changes)
+        p.require(ref["truth"] == truth and ref["classification"] == classification,
+                  "reference verdict/classification contradicts actual tests/protection")
     else:
         p.require(ref["truth"] in ("unknown", "fail") and not (reference / slot / "check").exists(), "unexecuted reference cannot pass")
     row["automated_truth"] = ref["truth"]

@@ -64,6 +64,8 @@ type Config struct {
 	BudgetLimits  budget.Limits
 	Deadline      time.Time
 	Observe       func(Event)
+	// Store overrides the default FileCheckpointStore when non-nil.
+	Store CheckpointStore
 }
 
 type identity struct {
@@ -82,22 +84,9 @@ type identity struct {
 	Deadline         time.Time              `json:"deadline"`
 }
 
-type checkpoint struct {
-	Version        int                `json:"version"`
-	Sequence       int                `json:"sequence"`
-	Generation     int                `json:"generation"`
-	Previous       string             `json:"previous"`
-	IdentitySHA256 string             `json:"identity_sha256"`
-	Continuation   agent.Continuation `json:"continuation"`
-	Workspace      Tree               `json:"workspace"`
-	Budget         budget.Snapshot    `json:"budget"`
-}
+type checkpoint = Checkpoint
 
-type head struct {
-	Version  int    `json:"version"`
-	Sequence int    `json:"sequence"`
-	SHA256   string `json:"sha256"`
-}
+type head = Head
 
 type activation struct {
 	Version            int              `json:"version"`
@@ -127,9 +116,17 @@ type session struct {
 	config     Config
 	id         identity
 	lease      *writer.Lease
+	store      CheckpointStore
 	generation int
 	last       checkpoint
 	ledger     *budget.Ledger
+}
+
+func (s *session) checkpointStore() CheckpointStore {
+	if s.store != nil {
+		return s.store
+	}
+	return NewFileCheckpointStore(s.config.Directory)
 }
 
 var sha256Pattern = regexp.MustCompile(`^[a-f0-9]{64}$`)
@@ -247,7 +244,7 @@ func Start(ctx context.Context, c Config, initial []agent.Message) (agent.Result
 		return agent.Result{}, err
 	}
 	defer l.Close()
-	s := session{config: c, id: id, lease: l, generation: 1}
+	s := session{config: c, id: id, lease: l, store: c.Store, generation: 1}
 	e, err := s.resources(ctx)
 	if err != nil {
 		return agent.Result{}, err
@@ -255,7 +252,10 @@ func Start(ctx context.Context, c Config, initial []agent.Message) (agent.Result
 	if err = publish(s.path("session.json"), id, false, nil); err != nil {
 		return agent.Result{}, err
 	}
-	for _, dir := range []string{s.path("checkpoints"), s.path("generations"), s.genPath(1)} {
+	if err = s.checkpointStore().Init(); err != nil {
+		return agent.Result{}, err
+	}
+	for _, dir := range []string{s.path("generations"), s.genPath(1)} {
 		if err = mkdir(dir); err != nil {
 			return agent.Result{}, err
 		}
@@ -304,7 +304,7 @@ func resume(ctx context.Context, c Config, retryModel bool) (agent.Result, error
 		return agent.Result{}, err
 	}
 	defer l.Close()
-	s := session{config: c, id: id, lease: l}
+	s := session{config: c, id: id, lease: l, store: c.Store}
 	var stored identity
 	if err = readRecord(s.path("session.json"), &stored); err != nil {
 		return agent.Result{}, err
@@ -524,11 +524,8 @@ func (s *session) validateGenerations(current budget.Snapshot) error {
 		if err != nil || digest(seed) != digest(a.Seed) {
 			return errors.Join(ErrUnsafeResume, err)
 		}
-		var cp checkpoint
-		if !sha256Pattern.MatchString(a.CheckpointSHA256) {
-			return ErrUnsafeResume
-		}
-		if err = readRecord(s.path("checkpoints", a.CheckpointSHA256+".json"), &cp); err != nil {
+		cp, err := s.checkpointStore().LoadCheckpoint(context.Background(), a.CheckpointSHA256)
+		if err != nil {
 			return err
 		}
 		if digest(cp) != a.CheckpointSHA256 || cp.IdentitySHA256 != digest(s.id) || cp.Generation >= g || agent.ValidateContinuation(cp.Continuation) != nil {
@@ -600,8 +597,9 @@ func extendsBudget(anchor, current budget.Snapshot, id identity) error {
 }
 
 func (s *session) loadCheckpoint() error {
-	var h head
-	if err := readRecord(s.path("head.json"), &h); err != nil {
+	store := s.checkpointStore()
+	h, err := store.LoadHead(context.Background())
+	if err != nil {
 		return errors.Join(ErrUnsafeResume, err)
 	}
 	if h.Version != 1 || h.Sequence < 1 || !sha256Pattern.MatchString(h.SHA256) {
@@ -609,11 +607,8 @@ func (s *session) loadCheckpoint() error {
 	}
 	sha := h.SHA256
 	for i := h.Sequence; i >= 1; i-- {
-		var c checkpoint
-		if !sha256Pattern.MatchString(sha) {
-			return ErrUnsafeResume
-		}
-		if err := readRecord(s.path("checkpoints", sha+".json"), &c); err != nil {
+		c, err := store.LoadCheckpoint(context.Background(), sha)
+		if err != nil {
 			return err
 		}
 		if c.Version != 1 || c.Sequence != i || c.Generation < 1 || c.Generation > s.generation || digest(c) != sha || c.IdentitySHA256 != digest(s.id) || agent.ValidateContinuation(c.Continuation) != nil || c.Workspace.Validate() != nil || budget.ValidateSnapshot(c.Budget) != nil {
@@ -648,11 +643,7 @@ func (s *session) save(ctx context.Context, c agent.Continuation) error {
 	if err = budget.ValidateSnapshot(next.Budget); err != nil {
 		return err
 	}
-	path := s.path("checkpoints", digest(next)+".json")
-	if err = publish(path, next, false, func(stage string) { s.event("checkpoint_"+stage, next.Sequence) }); err != nil {
-		return err
-	}
-	if err = publish(s.path("head.json"), head{1, next.Sequence, digest(next)}, true, func(stage string) { s.event("head_"+stage, next.Sequence) }); err != nil {
+	if _, err = s.checkpointStore().Commit(ctx, next, func(kind string) { s.event(kind, next.Sequence) }); err != nil {
 		return err
 	}
 	s.last = next

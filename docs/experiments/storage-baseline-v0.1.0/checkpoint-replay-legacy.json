@@ -1,0 +1,145 @@
+{
+  "store_kind": "legacy",
+  "source_dir": "runs/p3-formal-v0.1.0-2026-11-02/remark42-02/host/session",
+  "generated_at": "2026-11-30T02:46:31.090792Z",
+  "environment": {
+    "captured_at": "2026-11-30T02:46:14.127612Z",
+    "goos": "darwin",
+    "goarch": "arm64",
+    "go_version": "go1.26.5",
+    "num_cpu": 12,
+    "cpu_model": "Apple M2 Pro",
+    "memory_bytes": 34359738368,
+    "os_version": "macOS 26.6.2 (25G83)",
+    "kernel": "Darwin 25.6.0 arm64",
+    "git_commit": "77ebe5cbc43b6a331e392ad92abea07ed8f1116b",
+    "git_dirty": true
+  },
+  "payload": {
+    "checkpoint_count": 113,
+    "total_workspace_raw_bytes": 86590836,
+    "unique_workspace_raw_bytes": 771223,
+    "unique_blob_count": 66,
+    "total_file_entries": 6780,
+    "workspace_redundancy_pct": 99.10934801460976,
+    "total_continuation_bytes": 3144344,
+    "total_budget_bytes": 508320,
+    "min_messages": 2,
+    "max_messages": 78,
+    "head_workspace_files": 60,
+    "head_workspace_bytes": 766556
+  },
+  "replay_runs": [
+    {
+      "run": 1,
+      "commit_latency": {
+        "count": 113,
+        "total_ms": 3025.4606679999997,
+        "min_ms": 22.842624999999998,
+        "p50_ms": 26.957708,
+        "p95_ms": 27.906625000000002,
+        "p99_ms": 29.631874999999997,
+        "max_ms": 30.785041999999997,
+        "mean_ms": 26.773988212389376
+      },
+      "final_disk_bytes": 121200228,
+      "final_file_count": 114,
+      "head_sha256": "5266ef57cbeea7eaba235a54b847ab090352bd58cc13ab06f91186ca91abc377"
+    },
+    {
+      "run": 2,
+      "commit_latency": {
+        "count": 113,
+        "total_ms": 2865.453249,
+        "min_ms": 21.806708,
+        "p50_ms": 25.564041,
+        "p95_ms": 26.837834,
+        "p99_ms": 27.438375,
+        "max_ms": 32.550709,
+        "mean_ms": 25.3579933539823
+      },
+      "final_disk_bytes": 121200228,
+      "final_file_count": 114,
+      "head_sha256": "5266ef57cbeea7eaba235a54b847ab090352bd58cc13ab06f91186ca91abc377"
+    },
+    {
+      "run": 3,
+      "commit_latency": {
+        "count": 113,
+        "total_ms": 2908.726584999999,
+        "min_ms": 22.858084,
+        "p50_ms": 25.657083,
+        "p95_ms": 27.132333000000003,
+        "p99_ms": 27.777208,
+        "max_ms": 32.660459,
+        "mean_ms": 25.740943230088487
+      },
+      "final_disk_bytes": 121200228,
+      "final_file_count": 114,
+      "head_sha256": "5266ef57cbeea7eaba235a54b847ab090352bd58cc13ab06f91186ca91abc377"
+    }
+  ],
+  "all_commits_combined": {
+    "count": 339,
+    "total_ms": 8799.640501999995,
+    "min_ms": 21.806708,
+    "p50_ms": 25.900040999999998,
+    "p95_ms": 27.661167,
+    "p99_ms": 29.631874999999997,
+    "max_ms": 32.660459,
+    "mean_ms": 25.957641598820043
+  },
+  "recovery": {
+    "iterations": 5,
+    "load_head_only": {
+      "count": 5,
+      "total_ms": 49.66475,
+      "min_ms": 8.9755,
+      "p50_ms": 9.385958,
+      "p95_ms": 12.020125,
+      "p99_ms": 12.020125,
+      "max_ms": 12.020125,
+      "mean_ms": 9.93295
+    },
+    "load_full_chain": {
+      "count": 5,
+      "total_ms": 5704.398417,
+      "min_ms": 1129.437417,
+      "p50_ms": 1135.449792,
+      "p95_ms": 1156.9960409999999,
+      "p99_ms": 1156.9960409999999,
+      "max_ms": 1156.9960409999999,
+      "mean_ms": 1140.8796834
+    },
+    "workspace_restore": {
+      "count": 5,
+      "total_ms": 1958.982375,
+      "min_ms": 352.545292,
+      "p50_ms": 394.752167,
+      "p95_ms": 419.103333,
+      "p99_ms": 419.103333,
+      "max_ms": 419.103333,
+      "mean_ms": 391.796475
+    },
+    "workspace_matches": {
+      "count": 5,
+      "total_ms": 51.012958,
+      "min_ms": 6.706250000000001,
+      "p50_ms": 10.04725,
+      "p95_ms": 13.646625,
+      "p99_ms": 13.646625,
+      "max_ms": 13.646625,
+      "mean_ms": 10.2025916
+    },
+    "workspace_capture": {
+      "count": 5,
+      "total_ms": 17.716998,
+      "min_ms": 2.50475,
+      "p50_ms": 3.6592909999999996,
+      "p95_ms": 4.690583,
+      "p99_ms": 4.690583,
+      "max_ms": 4.690583,
+      "mean_ms": 3.5433996
+    }
+  }
+}

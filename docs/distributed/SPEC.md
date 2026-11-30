@@ -208,11 +208,11 @@ COMMIT;
 ### D4 心跳与长时间工具调用
 
 - **选项**：
-  - (a) 独立 goroutine 无条件心跳：主循环卡死时租约永不过期，形成僵尸持有者
-  - (b) 只在 Step 之间心跳：10 分钟的编译会让租约过期，任务被误接管
-  - (c) 独立 goroutine 心跳，但只在主循环仍有进展时续约。工具调用有最长时限，超时即视为无进展
-- **暂定**：(c)。要确定的参数：TTL、续约间隔、工具时限。TTL 越短，接管越快，但误判越多
-- **实验**：E5 对比三种方案在长编译和主循环卡死下的表现
+  - (a) 独立 goroutine 无条件心跳：主循环卡死时租约永不过期，形成僵尸持有者（E5-2 实测 1.5s > 4×TTL 永不被接管，I6 FAIL）
+  - (b) 只在 Step 之间心跳：长编译会让租约过期，任务被误接管（E5-1 实测 3×TTL 工具调用触发 1 次误接管）
+  - (c) 独立 goroutine 心跳，但只在主循环仍有进展时续约。工具调用有最长时限（`StepToolTimeout`），超时即视为无进展
+- **已定（由 E5 实测确认，关闭开放问题 #1）**：采用 **(c) 进展门控心跳 + 工具最长时限**。生产推荐参数：`LeaseTTL = 30s`、`RenewInterval = 10s (TTL/3)`、`ProgressTimeout = 60s (2×TTL)`、`StepToolTimeout = 10m`（故障注入快测按同比例缩放至 `TTL=350ms–1000ms`）；长健康工具 0 误接管，主循环卡死在 `ProgressTimeout + LeaseTTL + poll` 内必然被接管。
+- **实验**：E5 已完成三种方案对比与 ±10s 时钟漂移验证（见 [engineering-log.md](engineering-log.md)）
 
 ### D5 接管后从哪里继续与外部副作用对账
 
@@ -238,12 +238,12 @@ COMMIT;
 ### D7 调度策略
 
 - **选项**：FIFO；按截止期限优先（EDF）；按仓库或租户加权公平
-- **暂定**：EDF 加老化（等待越久优先级越高），写在领取查询的 `ORDER BY` 里；配额紧张时做准入控制，不再领取新任务
+- **已定（由 M5 饿死度量实验确认）**：EDF 加老化（`ORDER BY (TIMESTAMPDIFF(MICROSECOND, NOW(6), deadline) - AgingFactor * TIMESTAMPDIFF(MICROSECOND, created_at, NOW(6))) ASC, created_at ASC`）；配额暂停（`paused_until`）或熔断（`circuit_open_until`）期间准入控制阻断领取新任务。
 - **推翻条件**：实验中出现可度量的饿死，或者截止期限普遍未知
 
 ### D8 重试与毒任务
 
-- **暂定**：区分两个计数字段：
+- **已定（由 E6 实测确认）**：区分两个计数字段：
   - `attempts`：任务累计被领取的总次数；
   - `owner_lost_count`：**仅在领取已过期租约（`state = 'leased' AND expires_at < NOW(6)`）时递增**，记录因持有者失效导致的换主次数。
 - 当 `owner_lost_count` 达到上限（如 3 次）时，任务直接转入 `quarantined`（已隔离）状态，等待人工处理。
@@ -311,7 +311,7 @@ COMMIT;
 
 **开放问题**：
 
-- [ ] TTL、续约间隔、工具时限取多少？由 E5 决定
+- [x] TTL、续约间隔、工具时限取多少？由 E5 实测确定：生产默认 `LeaseTTL=30s`、`RenewInterval=10s (TTL/3)`、`ProgressTimeout=60s (2×TTL)`、`StepToolTimeout=10m`（测试按同比例缩放到亚秒级；详见 D4 与 [engineering-log.md](engineering-log.md)）
 - [x] 配额批量租借一次领多少？由 E4 实测确定：默认集中式滑窗桶（利用率 85.6%、0 浪费）；高并发启用批量租借时推荐 `B = 2..5`（`min(5, ceil(RPMLimit / workers))`），避免 `B = 10` 的囤积浪费（详见 D6 与 [engineering-log.md](engineering-log.md)）
 
 **工程日志**：独立维护在 [engineering-log.md](engineering-log.md)。不记流水账，只记录四类高价值内容：**意外、决策变化、出错的地方、带完整实验条件与对应 commit 的实验数据**。

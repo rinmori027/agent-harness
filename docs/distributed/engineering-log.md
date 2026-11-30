@@ -25,6 +25,8 @@
 | 2026-11-30 | M4 | 意外 | 20 并发 worker 在 MySQL 8.4 `REPEATABLE-READ` 下触发 `intents` 唯一索引 `supremum` 间隙锁死锁（`Error 1213`），改写 `INSERT IGNORE` 优先后死锁归零 | `64379cb` |
 | 2026-11-30 | M4 | 意外 | E4 对照组（独立重试 429）触发亚稳态重试风暴活锁（30s 不收敛；3s 仅完成 6/20、82 次 429、`max_rpm=38/20`） | `64379cb` |
 | 2026-11-30 | M4 | 决策变化 | D6 由暂定转为已定（关闭开放问题 #2）：默认集中式滑窗桶（利用率 85.6%），批量租借推荐 `B = 2..5` | `64379cb` |
+| 2026-11-30 | M5 | 决策变化 | D4/D7/D8 转为已定（关闭开放问题 #1）：E5 实证 D4(c) 0 误接管且可接管卡死主循环，定型 TTL/续约/工具时限参数 | `541465a` |
+| 2026-11-30 | M5 | 实验数据 | E5 三种心跳 + ±10s 时钟漂移、E6 毒任务隔离对比、D7 EDF+老化饿死度量全通过 | `541465a` |
 
 ---
 
@@ -168,6 +170,30 @@
 - **决策变化（D6 暂定 → 已定）**：
   1. 本系统为分钟到小时级 Coding 任务、单次调用成本远高于一次 MySQL 事务，故默认采用**集中式滑窗配额桶**（最高利用率 85.6%、0 令牌浪费、仅 ~1.2 次 DB 事务/调用）；
   2. 若未来扩池至高 RPM 使 MySQL 配额桶成为热点，切换为**批量租借并取 `B = 2..5`（建议 `min(5, ceil(RPMLimit / workers))`）**，可在节省 48%–69% DB 事务的同时避免 `B=10` 出现的囤积与高浪费（18 枚作废）。另外注意：批量租借为了严守 I4 必须按 `serverNow + BatchLeaseTTL` 记账，这也是其利用率从 85.6% 降至 66.5%–70.0% 的本质原因。
+
+---
+
+### [2026-11-30 | M5 | 决策变化 & 实验数据] E5 心跳三方案对比（关闭开放问题 #1）、E6 毒任务隔离与 D7 饿死度量
+
+- **实验条件**：Apple M2 Pro (macOS 26.6.2), Go `1.26.5`, MySQL `8.4.11` (`REPEATABLE-READ`, `agent_harness_dist`), `go test -v -race -p 1 -count=1 -run "TestM5_" ./internal/dist/worker`（commit `541465a`）。
+- **E5：D4 三种心跳方案对照**（`2` worker, `LeaseTTL=350ms`, `RenewInterval=110ms`, `ProgressTimeout=280–350ms`, `PollInterval=40ms`）：
+
+| 心跳方案 | E5-1 长健康工具（`1050ms = 3×TTL`）误接管 | E5-2 主循环静默卡死（观察窗 `1500ms > 4×TTL`） | 结论 |
+| --- | --- | --- | --- |
+| **(a) 无条件心跳** | `false_takeovers=0`, `epoch=1`, `1.146s` | **`taken_over=false`（僵尸持有者！I6 FAIL）** | 否决：主循环卡死永不释放 |
+| **(b) 仅 Step 间心跳** | **`false_takeovers=1`, `epoch=2`, `owner_lost=1`** | `taken_over=true`, 接管 `358ms` | 否决：长编译必然触发误接管 |
+| **(c) 进展门控 + 工具时限** | **`false_takeovers=0`, `epoch=1`, `1.149s`** | **`taken_over=true`, 接管 `578ms`（I6 PASS）** | **已定（D4）** |
+
+  - **时钟漂移验证（E5-3，D2）**：给 2 个 worker 分别注入 **`+10s` 与 `-10s`** 本地时钟偏移（`OffsetClock`），跑 4 任务 12 Step，`false_takeovers=0`，验证租约过期 100% 由 MySQL `NOW(6)` 判定。
+  - **决策变化（关闭开放问题 #1）**：D4 定型为 **(c)**；生产默认 `LeaseTTL = 30s`、`RenewInterval = 10s (TTL/3)`、`ProgressTimeout = 60s (2×TTL)`、`StepToolTimeout = 10m`（单次工具上限，超时取消并停止进展上报，触发有界接管）。
+- **E6：毒任务隔离对照**（2 个真实 OS 子进程 worker 池，遇到 `poison-task` 第 3 步即 `SIGKILL`，另含 1 个正常失败任务 `normal-fail-task` 与 6 个健康任务，`LeaseTTL=250ms`）：
+  - **对照（关闭隔离，3.5s 截断）**：`poison-task` 保持 `leased`，`owner_lost=5, attempts=6, worker_crashes=6` → **I5 FAIL**（反复杀死 worker、永不终态）。
+  - **修复（`MaxOwnerLost=3`）**：`poison-task` 在第 3 次过期接管时精准进入 **`quarantined`**（`owner_lost=3, attempts=3`）；`normal-fail-task` 进入 **`failed`** 且 **`owner_lost=0`**；6/6 健康任务 `succeeded`，worker 崩溃减半（`6 → 3`），总耗时 **`1.869s`**，**I1/I2/I5 全 PASS**。
+- **D7：EDF + 老化饿死度量与配额准入控制**（1 个 `far-task` `+30s` + 持续涌入 12 个短任务 `+2s` 每 `55ms` 到一个，单 worker 每任务 `70ms`）：
+  - **对照（纯 EDF，`DisableAging=true`）**：`far-task` 排到最后 **`rank 13/13`**，等待 **`1.291s`**（持续被新短任务插队饿死）。
+  - **修复（EDF + 老化，`AgingFactor=80.0`）**：`far-task` 升至 **`rank 9/13`**，等待降至 **`877ms`（−32.1%）**，成功反超后续涌入的短任务。
+  - **配额准入控制**：单次 429 触发 `paused_until > NOW(6)` 后，`AdmissionOpen` 返回 `false`，worker 停止领取新任务（返回 `ErrCircuitOpen`）。
+
 
 
 

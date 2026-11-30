@@ -197,23 +197,28 @@ func (c *Client) FlushUnusedLocal() {
 	c.mu.Unlock()
 }
 
-// AdmissionOpen reports whether the global circuit breaker allows claiming new tasks.
+// AdmissionOpen reports whether the global circuit breaker and quota pause state
+// allow claiming new tasks (SPEC D6/D7 admission control).
 func (c *Client) AdmissionOpen(ctx context.Context) (bool, error) {
 	if c.cfg.Mode == ModeDisabled {
 		return true, nil
 	}
 	var (
-		openUntil sql.NullTime
-		serverNow time.Time
+		openUntil   sql.NullTime
+		pausedUntil sql.NullTime
+		serverNow   time.Time
 	)
 	err := c.cfg.DB.QueryRowContext(ctx,
-		`SELECT circuit_open_until, NOW(6) FROM quota_buckets WHERE bucket_id = ?`,
+		`SELECT circuit_open_until, paused_until, NOW(6) FROM quota_buckets WHERE bucket_id = ?`,
 		c.cfg.BucketID,
-	).Scan(&openUntil, &serverNow)
+	).Scan(&openUntil, &pausedUntil, &serverNow)
 	if err != nil {
 		return false, err
 	}
 	if openUntil.Valid && openUntil.Time.After(serverNow) {
+		return false, nil
+	}
+	if pausedUntil.Valid && pausedUntil.Time.After(serverNow) {
 		return false, nil
 	}
 	return true, nil

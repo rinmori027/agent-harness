@@ -85,6 +85,7 @@ type Config struct {
 	RenewInterval   time.Duration // defaults to LeaseTTL / 3
 	PollInterval    time.Duration // defaults to 100ms
 	ProgressTimeout time.Duration // defaults to LeaseTTL * 2
+	StepToolTimeout time.Duration // D4(c) per-step max tool duration; 0 disables
 	HeartbeatMode   HeartbeatMode // defaults to HeartbeatProgressGated
 	Clock           verify.Clock  // optional; defaults to UTC wall clock
 
@@ -305,7 +306,12 @@ func (w *Worker) executeClaimed(parent context.Context, claimed *store.ClaimedTa
 			}
 		}
 
-		outcome, err := w.cfg.Executor.ExecuteStep(taskCtx, StepContext{
+		stepExecCtx := taskCtx
+		var cancelStep context.CancelFunc
+		if w.cfg.StepToolTimeout > 0 {
+			stepExecCtx, cancelStep = context.WithTimeout(taskCtx, w.cfg.StepToolTimeout)
+		}
+		outcome, err := w.cfg.Executor.ExecuteStep(stepExecCtx, StepContext{
 			TaskID:        claimed.ID,
 			Payload:       payload,
 			Epoch:         claimed.Epoch,
@@ -315,8 +321,11 @@ func (w *Worker) executeClaimed(parent context.Context, claimed *store.ClaimedTa
 			WorkerID:      w.cfg.WorkerID,
 			ReportActive:  touchProgress,
 		})
+		if cancelStep != nil {
+			cancelStep()
+		}
 		if err != nil {
-			// Execution error or canceled (e.g. lost ownership during step).
+			// Execution error or canceled (e.g. lost ownership or StepToolTimeout).
 			return err
 		}
 

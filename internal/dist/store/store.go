@@ -116,6 +116,9 @@ func Open(ctx context.Context, cfg Config) (*Store, error) {
 	if cfg.EnableTestSwitches {
 		sw = cfg.TestSwitches
 	}
+	if cfg.AgingFactor <= 0 {
+		cfg.AgingFactor = 2.0
+	}
 	return &Store{db: db, cfg: cfg, switches: sw}, nil
 }
 
@@ -221,13 +224,28 @@ func (s *Store) ClaimTask(ctx context.Context, workerID string, leaseTTL time.Du
 			prevExpires              sql.NullTime
 			deadline, createdAt      time.Time
 		)
-		row := tx.QueryRowContext(ctx, `
-			SELECT id, payload, state, owner, epoch, last_seq, attempts, owner_lost_count, max_owner_lost, expires_at, deadline, created_at
-			FROM tasks
-			WHERE state = 'pending' OR (state = 'leased' AND expires_at < NOW(6))
-			ORDER BY deadline ASC, created_at ASC
-			LIMIT 1
-			FOR UPDATE SKIP LOCKED`)
+		aging := s.cfg.AgingFactor
+		if s.switches.DisableAging {
+			aging = 0
+		}
+		var row *sql.Row
+		if aging > 0 {
+			row = tx.QueryRowContext(ctx, `
+				SELECT id, payload, state, owner, epoch, last_seq, attempts, owner_lost_count, max_owner_lost, expires_at, deadline, created_at
+				FROM tasks
+				WHERE state = 'pending' OR (state = 'leased' AND expires_at < NOW(6))
+				ORDER BY (TIMESTAMPDIFF(MICROSECOND, NOW(6), deadline) - ? * TIMESTAMPDIFF(MICROSECOND, created_at, NOW(6))) ASC, created_at ASC
+				LIMIT 1
+				FOR UPDATE SKIP LOCKED`, aging)
+		} else {
+			row = tx.QueryRowContext(ctx, `
+				SELECT id, payload, state, owner, epoch, last_seq, attempts, owner_lost_count, max_owner_lost, expires_at, deadline, created_at
+				FROM tasks
+				WHERE state = 'pending' OR (state = 'leased' AND expires_at < NOW(6))
+				ORDER BY deadline ASC, created_at ASC
+				LIMIT 1
+				FOR UPDATE SKIP LOCKED`)
+		}
 		err = row.Scan(&id, &payload, &state, &prevOwner, &epoch, &lastSeq, &attempts, &ownerLost, &maxOwnerLost, &prevExpires, &deadline, &createdAt)
 		if errors.Is(err, sql.ErrNoRows) {
 			rollbackQuiet(tx)

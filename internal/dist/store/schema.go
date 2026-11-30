@@ -32,6 +32,9 @@ type TestSwitches struct {
 	// AllowMissingTimeouts allows constructing a DSN without timeout/readTimeout/
 	// writeTimeout to demonstrate connection hangs under E2 blackhole proxy.
 	AllowMissingTimeouts bool
+	// DisableAging disables EDF aging (pure EDF) to measure long-deadline task
+	// starvation vs EDF+Aging (SPEC D7).
+	DisableAging bool
 }
 
 // Config configures the MySQL 8.4 connection pool and coordination store.
@@ -50,6 +53,10 @@ type Config struct {
 	// "REPEATABLE-READ" or "READ-COMMITTED"). Empty keeps MySQL 8.4 default
 	// REPEATABLE-READ.
 	IsolationLevel string
+	// AgingFactor controls EDF aging weight in ClaimTask's ORDER BY (SPEC D7):
+	// score = (deadline - NOW) - AgingFactor * (NOW - created_at).
+	// Defaults to 2.0 when <= 0 (unless TestSwitches.DisableAging is true).
+	AgingFactor float64
 
 	// EnableTestSwitches must be true for TestSwitches to take effect.
 	EnableTestSwitches bool

@@ -20,6 +20,8 @@
 | 2026-11-30 | M1 | 实验数据 | 不变量检查器 15/15 坏日志全检出（0 漏报）+ 429 边界 0 误报；Mock LLM / Mock PR / Go TCP 代理 `-race` 全通过 | `0c8e5c9` |
 | 2026-11-30 | M2 | 实验数据 | E1 无 fencing 对照复现真实 `SIGSTOP`/`SIGCONT` 双写（seq=2 提交 2 次、seq=3 链分叉），I1 检出 3 项违反 | `a2a10e7` |
 | 2026-11-30 | M2 | 实验数据 | MySQL 8.4 观察：`clientFoundRows=false` 误报 `ErrOwnershipLost`；并发领取 `RR` 均耗时 `4.19ms` 为 `RC`（`1.37ms`）的 3.07× | `a2a10e7` |
+| 2026-11-30 | M3 | 出错的地方 | D5 `WaitVisibility` 最初以 `intent.CreatedAt + VisibilityBound` 为截止时间，忽略了原持有者写意图后到发请求前的延迟 | `ff87be2` |
+| 2026-11-30 | M3 | 实验数据 | E1（fencing 开启）、E2（Go TCP 代理全断/单向断 + DSN 超时对照 + Toxiproxy 2.11 交叉验证）、E3（提交点崩溃 + LLM/PR 对账）全通过 | `ff87be2` |
 
 ---
 
@@ -92,5 +94,36 @@
     - `REPEATABLE-READ`（当前默认对照）：总耗时 `60ms`，`claims=76`，`deadlocks=0`，`lock_timeouts=0`，**平均单次领取 `4.189ms`**。
     - `READ-COMMITTED`：总耗时 `45ms`，`claims=76`，`deadlocks=0`，`lock_timeouts=0`，**平均单次领取 `1.366ms`（快 3.07×）**。
   - `EXPLAIN` 验证：`WHERE state = 'pending' OR (state = 'leased' AND expires_at < NOW(6)) ORDER BY deadline, created_at LIMIT 1` 走 `idx_tasks_state_deadline`（`type=range, key_len=1, Extra=Using index condition; Using where; Using filesort`），InnoDB 扫描全量 `pending` 与 `leased` 行排序。在 `RR` 下持有间隙/next-key 锁范围显著大于 `RC`（`RC` 无间隙锁且不满足 `WHERE` 的未过期行锁会提前释放）。按 SPEC 约定，当前**继续保留 `REPEATABLE-READ` 作为默认对照基线**，后续在更高并发或出现真实死锁时再评估是否切换为 `READ-COMMITTED` 并记为「决策变化」。
+
+---
+
+### [2026-11-30 | M3 | 出错的地方] D5 `WaitVisibility` 对账窗口的起点锚定偏差
+
+- **问题**：初版 `PRReconcileWaitVisibility` 将可见性等待上限写成 `intent.CreatedAt.Add(cfg.VisibilityBound)`。
+- **为什么有漏洞**：若原持有者在 `T0` 写入 `intents` 行后停顿了 `Δ`（如 GC 停顿或排队）才在 `T0 + Δ` 发起 `CreatePR`（服务端延迟可见 `V`，因此于 `T0 + Δ + V` 才可被查询到），而接管者在 `T0 + Δ + 50ms` 接管，则 `intent.CreatedAt + V` 在接管瞬间可能已经过去，导致对账方过早判定 PR 不存在并错误重发。
+- **修复**：在 [effects.go](../../internal/dist/worker/effects.go#L244-L246) 中改为以**接管者开始对账的当前时间** `time.Now().UTC().Add(cfg.VisibilityBound)` 为等待截止锚点（因为原持有者最晚在失权前才可能发出调用），确保覆盖完整可见性窗口；同时保留 `PRReconcileIdempotentCreate`（`create_if_not_exists` + 确定性分支名）作为零等待的默认策略。
+
+---
+
+### [2026-11-30 | M3 | 实验数据] E1 / E2（含 Toxiproxy 交叉验证）/ E3 全组对照与修复实测
+
+- **实验条件**：Apple M2 Pro (macOS 26.6.2), 单机多进程 + 独立 `(task_id, epoch)` 工作区, MySQL `8.4.11`（`REPEATABLE-READ`, `agent_harness_dist`）, Go `1.26.5`, Docker `29.8.2` + `ghcr.io/shopify/toxiproxy:2.11.0`, `go test -v -race -p 1 -count=1 -run "TestM3_" ./internal/dist/worker`（commit `ff87be2`）。
+- **E1（fencing 修复版，2 个真实 OS 子进程 `SIGSTOP`/`SIGCONT`，`LeaseTTL=1000ms`）**：
+  - 僵尸 Worker 1 醒来后写出孤儿快照但 `CommitStep(seq=2, epoch=1)` 被 MySQL `WHERE epoch = 1` 拦截；最终 `step_log` 严格 3 行（`epoch=1, 2, 2`），接管耗时 **`1.026s`**，I1/I2/I5/I6 全 PASS；CAS GC 精准回收僵尸孤儿（`DeletedSnapshots=1, DeletedBlobs=1, LiveSnapshots=4`）。
+- **E2（网络分区 + DSN 超时对照 + Toxiproxy 交叉验证）**：
+  - **DSN 超时对照（Blackhole）**：`ReadTimeout=300ms` 在 **`302ms`** 返回 `i/o timeout`；对照组 `ReadTimeout=0` 挂起 **>600ms** 直至强制断连，实证 DSN 强制配超时是活性底线。
+  - **Go TCP 代理全断开**（`LeaseTTL=800ms, poll=50ms, ReadTimeout=400ms`）：`takeover_latency=809ms`，`steps=3`，`deadlocks=0`，网络恢复后旧 epoch 迟到提交被拒（`ErrOwnershipLost`），I1/I2/I5/I6 PASS。
+  - **Go TCP 代理单向断开 `CutServerToClient(blackhole)`**（同参数）：客户端经 `i/o timeout` 退出，`takeover_latency=774ms`，`steps=3`，`deadlocks=0`，I1/I2/I5/I6 PASS。
+  - **Toxiproxy `2.11.0` 交叉验证**（`downstream timeout=0` toxic，`LeaseTTL=900ms, poll=50ms, ReadTimeout=400ms`）：`takeover_latency=863ms`，`steps=3`，移除 toxic 后旧 epoch 迟到提交被拒，I1/I2/I5/I6 PASS；与自研 Go TCP 代理结论完全一致。
+- **E3（提交点崩溃 + D5 LLM/Mock PR 对账）**：
+  - **对照（日志先于快照）**：开启 `WriteLogBeforeSnapshot` 并在写日志后崩溃 → M1 检查器判 **I2 FAIL**（`step seq 2 references missing snapshot`）。
+  - **修复（快照先于日志）**：写快照后、写日志前崩溃 → 接管者恢复并完成，I1/I2/I5 PASS，CAS GC 回收未引用快照。
+  - **LLM 意图对账**：step 1 注入 `drop_after_process`（崩溃窗口），step 2 在 `CompleteIntent` 后、`CommitStep` 前崩溃 → 2 条唯一意图复用到底，共 3 次 LLM 调用（`DuplicateLLMCalls=1` 全部对应 step 1 未完成意图；step 2 已完成意图在 epoch 3 直接命中缓存、**0 重复调用**），I1–I5 PASS。
+  - **Mock PR 对账（`VisibilityDelay=180ms/150ms` + `drop_after_process`）**：
+    - 对照组 `naive_single_query`：`prs=2, attempts=2, queries=1` → **I3 FAIL**（重复创建 PR）；
+    - 修复 A `idempotent_create`：`prs=1, attempts=2, queries=1` → **I3 PASS**；
+    - 修复 B `wait_visibility`（`VisibilityBound=240ms`）：`prs=1, attempts=1, queries=4` → **I3 PASS**（未重发 `CreatePR`）；
+    - 故障 `crash_before_process`：`prs=1, attempts=2, queries=1` → **I3 PASS**。
+
 
 

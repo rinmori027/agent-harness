@@ -17,6 +17,7 @@
 | 2026-11-30 | M0 | 出错的地方 | 现有 `F4_inflight_model` 崩溃测试击中了 `reserve` 之前的点，断言被 gen2 的 `KnownTokens` 掩盖成假绿 | `fb7403d`（发现）/ `93e69cf`（补测） |
 | 2026-11-30 | M0 | 意外 | `JournalCASStore.scanFramesLocked` 将校验和有效但链断裂的末行静默截断，而非报 `ErrUnsafeResume` | `fb7403d` |
 | 2026-11-30 | M0 | 实验数据 | 单进程全写入点（10 个新增 + 7 个原有）真实 `SIGKILL` 恢复矩阵全部验证通过 | `93e69cf` |
+| 2026-11-30 | M1 | 实验数据 | 不变量检查器 15/15 坏日志全检出（0 漏报）+ 429 边界 0 误报；Mock LLM / Mock PR / Go TCP 代理 `-race` 全通过 | `0c8e5c9` |
 
 ---
 
@@ -51,3 +52,14 @@
   - 新增全写入点崩溃矩阵 `TestM0CommitProtocolCrashMatrix`：**10 / 10 PASS**（总耗时 2.67s，`-race` 无竞态），覆盖：`W1`（seq1 前拒恢）、`W7`（reserve 前 `Unknown=0`）、`W8`（reserve 后 `Unknown=1200`）、`W9`（settle 后帧前 `Known=120` 无重复结算）、`W10`（`ToolsReady` 后跳过模型重调 `ModelCalls=3`）、`W11`（无证明 `External` 工具阻断 `ErrUnsafeResume`）、`W13`（批次中间工具 1 不重跑、工具 2 脏写回滚后重试）、`W14`（`PhaseDone` 后直接补写 `result.json` 不建 gen2）、`W15b`（两次 `os.Rename` 之间崩溃拒恢且保留备份与 staging）、`W16`（半发布 gen2 无 `budget.json` 拒恢）。
   - 既有 `TestJournalCASFaultInjection`（F1–F7）：**7 / 7 PASS**（总耗时 2.46s，`-race` 无竞态）。
 - **详细协议图与逐点恢复表**：见 [m0-commit-protocol.md](m0-commit-protocol.md)。
+
+---
+
+### [2026-11-30 | M1 | 实验数据] 验证设施与不变量检查器坏日志证伪基准
+
+- **实验条件**：Apple M2 Pro (macOS 26.6.2), Go `1.26.5`, 单机进程内 HTTP/TCP 本地回环, `go test -v -race -count=1 ./internal/dist/verify`（commit `0c8e5c9`）。
+- **结果**：
+  - **离线不变量检查器（I1–I6）**：洁净基线 + JSON 持久化往返 PASS；**15/15 人工构造坏日志 100% 检出（0 漏报）**，覆盖 I1（重复 seq 双写、epoch 回退、prev_hash 断链、last_seq 不一致）、I2（日志引用缺失快照、恢复工作区哈希不匹配）、I3（同 `(task_id, seq, effect_kind)` 重复意图、无意图 LLM 调用、单意图 3 次已执行调用、意图完成后重复调用、同分支重复 PR）、I4（跨整分钟边界的 60s 滑窗超限：`:50` 3 次 + `:10` 2 次 > 限额 4）、I5（任务卡在 `leased`）、I6（接管耗时超 `TTL + poll`、接管未递增 epoch）。
+  - **I3/I4 边界校准**：构造“单意图 2 次 HTTP 429 拒收 + 1 次 HTTP 200 成功”验证 I3 不误报（仅统计已执行/不确定状态的 200/0/504，不将限流拒收计入重复执行），同时 I4 滑动窗口 RPM 仍将 429 计入到达请求数（`MaxSlidingWindowRPM=5`）。
+  - **Mock LLM / Mock PR / Go TCP 代理**：Mock LLM 与真实 `deepseek.Client` 端到端兼容（tool_calls/stop/429/500/drop_after_process→`ErrModelTransport`/timeout + 滑窗 `EnforcedRPM`）；Mock PR 复现全部 3 类故障（处理前崩溃 0 PR、处理后丢响应下朴素重试产生 2 PR 而幂等创建保持 1 PR、延迟可见窗口 `120ms` 内单次查询返回 0 可见/`HiddenCount=1` 而 `CreateIfNotExists` 仍安全去重）；Go TCP 代理通过全断开、双向黑洞、双向延迟、`CutServerToClient`（服务端已收到写入而客户端超时/EOF）与 `CutClientToServer` 单向断开测试。
+

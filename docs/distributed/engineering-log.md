@@ -22,6 +22,9 @@
 | 2026-11-30 | M2 | 实验数据 | MySQL 8.4 观察：`clientFoundRows=false` 误报 `ErrOwnershipLost`；并发领取 `RR` 均耗时 `4.19ms` 为 `RC`（`1.37ms`）的 3.07× | `a2a10e7` |
 | 2026-11-30 | M3 | 出错的地方 | D5 `WaitVisibility` 最初以 `intent.CreatedAt + VisibilityBound` 为截止时间，忽略了原持有者写意图后到发请求前的延迟 | `ff87be2` |
 | 2026-11-30 | M3 | 实验数据 | E1（fencing 开启）、E2（Go TCP 代理全断/单向断 + DSN 超时对照 + Toxiproxy 2.11 交叉验证）、E3（提交点崩溃 + LLM/PR 对账）全通过 | `ff87be2` |
+| 2026-11-30 | M4 | 意外 | 20 并发 worker 在 MySQL 8.4 `REPEATABLE-READ` 下触发 `intents` 唯一索引 `supremum` 间隙锁死锁（`Error 1213`），改写 `INSERT IGNORE` 优先后死锁归零 | `64379cb` |
+| 2026-11-30 | M4 | 意外 | E4 对照组（独立重试 429）触发亚稳态重试风暴活锁（30s 不收敛；3s 仅完成 6/20、82 次 429、`max_rpm=38/20`） | `64379cb` |
+| 2026-11-30 | M4 | 决策变化 | D6 由暂定转为已定（关闭开放问题 #2）：默认集中式滑窗桶（利用率 85.6%），批量租借推荐 `B = 2..5` | `64379cb` |
 
 ---
 
@@ -124,6 +127,48 @@
     - 修复 A `idempotent_create`：`prs=1, attempts=2, queries=1` → **I3 PASS**；
     - 修复 B `wait_visibility`（`VisibilityBound=240ms`）：`prs=1, attempts=1, queries=4` → **I3 PASS**（未重发 `CreatePR`）；
     - 故障 `crash_before_process`：`prs=1, attempts=2, queries=1` → **I3 PASS**。
+
+---
+
+### [2026-11-30 | M4 | 意外] 20 并发下 MySQL 8.4 `REPEATABLE-READ` `intents` 表 `supremum` 间隙锁死锁（`Error 1213`）
+
+- **现象**：首次以 20 并发 worker 运行 E4 时，完全不相干的任务（如 `e4-centralized-t10` 与 `e4-centralized-t05`）连续爆出 **9 次 `Error 1213 (40001): Deadlock found when trying to get lock`**，导致 9/20 任务中途退出。
+- **最初猜测**：怀疑是 `ClaimTask` 的 `OR` 查询在 `REPEATABLE-READ` 下产生间隙锁死锁。
+- **怎么验证**：立刻执行 `mysql -u root -e "SHOW ENGINE INNODB STATUS\G"` 检查 `LATEST DETECTED DEADLOCK`，发现冲突表根本不是 `tasks`，而是 `intents` 的唯一索引 `uq_intent_task_seq_kind`：
+  - Trx 1（`t10`）持有 `uq_intent_task_seq_kind` 上 `supremum` 的 `lock_mode X`（间隙锁），等待 `supremum` 的 `insert intention` 锁；
+  - Trx 2（`t05`）同时持有 `uq_intent_task_seq_kind` 上 `supremum` 的 `lock_mode X`（间隙锁），等待 `supremum` 的 `insert intention` 锁。
+- **真正原因**：原 `AcquireOrReuseIntent` 在 `REPEATABLE-READ` 下先执行 `SELECT ... FROM intents WHERE task_id=? AND seq=? AND effect_kind=? FOR UPDATE`（未命中行），InnoDB 在唯一索引末尾 `supremum` 伪记录上加了**相互兼容的间隙锁**；多个无关任务同时拿到间隙锁后各自执行 `INSERT INTO intents`，而 `insert intention` 锁与他人的间隙锁**互斥**，必然形成环形等待死锁。
+- **改了什么**：在 [intents.go](../../internal/dist/store/intents.go#L72-L108) 中将 SQL 模式改为**`INSERT IGNORE` 优先**（仅当 `RowsAffected == 0` 确认行已存在时再 `SELECT ... FOR UPDATE` 走唯一记录锁，不触碰 `supremum` 间隙锁）。改后继续保持默认 `REPEATABLE-READ` 重跑 E4 全部 4 组 20 并发实验，死锁从 **9 → 0**，全部 20/20 任务完成。
+
+---
+
+### [2026-11-30 | M4 | 意外] E4 对照组（无全局配额独立重试）触发亚稳态 429 重试风暴活锁
+
+- **现象**：最初给 `control_independent` 设 30s 超时，预期它只是“超额但最终能跑完”，实际运行直接 **30s 超时无法收敛**。
+- **最初猜测**：怀疑是 `quota` 或 worker 循环卡死。
+- **怎么验证**：加上 3s 有界窗口并打印任务完成数与 429 计数（`TestM4_E4_QuotaStormControlAndCentralizedVsBatchLease`，commit `64379cb`）。
+- **真正原因**：`MockLLMServer` 的滑窗限流按到达请求计数（与真实 API 网关一致，429 拒收请求也会计入到达速率）。20 个 worker 每 15ms 独立重试产生持续的高频流量，使滑窗计数长期卡在 `>= 20` 以上，形成典型的**亚稳态故障（Metastable Failure）**——3s 内打出 **82 次 HTTP 429**、`max_rpm = 38/20`（I4 FAIL）、仅完成 **6/20** 任务；而开启全局配额与 429 全局暂停后，全部 4 个修复臂均只收到 2 次注入 429（**0 次额外 429**）并 100% 完成 20/20 任务。
+
+---
+
+### [2026-11-30 | M4 | 决策变化 & 实验数据] D6 集中式滑窗配额桶 vs 批量租借对比（关闭开放问题 #2）
+
+- **实验条件**：Apple M2 Pro (macOS 26.6.2), Go `1.26.5`, MySQL `8.4.11` (`REPEATABLE-READ`, `agent_harness_dist`), `20` 并发 worker, `20` 任务 × `3` Step（共 `60` 次 LLM 调用）, `RPMLimit=20 / 1000ms`（精确滑窗）, `SafetyMargin=120ms`, `BatchLeaseTTL=250ms`, 注入 2 次间歇 429（请求 #12 与 #28）, TPM 预估 `100` / 实际 `130`（软上限 `2000`）, `go test -v -race -p 1 -count=1 -run "TestM4_" ./internal/dist/worker`（commit `64379cb`）。
+- **实测对比**：
+
+| 方案 | I4 合规 | 完成任务 | 峰值滑窗 RPM | 总请求 | HTTP 429 | 重复执行 | 总耗时 | 配额利用率 | MySQL 配额事务数 | 本地命中 | 过期/作废令牌 | 死锁 | 峰值 TPM（软超额） |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 对照（无全局配额独立重试，3s 截断） | **FAIL** | 6/20 | **38 / 20** | 101 | **82** | 0 | 2.914s | — | 0 | 0 | 0 | 0 | — |
+| **集中式滑窗桶 (`centralized`)** | **PASS** | **20/20** | **20 / 20** | 62 | **2** | 0 | **3.503s** | **85.6%** | 73 | 0 | **0** | **0** | 2600 (+30.0%) |
+| **批量租借 `B=2`** | **PASS** | **20/20** | **20 / 20** | 62 | **2** | 0 | 4.286s | 70.0% | **38 (−47.9%)** | 30 | **2** | **0** | 2600 (+30.0%) |
+| **批量租借 `B=5`** | **PASS** | **20/20** | **20 / 20** | 62 | **2** | 0 | 4.421s | 67.9% | **23 (−68.5%)** | 48 | 8 | **0** | 2600 (+30.0%) |
+| **批量租借 `B=10`** | **PASS** | **20/20** | **20 / 20** | 62 | **2** | 0 | 4.514s | 66.5% | **14 (−80.8%)** | 54 | **18** | **0** | 2600 (+30.0%) |
+
+- **熔断与准入控制验证**：`TestM4_CircuitBreakerBlocksNewTaskAdmissionAndRecovers` PASS（连续 3 次上游 500 触发 `CircuitTrips=1`，`RunOnce` 返回 `ErrCircuitOpen`、待领取任务保持 `pending` 且 `attempts=0`；`400ms` 熔断窗口后自动恢复领取并完成）。
+- **决策变化（D6 暂定 → 已定）**：
+  1. 本系统为分钟到小时级 Coding 任务、单次调用成本远高于一次 MySQL 事务，故默认采用**集中式滑窗配额桶**（最高利用率 85.6%、0 令牌浪费、仅 ~1.2 次 DB 事务/调用）；
+  2. 若未来扩池至高 RPM 使 MySQL 配额桶成为热点，切换为**批量租借并取 `B = 2..5`（建议 `min(5, ceil(RPMLimit / workers))`）**，可在节省 48%–69% DB 事务的同时避免 `B=10` 出现的囤积与高浪费（18 枚作废）。另外注意：批量租借为了严守 I4 必须按 `serverNow + BatchLeaseTTL` 记账，这也是其利用率从 85.6% 降至 66.5%–70.0% 的本质原因。
+
 
 
 

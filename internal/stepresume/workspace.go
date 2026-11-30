@@ -268,6 +268,9 @@ func (t Tree) Restore(ctx context.Context, root string) (err error) {
 	if err = errors.Join(wsSyncDir(backupDir), wsSyncDir(parent)); err != nil {
 		return err
 	}
+	if restoreObserve != nil {
+		restoreObserve("after_backup_rename")
+	}
 	if err = os.Rename(stage, root); err != nil {
 		return err
 	}

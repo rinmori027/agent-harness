@@ -1,0 +1,53 @@
+# 工程日志：分布式任务执行
+
+> 本日志是后续复盘与面试的素材库，对应规格见 [SPEC.md](SPEC.md)。
+>
+> **记录纪律（不记流水账）**：只在这四种时刻写一条：
+> 1. **意外**：现象与预期不一致。写清现象、最初猜测、验证方法、真正原因、改了什么。
+> 2. **决策变化**：哪个决策从暂定变成已定或被推翻，依据是哪个实验的什么数据。
+> 3. **出错的地方**：方案一开始哪里有问题、是怎么暴露出来的。
+> 4. **实验数据**：数字 + 完整条件（worker 数、TTL、隔离级别、注入方式、环境边界）+ 对应的 git commit。
+
+---
+
+## 条目索引
+
+| 日期 | 里程碑 | 类型 | 摘要 | 关联 Commit |
+| --- | --- | --- | --- | --- |
+| 2026-11-30 | M0 | 出错的地方 | 现有 `F4_inflight_model` 崩溃测试击中了 `reserve` 之前的点，断言被 gen2 的 `KnownTokens` 掩盖成假绿 | `fb7403d`（发现）/ M0 commit（补测） |
+| 2026-11-30 | M0 | 意外 | `JournalCASStore.scanFramesLocked` 将校验和有效但链断裂的末行静默截断，而非报 `ErrUnsafeResume` | `fb7403d` |
+| 2026-11-30 | M0 | 实验数据 | 单进程全写入点（10 个新增 + 7 个原有）真实 `SIGKILL` 恢复矩阵全部验证通过 | M0 commit（待提交后回填） |
+
+---
+
+## 详细记录
+
+### [2026-11-30 | M0 | 出错的地方] 现有 `F4_inflight_model` 崩溃测试“假绿”：未覆盖 `budget.reserve` 后的真实未知占用窗口
+
+- **现象**：审计 [journal_cas_fault_test.go](../../internal/stepresume/journal_cas_fault_test.go) 的 `F4_model_inflight_budget_unknown` 时，发现它在 `e.Sequence == 2 && e.Kind == "frame_durable"` 注入 `SIGKILL`，但日志/账本核验断言写的是 `snap.Totals.UnknownTokens == 0 && snap.Totals.KnownTokens == 0`（两者同时为 0 才报错）。
+- **最初猜测**：以为 `PhaseModelInFlight` 落盘时 `budget.reserve()` 已经落盘，恢复后 `UnknownTokens` 应为 `1200`。
+- **怎么验证**：逐行对照 [continuation.go](../../internal/agent/continuation.go)（第 403–410 行）与 [model.go](../../internal/budget/model.go)（第 78 行），并在 [m0_commit_protocol_test.go](../../internal/stepresume/m0_commit_protocol_test.go) 中拆出 `W7_model_intent_before_reserve_zero_unknown`（在 seq 2 `frame_durable` 处杀）与 `W8_after_budget_reserve_converts_to_unknown`（在 `Model.Complete` 内部、即 `budget.reserve()` 落盘后杀）两个独立子进程 `SIGKILL` 用例，直接读取 `generations/000001/budget/budget.json` 与 `generations/000002/budget/budget.json` 核验字段。
+- **真正原因**：`agent.Loop` 是先提交 `PhaseModelInFlight`（seq 2），**之后**才调用 `l.Model.Complete()` 触发 `budget.Ledger.reserve()`。因此在 seq 2 `frame_durable` 处杀死进程时，`gen1/budget.json` 里实际上有 **0 条调用记录**，恢复后 `UnknownTokens == 0`；原 `F4` 断言因 gen2 正常跑完贡献了 `KnownTokens == 90`，使得 `UnknownTokens == 0 && KnownTokens == 0` 为假，测试“假绿”通过。
+- **改了什么 / 启发**：
+  - 在 M0 新增 `W7`（`Unknown=0, Known=90`）、`W8`（`Unknown=1200, Known=90`）与 `W9`（`settle` 后、`PhaseToolsReady` 前崩溃，`Unknown=0, Known=120`）三组精确断言的 `SIGKILL` 测试，完整覆盖模型调用窗口的全部三个落盘状态。
+  - **对分布式 M1–M3 的直接警戒**：写不变量检查器（M1）和故障注入用例时，绝不能用松散的“或/与”存在性断言，必须先用人为构造的坏数据/对照开关证明断言真的能抓到目标故障。
+
+---
+
+### [2026-11-30 | M0 | 意外] `JournalCASStore.scanFramesLocked` 对“校验和合法但链断裂”的末行采取静默截断
+
+- **现象**：审计 [journal_cas_store.go](../../internal/stepresume/journal_cas_store.go#L397-L403) 时发现，当 `frame.Version != 1 || frame.Sequence != expectedSeq || frame.Previous != prevSHA` 时，若 `isAtEOF && expectedSeq > 1`，代码将其标记为 `torn = true` 并跳过，而不是返回 `ErrUnsafeResume`。
+- **最初猜测**：原实现意图是容忍崩溃导致的日志残缺尾部（torn tail）。
+- **怎么验证**：走读 `scanFramesLocked` 第 388–403 行逻辑：在第 388 行 `parseAndVerifyFrame(line)` 已经验证了末尾 `\n`、严格 JSON（`DisallowUnknownFields`）和整行 `frame_sha256` 摘要。真正因崩溃写半行的 torn tail 在第 389 行（`!hasNewline || parseErr != nil`）就会被拦截；能走到第 397 行的末行一定是一条**完整且 SHA-256 合法**的帧，其 `Sequence` 或 `Previous` 断裂只可能是逻辑错写或篡改，而不是磁盘半写。
+- **真正原因**：把“物理写入残缺（torn write）”和“逻辑哈希链断裂（chain break）”的末行容忍条件混写在一起。
+- **设计调整**：记录为现有单机存储的边界事实（不改旧实现的历史基线）；在分布式版 MySQL `step_log` 与 M1 不变量检查器（I1/I2）设计中，严格区分“事务未提交（不可见）”与“已提交行序列/哈希链/epoch 违反”，后者一律硬报错，绝不静默截断。
+
+---
+
+### [2026-11-30 | M0 | 实验数据] 单进程全写入点崩溃矩阵验证（M0 完成基准）
+
+- **实验条件**：Apple M2 Pro (macOS 26.6.2, APFS), Go `1.26.5`, 单进程 + 真实子进程 `SIGKILL`, `go test -v -race -run "TestM0CommitProtocolCrashMatrix|TestJournalCASFaultInjection" ./internal/stepresume`，存储为 `JournalCASStore`。
+- **结果**：
+  - 新增全写入点崩溃矩阵 `TestM0CommitProtocolCrashMatrix`：**10 / 10 PASS**（总耗时 2.67s，`-race` 无竞态），覆盖：`W1`（seq1 前拒恢）、`W7`（reserve 前 `Unknown=0`）、`W8`（reserve 后 `Unknown=1200`）、`W9`（settle 后帧前 `Known=120` 无重复结算）、`W10`（`ToolsReady` 后跳过模型重调 `ModelCalls=3`）、`W11`（无证明 `External` 工具阻断 `ErrUnsafeResume`）、`W13`（批次中间工具 1 不重跑、工具 2 脏写回滚后重试）、`W14`（`PhaseDone` 后直接补写 `result.json` 不建 gen2）、`W15b`（两次 `os.Rename` 之间崩溃拒恢且保留备份与 staging）、`W16`（半发布 gen2 无 `budget.json` 拒恢）。
+  - 既有 `TestJournalCASFaultInjection`（F1–F7）：**7 / 7 PASS**（总耗时 2.46s，`-race` 无竞态）。
+- **详细协议图与逐点恢复表**：见 [m0-commit-protocol.md](m0-commit-protocol.md)。

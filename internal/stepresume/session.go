@@ -119,6 +119,7 @@ type session struct {
 	store      CheckpointStore
 	generation int
 	last       checkpoint
+	lastSHA    string
 	ledger     *budget.Ledger
 }
 
@@ -345,7 +346,7 @@ func resume(ctx context.Context, c Config, retryModel bool) (agent.Result, error
 		if err = s.loadCheckpoint(); err != nil {
 			return agent.Result{}, err
 		}
-		if latest.CheckpointSHA256 != digest(s.last) {
+		if latest.CheckpointSHA256 != s.checkpointSHA() {
 			return agent.Result{}, ErrUnsafeResume
 		}
 		if err = extendsBudget(s.last.Budget, disk, id); err != nil {
@@ -449,7 +450,7 @@ func resume(ctx context.Context, c Config, retryModel bool) (agent.Result, error
 	// was published. Materialize that receipt without activating a new ledger,
 	// binding a new run, or fabricating missing ends in the interrupted trace.
 	if state.Phase == agent.PhaseDone {
-		r := receipt{Version: 1, Generation: s.generation, IdentitySHA256: digest(id), CheckpointSHA256: digest(s.last), Result: state.Result, Budget: current}
+		r := receipt{Version: 1, Generation: s.generation, IdentitySHA256: digest(id), CheckpointSHA256: s.checkpointSHA(), Result: state.Result, Budget: current}
 		var terminalErr error
 		if state.Failure != nil {
 			terminalErr = state.Failure
@@ -467,7 +468,7 @@ func resume(ctx context.Context, c Config, retryModel bool) (agent.Result, error
 	if err = mkdir(s.genPath(s.generation)); err != nil {
 		return agent.Result{}, err
 	}
-	a := activation{Version: 1, Generation: s.generation, CreatedAt: at, IdentitySHA256: digest(id), CheckpointSHA256: digest(s.last), SourceBudgetSHA256: digest(current), Seed: seed, Resources: e, Resolution: resolution, IdempotencyProof: proof, SourceResultSHA256: sourceResultSHA}
+	a := activation{Version: 1, Generation: s.generation, CreatedAt: at, IdentitySHA256: digest(id), CheckpointSHA256: s.checkpointSHA(), SourceBudgetSHA256: digest(current), Seed: seed, Resources: e, Resolution: resolution, IdempotencyProof: proof, SourceResultSHA256: sourceResultSHA}
 	if err = publish(s.genPath(s.generation, "activation.json"), a, false, nil); err != nil {
 		return agent.Result{}, err
 	}
@@ -528,7 +529,7 @@ func (s *session) validateGenerations(current budget.Snapshot) error {
 		if err != nil {
 			return err
 		}
-		if digest(cp) != a.CheckpointSHA256 || cp.IdentitySHA256 != digest(s.id) || cp.Generation >= g || agent.ValidateContinuation(cp.Continuation) != nil {
+		if _, isCAS := s.checkpointStore().(ChainVerifier); (!isCAS && digest(cp) != a.CheckpointSHA256) || cp.IdentitySHA256 != digest(s.id) || cp.Generation >= g || agent.ValidateContinuation(cp.Continuation) != nil {
 			return ErrUnsafeResume
 		}
 		if a.Resolution == "retry_returned_model_transport" {
@@ -537,7 +538,7 @@ func (s *session) validateGenerations(current budget.Snapshot) error {
 				return err
 			}
 			if a.SourceResultSHA256 == "" || digest(failed) != a.SourceResultSHA256 || failed.Version != 1 || failed.Generation != g-1 ||
-				failed.IdentitySHA256 != digest(s.id) || failed.CheckpointSHA256 != digest(cp) || digest(failed.Budget) != digest(source) ||
+				failed.IdentitySHA256 != digest(s.id) || failed.CheckpointSHA256 != a.CheckpointSHA256 || digest(failed.Budget) != digest(source) ||
 				cp.Continuation.Failure == nil || failed.Error != cp.Continuation.Failure.Message || digest(failed.Result) != digest(cp.Continuation.Result) {
 				return ErrUnsafeResume
 			}
@@ -596,8 +597,27 @@ func extendsBudget(anchor, current budget.Snapshot, id identity) error {
 	return nil
 }
 
+func (s *session) checkpointSHA() string {
+	if s.lastSHA != "" {
+		return s.lastSHA
+	}
+	return digest(s.last)
+}
+
 func (s *session) loadCheckpoint() error {
 	store := s.checkpointStore()
+	if v, ok := store.(ChainVerifier); ok {
+		h, cp, _, err := v.VerifyChain(context.Background())
+		if err != nil {
+			return err
+		}
+		if cp.Version != 1 || cp.Sequence != h.Sequence || cp.Generation < 1 || cp.Generation > s.generation || cp.IdentitySHA256 != digest(s.id) {
+			return ErrUnsafeResume
+		}
+		s.last = cp
+		s.lastSHA = h.SHA256
+		return nil
+	}
 	h, err := store.LoadHead(context.Background())
 	if err != nil {
 		return errors.Join(ErrUnsafeResume, err)
@@ -617,6 +637,7 @@ func (s *session) loadCheckpoint() error {
 		sha = c.Previous
 		if i == h.Sequence {
 			s.last = c
+			s.lastSHA = h.SHA256
 		}
 	}
 	if sha != "" {
@@ -635,7 +656,7 @@ func (s *session) save(ctx context.Context, c agent.Continuation) error {
 	}
 	next := checkpoint{1, s.last.Sequence + 1, s.generation, "", digest(s.id), c, t, s.ledger.Snapshot()}
 	if s.last.Sequence != 0 {
-		next.Previous = digest(s.last)
+		next.Previous = s.checkpointSHA()
 	}
 	if err = agent.ValidateContinuation(c); err != nil {
 		return err
@@ -643,10 +664,12 @@ func (s *session) save(ctx context.Context, c agent.Continuation) error {
 	if err = budget.ValidateSnapshot(next.Budget); err != nil {
 		return err
 	}
-	if _, err = s.checkpointStore().Commit(ctx, next, func(kind string) { s.event(kind, next.Sequence) }); err != nil {
+	h, err := s.checkpointStore().Commit(ctx, next, func(kind string) { s.event(kind, next.Sequence) })
+	if err != nil {
 		return err
 	}
 	s.last = next
+	s.lastSHA = h.SHA256
 	s.event("checkpoint_committed", next.Sequence)
 	return nil
 }
@@ -661,7 +684,12 @@ func (s *session) run(parent context.Context, state *agent.Continuation, initial
 	}
 	loop.Model = wrapped
 	loop.Checkpoint = s.save
-	recorder, err := trace.New(s.genPath(s.generation, "trace.jsonl"), fmt.Sprintf("run-%06d", s.generation))
+	var recorder *trace.Recorder
+	if _, isCAS := s.checkpointStore().(*JournalCASStore); isCAS {
+		recorder, err = trace.NewBuffered(s.genPath(s.generation, "trace.jsonl"), fmt.Sprintf("run-%06d", s.generation))
+	} else {
+		recorder, err = trace.New(s.genPath(s.generation, "trace.jsonl"), fmt.Sprintf("run-%06d", s.generation))
+	}
 	if err != nil {
 		return agent.Result{}, err
 	}
@@ -686,7 +714,7 @@ func (s *session) run(parent context.Context, state *agent.Continuation, initial
 		result, err = loop.Resume(ctx, *state)
 	}
 	err = errors.Join(err, span.End(result, trace.Categorize(err, "step_resume")), recorder.Close())
-	r := receipt{Version: 1, Generation: s.generation, IdentitySHA256: digest(s.id), CheckpointSHA256: digest(s.last), Result: result, Budget: s.ledger.Snapshot()}
+	r := receipt{Version: 1, Generation: s.generation, IdentitySHA256: digest(s.id), CheckpointSHA256: s.checkpointSHA(), Result: result, Budget: s.ledger.Snapshot()}
 	if err != nil {
 		r.Error = err.Error()
 	}

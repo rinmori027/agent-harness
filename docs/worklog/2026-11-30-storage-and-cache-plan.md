@@ -1,8 +1,9 @@
 # 开发计划：统一持久化提交点、增量快照与持久化构建缓存
 
 - 日期：2026-11-30
-- 状态：设计中（待用户确认后开始实现）
-- 基线依据：[2026-11-30 存储与续跑耗时基线报告](../experiments/2026-11-30-storage-baseline.md)（commit `6f37a78`）
+- 状态：M1/M2/M4 已验收，M3 代码与单测已完成（待本机 Docker daemon 启动后补跑容器实测）
+- 基线依据：[2026-11-30 存储与续跑耗时基线报告](../experiments/2026-11-30-storage-baseline.md)（commit `6f37a78` / `4d6fede`）
+- 对照结果：[2026-11-30 M1–M4 对照报告](../experiments/2026-11-30-m1-m4-results.md)
 - 当前结论：基线数据已证实两个核心瓶颈——（1）单步持久化 `fsync` 过密（单次 `Commit` 4 次 `fsync` 占 69.1%，单次 39 s 的 P3 运行累计 952 次 `fsync`、持久化占 7.2%–15.5%）且全量快照冗余率 99.11%（115.59 MiB 写放大 + 1.14 s 全链恢复）；（2）Docker `go_check` 每次使用空 tmpfs `GOCACHE` 冷编译，在真实 P3 运行中占端到端耗时 35.2%–45.7%（9.8–21.1 s）。
 
 ---
@@ -45,28 +46,26 @@
 
 ### 2.2 核心设计
 
-#### A. 统一提交点：单文件追加日志（Commit Log）+ CAS Blob Store
+#### A. 统一提交点：单文件 NDJSON 追加日志（`commits.log`）+ 独立文件 CAS Blob Store
 
-将原先每步分散的 `checkpoints/<sha>.json` + `head.json` + `budget.json` + `trace.jsonl` 多次独立 `fsync`，收敛为基于**单写者追加提交日志（`commitlog.jsonl` 或带帧长度+CRC32C 的二进制/NDJSON 记录）**的统一提交点：
+将原先每步分散的 `checkpoints/<sha>.json` + `head.json` + `budget.json` + `trace.jsonl` 多次独立 `fsync`，收敛为基于**单写者 NDJSON + `sha256` 追加提交日志（`commits.log`）**的统一提交点，同时保留 blob 为独立文件：
 
 1. **布局（新存储后端 `JournalCASStore`，实现 `stepresume.CheckpointStore`）**：
-   - `objects/<sha256[:2]>/<sha256>`：不可变文件内容 blob（按原始字节存储，不做 base64 膨胀）。仅当工作区中出现**新哈希**时写入并 `fsync`；在 `remark42-02` 113 步中，总计只有 **66 个唯一 blob**（首步写入 60 个，后续 112 步累计只新增 6 个 blob！即 95% 的步骤 **0 次 blob 写入**）。
-   - `commits.log`（追加写，单文件）：每条提交帧包含：
+   - `objects/<sha256>`：不可变文件内容 blob（独立文件、按原始字节存储，不做 base64 膨胀；单层目录保证单步无论写入多少新 blob，目录只需 1 次 `dir.Sync()`）。仅当工作区出现**新哈希**时写入并 `fsync`；在 `remark42-02` 113 步中，总计仅 **66 个唯一 blob**（首步 60 个，后续 112 步累计新增 6 个）。
+   - `commits.log`（追加写，单文件，NDJSON 紧凑 `json.Marshal` 编码）：每行一条提交帧，包含：
      - `version`, `sequence`, `generation`, `previous_sha256`, `identity_sha256`
      - `manifest`：`[]ManifestEntry{Path, Mode, BlobSHA256, Size, Directory}`（替代内嵌 `Data []byte`，60 文件仅 ~6 KB）
-     - `continuation`（消息增量或紧凑 JSON）
-     - `budget`（当前最新 `budget.Snapshot` 锚点，直接随提交点落盘，不再单独 `writeSnapshot` + 2 次 `fsync`）
-     - `trace_events`（本步产生的关键 trace 事件批次，随提交点一次性落盘，取消每条 trace 事件的独立 `f.Sync()`；非提交点期间的中间事件缓冲在内存，在进入下一外部动作/提交边界前随帧一起刷盘）
-     - 帧尾校验：`frame_sha256`（或 `CRC32C` + `frame_sha256`），用于启动/恢复时截断识别写到一半的尾部（torn tail）。
-2. **提交顺序与 `fsync` 次数**：
-   - **稳态步骤（无新 blob，占比 >90%）**：
-     1. 将完整提交帧写入 `commits.log`
-     2. **`f.Sync()` 一次** → 提交完成！
-     - **从 4+ 次 `fsync` 降至 1 次 `fsync`**（APFS 上理论单步从 ~25.5 ms 降至 **~5–6 ms**）。
-   - **含新/修改文件的步骤（有新 blob）**：
-     1. 写入缺失的新 blob 到 `objects/`（写完所有新 blob 后统一 `f.Sync()` + `dir.Sync()`）
-     2. 追加提交帧到 `commits.log` 并 **`f.Sync()` 一次**
-     - 保证崩溃一致性：**blob 必先于引用它的提交帧落盘**；若在步骤 1 崩溃，孤立 blob 不被任何提交帧引用，后续由 GC 清理。
+     - `continuation`（紧凑 JSON）
+     - `budget`（当前最新 `budget.Snapshot` 锚点，随提交点落盘）
+     - `trace_events`（本步产生的关键 trace 事件批次，随提交点一次性落盘）
+     - `frame_sha256`：整条帧的 SHA-256，用于启动/恢复时识别写到一半的尾部（torn tail）或中间帧字节损坏。
+   - **非关键 trace 事件的处理方式**：非关键诊断事件（如普通 `agent_boundary` 进出、非状态变更类 span）在内存中缓冲，随下一次统一提交点一起落盘，不再逐条调用 `f.Sync()`；正常结束或错误退出时随终态收据一并落盘。若在步中遭遇 `SIGKILL`，上次提交点之后尚未落盘的非关键 trace 事件可能丢失——这是显式接受的代价，因为恢复状态机、预算守恒与审计仅依赖已提交帧，不依赖未提交诊断事件。
+   - **`MarshalIndent` → 紧凑 `Marshal` 收益单独记录**：在 `stepbench` 中分别测量“仅去缩进（`Marshal`）”与“完整 `JournalCASStore`”两档收益，避免把编码格式收益混进存储架构收益。
+2. **提交顺序与实测 `fsync` 次数**：
+   - **无新 blob 步骤（稳态，占 `remark42-02` 106/113 步）**：写入 `commits.log` 一行 + **`f.Sync()` 1 次** → 共 **1 次 `fsync`**。
+   - **含 $k$ 个新 blob 的步骤**：写完 $k$ 个独立 blob 文件并各自 `f.Sync()`（$k$ 次）+ `objects/` 目录 `dir.Sync()`（1 次）+ 写入 `commits.log` 并 `f.Sync()`（1 次）→ 共 **$k + 2$ 次 `fsync`**。
+   - 保证崩溃一致性：**blob 必先于引用它的提交帧落盘**；若在 blob 阶段崩溃，孤立 blob 不被任何有效提交帧引用，后续由 GC 清理。
+   - 验收口径：报告 `remark42-02` 113 步重放下的**平均 `fsync` 次数、P99 `fsync` 次数，以及整次运行的 `fsync` 总数**（对比基线 508–952 次，其中 `remark42-02` 为 952 次）。
 3. **关于 `budget` 准入与统一提交点的边界**：
    - 关键约束不能破坏：**在发起真实外部模型调用前，预留（`reserve`）必须已持久化**，否则进程在 HTTP 请求在途被强杀会导致未知调用漏记。
    - 处理方式：在 `before_model` 提交点（原先本身就会写 `PhaseModelInFlight` 检查点）把 `budget_reserve` 状态与 `PhaseModelInFlight` 检查点合并进**同一条提交帧**，1 次 `fsync` 同时持久化“即将调用模型 + 预算预留”；模型返回后在 `after_model` 提交点把 `budget_settle` + `reply` + 关键 trace 合并进**同一条提交帧**。这样既 100% 保持“调用前必持久化预留、绝不漏记未知占用”的不变量，又把每次模型调用的 `budget` 独立 4 次 `fsync` 归零。
@@ -81,10 +80,13 @@
      - `commits.log` 中每条帧仅几 KB（不含文件内容字节），顺序读取整条 `commits.log` 并校验 `sequence` 连续性、`previous_sha256` 哈希链、`frame_sha256` 完整性及 `budget` 单调演进，**无需加载历史步的 blob 内容**。
      - 仅对**最终有效 Head 帧**按需从 `objects/` 水合（hydrate）工作区文件并校验每个 blob 的 SHA-256。
      - 若 `commits.log` 尾部存在因崩溃截断的半条记录（torn tail），严格识别并截断/忽略至最后一个完整有效帧（不把残缺帧当有效提交；若中间帧损坏则直接返回 `ErrUnsafeResume` 拒绝恢复）。
-2. **`Workspace.Restore` 的逐文件 `fsync` 评估（解决 395 ms 瓶颈）**：
+2. **`Workspace.Restore` 去掉逐文件 `fsync` 的依据与边界（解决 395 ms 瓶颈）**：
    - 现状 `workspace.go:214` 对 staging 目录里 60 个文件逐一 `file.Sync()`，导致 60 × ~5 ms ≈ 395 ms。
-   - 安全性分析：`Workspace.Restore` 是在 `Resume` 阶段将工作区恢复到检查点快照，然后才会激活新代次执行工具。**恢复本身是幂等的**：如果 staging 写入或 rename 期间发生整机掉电，重入 `Resume` 时 `head` 检查点仍在，`objects/` 中的源 blob 仍是不可变且已持久化的；只要在 **rename 完成发布工作区之前**确保 staging 目录已写齐并在发布后核对，不需要在恢复过程中对每个临时文件逐一做阻塞式 `fsync`（或改为写完所有文件后仅做一次目录级 sync / 在 macOS 上使用单次屏障，且保留现有的“原路径备份到 `.workspace-backup-*`”不变量）。
-   - 取舍与验证：在 `Restore` 中先将非关键逐文件 `fsync` 改为可选策略或仅对变更文件写入（如果原工作区中某文件哈希已与目标一致，无需重写），并明确记录“不宣称跨整机掉电的原子双 rename”（与现有 `README.md` 边界一致）。用 benchmark 实测 `Restore` 从 395 ms 的降幅。
+   - **依据的不变量**：
+     1. **恢复是幂等的**：恢复输入来自不可变且已持久化的 `objects/` blob 与已提交 head 帧；同一检查点可重复执行 `Restore` 得到字节一致的工作区。
+     2. **完成标记在执行前持久化**：在工作区恢复完成并经过摘要核对后，宿主必须先持久化新代次的激活完成标记（`activation.json` 含 `fsync` + 目录 `sync`），才会允许新代次发起任何工具执行或模型调用。
+     3. 因此，在 staging 阶段写入恢复文件时去掉逐文件 `file.Sync()`，改为全部文件写完关闭后仅同步父目录完成 rename 发布；若在 staging 写入中途崩溃，原工作区未动，重入 `Resume` 可直接重新恢复；若在发布后、`activation.json` 落盘前崩溃，重入 `Resume` 仍会从同一 head 检查点重新核对/恢复。
+   - 保留原有边界声明：不宣称两次 rename 之间跨整机掉电原子；若原路径在两次 rename 间丢失仍拒绝自动覆盖并保留 `.workspace-backup-*` 供审查。M2 新增 **F7（恢复过程中崩溃）** 用例实测该不变量。
 
 #### C. 兼容性
 
@@ -127,6 +129,7 @@
 | **F4：commit 帧与预算预留同帧中断** | `before_model` 帧落盘后、模型返回前 `SIGKILL` | 恢复后原预留转为 `Unknown` 保守占用，绝不退款、绝不重复结算 |
 | **F5：中间帧字节篡改（损坏检测）** | 破坏 `commits.log` 中间某帧 1 字节或删除被 head 引用的 1 个 blob | `LoadChain` / `Resume` 必须返回 `ErrUnsafeResume` 拒绝恢复，绝不静默跳过 |
 | **F6：GC 与提交边界** | 执行 GC 后验证历史已提交帧与 head 仍可完整水合 | 0 个活 blob 被误删，100% 孤儿 blob 被清理 |
+| **F7：工作区恢复过程中崩溃** | 在 `Workspace.Restore` staging 写文件阶段或发布后/`activation.json` 落盘前注入 `SIGKILL` | staging 崩溃时原工作区完好、残留 staging 不影响重入；发布后激活前崩溃时重入 `Resume` 核对/幂等恢复并继续，不激活重复代次 |
 
 ### 4.2 门禁变异测试（Gate Mutation Testing）
 

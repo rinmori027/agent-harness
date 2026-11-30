@@ -130,7 +130,14 @@ func ValidateResourceIntent(i ResourceIntent, r ResourceRegistry) error {
 	}
 	seen := map[string]bool{}
 	for _, m := range i.Mounts {
-		if !filepath.IsAbs(m.Source) || filepath.Clean(m.Source) != m.Source || !strings.HasPrefix(m.Destination, "/workspace/") || m.Destination != "/workspace/"+filepath.Base(m.Source) || !m.ReadOnly || seen[m.Destination] {
+		if !filepath.IsAbs(m.Source) || filepath.Clean(m.Source) != m.Source || seen[m.Destination] {
+			return errors.New("invalid resource mount")
+		}
+		if m.Destination == PersistentGoCacheMountTarget {
+			if m.ReadOnly {
+				return errors.New("invalid resource mount")
+			}
+		} else if !strings.HasPrefix(m.Destination, "/workspace/") || m.Destination != "/workspace/"+filepath.Base(m.Source) || !m.ReadOnly {
 			return errors.New("invalid resource mount")
 		}
 		seen[m.Destination] = true

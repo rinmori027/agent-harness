@@ -236,12 +236,132 @@ func (d *Docker) createArgs(req Request) ([]string, error) {
 	if work == "" {
 		return nil, errors.New("working directory must be an explicit mounted root")
 	}
+	goCacheEnv := "GOCACHE=/tmp/go-cache"
+	if req.PersistentGoCacheDir != "" {
+		cacheSource, err := preparePersistentGoCache(req.PersistentGoCacheDir, req.PersistentGoCacheMaxBytes, req.ReadOnlyDirs, workingDir)
+		if err != nil {
+			return nil, err
+		}
+		args = append(args, "--mount", "type=bind,source="+cacheSource+",target="+PersistentGoCacheMountTarget)
+		goCacheEnv = "GOCACHE=" + PersistentGoCacheMountTarget
+	}
 	args = append(args, "--workdir", work, d.info.Image, "-i",
-		"PATH=/usr/local/go/bin:/usr/bin:/bin", "HOME=/tmp", "TMPDIR=/tmp", "GOCACHE=/tmp/go-cache",
+		"PATH=/usr/local/go/bin:/usr/bin:/bin", "HOME=/tmp", "TMPDIR=/tmp", goCacheEnv,
 		"GOMODCACHE=/tmp/modules", "GOPATH=/tmp/gopath", "GOPROXY=off", "GOSUMDB=off", "GOWORK=off",
 		"GOENV=off", "GOTOOLCHAIN=local", "GOFLAGS=-mod=readonly", "GOTELEMETRY=off", "CGO_ENABLED=0",
 		"GOMAXPROCS="+strconv.Itoa(d.info.CPUs))
 	return append(args, req.Args...), nil
+}
+
+const (
+	PersistentGoCacheMountTarget     = "/var/cache/go-build"
+	DefaultPersistentGoCacheMaxBytes = 512 << 20 // 512 MiB
+)
+
+// preparePersistentGoCache validates that dir is an existing, non-symlink
+// directory disjoint from all read-only mounts and working directory, enforces
+// its byte quota (clearing contents if exceeded or if non-regular files exist),
+// and ensures 0777 permissions so the container's 65534:65534 user can write.
+func preparePersistentGoCache(dir string, maxBytes int64, readOnlyDirs []string, workingDir string) (string, error) {
+	if maxBytes <= 0 {
+		maxBytes = DefaultPersistentGoCacheMaxBytes
+	}
+	abs, err := filepath.Abs(dir)
+	if err != nil {
+		return "", err
+	}
+	info, err := os.Lstat(abs)
+	if err != nil {
+		return "", fmt.Errorf("persistent go cache dir: %w", err)
+	}
+	if !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
+		return "", errors.New("persistent go cache dir must be an existing real directory")
+	}
+	resolved, err := filepath.EvalSymlinks(abs)
+	if err != nil {
+		return "", err
+	}
+	if strings.ContainsAny(resolved, ",\n\r") {
+		return "", errors.New("persistent go cache dir must not contain commas or newlines")
+	}
+	checkOverlap := func(other string) error {
+		otherAbs, err := filepath.Abs(other)
+		if err != nil {
+			return err
+		}
+		otherRes, err := filepath.EvalSymlinks(otherAbs)
+		if err != nil {
+			return err
+		}
+		if resolved == otherRes ||
+			strings.HasPrefix(resolved, otherRes+string(filepath.Separator)) ||
+			strings.HasPrefix(otherRes, resolved+string(filepath.Separator)) {
+			return errors.New("persistent go cache dir must not overlap workspace or read-only mounts")
+		}
+		return nil
+	}
+	if err := checkOverlap(workingDir); err != nil {
+		return "", err
+	}
+	for _, ro := range readOnlyDirs {
+		if err := checkOverlap(ro); err != nil {
+			return "", err
+		}
+	}
+	if err := enforceGoCacheQuota(resolved, maxBytes); err != nil {
+		return "", err
+	}
+	if err := os.Chmod(resolved, 0o777); err != nil {
+		return "", err
+	}
+	return resolved, nil
+}
+
+func enforceGoCacheQuota(dir string, maxBytes int64) error {
+	var total int64
+	resetNeeded := false
+	err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, walkErr error) error {
+		if walkErr != nil {
+			resetNeeded = true
+			return nil
+		}
+		if p == dir {
+			return nil
+		}
+		info, err := d.Info()
+		if err != nil {
+			resetNeeded = true
+			return nil
+		}
+		if !info.IsDir() && !info.Mode().IsRegular() {
+			resetNeeded = true
+			return fs.SkipAll
+		}
+		if !info.IsDir() {
+			total += info.Size()
+			if total > maxBytes {
+				resetNeeded = true
+				return fs.SkipAll
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	if !resetNeeded {
+		return nil
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return err
+	}
+	for _, e := range entries {
+		if err := os.RemoveAll(filepath.Join(dir, e.Name())); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func regularTree(root string) error {

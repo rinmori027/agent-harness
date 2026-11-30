@@ -20,9 +20,14 @@ type Request struct {
 	Args         []string
 	Directory    string
 	ReadOnlyDirs []string
-	CacheDir     string         // 仅本地后端使用；容器缓存随命令销毁。
-	MaxBytes     int            // stdout 和 stderr 各自的上限，默认 4 MiB。
-	Owner        *ResourceOwner // 由宿主绑定的执行器覆盖，Agent 不能设置归属。
+	CacheDir     string // 仅本地后端使用；容器默认缓存随命令销毁。
+	// PersistentGoCacheDir 为单个目标提供独占持久化 GOCACHE 挂载（容器内 /var/cache/go-build）。
+	// 严禁跨目标共享；为空时保持原有 tmpfs 临时缓存。
+	PersistentGoCacheDir string
+	// PersistentGoCacheMaxBytes 限制持久化 GOCACHE 目录容量，超出时在启动前清空重建；默认 512 MiB。
+	PersistentGoCacheMaxBytes int64
+	MaxBytes                  int            // stdout 和 stderr 各自的上限，默认 4 MiB。
+	Owner                     *ResourceOwner // 由宿主绑定的执行器覆盖，Agent 不能设置归属。
 }
 
 type Result struct {

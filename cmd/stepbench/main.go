@@ -20,6 +20,8 @@ func main() {
 		err = runCheckpointReplay(os.Args[2:])
 	case "commit-profile":
 		err = runCommitProfile(os.Args[2:])
+	case "gate-mutation":
+		err = runGateMutation(os.Args[2:])
 	case "env":
 		err = runEnv(os.Args[2:])
 	default:
@@ -33,5 +35,5 @@ func main() {
 }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: stepbench <p2-breakdown|p3-breakdown|checkpoint-replay|commit-profile|env> [flags]")
+	fmt.Fprintln(os.Stderr, "usage: stepbench <p2-breakdown|p3-breakdown|checkpoint-replay|commit-profile|gate-mutation|env> [flags]")
 }

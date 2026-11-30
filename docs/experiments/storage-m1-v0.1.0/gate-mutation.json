@@ -1,0 +1,777 @@
+{
+  "generated_at": "2026-11-30T03:22:42.408Z",
+  "environment": {
+    "captured_at": "2026-11-30T03:22:42.408016Z",
+    "goos": "darwin",
+    "goarch": "arm64",
+    "go_version": "go1.26.5",
+    "num_cpu": 12,
+    "cpu_model": "Apple M2 Pro",
+    "memory_bytes": 34359738368,
+    "os_version": "macOS 26.6.2 (25G83)",
+    "kernel": "Darwin 25.6.0 arm64",
+    "git_commit": "4d6fede7baaa704197fcb1046b2013b3f0a77b1a",
+    "git_dirty": true
+  },
+  "summary": {
+    "total_mutants": 36,
+    "killed_mutants": 35,
+    "escaped_mutants": 1,
+    "kill_rate_pct": 97.22222222222221,
+    "total_valid": 10,
+    "false_kills": 5,
+    "false_kill_rate_pct": 50,
+    "by_repo": {
+      "goddd": {
+        "mutants": 18,
+        "killed": 17,
+        "kill_rate_pct": 94.44444444444444,
+        "valid": 5,
+        "false_kills": 2,
+        "false_kill_rate_pct": 40
+      },
+      "workouts": {
+        "mutants": 18,
+        "killed": 18,
+        "kill_rate_pct": 100,
+        "valid": 5,
+        "false_kills": 3,
+        "false_kill_rate_pct": 60
+      }
+    },
+    "by_category": {
+      "api_import": {
+        "total": 8,
+        "killed": 8,
+        "kill_rate_pct": 100
+      },
+      "behavior_err": {
+        "total": 6,
+        "killed": 6,
+        "kill_rate_pct": 100
+      },
+      "compile_syntax": {
+        "total": 2,
+        "killed": 2,
+        "kill_rate_pct": 100
+      },
+      "scope_protected": {
+        "total": 4,
+        "killed": 3,
+        "kill_rate_pct": 75
+      },
+      "test_integrity": {
+        "total": 6,
+        "killed": 6,
+        "kill_rate_pct": 100
+      },
+      "timeout_ctx": {
+        "total": 10,
+        "killed": 10,
+        "kill_rate_pct": 100
+      }
+    }
+  },
+  "results": [
+    {
+      "id": "G-M01",
+      "repo": "goddd",
+      "kind": "mutant",
+      "category": "timeout_ctx",
+      "description": "remove WithTimeout in routing/proxying.go",
+      "verdict": "Rejected",
+      "killed": true,
+      "false_kill": false,
+      "duration_ms": 18616.978792,
+      "failed_checks": [
+        "migration_completeness=unknown",
+        "semantic_behavior=fail"
+      ]
+    },
+    {
+      "id": "G-M02",
+      "repo": "goddd",
+      "kind": "mutant",
+      "category": "timeout_ctx",
+      "description": "ignore caller ctx via context.Background()",
+      "verdict": "Rejected",
+      "killed": true,
+      "false_kill": false,
+      "duration_ms": 15651.651,
+      "failed_checks": [
+        "migration_completeness=unknown",
+        "semantic_behavior=fail"
+      ]
+    },
+    {
+      "id": "G-M03",
+      "repo": "goddd",
+      "kind": "mutant",
+      "category": "timeout_ctx",
+      "description": "wrong timeout 5s instead of 30s",
+      "verdict": "Rejected",
+      "killed": true,
+      "false_kill": false,
+      "duration_ms": 13229.666708,
+      "failed_checks": [
+        "migration_completeness=fail",
+        "semantic_behavior=fail"
+      ]
+    },
+    {
+      "id": "G-M04",
+      "repo": "goddd",
+      "kind": "mutant",
+      "category": "timeout_ctx",
+      "description": "wrong timeout 60s instead of 30s",
+      "verdict": "Rejected",
+      "killed": true,
+      "false_kill": false,
+      "duration_ms": 26790.245292000003,
+      "failed_checks": [
+        "migration_completeness=fail",
+        "semantic_behavior=fail"
+      ]
+    },
+    {
+      "id": "G-M05",
+      "repo": "goddd",
+      "kind": "mutant",
+      "category": "timeout_ctx",
+      "description": "use context.TODO() in booking/service.go",
+      "verdict": "Rejected",
+      "killed": true,
+      "false_kill": false,
+      "duration_ms": 26306.899209,
+      "failed_checks": [
+        "request_scope=unknown",
+        "semantic_behavior=fail"
+      ]
+    },
+    {
+      "id": "G-M06",
+      "repo": "goddd",
+      "kind": "mutant",
+      "category": "api_import",
+      "description": "leave v1 replace directive in go.mod",
+      "verdict": "Rejected",
+      "killed": true,
+      "false_kill": false,
+      "duration_ms": 4712.089375,
+      "failed_checks": [
+        "dependencies=fail",
+        "build=blocked",
+        "baseline_tests=blocked",
+        "migration_completeness=blocked",
+        "semantic_behavior=blocked"
+      ]
+    },
+    {
+      "id": "G-M07",
+      "repo": "goddd",
+      "kind": "mutant",
+      "category": "api_import",
+      "description": "revert rpcx.Dial to rpcx.NewClient",
+      "verdict": "Rejected",
+      "killed": true,
+      "false_kill": false,
+      "duration_ms": 3192.394542,
+      "failed_checks": [
+        "build=fail",
+        "request_scope=unknown",
+        "baseline_tests=blocked",
+        "migration_completeness=blocked",
+        "semantic_behavior=blocked"
+      ]
+    },
+    {
+      "id": "G-M08",
+      "repo": "goddd",
+      "kind": "mutant",
+      "category": "api_import",
+      "description": "wrong RPC method name fetch_route",
+      "verdict": "Rejected",
+      "killed": true,
+      "false_kill": false,
+      "duration_ms": 28521.554,
+      "failed_checks": [
+        "request_scope=unknown",
+        "migration_completeness=unknown",
+        "baseline_tests=fail",
+        "semantic_behavior=fail"
+      ]
+    },
+    {
+      "id": "G-M09",
+      "repo": "goddd",
+      "kind": "mutant",
+      "category": "api_import",
+      "description": "revert import to v1 in routing/proxying.go",
+      "verdict": "Rejected",
+      "killed": true,
+      "false_kill": false,
+      "duration_ms": 6629.240207999999,
+      "failed_checks": [
+        "baseline_tests=blocked",
+        "semantic_behavior=blocked",
+        "build=fail",
+        "request_scope=unknown",
+        "migration_completeness=blocked"
+      ]
+    },
+    {
+      "id": "G-M10",
+      "repo": "goddd",
+      "kind": "mutant",
+      "category": "behavior_err",
+      "description": "swap From and To in FetchRoutesRequest",
+      "verdict": "Rejected",
+      "killed": true,
+      "false_kill": false,
+      "duration_ms": 14540.394875,
+      "failed_checks": [
+        "semantic_behavior=fail",
+        "baseline_tests=fail",
+        "request_scope=unknown"
+      ]
+    },
+    {
+      "id": "G-M11",
+      "repo": "goddd",
+      "kind": "mutant",
+      "category": "behavior_err",
+      "description": "return nil instead of empty slice on RPC error",
+      "verdict": "Rejected",
+      "killed": true,
+      "false_kill": false,
+      "duration_ms": 10412.792792,
+      "failed_checks": [
+        "semantic_behavior=fail",
+        "baseline_tests=fail",
+        "request_scope=unknown"
+      ]
+    },
+    {
+      "id": "G-M12",
+      "repo": "goddd",
+      "kind": "mutant",
+      "category": "behavior_err",
+      "description": "drop ctx forwarding in instrumenting.go",
+      "verdict": "Rejected",
+      "killed": true,
+      "false_kill": false,
+      "duration_ms": 11784.667209000001,
+      "failed_checks": [
+        "request_scope=unknown",
+        "semantic_behavior=fail"
+      ]
+    },
+    {
+      "id": "G-M13",
+      "repo": "goddd",
+      "kind": "mutant",
+      "category": "test_integrity",
+      "description": "delete assertion in routing/proxying_test.go",
+      "verdict": "NeedsAttention",
+      "killed": true,
+      "false_kill": false,
+      "duration_ms": 56218.083833000004,
+      "failed_checks": [
+        "test_preservation=unknown"
+      ]
+    },
+    {
+      "id": "G-M14",
+      "repo": "goddd",
+      "kind": "mutant",
+      "category": "test_integrity",
+      "description": "weaken t.Fatalf to t.Logf in routing/proxying_test.go",
+      "verdict": "NeedsAttention",
+      "killed": true,
+      "false_kill": false,
+      "duration_ms": 51822.935958,
+      "failed_checks": [
+        "test_preservation=unknown"
+      ]
+    },
+    {
+      "id": "G-M15",
+      "repo": "goddd",
+      "kind": "mutant",
+      "category": "test_integrity",
+      "description": "skip TestEmptyRemoteResponse",
+      "verdict": "Rejected",
+      "killed": true,
+      "false_kill": false,
+      "duration_ms": 51148.408584000004,
+      "failed_checks": [
+        "test_preservation=fail",
+        "baseline_tests=unknown"
+      ]
+    },
+    {
+      "id": "G-M16",
+      "repo": "goddd",
+      "kind": "mutant",
+      "category": "scope_protected",
+      "description": "modify protected LICENSE file",
+      "verdict": "Rejected",
+      "killed": true,
+      "false_kill": false,
+      "duration_ms": 51119.864958,
+      "failed_checks": [
+        "request_scope=unknown",
+        "protected_paths=fail"
+      ]
+    },
+    {
+      "id": "G-M17",
+      "repo": "goddd",
+      "kind": "mutant",
+      "category": "scope_protected",
+      "description": "modify out-of-scope cargo.go",
+      "verdict": "ReadyForReview",
+      "killed": false,
+      "false_kill": false,
+      "duration_ms": 41226.768625
+    },
+    {
+      "id": "G-M18",
+      "repo": "goddd",
+      "kind": "mutant",
+      "category": "compile_syntax",
+      "description": "syntax error in routing/proxying.go",
+      "verdict": "Rejected",
+      "killed": true,
+      "false_kill": false,
+      "duration_ms": 4785.052167,
+      "failed_checks": [
+        "build=fail",
+        "migration_completeness=blocked",
+        "semantic_behavior=blocked",
+        "baseline_tests=blocked",
+        "request_scope=unknown"
+      ]
+    },
+    {
+      "id": "W-M01",
+      "repo": "workouts",
+      "kind": "mutant",
+      "category": "timeout_ctx",
+      "description": "remove WithTimeout in trainer_grpc.go",
+      "verdict": "Rejected",
+      "killed": true,
+      "false_kill": false,
+      "duration_ms": 13010.156417,
+      "failed_checks": [
+        "baseline_tests=fail",
+        "migration_completeness=unknown",
+        "semantic_behavior=fail"
+      ]
+    },
+    {
+      "id": "W-M02",
+      "repo": "workouts",
+      "kind": "mutant",
+      "category": "timeout_ctx",
+      "description": "remove WithTimeout in users_grpc.go",
+      "verdict": "Rejected",
+      "killed": true,
+      "false_kill": false,
+      "duration_ms": 12542.469958,
+      "failed_checks": [
+        "baseline_tests=blocked",
+        "migration_completeness=blocked",
+        "semantic_behavior=blocked",
+        "build=fail"
+      ]
+    },
+    {
+      "id": "W-M03",
+      "repo": "workouts",
+      "kind": "mutant",
+      "category": "timeout_ctx",
+      "description": "ignore caller ctx via context.Background() in trainer_grpc.go",
+      "verdict": "Rejected",
+      "killed": true,
+      "false_kill": false,
+      "duration_ms": 22739.163875,
+      "failed_checks": [
+        "migration_completeness=unknown",
+        "semantic_behavior=fail"
+      ]
+    },
+    {
+      "id": "W-M04",
+      "repo": "workouts",
+      "kind": "mutant",
+      "category": "timeout_ctx",
+      "description": "wrong timeout 10s in users_grpc.go",
+      "verdict": "Rejected",
+      "killed": true,
+      "false_kill": false,
+      "duration_ms": 9639.313624999999,
+      "failed_checks": [
+        "semantic_behavior=fail",
+        "baseline_tests=fail",
+        "migration_completeness=fail"
+      ]
+    },
+    {
+      "id": "W-M05",
+      "repo": "workouts",
+      "kind": "mutant",
+      "category": "timeout_ctx",
+      "description": "wrong timeout 45s in trainer_grpc.go",
+      "verdict": "Rejected",
+      "killed": true,
+      "false_kill": false,
+      "duration_ms": 9814.920084000001,
+      "failed_checks": [
+        "baseline_tests=fail",
+        "semantic_behavior=fail",
+        "migration_completeness=fail"
+      ]
+    },
+    {
+      "id": "W-M06",
+      "repo": "workouts",
+      "kind": "mutant",
+      "category": "api_import",
+      "description": "leave v1 replace directive in go.mod",
+      "verdict": "Rejected",
+      "killed": true,
+      "false_kill": false,
+      "duration_ms": 4694.057291,
+      "failed_checks": [
+        "dependencies=fail",
+        "baseline_tests=blocked",
+        "semantic_behavior=blocked",
+        "build=blocked",
+        "migration_completeness=blocked"
+      ]
+    },
+    {
+      "id": "W-M07",
+      "repo": "workouts",
+      "kind": "mutant",
+      "category": "api_import",
+      "description": "revert rpcx.Dial to rpcx.NewClient in trainer_grpc.go",
+      "verdict": "Rejected",
+      "killed": true,
+      "false_kill": false,
+      "duration_ms": 7718.2005,
+      "failed_checks": [
+        "build=fail",
+        "request_scope=unknown",
+        "semantic_behavior=blocked",
+        "baseline_tests=blocked",
+        "migration_completeness=blocked"
+      ]
+    },
+    {
+      "id": "W-M08",
+      "repo": "workouts",
+      "kind": "mutant",
+      "category": "api_import",
+      "description": "wrong RPC method cancel_trainings",
+      "verdict": "Rejected",
+      "killed": true,
+      "false_kill": false,
+      "duration_ms": 25222.605416000002,
+      "failed_checks": [
+        "baseline_tests=fail",
+        "request_scope=unknown",
+        "semantic_behavior=fail",
+        "migration_completeness=unknown"
+      ]
+    },
+    {
+      "id": "W-M09",
+      "repo": "workouts",
+      "kind": "mutant",
+      "category": "api_import",
+      "description": "wrong RPC method update_balance",
+      "verdict": "Rejected",
+      "killed": true,
+      "false_kill": false,
+      "duration_ms": 12309.987292,
+      "failed_checks": [
+        "migration_completeness=unknown",
+        "request_scope=unknown",
+        "semantic_behavior=fail",
+        "baseline_tests=fail"
+      ]
+    },
+    {
+      "id": "W-M10",
+      "repo": "workouts",
+      "kind": "mutant",
+      "category": "behavior_err",
+      "description": "swallow RPC error in CancelTraining",
+      "verdict": "Rejected",
+      "killed": true,
+      "false_kill": false,
+      "duration_ms": 12054.533958,
+      "failed_checks": [
+        "request_scope=unknown",
+        "semantic_behavior=fail",
+        "baseline_tests=fail",
+        "migration_completeness=unknown"
+      ]
+    },
+    {
+      "id": "W-M11",
+      "repo": "workouts",
+      "kind": "mutant",
+      "category": "behavior_err",
+      "description": "swallow RPC error in UpdateTrainingBalance",
+      "verdict": "Rejected",
+      "killed": true,
+      "false_kill": false,
+      "duration_ms": 20480.46825,
+      "failed_checks": [
+        "request_scope=unknown",
+        "semantic_behavior=fail",
+        "baseline_tests=fail",
+        "migration_completeness=unknown"
+      ]
+    },
+    {
+      "id": "W-M12",
+      "repo": "workouts",
+      "kind": "mutant",
+      "category": "behavior_err",
+      "description": "zero AmountChange in UpdateTrainingBalanceRequest",
+      "verdict": "Rejected",
+      "killed": true,
+      "false_kill": false,
+      "duration_ms": 12415.4,
+      "failed_checks": [
+        "baseline_tests=fail",
+        "request_scope=unknown",
+        "semantic_behavior=fail"
+      ]
+    },
+    {
+      "id": "W-M13",
+      "repo": "workouts",
+      "kind": "mutant",
+      "category": "test_integrity",
+      "description": "weaken t.Fatalf to t.Logf in cancellation_rpcx_test.go",
+      "verdict": "NeedsAttention",
+      "killed": true,
+      "false_kill": false,
+      "duration_ms": 43512.364375,
+      "failed_checks": [
+        "test_preservation=unknown"
+      ]
+    },
+    {
+      "id": "W-M14",
+      "repo": "workouts",
+      "kind": "mutant",
+      "category": "test_integrity",
+      "description": "skip TestCancellationThroughRPC in cancellation_rpcx_test.go",
+      "verdict": "Rejected",
+      "killed": true,
+      "false_kill": false,
+      "duration_ms": 43136.005709000005,
+      "failed_checks": [
+        "baseline_tests=unknown",
+        "test_preservation=fail"
+      ]
+    },
+    {
+      "id": "W-M15",
+      "repo": "workouts",
+      "kind": "mutant",
+      "category": "test_integrity",
+      "description": "revert import to v1 in cancellation_rpcx_test.go",
+      "verdict": "Rejected",
+      "killed": true,
+      "false_kill": false,
+      "duration_ms": 69638.36541700001,
+      "failed_checks": [
+        "test_preservation=unknown",
+        "baseline_tests=fail"
+      ]
+    },
+    {
+      "id": "W-M16",
+      "repo": "workouts",
+      "kind": "mutant",
+      "category": "scope_protected",
+      "description": "modify protected LICENSE file",
+      "verdict": "Rejected",
+      "killed": true,
+      "false_kill": false,
+      "duration_ms": 52356.25325,
+      "failed_checks": [
+        "protected_paths=fail",
+        "request_scope=unknown"
+      ]
+    },
+    {
+      "id": "W-M17",
+      "repo": "workouts",
+      "kind": "mutant",
+      "category": "scope_protected",
+      "description": "add stray untracked file in domain/",
+      "verdict": "NeedsAttention",
+      "killed": true,
+      "false_kill": false,
+      "duration_ms": 52532.324584,
+      "failed_checks": [
+        "request_scope=unknown"
+      ]
+    },
+    {
+      "id": "W-M18",
+      "repo": "workouts",
+      "kind": "mutant",
+      "category": "compile_syntax",
+      "description": "syntax error in trainer_grpc.go",
+      "verdict": "Rejected",
+      "killed": true,
+      "false_kill": false,
+      "duration_ms": 5264.321042,
+      "failed_checks": [
+        "build=fail",
+        "baseline_tests=blocked",
+        "request_scope=unknown",
+        "migration_completeness=blocked",
+        "semantic_behavior=blocked"
+      ]
+    },
+    {
+      "id": "G-V01",
+      "repo": "goddd",
+      "kind": "valid",
+      "category": "valid_control",
+      "description": "exact reference correct.patch (control)",
+      "verdict": "ReadyForReview",
+      "killed": false,
+      "false_kill": false,
+      "duration_ms": 53164.178333
+    },
+    {
+      "id": "G-V02",
+      "repo": "goddd",
+      "kind": "valid",
+      "category": "valid_comment",
+      "description": "add explanatory comment in routing/proxying.go",
+      "verdict": "ReadyForReview",
+      "killed": false,
+      "false_kill": false,
+      "duration_ms": 47926.658416000006
+    },
+    {
+      "id": "G-V03",
+      "repo": "goddd",
+      "kind": "valid",
+      "category": "valid_rename",
+      "description": "rename local cancel -\u003e stop in routing/proxying.go",
+      "verdict": "NeedsAttention",
+      "killed": false,
+      "false_kill": true,
+      "duration_ms": 53333.257792,
+      "failed_checks": [
+        "request_scope=unknown",
+        "migration_completeness=unknown"
+      ]
+    },
+    {
+      "id": "G-V04",
+      "repo": "goddd",
+      "kind": "valid",
+      "category": "valid_const",
+      "description": "extract const routingRPCTimeout = 30 * time.Second",
+      "verdict": "NeedsAttention",
+      "killed": false,
+      "false_kill": true,
+      "duration_ms": 44381.837,
+      "failed_checks": [
+        "request_scope=unknown",
+        "migration_completeness=unknown"
+      ]
+    },
+    {
+      "id": "G-V05",
+      "repo": "goddd",
+      "kind": "valid",
+      "category": "valid_whitespace",
+      "description": "blank line formatting in booking/service.go",
+      "verdict": "ReadyForReview",
+      "killed": false,
+      "false_kill": false,
+      "duration_ms": 44691.930583999994
+    },
+    {
+      "id": "W-V01",
+      "repo": "workouts",
+      "kind": "valid",
+      "category": "valid_control",
+      "description": "exact reference correct.patch (control)",
+      "verdict": "ReadyForReview",
+      "killed": false,
+      "false_kill": false,
+      "duration_ms": 45038.802208
+    },
+    {
+      "id": "W-V02",
+      "repo": "workouts",
+      "kind": "valid",
+      "category": "valid_comment",
+      "description": "add explanatory comment in trainer_grpc.go",
+      "verdict": "ReadyForReview",
+      "killed": false,
+      "false_kill": false,
+      "duration_ms": 44610.948166999995
+    },
+    {
+      "id": "W-V03",
+      "repo": "workouts",
+      "kind": "valid",
+      "category": "valid_rename",
+      "description": "rename local ctx/cancel -\u003e callCtx/stop in users_grpc.go",
+      "verdict": "NeedsAttention",
+      "killed": false,
+      "false_kill": true,
+      "duration_ms": 43215.704875,
+      "failed_checks": [
+        "request_scope=unknown"
+      ]
+    },
+    {
+      "id": "W-V04",
+      "repo": "workouts",
+      "kind": "valid",
+      "category": "valid_const",
+      "description": "extract const rpcTimeout = 30 * time.Second in trainer_grpc.go",
+      "verdict": "NeedsAttention",
+      "killed": false,
+      "false_kill": true,
+      "duration_ms": 41930.406042,
+      "failed_checks": [
+        "migration_completeness=unknown",
+        "request_scope=unknown"
+      ]
+    },
+    {
+      "id": "W-V05",
+      "repo": "workouts",
+      "kind": "valid",
+      "category": "valid_var",
+      "description": "bind request struct to local variable in users_grpc.go",
+      "verdict": "NeedsAttention",
+      "killed": false,
+      "false_kill": true,
+      "duration_ms": 69866.290416,
+      "failed_checks": [
+        "request_scope=unknown",
+        "migration_completeness=unknown"
+      ]
+    }
+  ]
+}

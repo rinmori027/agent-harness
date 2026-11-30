@@ -63,16 +63,17 @@ type spanState struct {
 // Recorder owns one exclusively created JSONL file. A persistence failure is
 // sticky: the caller cannot proceed past a record whose durability is unknown.
 type Recorder struct {
-	mu       sync.Mutex
-	file     *os.File
-	runID    string
-	sequence int64
-	previous string
-	spans    map[string]*spanState
-	closed   bool
-	fault    error
-	write    func([]byte) (int, error)
-	sync     func() error
+	mu           sync.Mutex
+	file         *os.File
+	runID        string
+	sequence     int64
+	previous     string
+	spans        map[string]*spanState
+	closed       bool
+	fault        error
+	syncOnAppend bool
+	write        func([]byte) (int, error)
+	sync         func() error
 }
 
 type Span struct {
@@ -109,7 +110,38 @@ func New(path, runID string) (*Recorder, error) {
 	if err := errors.Join(dir.Sync(), dir.Close()); err != nil {
 		return fail(err)
 	}
-	return &Recorder{file: f, runID: runID, spans: map[string]*spanState{}, write: f.Write, sync: f.Sync}, nil
+	return &Recorder{file: f, runID: runID, spans: map[string]*spanState{}, syncOnAppend: true, write: f.Write, sync: f.Sync}, nil
+}
+
+// NewBuffered creates a Recorder that buffers non-critical trace events without
+// calling fsync on every append. Callers must call Flush at commit boundaries
+// (and Close flushes before closing). Unflushed events after a hard crash may
+// be lost; recovery relies on committed checkpoints rather than uncommitted
+// diagnostic spans.
+func NewBuffered(path, runID string) (*Recorder, error) {
+	r, err := New(path, runID)
+	if err != nil {
+		return nil, err
+	}
+	r.syncOnAppend = false
+	return r, nil
+}
+
+// Flush durably syncs all appended trace events to disk.
+func (r *Recorder) Flush() error {
+	if r == nil {
+		return nil
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if err := r.available(); err != nil {
+		return err
+	}
+	if err := r.sync(); err != nil {
+		r.fault = fmt.Errorf("%w: %w", ErrPersistence, err)
+		return r.fault
+	}
+	return nil
 }
 
 // Context binds a recorder. Rebinding the same recorder preserves its current
@@ -243,8 +275,10 @@ func (r *Recorder) append(event Event, data any, cause error) error {
 	if n != len(raw) {
 		return fail(io.ErrShortWrite)
 	}
-	if err := r.sync(); err != nil {
-		return fail(err)
+	if r.syncOnAppend {
+		if err := r.sync(); err != nil {
+			return fail(err)
+		}
 	}
 	r.sequence, r.previous = event.Sequence, event.SHA256
 	return nil
@@ -262,11 +296,18 @@ func (r *Recorder) Close() error {
 		return r.fault
 	}
 	r.closed = true
+	var syncErr error
+	if !r.syncOnAppend && r.fault == nil {
+		syncErr = r.sync()
+		if syncErr != nil {
+			r.fault = fmt.Errorf("%w: sync: %w", ErrPersistence, syncErr)
+		}
+	}
 	err := r.file.Close()
 	if err != nil && r.fault == nil {
 		r.fault = fmt.Errorf("%w: close: %w", ErrPersistence, err)
 	}
-	return errors.Join(r.fault, err)
+	return errors.Join(r.fault, syncErr, err)
 }
 
 type classifiedError struct {

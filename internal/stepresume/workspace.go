@@ -151,14 +151,27 @@ func (t Tree) Matches(ctx context.Context, root string) error {
 	return nil
 }
 
+// restoreObserve is an optional package-internal hook for crash-during-restore
+// fault injection tests (F7). Nil in production.
+var restoreObserve func(stage string)
+
 // Restore requires exclusive ownership and stopped execution resources. It
-// constructs and syncs a sibling tree, moves the original to a retained sibling
-// .<root>-backup-*/original, and publishes the new tree. The two renames are NOT
-// one atomic transaction. An interruption can leave root missing: the outer
-// session must inspect retained backup/staging material before proceeding.
-// Restore never deletes the original backup, including on success, and refuses
-// to operate when root is already missing. It is not an interrupted-transaction
-// repair API.
+// constructs a sibling staging tree, moves the original to a retained sibling
+// .<root>-backup-*/original, and publishes the new tree.
+//
+// Invariant for omitting per-file fsync during staging:
+//   - Restore is idempotent: source checkpoint blobs are immutable and already
+//     durable on disk.
+//   - Session recovery persists the new generation's completion/activation
+//     marker (activation.json, fsynced) BEFORE any new tool execution starts.
+//   - If a crash occurs mid-staging, root is untouched and Resume retries
+//     Restore cleanly; if a crash occurs after publish but before activation,
+//     Resume re-verifies/re-restores from the same committed head.
+//
+// The two renames are NOT one atomic transaction. An interruption can leave
+// root missing: the outer session must inspect retained backup/staging material
+// before proceeding. Restore never deletes the original backup, including on
+// success, and refuses to operate when root is already missing.
 func (t Tree) Restore(ctx context.Context, root string) (err error) {
 	if err = t.Validate(); err != nil {
 		return err
@@ -210,15 +223,14 @@ func (t Tree) Restore(ctx context.Context, root string) (err error) {
 		if writeErr == nil {
 			writeErr = file.Chmod(os.FileMode(item.Mode))
 		}
-		if writeErr == nil {
-			writeErr = file.Sync()
-		}
 		if err = errors.Join(writeErr, file.Close()); err != nil {
 			return err
 		}
+		if restoreObserve != nil {
+			restoreObserve("staging_file_written")
+		}
 	}
-	// Children are synced before their parents. Keep ancestors traversable
-	// until their children are finished, then apply the recorded permissions.
+	// Apply recorded directory permissions bottom-up after children are written.
 	for i := len(t) - 1; i >= 0; i-- {
 		if err = ctx.Err(); err != nil {
 			return err
@@ -232,12 +244,12 @@ func (t Tree) Restore(ctx context.Context, root string) (err error) {
 			return openErr
 		}
 		chmodErr := dir.Chmod(os.FileMode(item.Mode))
-		if chmodErr == nil {
-			chmodErr = dir.Sync()
-		}
 		if err = errors.Join(chmodErr, dir.Close()); err != nil {
 			return err
 		}
+	}
+	if restoreObserve != nil {
+		restoreObserve("staging_complete")
 	}
 	backupDir, err = os.MkdirTemp(parent, "."+base+"-backup-")
 	if err != nil {

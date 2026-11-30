@@ -1,0 +1,175 @@
+{
+  "store_kind": "legacy-compact",
+  "source_dir": "runs/p3-formal-v0.1.0-2026-11-02/remark42-02/host/session",
+  "generated_at": "2026-11-30T03:11:15.14716Z",
+  "environment": {
+    "captured_at": "2026-11-30T03:11:03.939722Z",
+    "goos": "darwin",
+    "goarch": "arm64",
+    "go_version": "go1.26.5",
+    "num_cpu": 12,
+    "cpu_model": "Apple M2 Pro",
+    "memory_bytes": 34359738368,
+    "os_version": "macOS 26.6.2 (25G83)",
+    "kernel": "Darwin 25.6.0 arm64",
+    "git_commit": "4d6fede7baaa704197fcb1046b2013b3f0a77b1a",
+    "git_dirty": true
+  },
+  "payload": {
+    "checkpoint_count": 113,
+    "total_workspace_raw_bytes": 86590836,
+    "unique_workspace_raw_bytes": 771223,
+    "unique_blob_count": 66,
+    "total_file_entries": 6780,
+    "workspace_redundancy_pct": 99.10934801460976,
+    "total_continuation_bytes": 3144344,
+    "total_budget_bytes": 508320,
+    "min_messages": 2,
+    "max_messages": 78,
+    "head_workspace_files": 60,
+    "head_workspace_bytes": 766556
+  },
+  "replay_runs": [
+    {
+      "run": 1,
+      "commit_latency": {
+        "count": 113,
+        "total_ms": 2274.8674999999994,
+        "min_ms": 17.724,
+        "p50_ms": 19.357292,
+        "p95_ms": 23.939583,
+        "p99_ms": 31.769125000000003,
+        "max_ms": 32.4305,
+        "mean_ms": 20.13157079646017
+      },
+      "fsyncs": {
+        "total_commits": 113,
+        "total_fsyncs": 452,
+        "mean_per_step": 4,
+        "p50_per_step": 4,
+        "p95_per_step": 4,
+        "p99_per_step": 4,
+        "max_per_step": 4,
+        "new_blobs": 0
+      },
+      "final_disk_bytes": 119827827,
+      "final_file_count": 114,
+      "head_sha256": "5266ef57cbeea7eaba235a54b847ab090352bd58cc13ab06f91186ca91abc377"
+    },
+    {
+      "run": 2,
+      "commit_latency": {
+        "count": 113,
+        "total_ms": 2212.3422469999987,
+        "min_ms": 17.526042,
+        "p50_ms": 18.989584,
+        "p95_ms": 23.499333,
+        "p99_ms": 28.713833,
+        "max_ms": 32.170667,
+        "mean_ms": 19.578249973451317
+      },
+      "fsyncs": {
+        "total_commits": 113,
+        "total_fsyncs": 452,
+        "mean_per_step": 4,
+        "p50_per_step": 4,
+        "p95_per_step": 4,
+        "p99_per_step": 4,
+        "max_per_step": 4,
+        "new_blobs": 0
+      },
+      "final_disk_bytes": 119827827,
+      "final_file_count": 114,
+      "head_sha256": "5266ef57cbeea7eaba235a54b847ab090352bd58cc13ab06f91186ca91abc377"
+    },
+    {
+      "run": 3,
+      "commit_latency": {
+        "count": 113,
+        "total_ms": 2344.8471250000002,
+        "min_ms": 17.48075,
+        "p50_ms": 20.295792,
+        "p95_ms": 25.965875,
+        "p99_ms": 28.717791,
+        "max_ms": 33.305667,
+        "mean_ms": 20.75085951327434
+      },
+      "fsyncs": {
+        "total_commits": 113,
+        "total_fsyncs": 452,
+        "mean_per_step": 4,
+        "p50_per_step": 4,
+        "p95_per_step": 4,
+        "p99_per_step": 4,
+        "max_per_step": 4,
+        "new_blobs": 0
+      },
+      "final_disk_bytes": 119827827,
+      "final_file_count": 114,
+      "head_sha256": "5266ef57cbeea7eaba235a54b847ab090352bd58cc13ab06f91186ca91abc377"
+    }
+  ],
+  "all_commits_combined": {
+    "count": 339,
+    "total_ms": 6832.056872000004,
+    "min_ms": 17.48075,
+    "p50_ms": 19.440542,
+    "p95_ms": 25.662125,
+    "p99_ms": 31.769125000000003,
+    "max_ms": 33.305667,
+    "mean_ms": 20.153560094395292
+  },
+  "recovery": {
+    "iterations": 5,
+    "load_head_only": {
+      "count": 5,
+      "total_ms": 31.262249999999998,
+      "min_ms": 5.0575,
+      "p50_ms": 5.5902080000000005,
+      "p95_ms": 8.797374999999999,
+      "p99_ms": 8.797374999999999,
+      "max_ms": 8.797374999999999,
+      "mean_ms": 6.25245
+    },
+    "load_full_chain": {
+      "count": 5,
+      "total_ms": 3826.3644990000003,
+      "min_ms": 720.653583,
+      "p50_ms": 764.254125,
+      "p95_ms": 839.312666,
+      "p99_ms": 839.312666,
+      "max_ms": 839.312666,
+      "mean_ms": 765.2728998
+    },
+    "workspace_restore": {
+      "count": 5,
+      "total_ms": 132.149167,
+      "min_ms": 24.6295,
+      "p50_ms": 26.740541999999998,
+      "p95_ms": 29.006458,
+      "p99_ms": 29.006458,
+      "max_ms": 29.006458,
+      "mean_ms": 26.4298334
+    },
+    "workspace_matches": {
+      "count": 5,
+      "total_ms": 29.349875,
+      "min_ms": 5.577042,
+      "p50_ms": 5.631125,
+      "p95_ms": 6.336583,
+      "p99_ms": 6.336583,
+      "max_ms": 6.336583,
+      "mean_ms": 5.869975
+    },
+    "workspace_capture": {
+      "count": 5,
+      "total_ms": 12.805001,
+      "min_ms": 1.871167,
+      "p50_ms": 2.457834,
+      "p95_ms": 3.807375,
+      "p99_ms": 3.807375,
+      "max_ms": 3.807375,
+      "mean_ms": 2.5610002
+    }
+  }
+}

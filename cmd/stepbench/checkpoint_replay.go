@@ -63,6 +63,17 @@ type latencyStats struct {
 	MeanMS  float64 `json:"mean_ms"`
 }
 
+type fsyncStats struct {
+	TotalCommits int     `json:"total_commits"`
+	TotalFsyncs  int     `json:"total_fsyncs"`
+	MeanPerStep  float64 `json:"mean_per_step"`
+	P50PerStep   float64 `json:"p50_per_step"`
+	P95PerStep   float64 `json:"p95_per_step"`
+	P99PerStep   float64 `json:"p99_per_step"`
+	MaxPerStep   int     `json:"max_per_step"`
+	NewBlobs     int     `json:"new_blobs"`
+}
+
 type stepSample struct {
 	Run            int     `json:"run"`
 	Sequence       int     `json:"sequence"`
@@ -70,6 +81,8 @@ type stepSample struct {
 	Messages       int     `json:"messages"`
 	WorkspaceFiles int     `json:"workspace_files"`
 	CommitMS       float64 `json:"commit_ms"`
+	FsyncCount     int     `json:"fsync_count"`
+	NewBlobs       int     `json:"new_blobs"`
 	DeltaDiskBytes int64   `json:"delta_disk_bytes"`
 	TotalDiskBytes int64   `json:"total_disk_bytes"`
 }
@@ -77,6 +90,7 @@ type stepSample struct {
 type replayRunSummary struct {
 	Run            int          `json:"run"`
 	CommitLatency  latencyStats `json:"commit_latency"`
+	Fsyncs         fsyncStats   `json:"fsyncs"`
 	FinalDiskBytes int64        `json:"final_disk_bytes"`
 	FinalFileCount int          `json:"final_file_count"`
 	HeadSHA256     string       `json:"head_sha256"`
@@ -106,8 +120,12 @@ func newStore(kind, dir string) (stepresume.CheckpointStore, error) {
 	switch kind {
 	case "legacy", "file":
 		return stepresume.NewFileCheckpointStore(dir), nil
+	case "legacy-compact":
+		return &compactLegacyStore{dir: dir}, nil
+	case "cas-journal":
+		return stepresume.NewJournalCASStore(dir), nil
 	default:
-		return nil, fmt.Errorf("unknown store kind %q (supported: legacy)", kind)
+		return nil, fmt.Errorf("unknown store kind %q (supported: legacy, legacy-compact, cas-journal)", kind)
 	}
 }
 
@@ -166,16 +184,35 @@ func runCheckpointReplay(args []string) error {
 		}
 
 		var runCommitMS []float64
+		var runFsyncs []float64
+		var totalFsyncs, totalNewBlobs, maxFsync int
 		var prevDisk int64
 		var finalHead stepresume.Head
+		prevSHA := ""
 		for _, cp := range chain {
+			cpCopy := cp
+			cpCopy.Previous = prevSHA
 			start := time.Now()
-			h, err := store.Commit(ctx, cp, nil)
+			h, err := store.Commit(ctx, cpCopy, nil)
 			elapsedMS := time.Since(start).Seconds() * 1000
 			if err != nil {
 				return fmt.Errorf("run %d seq %d commit: %w", r, cp.Sequence, err)
 			}
 			finalHead = h
+			prevSHA = h.SHA256
+			fsyncs := 4
+			newBlobs := 0
+			if cas, ok := store.(*stepresume.JournalCASStore); ok {
+				st := cas.LastCommitStats()
+				fsyncs = st.FsyncCount
+				newBlobs = st.NewBlobs
+			}
+			totalFsyncs += fsyncs
+			totalNewBlobs += newBlobs
+			if fsyncs > maxFsync {
+				maxFsync = fsyncs
+			}
+			runFsyncs = append(runFsyncs, float64(fsyncs))
 			diskBytes, _ := dirStats(dir)
 			delta := diskBytes - prevDisk
 			prevDisk = diskBytes
@@ -189,21 +226,38 @@ func runCheckpointReplay(args []string) error {
 				Messages:       len(cp.Continuation.Result.Messages),
 				WorkspaceFiles: len(cp.Workspace),
 				CommitMS:       elapsedMS,
+				FsyncCount:     fsyncs,
+				NewBlobs:       newBlobs,
 				DeltaDiskBytes: delta,
 				TotalDiskBytes: diskBytes,
 			})
 		}
+		if closer, ok := store.(interface{ Close() error }); ok {
+			_ = closer.Close()
+		}
 		finalBytes, finalFiles := dirStats(dir)
+		fLat := calcLatencyStats(runFsyncs)
 		rs := replayRunSummary{
-			Run:            r,
-			CommitLatency:  calcLatencyStats(runCommitMS),
+			Run:           r,
+			CommitLatency: calcLatencyStats(runCommitMS),
+			Fsyncs: fsyncStats{
+				TotalCommits: len(runFsyncs),
+				TotalFsyncs:  totalFsyncs,
+				MeanPerStep:  fLat.MeanMS,
+				P50PerStep:   fLat.P50MS,
+				P95PerStep:   fLat.P95MS,
+				P99PerStep:   fLat.P99MS,
+				MaxPerStep:   maxFsync,
+				NewBlobs:     totalNewBlobs,
+			},
 			FinalDiskBytes: finalBytes,
 			FinalFileCount: finalFiles,
 			HeadSHA256:     finalHead.SHA256,
 		}
 		runSummaries = append(runSummaries, rs)
-		fmt.Printf("Replay run %d/%d (%s): total=%.1fms p50=%.2fms p95=%.2fms p99=%.2fms max=%.2fms disk=%.2f MiB (%d files)\n",
+		fmt.Printf("Replay run %d/%d (%s): total=%.1fms p50=%.2fms p95=%.2fms p99=%.2fms max=%.2fms | fsyncs=%d (mean=%.2f p99=%.0f max=%d) | disk=%.2f MiB (%d files)\n",
 			r, *runs, *storeKind, rs.CommitLatency.TotalMS, rs.CommitLatency.P50MS, rs.CommitLatency.P95MS, rs.CommitLatency.P99MS, rs.CommitLatency.MaxMS,
+			rs.Fsyncs.TotalFsyncs, rs.Fsyncs.MeanPerStep, rs.Fsyncs.P99PerStep, rs.Fsyncs.MaxPerStep,
 			float64(finalBytes)/(1024*1024), finalFiles)
 	}
 
@@ -261,19 +315,25 @@ func benchmarkRecovery(ctx context.Context, store stepresume.CheckpointStore, wo
 		headCP = cp
 
 		t1 := time.Now()
-		_, chain, err := stepresume.LoadChain(ctx, store)
-		if err != nil {
-			return recoverySummary{}, err
-		}
-		for _, c := range chain {
-			if err := agent.ValidateContinuation(c.Continuation); err != nil {
+		if v, ok := store.(stepresume.ChainVerifier); ok {
+			if _, _, _, err := v.VerifyChain(ctx); err != nil {
 				return recoverySummary{}, err
 			}
-			if err := c.Workspace.Validate(); err != nil {
+		} else {
+			_, chain, err := stepresume.LoadChain(ctx, store)
+			if err != nil {
 				return recoverySummary{}, err
 			}
-			if err := budget.ValidateSnapshot(c.Budget); err != nil {
-				return recoverySummary{}, err
+			for _, c := range chain {
+				if err := agent.ValidateContinuation(c.Continuation); err != nil {
+					return recoverySummary{}, err
+				}
+				if err := c.Workspace.Validate(); err != nil {
+					return recoverySummary{}, err
+				}
+				if err := budget.ValidateSnapshot(c.Budget); err != nil {
+					return recoverySummary{}, err
+				}
 			}
 		}
 		fullChainMS = append(fullChainMS, time.Since(t1).Seconds()*1000)
@@ -490,7 +550,7 @@ func writeStepCSV(path string, samples []stepSample) error {
 	}
 	defer f.Close()
 	w := csv.NewWriter(f)
-	if err := w.Write([]string{"run", "sequence", "phase", "messages", "workspace_files", "commit_ms", "delta_disk_bytes", "total_disk_bytes"}); err != nil {
+	if err := w.Write([]string{"run", "sequence", "phase", "messages", "workspace_files", "commit_ms", "fsync_count", "new_blobs", "delta_disk_bytes", "total_disk_bytes"}); err != nil {
 		return err
 	}
 	for _, s := range samples {
@@ -501,6 +561,8 @@ func writeStepCSV(path string, samples []stepSample) error {
 			strconv.Itoa(s.Messages),
 			strconv.Itoa(s.WorkspaceFiles),
 			fmt.Sprintf("%.3f", s.CommitMS),
+			strconv.Itoa(s.FsyncCount),
+			strconv.Itoa(s.NewBlobs),
 			strconv.FormatInt(s.DeltaDiskBytes, 10),
 			strconv.FormatInt(s.TotalDiskBytes, 10),
 		}); err != nil {

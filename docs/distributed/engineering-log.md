@@ -14,9 +14,9 @@
 
 | 日期 | 里程碑 | 类型 | 摘要 | 关联 Commit |
 | --- | --- | --- | --- | --- |
-| 2026-11-30 | M0 | 出错的地方 | 现有 `F4_inflight_model` 崩溃测试击中了 `reserve` 之前的点，断言被 gen2 的 `KnownTokens` 掩盖成假绿 | `fb7403d`（发现）/ M0 commit（补测） |
+| 2026-11-30 | M0 | 出错的地方 | 现有 `F4_inflight_model` 崩溃测试击中了 `reserve` 之前的点，断言被 gen2 的 `KnownTokens` 掩盖成假绿 | `fb7403d`（发现）/ `93e69cf`（补测） |
 | 2026-11-30 | M0 | 意外 | `JournalCASStore.scanFramesLocked` 将校验和有效但链断裂的末行静默截断，而非报 `ErrUnsafeResume` | `fb7403d` |
-| 2026-11-30 | M0 | 实验数据 | 单进程全写入点（10 个新增 + 7 个原有）真实 `SIGKILL` 恢复矩阵全部验证通过 | M0 commit（待提交后回填） |
+| 2026-11-30 | M0 | 实验数据 | 单进程全写入点（10 个新增 + 7 个原有）真实 `SIGKILL` 恢复矩阵全部验证通过 | `93e69cf` |
 
 ---
 

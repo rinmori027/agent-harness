@@ -58,6 +58,14 @@ func TestMySQLDefaultIsolationAndClientFoundRowsControl(t *testing.T) {
 	if iso != "REPEATABLE-READ" {
 		t.Fatalf("expected default MySQL 8.4 isolation REPEATABLE-READ, got %q", iso)
 	}
+	serverNow, err := s.ServerNow(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if diff := time.Since(serverNow); diff < -2*time.Second || diff > 2*time.Second {
+		t.Fatalf("MySQL NOW(6) (%s) diverged from Go UTC (%s) by %s — check session time_zone='+00:00'",
+			serverNow.Format(time.RFC3339), time.Now().UTC().Format(time.RFC3339), diff)
+	}
 
 	if err := s.EnqueueTask(ctx, TaskInput{ID: "t-cfr", Payload: "{}", Deadline: time.Now().UTC().Add(time.Hour)}); err != nil {
 		t.Fatal(err)

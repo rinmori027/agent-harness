@@ -121,10 +121,13 @@ func BuildDSN(cfg Config) (string, error) {
 	mcfg.Timeout = cfg.Timeout
 	mcfg.ReadTimeout = cfg.ReadTimeout
 	mcfg.WriteTimeout = cfg.WriteTimeout
+	// Force MySQL session time_zone to UTC so NOW(6)/DATETIME(6) align exactly
+	// with Go time.UTC regardless of the host OS timezone (caught by E7 on UTC+8).
+	mcfg.Params = map[string]string{
+		"time_zone": "'+00:00'",
+	}
 	if cfg.IsolationLevel != "" {
-		mcfg.Params = map[string]string{
-			"transaction_isolation": fmt.Sprintf("'%s'", cfg.IsolationLevel),
-		}
+		mcfg.Params["transaction_isolation"] = fmt.Sprintf("'%s'", cfg.IsolationLevel)
 	}
 	return mcfg.FormatDSN(), nil
 }

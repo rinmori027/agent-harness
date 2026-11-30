@@ -230,6 +230,14 @@ func (w *Worker) executeClaimed(parent context.Context, claimed *store.ClaimedTa
 
 	hbDone := make(chan struct{})
 	if w.cfg.HeartbeatMode == HeartbeatProgressGated || w.cfg.HeartbeatMode == HeartbeatUnconditional {
+		// Track last confirmed lease renewal using monotonic elapsed time so a
+		// network-partitioned worker self-aborts BEFORE its lease can expire in
+		// MySQL, preventing zombie external calls (caught by E7 60s chaos!).
+		lastRenewOK := time.Now()
+		selfFenceHorizon := w.cfg.LeaseTTL - w.cfg.RenewInterval/2
+		if selfFenceHorizon < w.cfg.RenewInterval {
+			selfFenceHorizon = w.cfg.LeaseTTL
+		}
 		go func() {
 			defer close(hbDone)
 			ticker := time.NewTicker(w.cfg.RenewInterval)
@@ -248,7 +256,11 @@ func (w *Worker) executeClaimed(parent context.Context, claimed *store.ClaimedTa
 						}
 					}
 					err := w.cfg.Store.RenewLease(taskCtx, claimed.ID, claimed.Epoch, w.cfg.LeaseTTL)
-					if errors.Is(err, store.ErrOwnershipLost) {
+					if err == nil {
+						lastRenewOK = time.Now()
+						continue
+					}
+					if errors.Is(err, store.ErrOwnershipLost) || time.Since(lastRenewOK) >= selfFenceHorizon {
 						cancelTask()
 						return
 					}

@@ -134,6 +134,10 @@ func CallLLMWithIntent(ctx context.Context, cfg IntentLLMConfig, sc StepContext,
 				return agent.Reply{}, intent, err
 			}
 		}
+		// Abort immediately if self-fencing heartbeat canceled ctx while waiting in quota.
+		if err := ctx.Err(); err != nil {
+			return agent.Reply{}, intent, err
+		}
 
 		reply, err = client.Complete(ctx, messages, tools)
 		if err == nil {

@@ -102,7 +102,7 @@ func CheckInvariants(ev RunEvidence, cfg CheckConfig) CheckReport {
 
 	checkI1(ev, taskMap, addViolation)
 	checkI2(ev, addViolation)
-	report.Metrics.DuplicateLLMCalls = checkI3(ev, addViolation)
+	report.Metrics.DuplicateLLMCalls = checkI3(ev, taskMap, addViolation)
 	report.Metrics.MaxSlidingWindowRPM = checkI4(ev, cfg, addViolation)
 	checkI5(ev, taskMap, addViolation)
 	report.Metrics.TakeoverP50, report.Metrics.TakeoverP99, report.Metrics.TakeoverMax = checkI6(ev, cfg, addViolation)
@@ -208,7 +208,7 @@ type intentKey struct {
 	kind   EffectKind
 }
 
-func checkI3(ev RunEvidence, fail func(InvariantID, string, string)) int {
+func checkI3(ev RunEvidence, taskMap map[string]TaskRecord, fail func(InvariantID, string, string)) int {
 	byID := make(map[string]IntentRecord, len(ev.Intents))
 	byTuple := make(map[intentKey]IntentRecord, len(ev.Intents))
 	for _, in := range ev.Intents {
@@ -226,7 +226,13 @@ func checkI3(ev RunEvidence, fail func(InvariantID, string, string)) int {
 		}
 	}
 
+	type intentEpochKey struct {
+		intentKey string
+		epoch     int64
+	}
 	llmCounts := make(map[string]int)
+	llmIntentTask := make(map[string]string)
+	llmPerEpoch := make(map[intentEpochKey]int)
 	for _, req := range ev.LLMRequests {
 		intent, ok := resolveIntent(req.IntentID, req.TaskID, req.StepSeq, EffectLLM, byID, byTuple)
 		if !ok {
@@ -240,11 +246,19 @@ func checkI3(ev RunEvidence, fail func(InvariantID, string, string)) int {
 		if intentMapKey == "" {
 			intentMapKey = fmt.Sprintf("%s#%d#%s", intent.TaskID, intent.Seq, intent.EffectKind)
 		}
+		llmIntentTask[intentMapKey] = intent.TaskID
 		// HTTP 429 (rate-limited before execution) and HTTP 500 (server error)
 		// do not execute the model side effect; count executed (200) and
-		// crash-window ambiguous (0 / 504) calls toward the at-most-1 duplicate bound.
+		// crash-window ambiguous (0 / 504) calls toward the duplicate bound.
 		if req.StatusCode != 429 && req.StatusCode != 500 {
 			llmCounts[intentMapKey]++
+			if req.Epoch > 0 {
+				ek := intentEpochKey{intentKey: intentMapKey, epoch: req.Epoch}
+				llmPerEpoch[ek]++
+				if llmPerEpoch[ek] > 1 {
+					fail(InvariantI3, intent.TaskID, fmt.Sprintf("intent %q triggered %d executed LLM calls within the same epoch %d (max 1 per epoch)", intentMapKey, llmPerEpoch[ek], req.Epoch))
+				}
+			}
 		}
 	}
 
@@ -253,8 +267,15 @@ func checkI3(ev RunEvidence, fail func(InvariantID, string, string)) int {
 		if cnt > 1 {
 			dupLLM += cnt - 1
 		}
-		if cnt > 2 {
-			fail(InvariantI3, "", fmt.Sprintf("intent %q triggered %d LLM calls (at-most-1 duplicate => max 2)", id, cnt))
+		// Tight crash-window upper bound: 1 original attempt + at most 1 extra
+		// call per owner_lost takeover (when task record is present; fallback 2).
+		maxAllowed := 2
+		taskID := llmIntentTask[id]
+		if t, ok := taskMap[taskID]; ok {
+			maxAllowed = 1 + t.OwnerLostCount
+		}
+		if cnt > maxAllowed {
+			fail(InvariantI3, taskID, fmt.Sprintf("intent %q triggered %d executed LLM calls (max allowed %d = 1 + owner_lost_count)", id, cnt, maxAllowed))
 		}
 	}
 

@@ -27,6 +27,10 @@
 | 2026-11-30 | M4 | 决策变化 | D6 由暂定转为已定（关闭开放问题 #2）：默认集中式滑窗桶（利用率 85.6%），批量租借推荐 `B = 2..5` | `64379cb` |
 | 2026-11-30 | M5 | 决策变化 | D4/D7/D8 转为已定（关闭开放问题 #1）：E5 实证 D4(c) 0 误接管且可接管卡死主循环，定型 TTL/续约/工具时限参数 | `541465a` |
 | 2026-11-30 | M5 | 实验数据 | E5 三种心跳 + ±10s 时钟漂移、E6 毒任务隔离对比、D7 EDF+老化饿死度量全通过 | `541465a` |
+| 2026-12-01 | M6 | 意外 | 60s 混沌长跑揪出 Go DSN `Loc=UTC` 未设 MySQL 会话 `time_zone='+00:00'` 导致的 8 小时偏差（接管延迟 `-7h59m59s`） | `465c977` |
+| 2026-12-01 | M6 | 意外 | 60s 混沌长跑揪出网络分区心跳未自熔断：旧 epoch 从配额等待醒来在意图完成 278ms 后发出僵尸 LLM 请求；加 `selfFenceHorizon` 根治 | `465c977` |
+| 2026-12-01 | M6 | 决策变化 | 依据 60s 多故障混沌证据，I3 检查器收紧为“同 `(intent, epoch)` 严格 `<=1` + 跨 epoch 严格 `<= 1 + owner_lost_count` + 完成后严格 0” | `465c977` |
+| 2026-12-01 | M6 | 实验数据 | E7 60s 混沌长跑（502 任务、1,327 Step、1,540 LLM、413 PR、490 次故障）：I1–I5 全 PASS，0 死锁，接管 P50 `631ms` / P99 `3.263s` | `465c977` |
 
 ---
 
@@ -193,6 +197,40 @@
   - **对照（纯 EDF，`DisableAging=true`）**：`far-task` 排到最后 **`rank 13/13`**，等待 **`1.291s`**（持续被新短任务插队饿死）。
   - **修复（EDF + 老化，`AgingFactor=80.0`）**：`far-task` 升至 **`rank 9/13`**，等待降至 **`877ms`（−32.1%）**，成功反超后续涌入的短任务。
   - **配额准入控制**：单次 429 触发 `paused_until > NOW(6)` 后，`AdmissionOpen` 返回 `false`，worker 停止领取新任务（返回 `ErrCircuitOpen`）。
+
+---
+
+### [2026-12-01 | M6 | 意外] Go DSN `Loc=UTC` 与 MySQL 会话默认本地时区导致的 8 小时时间错位
+
+- **现象**：首次跑 60s E7 混沌长跑（`seed=20261130`）时，I6 检查器在 `chaos-t0041` 与 `chaos-t0334` 上报出 **`negative takeover latency -7h59m59.369s`**。
+- **最初猜测**：以为是 `OffsetClock` 偏移污染了记录时间戳。
+- **怎么验证**：核对 `chaos.go` 发现 `reclaimedAt` 用 `time.Now().UTC()`（15:54Z），而回退基线 `c.PrevLeaseExpires` 来自 MySQL `NOW(6)`（本机 UTC+8 下 `DATETIME(6)` 值为 `23:54`，被 `go-sql-driver/mysql` 的 `Loc=time.UTC` 当成 `23:54Z` 解析，凭空多出 +8 小时！），同时 `EnqueueTask` 写入的 Go UTC `deadline` 与 MySQL `NOW(6)` 也差了 8 小时。
+- **改了什么**：在 [schema.go](../../internal/dist/store/schema.go#L121-L125) `BuildDSN` 强制加 `time_zone='+00:00'`，并在 [store_test.go](../../internal/dist/store/store_test.go#L59-L66) 增加 `|time.Since(ServerNow)| <= 2s` 断言。复跑 60s 后 354 次接管 **0 负延迟**（`P50=631ms`）。
+
+---
+
+### [2026-12-01 | M6 | 意外] 网络分区下心跳协程缺少本地租约自熔断，导致 278ms 迟到僵尸 LLM 请求
+
+- **现象**：修完时区后重跑 60s 混沌（532 任务、1,597 次 LLM 请求），I1/I2/I4/I5/I6 全绿，唯独 I3 抓到 1 条越权请求：`llm-920` 于 `15:58:34.615Z` 到达 Mock LLM，晚于 `int:chaos-t0299:1:llm_call` 的完成时间 `15:58:34.337Z` 整整 **278ms**。
+- **最初猜测**：怀疑 `AcquireOrReuseIntent` 没拦住旧 epoch。
+- **怎么验证**：核对 [worker.go](../../internal/dist/worker/worker.go) 心跳协程与 [effects.go](../../internal/dist/worker/effects.go)：`epoch=1` 在写完意图后阻塞在 `quota.Acquire()`；期间其 MySQL 代理被断连，心跳 `RenewLease` 返回网络 `i/o timeout`（而非 `ErrOwnershipLost`），协程未调用 `cancelTask()`。租约过期后 `epoch=2` 接管并完成意图，278ms 后 `epoch=1` 从配额队列醒来直接发出 LLM 请求。
+- **改了什么**：在 [worker.go](../../internal/dist/worker/worker.go#L231-L266) 心跳协程中记录单调时钟 `lastRenewOK`，一旦 `time.Since(lastRenewOK) >= LeaseTTL - RenewInterval/2`（`selfFenceHorizon`）立即主动 `cancelTask()` 自熔断，并在 [effects.go](../../internal/dist/worker/effects.go#L134-L137) 拿到配额后复查 `ctx.Err()`。修复后重跑 60s（1,540 次 LLM 请求），意图完成后越权调用归零（**I3 PASS**）。
+
+---
+
+### [2026-12-01 | M6 | 决策变化 & 实验数据] I3 多崩溃窗口精确上界与 E7 60s 混沌长跑验收
+
+- **I3 边界校准（实证自 `/tmp/e7-evidence.json`）**：在 60s 高密故障下，有 4 条 LLM 意图在 `completed_at` **之前**连续遭遇 2 次崩溃窗口（例如 `epoch=1` 撞 `llm_drop_after`、`epoch=2` 撞 `proxy_s2c_cut` 没能写 `CompleteIntent`、`epoch=3` 最终完成），严格满足每 epoch 至多 1 次、完成后 0 次、总计 `3 = 1 + owner_lost_count (2)` 次。据此在 [invariants.go](../../internal/dist/verify/invariants.go#L211-L280) 将 I3 检查器收紧为三条硬规则：① 同 `(intent, epoch)` 严格 `<= 1` 次已执行调用；② 跨 epoch 严格 `<= 1 + task.OwnerLostCount`（无换主时甚至收紧到 `<= 1`，单次换主维持 `<= 2`）；③ `completed_at` 之后严格 `0` 次；Mock PR 按分支严格 `<= 1`（幂等创建不受嵌套崩溃窗口影响）。
+- **E7 60s 实测数据**（单机 8 worker、本地 MySQL `8.4.11` `REPEATABLE-READ`、`TTL=600ms`、`RPM=30/1s`、`fault-interval=300ms`、`seed=20261130`，commit `465c977`）：
+  - 耗时：`active=60.0s, drain=2.112s, total=62.143s`；
+  - 任务：`502/502` 全终态（`403 succeeded / 44 failed / 55 quarantined`）；
+  - Step 与重做：提交 `1,327` Step，接管后重做 `351` Step，任务最长等待 `3.799s`；
+  - 配额与外部调用：`1,540` LLM 请求（`120` 崩溃窗口重复、`0` 完成后重复）、`413` Mock PR（`0` 重复 PR）、峰值滑窗 **`30/30`**、利用率 **`75.1%`**；
+  - 接管延迟（354 次）：**`P50 = 631ms`**、`P99 = 3.263s`、`Max = 4.315s`（6/354 长尾由 429 全局暂停 + 8 worker 满载引起）；
+  - MySQL 与 GC：**`deadlocks = 0`**、`lock_timeouts = 0`、`fenced_rejections = 10`、`gc_deleted_snaps = 2`、`gc_deleted_blobs = 4`；
+  - 注入故障总数：**490 次**（429:75, LLM 丢响应:59, PR 崩前/丢响应隐身:124, TCP 全断/单向断/延迟:154, worker 崩:41, 毒任务:37）；
+  - 结论：**I1–I5 全 PASS（0 安全性违反、0 丢任务）**，完整汇总见 [m6-summary.md](m6-summary.md)。
+
 
 
 

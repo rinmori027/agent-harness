@@ -14,8 +14,12 @@ func main() {
 	switch os.Args[1] {
 	case "p2-breakdown":
 		err = runP2Breakdown(os.Args[2:])
+	case "p3-breakdown":
+		err = runP3Breakdown(os.Args[2:])
 	case "checkpoint-replay":
 		err = runCheckpointReplay(os.Args[2:])
+	case "commit-profile":
+		err = runCommitProfile(os.Args[2:])
 	case "env":
 		err = runEnv(os.Args[2:])
 	default:
@@ -29,5 +33,5 @@ func main() {
 }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: stepbench <p2-breakdown|checkpoint-replay|env> [flags]")
+	fmt.Fprintln(os.Stderr, "usage: stepbench <p2-breakdown|p3-breakdown|checkpoint-replay|commit-profile|env> [flags]")
 }

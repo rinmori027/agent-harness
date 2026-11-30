@@ -18,6 +18,8 @@
 | 2026-11-30 | M0 | 意外 | `JournalCASStore.scanFramesLocked` 将校验和有效但链断裂的末行静默截断，而非报 `ErrUnsafeResume` | `fb7403d` |
 | 2026-11-30 | M0 | 实验数据 | 单进程全写入点（10 个新增 + 7 个原有）真实 `SIGKILL` 恢复矩阵全部验证通过 | `93e69cf` |
 | 2026-11-30 | M1 | 实验数据 | 不变量检查器 15/15 坏日志全检出（0 漏报）+ 429 边界 0 误报；Mock LLM / Mock PR / Go TCP 代理 `-race` 全通过 | `0c8e5c9` |
+| 2026-11-30 | M2 | 实验数据 | E1 无 fencing 对照复现真实 `SIGSTOP`/`SIGCONT` 双写（seq=2 提交 2 次、seq=3 链分叉），I1 检出 3 项违反 | `a2a10e7` |
+| 2026-11-30 | M2 | 实验数据 | MySQL 8.4 观察：`clientFoundRows=false` 误报 `ErrOwnershipLost`；并发领取 `RR` 均耗时 `4.19ms` 为 `RC`（`1.37ms`）的 3.07× | `a2a10e7` |
 
 ---
 
@@ -62,4 +64,33 @@
   - **离线不变量检查器（I1–I6）**：洁净基线 + JSON 持久化往返 PASS；**15/15 人工构造坏日志 100% 检出（0 漏报）**，覆盖 I1（重复 seq 双写、epoch 回退、prev_hash 断链、last_seq 不一致）、I2（日志引用缺失快照、恢复工作区哈希不匹配）、I3（同 `(task_id, seq, effect_kind)` 重复意图、无意图 LLM 调用、单意图 3 次已执行调用、意图完成后重复调用、同分支重复 PR）、I4（跨整分钟边界的 60s 滑窗超限：`:50` 3 次 + `:10` 2 次 > 限额 4）、I5（任务卡在 `leased`）、I6（接管耗时超 `TTL + poll`、接管未递增 epoch）。
   - **I3/I4 边界校准**：构造“单意图 2 次 HTTP 429 拒收 + 1 次 HTTP 200 成功”验证 I3 不误报（仅统计已执行/不确定状态的 200/0/504，不将限流拒收计入重复执行），同时 I4 滑动窗口 RPM 仍将 429 计入到达请求数（`MaxSlidingWindowRPM=5`）。
   - **Mock LLM / Mock PR / Go TCP 代理**：Mock LLM 与真实 `deepseek.Client` 端到端兼容（tool_calls/stop/429/500/drop_after_process→`ErrModelTransport`/timeout + 滑窗 `EnforcedRPM`）；Mock PR 复现全部 3 类故障（处理前崩溃 0 PR、处理后丢响应下朴素重试产生 2 PR 而幂等创建保持 1 PR、延迟可见窗口 `120ms` 内单次查询返回 0 可见/`HiddenCount=1` 而 `CreateIfNotExists` 仍安全去重）；Go TCP 代理通过全断开、双向黑洞、双向延迟、`CutServerToClient`（服务端已收到写入而客户端超时/EOF）与 `CutClientToServer` 单向断开测试。
+
+---
+
+### [2026-11-30 | M2 | 实验数据] E1 对照复现（关闭 fencing）：真实 `SIGSTOP`/`SIGCONT` 引发双写与哈希链分叉
+
+- **实验条件**：Apple M2 Pro (macOS 26.6.2), 单机多进程（2 个独立 OS 子进程 worker + 独立 `(task_id, epoch)` 工作区目录）, MySQL `8.4.11` (`REPEATABLE-READ`, `agent_harness_dist`), `LeaseTTL=1000ms`, `RenewInterval=333ms`, 测试开关 `DisableFencing=true, DisableStepUnique=true`, 注入方式：Worker 1 在 step 2 提交前收到真实 `SIGSTOP`，等待 `1300ms`（超过 TTL）后 Worker 2 接管并提交 step 2，随后对 Worker 1 发 `SIGCONT`（commit `a2a10e7`）。
+- **观测现象（`step_log` 实测行）**：
+  1. `seq=1, epoch=1, snap=9269e0b415e4` (`21:36:01.972Z`) — Worker 1 正常提交
+  2. `seq=2, epoch=2, snap=361ef7336b12` (`21:36:03.324Z`) — Worker 2 过期接管后提交
+  3. `seq=2, epoch=1, snap=e52cc625de39` (`21:36:03.354Z`) — **Worker 1 醒来 30ms 后盲目双写 seq=2（且生成了不同快照哈希！）**
+  4. `seq=3, epoch=1, snap=6dde143b7ddd` (`21:36:03.379Z`) — **Worker 1 继续推进并提交 seq=3，直接导致 `prev_hash` 分叉与 `epoch` 倒退**
+- **不变量检查器判定**：`CheckInvariants` 自动判 **I1 FAIL**，准确报出 3 条违反：`duplicate commit for seq 2 (epochs 2 and 1)`、`non-monotonic epoch at seq 3: 1 < previous 2`、`broken prev_hash chain at seq 3`。
+- **正常多进程基线对照**：开启默认 fencing（3 个独立 OS worker 进程、6 个 3-step 任务、共 18 个 Step），全部完成且 `CheckInvariants`（I1/I2/I5）全 PASS。
+
+---
+
+### [2026-11-30 | M2 | 实验数据] MySQL 8.4 基线观察：`clientFoundRows` 误报复现与 `REPEATABLE-READ` vs `READ-COMMITTED` 并发领取对照
+
+- **实验条件**：MySQL `8.4.11`（本机单实例，`agent_harness_dist`），Go `1.26.5`，`go-sql-driver/mysql v1.11.0`（commit `a2a10e7`）。
+- **观察 1 — `clientFoundRows=false` 假阳性失权**：
+  - 条件：同一任务（`owner=w1, epoch=1`）用相同 `expires_at` 调用 `RenewLeaseUntil`。
+  - 结果：`clientFoundRows=true`（默认）返回成功（`ZeroRowsRenew=0`）；开启测试开关 `DisableClientFoundRows=true` 返回 `ErrOwnershipLost`（`ZeroRowsRenew=1`），但查询 `tasks` 表确认 `w1` 仍合法持有 `epoch=1`。实证了 DSN 强制 `clientFoundRows=true` 的必要性。
+- **观察 2 — 并发领取 `REPEATABLE-READ` vs `READ-COMMITTED` 与 `EXPLAIN` 实测**：
+  - 条件：16 并发 goroutine 争抢 45 个任务（30 `pending` + 15 已过期 `leased`），`FOR UPDATE SKIP LOCKED`。
+  - 结果：
+    - `REPEATABLE-READ`（当前默认对照）：总耗时 `60ms`，`claims=76`，`deadlocks=0`，`lock_timeouts=0`，**平均单次领取 `4.189ms`**。
+    - `READ-COMMITTED`：总耗时 `45ms`，`claims=76`，`deadlocks=0`，`lock_timeouts=0`，**平均单次领取 `1.366ms`（快 3.07×）**。
+  - `EXPLAIN` 验证：`WHERE state = 'pending' OR (state = 'leased' AND expires_at < NOW(6)) ORDER BY deadline, created_at LIMIT 1` 走 `idx_tasks_state_deadline`（`type=range, key_len=1, Extra=Using index condition; Using where; Using filesort`），InnoDB 扫描全量 `pending` 与 `leased` 行排序。在 `RR` 下持有间隙/next-key 锁范围显著大于 `RC`（`RC` 无间隙锁且不满足 `WHERE` 的未过期行锁会提前释放）。按 SPEC 约定，当前**继续保留 `REPEATABLE-READ` 作为默认对照基线**，后续在更高并发或出现真实死锁时再评估是否切换为 `READ-COMMITTED` 并记为「决策变化」。
+
 

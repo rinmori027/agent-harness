@@ -134,9 +134,7 @@ func ValidateResourceIntent(i ResourceIntent, r ResourceRegistry) error {
 			return errors.New("invalid resource mount")
 		}
 		if m.Destination == PersistentGoCacheMountTarget {
-			if m.ReadOnly {
-				return errors.New("invalid resource mount")
-			}
+			// Allowed as rw (generation phase per-target cache) or ro (acceptance phase pre-warmed trusted cache).
 		} else if !strings.HasPrefix(m.Destination, "/workspace/") || m.Destination != "/workspace/"+filepath.Base(m.Source) || !m.ReadOnly {
 			return errors.New("invalid resource mount")
 		}

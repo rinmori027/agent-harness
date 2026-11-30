@@ -72,18 +72,69 @@ func syntax(name string, data []byte) (string, error) {
 				continue
 			}
 			body := fn.Body.List
-			at := 0
-			if len(body) > at+1 {
-				if a, ok := body[at].(*ast.AssignStmt); ok && len(a.Rhs) == 1 {
+			// Strip pure local const declarations before WithTimeout.
+			for len(body) > 0 {
+				ds, ok := body[0].(*ast.DeclStmt)
+				if !ok {
+					break
+				}
+				gd, ok := ds.Decl.(*ast.GenDecl)
+				if !ok || gd.Tok != token.CONST {
+					break
+				}
+				body = body[1:]
+			}
+			derivedName := ""
+			if len(body) > 1 {
+				if a, ok := body[0].(*ast.AssignStmt); ok && len(a.Rhs) == 1 {
 					if call, ok := a.Rhs[0].(*ast.CallExpr); ok {
 						if sel, ok := call.Fun.(*ast.SelectorExpr); ok && sel.Sel.Name == "WithTimeout" {
-							if _, ok := body[at+1].(*ast.DeferStmt); ok {
-								fn.Body.List = append(body[:at], body[at+2:]...)
+							if _, ok := body[1].(*ast.DeferStmt); ok {
+								if len(a.Lhs) >= 1 {
+									if id, ok := a.Lhs[0].(*ast.Ident); ok {
+										derivedName = id.Name
+									}
+								}
+								body = body[2:]
 							}
 						}
 					}
 				}
 			}
+			// Alpha-normalize derived context local variable name -> parameter name (ctx).
+			ctxParam := firstContextParamName(fn)
+			if derivedName != "" && ctxParam != "" && derivedName != ctxParam {
+				if len(body) > 0 {
+					if rb, ok := body[0].(*ast.AssignStmt); ok && rb.Tok == token.ASSIGN && len(rb.Lhs) == 1 && len(rb.Rhs) == 1 {
+						l, ok1 := rb.Lhs[0].(*ast.Ident)
+						r, ok2 := rb.Rhs[0].(*ast.Ident)
+						if ok1 && ok2 && l.Name == ctxParam && r.Name == derivedName {
+							body = body[1:]
+						}
+					}
+				}
+				for _, stmt := range body {
+					ast.Inspect(stmt, func(n ast.Node) bool {
+						if id, ok := n.(*ast.Ident); ok && id.Name == derivedName {
+							id.Name = ctxParam
+						}
+						return true
+					})
+				}
+			}
+			// Bounded local-variable inlining: inline single-use `v := CompositeLit{...}` into the following return statement.
+			if len(body) == 2 {
+				if bind, ok := body[0].(*ast.AssignStmt); ok && bind.Tok == token.DEFINE && len(bind.Lhs) == 1 && len(bind.Rhs) == 1 {
+					if lhsID, ok := bind.Lhs[0].(*ast.Ident); ok {
+						if lit, ok := bind.Rhs[0].(*ast.CompositeLit); ok {
+							if ret, ok := body[1].(*ast.ReturnStmt); ok && inlineSingleUseIdent(ret, lhsID.Name, lit) {
+								body = body[1:]
+							}
+						}
+					}
+				}
+			}
+			fn.Body.List = body
 		}
 		var imports []*ast.ImportSpec
 		for _, imp := range f.Imports {
@@ -158,7 +209,10 @@ func scope(base, candidate map[string][]byte) quality.Check {
 			continue
 		}
 		proved := bytes.Equal(expected[name], candidate[name])
-		if strings.HasSuffix(name, ".go") && base[name] != nil && candidate[name] != nil {
+		if base[name] != nil && candidate[name] != nil && bytes.Equal(base[name], expected[name]) {
+			// Untouched out-of-scope files require exact byte-level equality.
+			proved = bytes.Equal(base[name], candidate[name])
+		} else if strings.HasSuffix(name, ".go") && base[name] != nil && candidate[name] != nil {
 			a, e1 := syntax(name, expected[name])
 			b, e2 := syntax(name, candidate[name])
 			proved = e1 == nil && e2 == nil && a == b && !directives(candidate[name])
@@ -181,4 +235,46 @@ func directives(data []byte) bool {
 		}
 	}
 	return false
+}
+
+func firstContextParamName(fn *ast.FuncDecl) string {
+	if fn.Type == nil || fn.Type.Params == nil {
+		return ""
+	}
+	for _, field := range fn.Type.Params.List {
+		if sel, ok := field.Type.(*ast.SelectorExpr); ok && sel.Sel.Name == "Context" && len(field.Names) > 0 {
+			return field.Names[0].Name
+		}
+	}
+	return ""
+}
+
+// inlineSingleUseIdent replaces a single occurrence of name in stmt's call
+// arguments with replacement, returning true only if name appears exactly once.
+func inlineSingleUseIdent(ret *ast.ReturnStmt, name string, replacement ast.Expr) bool {
+	uses := 0
+	ast.Inspect(ret, func(n ast.Node) bool {
+		if id, ok := n.(*ast.Ident); ok && id.Name == name {
+			uses++
+		}
+		return true
+	})
+	if uses != 1 {
+		return false
+	}
+	replaced := false
+	ast.Inspect(ret, func(n ast.Node) bool {
+		call, ok := n.(*ast.CallExpr)
+		if !ok {
+			return true
+		}
+		for i, arg := range call.Args {
+			if id, ok := arg.(*ast.Ident); ok && id.Name == name {
+				call.Args[i] = replacement
+				replaced = true
+			}
+		}
+		return true
+	})
+	return replaced
 }

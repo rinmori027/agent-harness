@@ -238,11 +238,15 @@ func (d *Docker) createArgs(req Request) ([]string, error) {
 	}
 	goCacheEnv := "GOCACHE=/tmp/go-cache"
 	if req.PersistentGoCacheDir != "" {
-		cacheSource, err := preparePersistentGoCache(req.PersistentGoCacheDir, req.PersistentGoCacheMaxBytes, req.ReadOnlyDirs, workingDir)
+		cacheSource, err := preparePersistentGoCache(req.PersistentGoCacheDir, req.PersistentGoCacheMaxBytes, req.PersistentGoCacheReadOnly, req.ReadOnlyDirs, workingDir)
 		if err != nil {
 			return nil, err
 		}
-		args = append(args, "--mount", "type=bind,source="+cacheSource+",target="+PersistentGoCacheMountTarget)
+		mountSpec := "type=bind,source=" + cacheSource + ",target=" + PersistentGoCacheMountTarget
+		if req.PersistentGoCacheReadOnly {
+			mountSpec += ",readonly"
+		}
+		args = append(args, "--mount", mountSpec)
 		goCacheEnv = "GOCACHE=" + PersistentGoCacheMountTarget
 	}
 	args = append(args, "--workdir", work, d.info.Image, "-i",
@@ -259,10 +263,12 @@ const (
 )
 
 // preparePersistentGoCache validates that dir is an existing, non-symlink
-// directory disjoint from all read-only mounts and working directory, enforces
-// its byte quota (clearing contents if exceeded or if non-regular files exist),
-// and ensures 0777 permissions so the container's 65534:65534 user can write.
-func preparePersistentGoCache(dir string, maxBytes int64, readOnlyDirs []string, workingDir string) (string, error) {
+// directory disjoint from all read-only mounts and working directory.
+// For writable caches (generation phase), it enforces the byte quota BEFORE
+// container creation (never mid-build) and ensures 0777 permissions for the
+// container's 65534:65534 user. For read-only caches (acceptance phase with a
+// trusted pre-warmed cache), it verifies regularTree without mutating dir.
+func preparePersistentGoCache(dir string, maxBytes int64, readOnly bool, readOnlyDirs []string, workingDir string) (string, error) {
 	if maxBytes <= 0 {
 		maxBytes = DefaultPersistentGoCacheMaxBytes
 	}
@@ -308,6 +314,12 @@ func preparePersistentGoCache(dir string, maxBytes int64, readOnlyDirs []string,
 			return "", err
 		}
 	}
+	if readOnly {
+		if err := regularTree(resolved); err != nil {
+			return "", err
+		}
+		return resolved, nil
+	}
 	if err := enforceGoCacheQuota(resolved, maxBytes); err != nil {
 		return "", err
 	}
@@ -352,16 +364,12 @@ func enforceGoCacheQuota(dir string, maxBytes int64) error {
 	if !resetNeeded {
 		return nil
 	}
-	entries, err := os.ReadDir(dir)
-	if err != nil {
+	// Remove and recreate dir so it gets a fresh inode, avoiding stale VirtioFS
+	// dentry caches on macOS container runtimes (e.g. OrbStack).
+	if err := os.RemoveAll(dir); err != nil {
 		return err
 	}
-	for _, e := range entries {
-		if err := os.RemoveAll(filepath.Join(dir, e.Name())); err != nil {
-			return err
-		}
-	}
-	return nil
+	return os.Mkdir(dir, 0o777)
 }
 
 func regularTree(root string) error {

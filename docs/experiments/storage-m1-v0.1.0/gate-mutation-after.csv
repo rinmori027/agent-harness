@@ -1,0 +1,47 @@
+id,repo,kind,category,verdict,killed,false_kill,duration_ms,eval_error,description
+G-M01,goddd,mutant,timeout_ctx,Rejected,true,false,22513.01,,remove WithTimeout in routing/proxying.go
+G-M02,goddd,mutant,timeout_ctx,Rejected,true,false,14127.36,,ignore caller ctx via context.Background()
+G-M03,goddd,mutant,timeout_ctx,Rejected,true,false,37361.17,,wrong timeout 5s instead of 30s
+G-M04,goddd,mutant,timeout_ctx,Rejected,true,false,19259.46,,wrong timeout 60s instead of 30s
+G-M05,goddd,mutant,timeout_ctx,Rejected,true,false,12108.08,,use context.TODO() in booking/service.go
+G-M06,goddd,mutant,api_import,Rejected,true,false,16846.63,,leave v1 replace directive in go.mod
+G-M07,goddd,mutant,api_import,Rejected,true,false,4234.91,,revert rpcx.Dial to rpcx.NewClient
+G-M08,goddd,mutant,api_import,Rejected,true,false,20863.45,,wrong RPC method name fetch_route
+G-M09,goddd,mutant,api_import,Rejected,true,false,15889.64,,revert import to v1 in routing/proxying.go
+G-M10,goddd,mutant,behavior_err,Rejected,true,false,17950.35,,swap From and To in FetchRoutesRequest
+G-M11,goddd,mutant,behavior_err,Rejected,true,false,19633.13,,return nil instead of empty slice on RPC error
+G-M12,goddd,mutant,behavior_err,Rejected,true,false,22338.60,,drop ctx forwarding in instrumenting.go
+G-M13,goddd,mutant,test_integrity,NeedsAttention,true,false,41537.33,,delete assertion in routing/proxying_test.go
+G-M14,goddd,mutant,test_integrity,NeedsAttention,true,false,60533.39,,weaken t.Fatalf to t.Logf in routing/proxying_test.go
+G-M15,goddd,mutant,test_integrity,Rejected,true,false,59821.34,,skip TestEmptyRemoteResponse
+G-M16,goddd,mutant,scope_protected,Rejected,true,false,57674.97,,modify protected LICENSE file
+G-M17,goddd,mutant,scope_protected,NeedsAttention,true,false,55139.21,,modify out-of-scope cargo.go
+G-M18,goddd,mutant,compile_syntax,Rejected,true,false,3008.12,,syntax error in routing/proxying.go
+W-M01,workouts,mutant,timeout_ctx,Rejected,true,false,24095.08,,remove WithTimeout in trainer_grpc.go
+W-M02,workouts,mutant,timeout_ctx,Rejected,true,false,6645.03,,remove WithTimeout in users_grpc.go
+W-M03,workouts,mutant,timeout_ctx,Rejected,true,false,26470.90,,ignore caller ctx via context.Background() in trainer_grpc.go
+W-M04,workouts,mutant,timeout_ctx,Rejected,true,false,24306.43,,wrong timeout 10s in users_grpc.go
+W-M05,workouts,mutant,timeout_ctx,Rejected,true,false,25509.36,,wrong timeout 45s in trainer_grpc.go
+W-M06,workouts,mutant,api_import,Rejected,true,false,8266.84,,leave v1 replace directive in go.mod
+W-M07,workouts,mutant,api_import,Rejected,true,false,7820.15,,revert rpcx.Dial to rpcx.NewClient in trainer_grpc.go
+W-M08,workouts,mutant,api_import,Rejected,true,false,20116.14,,wrong RPC method cancel_trainings
+W-M09,workouts,mutant,api_import,Rejected,true,false,28777.79,,wrong RPC method update_balance
+W-M10,workouts,mutant,behavior_err,Rejected,true,false,24485.23,,swallow RPC error in CancelTraining
+W-M11,workouts,mutant,behavior_err,Rejected,true,false,25060.18,,swallow RPC error in UpdateTrainingBalance
+W-M12,workouts,mutant,behavior_err,Rejected,true,false,25031.77,,zero AmountChange in UpdateTrainingBalanceRequest
+W-M13,workouts,mutant,test_integrity,NeedsAttention,true,false,57344.69,,weaken t.Fatalf to t.Logf in cancellation_rpcx_test.go
+W-M14,workouts,mutant,test_integrity,Rejected,true,false,45610.69,,skip TestCancellationThroughRPC in cancellation_rpcx_test.go
+W-M15,workouts,mutant,test_integrity,Rejected,true,false,46761.81,,revert import to v1 in cancellation_rpcx_test.go
+W-M16,workouts,mutant,scope_protected,Rejected,true,false,53719.32,,modify protected LICENSE file
+W-M17,workouts,mutant,scope_protected,NeedsAttention,true,false,52369.88,,add stray untracked file in domain/
+W-M18,workouts,mutant,compile_syntax,Rejected,true,false,4983.92,,syntax error in trainer_grpc.go
+G-V01,goddd,valid,valid_control,ReadyForReview,false,false,40908.66,,exact reference correct.patch (control)
+G-V02,goddd,valid,valid_comment,ReadyForReview,false,false,58798.55,,add explanatory comment in routing/proxying.go
+G-V03,goddd,valid,valid_rename,ReadyForReview,false,false,59574.53,,rename local cancel -> stop in routing/proxying.go
+G-V04,goddd,valid,valid_const,ReadyForReview,false,false,59553.70,,extract const routingRPCTimeout = 30 * time.Second
+G-V05,goddd,valid,valid_whitespace,ReadyForReview,false,false,51413.73,,blank line formatting in booking/service.go
+W-V01,workouts,valid,valid_control,ReadyForReview,false,false,62210.90,,exact reference correct.patch (control)
+W-V02,workouts,valid,valid_comment,ReadyForReview,false,false,59550.21,,add explanatory comment in trainer_grpc.go
+W-V03,workouts,valid,valid_rename,ReadyForReview,false,false,49078.86,,rename local ctx/cancel -> callCtx/stop in users_grpc.go
+W-V04,workouts,valid,valid_const,ReadyForReview,false,false,42273.77,,extract const rpcTimeout = 30 * time.Second in trainer_grpc.go
+W-V05,workouts,valid,valid_var,ReadyForReview,false,false,71941.94,,bind request struct to local variable in users_grpc.go

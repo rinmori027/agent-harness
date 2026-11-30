@@ -64,7 +64,13 @@ func requestScope(base, candidate map[string][]byte, a adaptations) (quality.Che
 			continue
 		}
 		proved := false
-		if strings.HasSuffix(name, ".go") && base[name] != nil && candidate[name] != nil && !directives(candidate[name]) {
+		if base[name] != nil && candidate[name] != nil && bytes.Equal(base[name], a.production[name]) {
+			// Untouched out-of-scope files (including Go files like cargo.go) require exact byte-level equality.
+			proved = bytes.Equal(base[name], candidate[name])
+			if proved {
+				matches[name] = "untouched-exact"
+			}
+		} else if strings.HasSuffix(name, ".go") && base[name] != nil && candidate[name] != nil && !directives(candidate[name]) {
 			expected, e1 := syntax(name, a.production[name])
 			b, e2 := syntax(name, candidate[name])
 			proved = e1 == nil && e2 == nil && expected == b

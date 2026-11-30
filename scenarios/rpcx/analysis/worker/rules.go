@@ -97,6 +97,10 @@ func boundary(fn *ast.FuncDecl, call *ast.CallExpr, info *types.Info) (string, s
 	if len(body) > 0 && cancellationGuard(fn, body[0], info) {
 		body = body[1:]
 	}
+	// Allow pure local const declarations before WithTimeout (e.g., const rpcTimeout = 30 * time.Second).
+	for len(body) > 0 && isLocalConstDecl(body[0]) {
+		body = body[1:]
+	}
 	if len(body) < 3 {
 		return unknown("unsupported_timeout_shape")
 	}
@@ -121,7 +125,18 @@ func boundary(fn *ast.FuncDecl, call *ast.CallExpr, info *types.Info) (string, s
 	if !ok || len(deferred.Call.Args) != 0 || !sameObject(deferred.Call.Fun, info.ObjectOf(cancel), info) {
 		return unknown("unproven_cancel_release")
 	}
-	if (len(call.Args) != 3 && len(call.Args) != 4) || !sameObject(call.Args[0], info.ObjectOf(ctx), info) {
+	derivedCtxObj := info.ObjectOf(ctx)
+	rest := body[2:]
+	// Alpha-equivalence for trivial rebinding: ctxParam = derivedCtx right after defer cancel().
+	if len(rest) >= 2 {
+		if rebind, ok := rest[0].(*ast.AssignStmt); ok && rebind.Tok == token.ASSIGN && len(rebind.Lhs) == 1 && len(rebind.Rhs) == 1 {
+			if lhsID, ok := rebind.Lhs[0].(*ast.Ident); ok && contextParameter(fn, lhsID, info) && sameObject(rebind.Rhs[0], derivedCtxObj, info) {
+				derivedCtxObj = info.ObjectOf(lhsID)
+				rest = rest[1:]
+			}
+		}
+	}
+	if (len(call.Args) != 3 && len(call.Args) != 4) || !sameObject(call.Args[0], derivedCtxObj, info) {
 		return unknown("rpc_context_not_derived")
 	}
 	// 调用参数与接收者中的任意函数调用都可能先改变取消状态。
@@ -137,7 +152,7 @@ func boundary(fn *ast.FuncDecl, call *ast.CallExpr, info *types.Info) (string, s
 			return unknown("unproven_argument_effects")
 		}
 	}
-	if !directReturn(body[2:], call, info) && !responsePrefix(body[2:], call, info, info.ObjectOf(cancel)) {
+	if !directReturn(rest, call, info) && !responsePrefix(rest, call, info, info.ObjectOf(cancel)) {
 		return unknown("unsupported_control_flow")
 	}
 	value := info.Types[derive.Args[1]].Value
@@ -185,7 +200,24 @@ func sameObject(expr ast.Expr, object types.Object, info *types.Info) bool {
 	return ok && object != nil && info.Uses[id] == object
 }
 
+func isLocalConstDecl(stmt ast.Stmt) bool {
+	ds, ok := stmt.(*ast.DeclStmt)
+	if !ok {
+		return false
+	}
+	gd, ok := ds.Decl.(*ast.GenDecl)
+	return ok && gd.Tok == token.CONST && len(gd.Specs) > 0
+}
+
 func directReturn(body []ast.Stmt, call *ast.CallExpr, info *types.Info) bool {
+	// Allow pure local variable bindings (e.g., req := Req{...}) before direct return.
+	for len(body) > 1 {
+		assign, ok := body[0].(*ast.AssignStmt)
+		if !ok || assign.Tok != token.DEFINE || len(assign.Lhs) != 1 || len(assign.Rhs) != 1 || assign.Rhs[0] == call || !pureLocal(assign.Rhs[0], info) {
+			break
+		}
+		body = body[1:]
+	}
 	if len(body) == 1 {
 		ret, ok := body[0].(*ast.ReturnStmt)
 		return ok && len(ret.Results) == 1 && ret.Results[0] == call

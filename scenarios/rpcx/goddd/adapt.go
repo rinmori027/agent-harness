@@ -150,13 +150,29 @@ func syntax(path string, data []byte) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	// 只在 routing 中屏蔽期限设置/释放前缀，实际契约由类型分析和行为分别验证。
+	// 只在 routing 中屏蔽期限设置/释放前缀，并对等价局部变量名与局部常量做有界规范化，实际契约由类型分析和行为分别验证。
 	for _, d := range f.Decls {
 		fn, ok := d.(*ast.FuncDecl)
 		if path != "routing/proxying.go" || !ok || fn.Name.Name != "FetchRoutesForSpecification" || fn.Body == nil || len(fn.Body.List) < 2 {
 			continue
 		}
-		a, ok := fn.Body.List[0].(*ast.AssignStmt)
+		body := fn.Body.List
+		// Strip pure local const declarations before WithTimeout.
+		for len(body) > 0 {
+			ds, ok := body[0].(*ast.DeclStmt)
+			if !ok {
+				break
+			}
+			gd, ok := ds.Decl.(*ast.GenDecl)
+			if !ok || gd.Tok != token.CONST {
+				break
+			}
+			body = body[1:]
+		}
+		if len(body) < 2 {
+			continue
+		}
+		a, ok := body[0].(*ast.AssignStmt)
 		if !ok || len(a.Rhs) != 1 {
 			continue
 		}
@@ -168,8 +184,36 @@ func syntax(path string, data []byte) (string, error) {
 		if !ok || sel.Sel.Name != "WithTimeout" {
 			continue
 		}
-		if _, ok := fn.Body.List[1].(*ast.DeferStmt); ok {
-			fn.Body.List = fn.Body.List[2:]
+		if _, ok := body[1].(*ast.DeferStmt); !ok {
+			continue
+		}
+		derivedName := ""
+		if len(a.Lhs) >= 1 {
+			if id, ok := a.Lhs[0].(*ast.Ident); ok {
+				derivedName = id.Name
+			}
+		}
+		body = body[2:]
+		// Strip trivial rebinding ctxParam = derivedName.
+		ctxParam := firstContextParamName(fn)
+		if derivedName != "" && ctxParam != "" && derivedName != ctxParam && len(body) > 0 {
+			if rb, ok := body[0].(*ast.AssignStmt); ok && rb.Tok == token.ASSIGN && len(rb.Lhs) == 1 && len(rb.Rhs) == 1 {
+				l, ok1 := rb.Lhs[0].(*ast.Ident)
+				r, ok2 := rb.Rhs[0].(*ast.Ident)
+				if ok1 && ok2 && l.Name == ctxParam && r.Name == derivedName {
+					body = body[1:]
+				}
+			}
+		}
+		fn.Body.List = body
+		// Alpha-normalize derived context local variable name -> ctxParam.
+		if derivedName != "" && ctxParam != "" && derivedName != ctxParam {
+			ast.Inspect(fn.Body, func(n ast.Node) bool {
+				if id, ok := n.(*ast.Ident); ok && id.Name == derivedName {
+					id.Name = ctxParam
+				}
+				return true
+			})
 		}
 	}
 	var b bytes.Buffer
@@ -177,4 +221,16 @@ func syntax(path string, data []byte) (string, error) {
 		return value.Type() != reflect.TypeFor[token.Pos]() && ast.NotNilFilter(name, value)
 	})
 	return digest(b.Bytes()), err
+}
+
+func firstContextParamName(fn *ast.FuncDecl) string {
+	if fn.Type == nil || fn.Type.Params == nil {
+		return ""
+	}
+	for _, field := range fn.Type.Params.List {
+		if sel, ok := field.Type.(*ast.SelectorExpr); ok && sel.Sel.Name == "Context" && len(field.Names) > 0 {
+			return field.Names[0].Name
+		}
+	}
+	return ""
 }

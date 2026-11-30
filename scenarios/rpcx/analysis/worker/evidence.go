@@ -30,6 +30,9 @@ func boundaryNodes(root string, fs *token.FileSet, file *ast.File, fn *ast.FuncD
 	if len(body) > 0 && cancellationGuard(fn, body[0], info) {
 		at = 1
 	}
+	for at < len(body) && isLocalConstDecl(body[at]) {
+		at++
+	}
 	assign := body[at].(*ast.AssignStmt)
 	derive := assign.Rhs[0].(*ast.CallExpr)
 	release := body[at+1].(*ast.DeferStmt)

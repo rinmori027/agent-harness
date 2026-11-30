@@ -72,6 +72,48 @@ func (s *Store) AcquireOrReuseIntent(ctx context.Context, in IntentInput) (*Inte
 		return nil, err
 	}
 
+	// Attempt INSERT IGNORE first instead of `SELECT ... FOR UPDATE` on a missing
+	// row followed by `INSERT`. Under MySQL 8.4 REPEATABLE-READ, a locking miss
+	// on `uq_intent_task_seq_kind` places compatible X gap locks on `supremum`
+	// across unrelated tasks, causing immediate Error 1213 deadlocks when both
+	// transactions then request insert-intention locks.
+	intentID := DeterministicIntentID(in.TaskID, in.Seq, in.EffectKind)
+	insRes, err := tx.ExecContext(ctx,
+		`INSERT IGNORE INTO intents (id, task_id, seq, epoch, effect_kind, status, request_json)
+		 VALUES (?, ?, ?, ?, ?, 'pending', ?)`,
+		intentID, in.TaskID, in.Seq, in.Epoch, string(in.EffectKind), in.RequestJSON,
+	)
+	if err != nil {
+		s.observeMySQLErr(err)
+		rollbackQuiet(tx)
+		return nil, err
+	}
+	inserted, _ := insRes.RowsAffected()
+	if inserted == 1 {
+		var createdAt time.Time
+		if err := tx.QueryRowContext(ctx, `SELECT created_at FROM intents WHERE id = ?`, intentID).Scan(&createdAt); err != nil {
+			rollbackQuiet(tx)
+			return nil, err
+		}
+		if err := tx.Commit(); err != nil {
+			s.observeMySQLErr(err)
+			return nil, err
+		}
+		return &Intent{
+			ID:          intentID,
+			TaskID:      in.TaskID,
+			Seq:         in.Seq,
+			Epoch:       in.Epoch,
+			EffectKind:  in.EffectKind,
+			Status:      verify.IntentPending,
+			RequestJSON: in.RequestJSON,
+			CreatedAt:   createdAt.UTC(),
+			Reused:      false,
+		}, nil
+	}
+
+	// Row already exists on (task_id, seq, effect_kind): lock the existing unique
+	// record (record lock only, no supremum gap lock) and reuse it (SPEC D5).
 	var (
 		rec         Intent
 		kind, st    string
@@ -87,78 +129,42 @@ func (s *Store) AcquireOrReuseIntent(ctx context.Context, in IntentInput) (*Inte
 		 FOR UPDATE`,
 		in.TaskID, in.Seq, string(in.EffectKind),
 	).Scan(&rec.ID, &rec.TaskID, &rec.Seq, &rec.Epoch, &kind, &st, &reqJSON, &resJSON, &resHash, &rec.CreatedAt, &completedAt)
+	if err != nil {
+		s.observeMySQLErr(err)
+		rollbackQuiet(tx)
+		return nil, err
+	}
 
-	if err == nil {
-		rec.EffectKind = verify.EffectKind(kind)
-		rec.Status = verify.IntentStatus(st)
-		rec.RequestJSON = reqJSON.String
-		rec.ResultJSON = resJSON.String
-		rec.ResultHash = resHash.String
-		rec.CreatedAt = rec.CreatedAt.UTC()
-		if completedAt.Valid {
-			t := completedAt.Time.UTC()
-			rec.CompletedAt = &t
-		}
-		rec.Reused = true
+	rec.EffectKind = verify.EffectKind(kind)
+	rec.Status = verify.IntentStatus(st)
+	rec.RequestJSON = reqJSON.String
+	rec.ResultJSON = resJSON.String
+	rec.ResultHash = resHash.String
+	rec.CreatedAt = rec.CreatedAt.UTC()
+	if completedAt.Valid {
+		t := completedAt.Time.UTC()
+		rec.CompletedAt = &t
+	}
+	rec.Reused = true
 
-		// If still pending (crash window leftover), update epoch to the new owner
-		// while preserving the exact same intent ID and created_at.
-		if rec.Status == verify.IntentPending && rec.Epoch != in.Epoch {
-			if _, err := tx.ExecContext(ctx,
-				`UPDATE intents SET epoch = ? WHERE id = ?`,
-				in.Epoch, rec.ID,
-			); err != nil {
-				s.observeMySQLErr(err)
-				rollbackQuiet(tx)
-				return nil, err
-			}
-			rec.Epoch = in.Epoch
-		}
-		if err := tx.Commit(); err != nil {
+	// If still pending (crash window leftover), update epoch to the new owner
+	// while preserving the exact same intent ID and created_at.
+	if rec.Status == verify.IntentPending && rec.Epoch != in.Epoch {
+		if _, err := tx.ExecContext(ctx,
+			`UPDATE intents SET epoch = ? WHERE id = ?`,
+			in.Epoch, rec.ID,
+		); err != nil {
 			s.observeMySQLErr(err)
+			rollbackQuiet(tx)
 			return nil, err
 		}
-		return &rec, nil
-	}
-
-	if !errors.Is(err, sql.ErrNoRows) {
-		s.observeMySQLErr(err)
-		rollbackQuiet(tx)
-		return nil, err
-	}
-
-	intentID := DeterministicIntentID(in.TaskID, in.Seq, in.EffectKind)
-	if _, err := tx.ExecContext(ctx,
-		`INSERT INTO intents (id, task_id, seq, epoch, effect_kind, status, request_json)
-		 VALUES (?, ?, ?, ?, ?, 'pending', ?)`,
-		intentID, in.TaskID, in.Seq, in.Epoch, string(in.EffectKind), in.RequestJSON,
-	); err != nil {
-		s.observeMySQLErr(err)
-		rollbackQuiet(tx)
-		return nil, err
-	}
-
-	var createdAt time.Time
-	if err := tx.QueryRowContext(ctx, `SELECT created_at FROM intents WHERE id = ?`, intentID).Scan(&createdAt); err != nil {
-		rollbackQuiet(tx)
-		return nil, err
+		rec.Epoch = in.Epoch
 	}
 	if err := tx.Commit(); err != nil {
 		s.observeMySQLErr(err)
 		return nil, err
 	}
-
-	return &Intent{
-		ID:          intentID,
-		TaskID:      in.TaskID,
-		Seq:         in.Seq,
-		Epoch:       in.Epoch,
-		EffectKind:  in.EffectKind,
-		Status:      verify.IntentPending,
-		RequestJSON: in.RequestJSON,
-		CreatedAt:   createdAt.UTC(),
-		Reused:      false,
-	}, nil
+	return &rec, nil
 }
 
 // CompleteIntent records the durable result of an external side effect,

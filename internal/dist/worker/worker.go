@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/secacy/agent-harness/internal/dist/cas"
+	"github.com/secacy/agent-harness/internal/dist/quota"
 	"github.com/secacy/agent-harness/internal/dist/store"
 	"github.com/secacy/agent-harness/internal/dist/verify"
 )
@@ -77,6 +78,7 @@ type Config struct {
 	WorkerID        string
 	Store           *store.Store
 	CAS             *cas.Store
+	Quota           *quota.Client // optional D6 global quota & circuit-breaker admission control
 	WorkRoot        string
 	Executor        StepExecutor
 	LeaseTTL        time.Duration
@@ -137,6 +139,19 @@ func (w *Worker) Run(ctx context.Context) error {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
+		if w.cfg.Quota != nil {
+			open, err := w.cfg.Quota.AdmissionOpen(ctx)
+			if err != nil || !open {
+				timer := time.NewTimer(w.cfg.PollInterval)
+				select {
+				case <-timer.C:
+					continue
+				case <-ctx.Done():
+					timer.Stop()
+					return ctx.Err()
+				}
+			}
+		}
 		claimed, err := w.cfg.Store.ClaimTask(ctx, w.cfg.WorkerID, w.cfg.LeaseTTL)
 		if errors.Is(err, store.ErrNoTaskAvailable) {
 			timer := time.NewTimer(w.cfg.PollInterval)
@@ -172,6 +187,15 @@ func (w *Worker) Run(ctx context.Context) error {
 // RunOnce claims and executes at most one task. Returns (true, err) if a task
 // was claimed, or (false, nil) if no task was available.
 func (w *Worker) RunOnce(ctx context.Context) (bool, error) {
+	if w.cfg.Quota != nil {
+		open, err := w.cfg.Quota.AdmissionOpen(ctx)
+		if err != nil {
+			return false, err
+		}
+		if !open {
+			return false, quota.ErrCircuitOpen
+		}
+	}
 	claimed, err := w.cfg.Store.ClaimTask(ctx, w.cfg.WorkerID, w.cfg.LeaseTTL)
 	if errors.Is(err, store.ErrNoTaskAvailable) {
 		return false, nil

@@ -11,6 +11,7 @@ import (
 
 	"github.com/secacy/agent-harness/internal/agent"
 	"github.com/secacy/agent-harness/internal/deepseek"
+	"github.com/secacy/agent-harness/internal/dist/quota"
 	"github.com/secacy/agent-harness/internal/dist/store"
 	"github.com/secacy/agent-harness/internal/dist/verify"
 )
@@ -34,11 +35,19 @@ func (t provenanceTransport) RoundTrip(req *http.Request) (*http.Response, error
 
 // IntentLLMConfig configures fenced, intent-backed LLM invocation.
 type IntentLLMConfig struct {
-	Store       *store.Store
-	Endpoint    string // e.g. MockLLMServer.ChatCompletionsURL()
-	Model       string
-	APIKey      string
-	HTTPTimeout time.Duration
+	Store           *store.Store
+	Quota           *quota.Client // optional D6 global rate-limit & 429/circuit client
+	EstimatedTokens int64         // soft TPM pre-reservation estimate
+	Max429Retries   int           // defaults to 12 when Quota is set or IndependentRetryOn429
+	Endpoint        string        // e.g. MockLLMServer.ChatCompletionsURL()
+	Model           string
+	APIKey          string
+	HTTPTimeout     time.Duration
+
+	// Test-only control switch for E4: independent worker retries on 429 without global pause.
+	EnableTestSwitches    bool
+	IndependentRetryOn429 bool
+	IndependentRetryDelay time.Duration
 
 	// Optional test hooks for E3 crash injection.
 	AfterIntentAcquired func(intent *store.Intent)
@@ -109,8 +118,59 @@ func CallLLMWithIntent(ctx context.Context, cfg IntentLLMConfig, sc StepContext,
 		return agent.Reply{}, intent, err
 	}
 
-	reply, err := client.Complete(ctx, messages, tools)
-	if err != nil {
+	maxRetries := cfg.Max429Retries
+	if maxRetries <= 0 {
+		if cfg.Quota != nil || (cfg.EnableTestSwitches && cfg.IndependentRetryOn429) {
+			maxRetries = 12
+		}
+	}
+
+	var reply agent.Reply
+	for attempt := 0; ; attempt++ {
+		var grant quota.Grant
+		if cfg.Quota != nil {
+			grant, err = cfg.Quota.Acquire(ctx, cfg.EstimatedTokens)
+			if err != nil {
+				return agent.Reply{}, intent, err
+			}
+		}
+
+		reply, err = client.Complete(ctx, messages, tools)
+		if err == nil {
+			if cfg.Quota != nil {
+				var actualTokens int64
+				if reply.Usage != nil {
+					actualTokens = reply.Usage.TotalTokens
+				}
+				_ = cfg.Quota.ReportSuccess(ctx, grant, actualTokens)
+			}
+			break
+		}
+
+		var httpErr *deepseek.HTTPError
+		if errors.As(err, &httpErr) && httpErr.StatusCode == http.StatusTooManyRequests {
+			if cfg.Quota != nil {
+				_ = cfg.Quota.Report429(ctx, 0)
+			}
+			if attempt < maxRetries {
+				if cfg.Quota == nil && cfg.EnableTestSwitches && cfg.IndependentRetryOn429 {
+					delay := cfg.IndependentRetryDelay
+					if delay <= 0 {
+						delay = 20 * time.Millisecond
+					}
+					timer := time.NewTimer(delay)
+					select {
+					case <-timer.C:
+					case <-ctx.Done():
+						timer.Stop()
+						return agent.Reply{}, intent, ctx.Err()
+					}
+				}
+				continue
+			}
+		} else if cfg.Quota != nil {
+			_ = cfg.Quota.ReportError(ctx)
+		}
 		return agent.Reply{}, intent, err
 	}
 

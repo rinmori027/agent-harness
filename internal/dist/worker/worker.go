@@ -86,10 +86,14 @@ type Config struct {
 	HeartbeatMode   HeartbeatMode // defaults to HeartbeatProgressGated
 	Clock           verify.Clock  // optional; defaults to UTC wall clock
 
-	// Test hooks (nil in normal execution)
-	OnClaimed       func(claimed *store.ClaimedTask)
-	BeforeStepCommit func(taskID string, epoch int64, seq int)
-	AfterStepCommit  func(rec store.StepRecord)
+	// Test hooks and control switches (nil/false in normal execution).
+	EnableTestSwitches     bool
+	WriteLogBeforeSnapshot bool // E3 control switch: commits step_log BEFORE writing CAS snapshot
+	OnClaimed              func(claimed *store.ClaimedTask)
+	BeforeStepCommit       func(taskID string, epoch int64, seq int)
+	AfterSnapshotBeforeLog func(taskID string, epoch int64, seq int, snapHash string)
+	AfterLogBeforeSnapshot func(taskID string, epoch int64, seq int, snapHash string)
+	AfterStepCommit        func(rec store.StepRecord)
 }
 
 // Worker polls MySQL for claimable tasks and executes them to completion or
@@ -304,22 +308,54 @@ func (w *Worker) executeClaimed(parent context.Context, claimed *store.ClaimedTa
 		}
 
 		// Step commit protocol: persist immutable snapshot to CAS BEFORE writing step_log.
-		snapHash, err := w.cfg.CAS.PutWorkspace(taskCtx, wsDir)
-		if err != nil {
-			return fmt.Errorf("put snapshot: %w", err)
-		}
-
-		rec, err := w.cfg.Store.CommitStep(taskCtx, store.CommitStepInput{
-			TaskID:       claimed.ID,
-			Seq:          nextSeq,
-			Epoch:        claimed.Epoch,
-			SnapshotHash: snapHash,
-			PrevHash:     prevHash,
-			StateJSON:    outcome.StateJSON,
-		})
-		if err != nil {
-			// Ownership lost (fencing rejected) or duplicate step -> immediately stop.
-			return err
+		// Only the E3 control switch (EnableTestSwitches && WriteLogBeforeSnapshot)
+		// reverses this order to reproduce I2 failure on crash.
+		var (
+			snapHash string
+			rec      store.StepRecord
+		)
+		if w.cfg.EnableTestSwitches && w.cfg.WriteLogBeforeSnapshot {
+			snapHash, err = cas.WorkspaceSnapshotHash(taskCtx, wsDir)
+			if err != nil {
+				return fmt.Errorf("compute snapshot hash: %w", err)
+			}
+			rec, err = w.cfg.Store.CommitStep(taskCtx, store.CommitStepInput{
+				TaskID:       claimed.ID,
+				Seq:          nextSeq,
+				Epoch:        claimed.Epoch,
+				SnapshotHash: snapHash,
+				PrevHash:     prevHash,
+				StateJSON:    outcome.StateJSON,
+			})
+			if err != nil {
+				return err
+			}
+			if w.cfg.AfterLogBeforeSnapshot != nil {
+				w.cfg.AfterLogBeforeSnapshot(claimed.ID, claimed.Epoch, nextSeq, snapHash)
+			}
+			if _, err = w.cfg.CAS.PutWorkspace(taskCtx, wsDir); err != nil {
+				return fmt.Errorf("put snapshot after log: %w", err)
+			}
+		} else {
+			snapHash, err = w.cfg.CAS.PutWorkspace(taskCtx, wsDir)
+			if err != nil {
+				return fmt.Errorf("put snapshot: %w", err)
+			}
+			if w.cfg.AfterSnapshotBeforeLog != nil {
+				w.cfg.AfterSnapshotBeforeLog(claimed.ID, claimed.Epoch, nextSeq, snapHash)
+			}
+			rec, err = w.cfg.Store.CommitStep(taskCtx, store.CommitStepInput{
+				TaskID:       claimed.ID,
+				Seq:          nextSeq,
+				Epoch:        claimed.Epoch,
+				SnapshotHash: snapHash,
+				PrevHash:     prevHash,
+				StateJSON:    outcome.StateJSON,
+			})
+			if err != nil {
+				// Ownership lost (fencing rejected) or duplicate step -> immediately stop.
+				return err
+			}
 		}
 		touchProgress()
 		if w.cfg.AfterStepCommit != nil {

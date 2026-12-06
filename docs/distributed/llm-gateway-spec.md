@@ -151,18 +151,16 @@ flowchart LR
 - **暂定**：Redis + Lua（单实例/主从，Key 带 `{provider:model:key}` hash tag 兼容 Cluster），单 Key 全维度一次 Lua 脚本原子完成
 - **推翻条件**：Redis RTT 或热 Key 成为实测瓶颈，再改为网关本地分片
 
-### GD3 多维限流算法（修正大上下文冲突）
-- **选项**：全维度标准小突发 GCRA（长上下文 40K token 会活锁或超限）；全维度 ZSET 滑窗日志（内存 O(n)）；混合算法（RPM 标准 GCRA + Token 债务 GCRA / 分桶滑窗 + 并发短租约 Watchdog）
-- **暂定（G-M0 强化）**：
-  - **在途并发（DeepSeek 首要硬约束）**：Redis ZSET 租约（成员 `res_id`，分数到期时间），**短 TTL（如 `15s`）+ 在途每 `5s` Watchdog 续期**，兼顾 60s–180s 长推理不误释放与网关崩溃 15s 内快速回收（G-M0 确认 DeepSeek 官方以账号级在途并发为主限流维度：`deepseek-flash` 默认 2500 / `deepseek-v4-pro` 500）；
-  - **RPM**：标准 **GCRA**（`cost=1`，O(1) 空间，平滑发包避免瞬间齐射，兼容 OpenAI/Anthropic 及自有 QPS 平滑）；
-  - **ITPM / OTPM**：**债务 GCRA（Virtual Time / Debt GCRA）**——允许单笔 `cost ≤ 窗口总额` 的长上下文请求放行，同时把 `TAT` 往后推进 `cost / rate` 秒（预支未来时间槽，后续请求等待还债），在严格不饿死大请求的同时保证任意窗口不超额；并保留秒级分桶滑窗作 GE1 对照。
-- **推翻条件**：GE1 实测债务 GCRA 利用率显著劣于秒级分桶滑窗
+### GD3 多维限流算法（G-M2 实测推翻并定型）
+- **选项**：全维度标准小突发 GCRA（长上下文 40K token 活锁）；RPM GCRA + Token 债务 GCRA；RPM 严格 GCRA + Token 保守子分桶滑窗（20 分桶）+ 并发短租约 Watchdog
+- **已定（GE1/GE5 实测推翻暂定方案）**：
+  - **在途并发（DeepSeek 首要硬约束）**：Redis ZSET 租约（成员 `res_id`，分数到期时间），**短 TTL（默认 `15s`）+ 在途每 `5s` Watchdog 续期**（GE5 实测：长推理 0 误释放并发，真实 OS 子进程 `SIGKILL` 后 `234ms` 自动回收 `220ms` 租约，无 TTL 对照则永久泄漏）；
+  - **RPM**：严格 **GCRA**（`cost=1, τ=0`，O(1) 空间，数学保证任意长度 `W` 滑窗 `≤ L`）；
+  - **ITPM / OTPM**：**由暂定的债务 GCRA 改为保守子分桶滑窗（Redis Hash `20` 子分桶，O(1) 常数空间）**。推翻原因：GE1 实测证明，债务 GCRA 仅存单个标量 `TAT`，40K 长上下文紧随小请求到达时会使滑窗瞬时冲高至 `135,853 / 60,000`（+126%，触发 4 次上游 429，**Q2 FAIL**）；而 20 子分桶滑窗在同负载下峰值精准卡在 `59,643 / 60,000`、**0 次 429**、40K 大请求 3/3 全部完成、Q1/Q2/Q3/Q6 全 PASS，且结算退款仅需一次 `HINCRBY`。
 
-### GD4 输出 token 怎么预占
-- **选项**：按 `max_tokens`（浪费数倍）；固定估算（E4 实测偏差 +30%）；历史 P75 分位数预占
-- **已确认方向（待 GE7 定分位）**：按 `(task_kind, model)` 历史 P75 预占，响应后按真实 `usage` 结算差额；OTPM 留 10% 安全余量（G-M0 实测 `deepseek-flash` `max_output_tokens = 393,216`、client 默认 `4096`，实证按 `max_tokens` 预占会造成数倍至数十倍额度浪费）
-- **推翻条件**：GE7 实测 OTPM 429 率过高，调高至 P90 或动态 EMA
+### GD4 输出 token 怎么预占（G-M2 实测推翻并定型）
+- **选项**：按 `max_tokens`（利用率暴跌）；固定估算；历史 P75 + 10%；历史 P90 + 10%
+- **已定（GE7 实测由 P75 调高至 P90）**：按 `(task_kind, model)` 历史 **P90 + 10% 安全余量**预占，响应后按真实 `usage.completion_tokens` 结算差额。推翻原因：GE7 在典型双峰 Coding Agent 输出分布（70% 短工具调用 + 15% 中等编辑 + 15% 长 diff）+ 8 并发在途重叠下，**P75 + 10% 引发 18 次上游 OTPM 429（36.0% 429 率，超额 5.6%）**；切换至 **P90 + 10%** 后 OTPM 429 降至 **`0`（0.0%）**、超额降至 **`0.3%`**，同时利用率达 **`76.4%`**（为 `max_tokens` 对照 `40.6%` 的 **1.88 倍**）。
 
 ### GD5 生效限额与响应头乱序防护
 - **选项**：静态配置；响应头直接覆盖；响应头单调校准 + AIMD
@@ -243,6 +241,6 @@ flowchart LR
 
 **开放问题**：
 - [x] DeepSeek API 实际返回哪些限流头、429 语义及本地 token 计数误差？已于 **G-M0** 实测闭环，见 [gm0-deepseek-calibration.md](gm0-deepseek-calibration.md)（无 `x-ratelimit-*` 头、账号级在途并发主限流、`402` 余额不足、`tools` 模板固定 `+220` tokens）
-- [ ] ITPM/OTPM 债务 GCRA vs 秒级分桶滑窗的实际利用率与突发表现？由 **GE1** 实测决定
-- [ ] OTPM 预占最优分位（P75 vs P90）？由 **GE7** 实测决定
+- [x] ITPM/OTPM 债务 GCRA vs 秒级分桶滑窗的实际利用率与突发表现？已于 **G-M2 / GE1** 实测闭环：推翻债务 GCRA（滑窗冲高至 `L+40K` 致 Q2 FAIL），定型为 **20 子分桶保守滑窗**（峰值 `59,643/60,000`、0 429、Q1/Q2/Q3/Q6 全 PASS）
+- [x] OTPM 预占最优分位（P75 vs P90）？已于 **G-M2 / GE7** 实测闭环：双峰 Coding 负载下 P75 引发 36.0% OTPM 429，定型为 **P90 + 10%**（0% 429、0.3% 超额、76.4% 利用率）
 - [ ] 背压三档水位（`green`/`yellow`/`red`）与短排队上限的具体阈值？由 **GE6** 实测决定

@@ -249,3 +249,14 @@
   - **现象**：同一句 11-token 的英文消息，仅挂载 1 个 220 字节的 `read_file` 工具，实测 `prompt_tokens` 从 `11` 跳到 **`302`（`+291`）**；挂 2 个工具升至 `380`（`+78`）；4 个工具叠加 Go 代码片段从 `266` 跳到 **`762`（`+496`）**。说明 DeepSeek chat template 在 `len(tools) > 0` 时会注入约 `~220 tokens` 的内置工具调用指令包装。
   - **影响与实测数据**：朴素 `Content bytes/4` 在 9/9 样本上全部低估（带工具场景低估 **`-25.8%` 至 `-97.4%`**，直接破坏 Q2）；改用无外依赖分字符加权估算并叠加 `len(tools) > 0` 的 `+220` 模板开销后，9/9 样本实现 **`0` 低估**，非极短样本（266–2,352 tokens）误差收敛在 **`+1.2%` ~ `+17.7%`**（由 200 响应按真实 `usage.prompt_tokens` 结算退回差额）。
 - **其他验证事实**：① `P6`→`P7` 重复前缀实测 `prompt_cache_hit_tokens (640) + prompt_cache_miss_tokens (209) == prompt_tokens (849)`，ITPM 结算以 `usage.prompt_tokens` 为准；② `/models` 返回 `max_output_tokens = 393,216`，实证 GD4 不能按 `max_tokens` 预占。
+
+---
+
+### [2026-12-07 | G-M1 | 出错的地方 & 实验数据] 动态降额场景下滑窗检查器初版存在漏报（被人工坏日志检出）
+
+- **出错的地方**：初版 [invariants.go](../../internal/gateway/gwverify/invariants.go) 的 Q1/Q2 仅对全量请求跑一次双指针滑窗 `[left, right]`；当厂商在 `T_drop` 动态降额（GE2）时，若降额前已有请求 `u1` 落在当前 `W` 窗口左端，则 `effectiveLimitForWindow(u1, right)` 仍按旧限额放行，直接**掩盖了 `T_drop + grace` 之后子窗口 `[u2, u3]` 未收敛的超限流量**。
+- **怎么暴露的**：人工坏日志测试 `Q1_dynamic_limit_drop_not_converged` 直接报出漏检（预期 FAIL Q1 但返回 PASS）。
+- **怎么修的**：在全量滑窗扫描之外，对 `LimitHistory` 中每次降额阶段 `effAt = EffectiveFrom + LimitDropGrace` 追加一次从 `effAt` 起点的后段滑窗检查，同时补充正常收敛正例测试防止误报。
+- **G-M1 验收数据**（Go `1.26.5`，`go test -v -race -count=1 ./internal/gateway/gwverify`）：
+  - 多维 Mock LLM：验证与 `internal/deepseek.Client` 线协议兼容、DeepSeek 模式零 `x-ratelimit-*` 头 + `X-Ds-Trace-Id`、多 Key 共享 `quota_group` 并发/ITPM 扣减、四维（RPM/ITPM/OTPM/Concurrency）独立拒流、401/402 动态切换、早发慢回乱序响应头复现、`FaultDropAfter`（EOF）与本地 Redis 经 `verify.TCPFaultProxy` 黑洞断连/恢复。
+  - Q1–Q6 / L1–L2 离线检查器：**23/23** 人工坏日志 100% 检出（`0` 漏检），干净基线、429 安全切组重试、OTPM 超额指标记录与动态降额收敛正例均 `0` 误报。

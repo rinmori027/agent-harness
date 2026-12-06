@@ -236,3 +236,16 @@
 
 
 
+
+---
+
+### [2026-12-07 | G-M0 | 意外 & 决策变化 & 实验数据] DeepSeek API 真实校准：无 `x-ratelimit-*` 响应头、账号级并发共享与 `tools` 模板 `+220 tokens` 隐藏开销
+
+- **实验条件**：经用户显式授权，直连 `https://api.deepseek.com`（模型 `deepseek-flash` / `DeepSeek-V4.1-Flash`，`stream=false`，`thinking={"type":"disabled"}`，`max_tokens=8..16`，基线 commit `881c493`），共执行 1 次免费 `GET /models` + 1 次无效 Key `401` + 13 次极小额 completion（合计输入 `5,812` tokens），完整记录见 [gm0-deepseek-calibration.md](gm0-deepseek-calibration.md)。
+- **意外 1（无 `x-ratelimit-*` 响应头 & 账号级并发共享）**：
+  - **现象**：200 OK、4 并发突发与 401 响应均只返回 `Server: elb`、CloudFront 头与 `X-Ds-Trace-Id`，**完全没有 `x-ratelimit-*` 头**；对照 DeepSeek 官方文档，其核心上游约束为**账号级在途并发**（同账号下多把 API Key 共享上限，例：`deepseek-flash` 2,500、`deepseek-v4-pro` 500），且余额不足返回 **`HTTP 402`**（401 为 `authentication_error`）。
+  - **决策变化（修订 GD3/GD5/GD6/GD10）**：① GD10 引入 `quota_group`（默认 `account_id`，独立账号退化为 `key_id`），同账号多 Key 共享配额桶与冷却/402 禁用状态，防止多 Key 配置误判容量翻倍；② `disabled` 触发码扩展为 `401/402/403`；③ GD5 确认 DeepSeek 走静态配置 + AIMD + 可选 `Retry-After`（单调响应头校准保留给 OpenAI/Anthropic 风格厂商）；④ GD3 并发短租约 + Watchdog 升格为 DeepSeek 场景主防线；⑤ G2 利用率目标定为无头 AIMD 模式 `≥ 75%`、有头/固定限额模式 `≥ 80%`。
+- **意外 2（Coding Agent `tools` 定义触发 `+220 tokens` 模板固定开销）**：
+  - **现象**：同一句 11-token 的英文消息，仅挂载 1 个 220 字节的 `read_file` 工具，实测 `prompt_tokens` 从 `11` 跳到 **`302`（`+291`）**；挂 2 个工具升至 `380`（`+78`）；4 个工具叠加 Go 代码片段从 `266` 跳到 **`762`（`+496`）**。说明 DeepSeek chat template 在 `len(tools) > 0` 时会注入约 `~220 tokens` 的内置工具调用指令包装。
+  - **影响与实测数据**：朴素 `Content bytes/4` 在 9/9 样本上全部低估（带工具场景低估 **`-25.8%` 至 `-97.4%`**，直接破坏 Q2）；改用无外依赖分字符加权估算并叠加 `len(tools) > 0` 的 `+220` 模板开销后，9/9 样本实现 **`0` 低估**，非极短样本（266–2,352 tokens）误差收敛在 **`+1.2%` ~ `+17.7%`**（由 200 响应按真实 `usage.prompt_tokens` 结算退回差额）。
+- **其他验证事实**：① `P6`→`P7` 重复前缀实测 `prompt_cache_hit_tokens (640) + prompt_cache_miss_tokens (209) == prompt_tokens (849)`，ITPM 结算以 `usage.prompt_tokens` 为准；② `/models` 返回 `max_output_tokens = 393,216`，实证 GD4 不能按 `max_tokens` 预占。

@@ -24,7 +24,7 @@ P0 的持久化 trace、生产循环离线回放和归因已完成五个历史 R
 
 | 需要了解什么 | 从哪里查 |
 | --- | --- |
-| 分布式任务执行（M0–M6 已验收） | [分布式 SPEC](distributed/SPEC.md)、[工程日志](distributed/engineering-log.md)、[M0 协议分析](distributed/m0-commit-protocol.md)、[M6 总结](distributed/m6-summary.md)、[LLM Gateway SPEC](distributed/llm-gateway-spec.md) |
+| 分布式任务执行（M0–M6 已验收） | [分布式 SPEC](distributed/SPEC.md)、[工程日志](distributed/engineering-log.md)、[M0 协议分析](distributed/m0-commit-protocol.md)、[M6 总结](distributed/m6-summary.md)、[LLM Gateway SPEC](distributed/llm-gateway-spec.md)、[G-M0 DeepSeek 校准](distributed/gm0-deepseek-calibration.md) |
 | 已有模块行为 | [运行时模块](../internal)、[rpcx 场景](../scenarios/rpcx/README.md)及各模块 README |
 | 历史结果 | [2026-10-22 固定四任务](experiments/2026-10-22-rpcx-fixed-real-model-01.md)、[2026-10-24 开发观察](experiments/2026-10-24-rpcx-current-dev-real-model-01.md)；完整条件与局限见原报告 |
 | P1 方案与校准 | [策略设计](worklog/2026-10-31-p1-baseline-ablation.md)、[真值复核选择](worklog/2026-10-31-p1-truth-review.md)、[Docker 校准](experiments/2026-10-31-p1-docker-calibration.md)；校准不计入正式效果数据 |

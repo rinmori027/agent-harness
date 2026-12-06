@@ -17,7 +17,7 @@
 **目标**：
 
 1. **G1 上游安全**：每个 `(provider, model, key)` 的 RPM、ITPM、并发不超过生效限额；OTPM 超额有界并可度量
-2. **G2 吞吐**：饱和负载下各维度利用率达到目标值（具体阈值在 G-M0 实测 DeepSeek 行为后确定）
+2. **G2 吞吐**：饱和负载下各维度利用率达到目标值（G-M0 校准定型：无响应头 AIMD/并发模式下 `≥ 75%`；带标准限流头或四维固定限额 Mock 下 `≥ 80%`）
 3. **G3 优先级与背压**：高优先级请求等待时间有界，低优先级不饿死；配额紧张时通过背压水位联动调度层 `AdmissionOpen`
 4. **G4 可用性**：单 Key、单网关实例或 Redis 故障时，服务降级而非整体中断
 5. **G5 安全**：Worker 零厂商密钥；网关侧校验任务租约 `epoch`，将僵尸越权窗口压缩到毫秒级
@@ -51,8 +51,8 @@
 | 术语 | 定义 |
 | --- | --- |
 | 网关 Gateway | 无状态多副本出站服务，所有 LLM 流量唯一出口，集中托管厂商 API Key |
-| Key 池 | 某模型可用的一组 `(provider, region, key_id)`，各自维护独立限额与健康状态 |
-| 配额桶 Bucket | `(provider, model, key_id)` 的四维限流状态：RPM / ITPM / OTPM / 并发 |
+| Key 池 | 某模型可用的一组 `(provider, region, quota_group, key_id)`；同账号多 Key 通过 `quota_group`（默认 `account_id`）共享账号级配额桶，单 Key 鉴权健康仍按 `key_id` 隔离 |
+| 配额桶 Bucket | `(provider, model, quota_group)` 的四维限流状态：RPM / ITPM / OTPM / 并发（独立账号 Key 的 `quota_group = key_id`） |
 | 预留 Reservation | 发请求前在全部维度原子占用的额度，带唯一 `res_id` 与短 TTL |
 | 结算 Settlement | 收到响应后按真实 `usage` 多退少补 ITPM/OTPM 差额，并释放并发槽位 |
 | 生效限额 | `min(配置上限, 响应头校准值, AIMD 当前值)` |
@@ -117,9 +117,9 @@ flowchart LR
 
 **2. 出站 Fencing（GD8）**：网关通过 `EpochVerifier` 接口执行主键点查 `SELECT epoch, state, expires_at > NOW(6) FROM tasks WHERE id = ?`；若 `state != 'leased'` 或 `epoch` 不匹配或租约已过期，直接返回 `409 Conflict`（`ErrOwnershipLost`），不扣配额、不发上游。
 
-**3. 计量**：本地 tokenizer / 计数适配器计算输入 token；输出 token 按 `(task_kind, model)` 历史 P75 预估（不按 `max_tokens` 死扣）。
+**3. 计量**：本地计数适配器计算输入 token（G-M0 实测修订：必须包含 `tools` JSON Schema 与 DeepSeek 工具模板固定开销 `+220` tokens，采用分字符加权估算避免 Coding Agent 场景低估 25%–97%）；输出 token 按 `(task_kind, model)` 历史 P75 预估（不按 `max_tokens` 死扣，G-M0 实测 `deepseek-flash` `max_output_tokens = 393,216`）。
 
-**4. 四维原子预留与短排队**：按生效余量排序健康 Key，逐个执行 Redis Lua 脚本在 `{provider:model:key}` 同一槽位原子完成 RPM + ITPM + OTPM + 并发预留。若全 Key 暂无余量：
+**4. 四维原子预留与短排队**：按生效余量排序健康 Key，逐个执行 Redis Lua 脚本在 `{provider:model:quota_group}` 同一槽位原子完成 RPM + ITPM + OTPM + 并发预留。若全 Key 暂无余量：
 - 若预计等待 ≤ 短排队上限（如 `3s`）且未超 `deadline`，进入网关有界优先级队列等待；
 - 否则立即返回 `429` + 建议 `Retry-After` + 当前背压水位，由 Worker 侧维持租约心跳后退避重入（避免长连接绑死网关和跨副本优先级反转）。
 
@@ -129,12 +129,13 @@ flowchart LR
 
 | 上游结果 | 配额处理 | 重试 |
 | --- | --- | --- |
-| `200 OK` | 按真实 `usage` 结算 ITPM/OTPM 差额，释放并发；单调校准该 Key 响应头水位 | — |
-| `429` / 明确未处理的过载 | RPM 保留计数，token 退回，释放并发；Key 按 `Retry-After` 进入冷却，AIMD 下调 | 可换健康 Key 重试（`deadline` 内） |
+| `200 OK` | 按真实 `usage.prompt_tokens`（含 `prompt_cache_hit_tokens`）与 `completion_tokens` 结算差额，释放并发；单调校准响应头水位；记录上游追踪头（如 `X-Ds-Trace-Id`） | — |
+| `429` / `503`（过载） | RPM 保留计数，token 退回，释放并发；该 `quota_group` 按 `Retry-After` 进入冷却，AIMD 下调 | 可换健康 `quota_group` 重试（`deadline` 内） |
+| `401` / `402` / `403` | token 退回，释放并发；`401`/`403` 禁用该 `key_id`，**`402`（余额不足）禁用整个 `quota_group`** | `401`/`402`/`403` 不可在同组重试，可切至其他健康 `quota_group` |
 | 建连失败（请求字节未发出） | 全部退回，释放并发 | 可重试 |
 | 已发出后 EOF / 读超时 | 按预留值保守结算，释放并发，标记 `unknown` | **绝不重试**，返回 `UpstreamUnknown` 给 Worker 由意图对账处理 |
 
-> 注：“429 是否计入厂商额度、是否保证未被处理”须在 **G-M0** 用真实 DeepSeek API 实测确认。
+> 注：以上 DeepSeek 错误码、无 `x-ratelimit-*` 响应头及 `prompt_cache_hit_tokens` 口径已于 **G-M0** 实测确认，详见 [gm0-deepseek-calibration.md](gm0-deepseek-calibration.md)。
 
 ## 关键设计决策
 
@@ -152,24 +153,23 @@ flowchart LR
 
 ### GD3 多维限流算法（修正大上下文冲突）
 - **选项**：全维度标准小突发 GCRA（长上下文 40K token 会活锁或超限）；全维度 ZSET 滑窗日志（内存 O(n)）；混合算法（RPM 标准 GCRA + Token 债务 GCRA / 分桶滑窗 + 并发短租约 Watchdog）
-- **暂定**：
-  - **RPM**：标准 **GCRA**（`cost=1`，O(1) 空间，平滑发包避免瞬间齐射）；
-  - **ITPM / OTPM**：**债务 GCRA（Virtual Time / Debt GCRA）**——允许单笔 `cost ≤ 窗口总额` 的长上下文请求放行，同时把 `TAT` 往后推进 `cost / rate` 秒（预支未来时间槽，后续请求等待还债），在严格不饿死大请求的同时保证任意窗口不超额；并保留秒级分桶滑窗作 GE1 对照；
-  - **在途并发**：Redis ZSET 租约（成员 `res_id`，分数到期时间），**短 TTL（如 `15s`）+ 在途每 `5s` Watchdog 续期**，兼顾 60s–180s 长推理不误释放与网关崩溃 15s 内快速回收。
-- **推翻条件**：G-M0 实测 DeepSeek 限流机制（如纯并发或固定窗口）下，该算法利用率显著劣于对应模型
+- **暂定（G-M0 强化）**：
+  - **在途并发（DeepSeek 首要硬约束）**：Redis ZSET 租约（成员 `res_id`，分数到期时间），**短 TTL（如 `15s`）+ 在途每 `5s` Watchdog 续期**，兼顾 60s–180s 长推理不误释放与网关崩溃 15s 内快速回收（G-M0 确认 DeepSeek 官方以账号级在途并发为主限流维度：`deepseek-flash` 默认 2500 / `deepseek-v4-pro` 500）；
+  - **RPM**：标准 **GCRA**（`cost=1`，O(1) 空间，平滑发包避免瞬间齐射，兼容 OpenAI/Anthropic 及自有 QPS 平滑）；
+  - **ITPM / OTPM**：**债务 GCRA（Virtual Time / Debt GCRA）**——允许单笔 `cost ≤ 窗口总额` 的长上下文请求放行，同时把 `TAT` 往后推进 `cost / rate` 秒（预支未来时间槽，后续请求等待还债），在严格不饿死大请求的同时保证任意窗口不超额；并保留秒级分桶滑窗作 GE1 对照。
+- **推翻条件**：GE1 实测债务 GCRA 利用率显著劣于秒级分桶滑窗
 
 ### GD4 输出 token 怎么预占
 - **选项**：按 `max_tokens`（浪费数倍）；固定估算（E4 实测偏差 +30%）；历史 P75 分位数预占
-- **暂定**：按 `(task_kind, model)` 历史 P75 预占，响应后按真实 `usage` 结算差额；OTPM 留 10% 安全余量
+- **已确认方向（待 GE7 定分位）**：按 `(task_kind, model)` 历史 P75 预占，响应后按真实 `usage` 结算差额；OTPM 留 10% 安全余量（G-M0 实测 `deepseek-flash` `max_output_tokens = 393,216`、client 默认 `4096`，实证按 `max_tokens` 预占会造成数倍至数十倍额度浪费）
 - **推翻条件**：GE7 实测 OTPM 429 率过高，调高至 P90 或动态 EMA
 
 ### GD5 生效限额与响应头乱序防护
 - **选项**：静态配置；响应头直接覆盖；响应头单调校准 + AIMD
-- **暂定**：`生效限额 = min(配置上限, 响应头校准上限, AIMD 当前值)`。为防止并发请求乱序回包导致旧的更大 `remaining` 覆盖新水位造成超发，**同一 `reset_at` 周期内 `remaining` 只允许单调向下修正（`min`）**；无响应头或 429 时走 AIMD 乘法降速（×0.5）与持续成功加法慢探
-- **注意**：DeepSeek 实际返回哪些限流响应头由 G-M0 实测登记
+- **已定（G-M0 校准）**：`生效限额 = min(配置上限, 响应头校准上限, AIMD 当前值)`。G-M0 实测 **DeepSeek 不返回任何 `x-ratelimit-*` 响应头**，故对 DeepSeek 走静态配置 + AIMD（`429`/`503` 乘法降速 ×0.5、持续成功加法慢探）+ 可选 `Retry-After`；对 OpenAI/Anthropic 等提供标准限流头的厂商保留**同一 `reset_at` 周期内 `remaining` 单调向下校准（`min`）**，防止并发乱序回包覆盖新水位造成超发
 
 ### GD6 安全重试策略
-- **暂定**：仅在可证明上游未处理（429、建连失败）时由网关切换健康 Key 重试；请求字节已发出但发生 EOF/超时一律不重试，返回 `UpstreamUnknown` 交由 Worker 的 `intents` 意图对账处理，守住 I3/Q5
+- **已定（G-M0 校准）**：仅在可证明上游未处理（`429`、`503` 过载、建连失败）时由网关切换健康 `quota_group` 重试；`401`/`402`/`403` 绝不在同组重试；请求字节已发出但发生 EOF/超时一律不重试，返回 `UpstreamUnknown` 交由 Worker 的 `intents` 意图对账处理，守住 I3/Q5
 
 ### GD7 短排队、优先级与背压
 - **暂定**：网关仅做**有界短排队（如 `≤ 3s`）**吸收微突刺，避免长连接占用与跨副本优先级反转；超过短排队阈值立即返回明确退避时间与背压水位。优先级 `interactive > ci > batch` + 老化；按排队等待 P95 与拒绝率计算 `green`/`yellow`/`red`：
@@ -185,8 +185,11 @@ flowchart LR
 - **暂定**：**fail-open 本地保守降级**——Redis 不可达时各网关实例自动切至内存本地 GCRA，配额取 `生效限额 / 已知实例数 × 0.8`，叠加响应头与 429 退避并告警；Redis 恢复或主从切主后临时下调限额一个窗口吸收可能丢失的近期预留
 - **推翻条件**：若上游对偶发超额存在封号级严惩，则该 Provider 切为 fail-closed
 
-### GD10 Key 管理与健康状态机
-- **暂定**：密钥由环境变量/受控配置文件加载至网关进程（Worker 零密钥）；每个 Key 维护状态机：`healthy` → `cooling`（429，按 `Retry-After` 自动恢复）→ `healthy`；401/403 吊销或余额耗尽进入 `disabled`（需人工恢复）
+### GD10 Key 管理与健康状态机（G-M0 修订）
+- **已定**：密钥由环境变量/受控配置文件加载至网关进程（Worker 零密钥）。引入 **`quota_group`（默认 `account_id`，独立账号时退化为 `key_id`）**：因 G-M0 确认 DeepSeek 并发配额按账号级共享，同账号多 Key 共享同一 `{provider:model:quota_group}` 配额桶与冷却状态，避免误判容量翻倍。状态机分两层：
+  - **Key 级**：`healthy` → `disabled`（`401`/`403` 吊销，需人工恢复）；
+  - **QuotaGroup 级**：`healthy` → `cooling`（`429`/`503`，按 `Retry-After` 自动恢复）→ `healthy`；**`402`（余额不足）**直接进入 `disabled`（需充值后人工恢复）。
+  - 响应中透传并记录上游追踪头（如 `X-Ds-Trace-Id`）。
 
 ## 验证方案
 
@@ -239,7 +242,7 @@ flowchart LR
 - 单机部署 Redis 与多网关副本的网络/时钟边界，实验结论须如实注明
 
 **开放问题**：
-- [ ] DeepSeek API 实际返回哪些限流头、429 语义及本地 token 计数误差？由 **G-M0** 实测决定
+- [x] DeepSeek API 实际返回哪些限流头、429 语义及本地 token 计数误差？已于 **G-M0** 实测闭环，见 [gm0-deepseek-calibration.md](gm0-deepseek-calibration.md)（无 `x-ratelimit-*` 头、账号级在途并发主限流、`402` 余额不足、`tools` 模板固定 `+220` tokens）
 - [ ] ITPM/OTPM 债务 GCRA vs 秒级分桶滑窗的实际利用率与突发表现？由 **GE1** 实测决定
 - [ ] OTPM 预占最优分位（P75 vs P90）？由 **GE7** 实测决定
 - [ ] 背压三档水位（`green`/`yellow`/`red`）与短排队上限的具体阈值？由 **GE6** 实测决定

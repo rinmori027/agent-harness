@@ -180,8 +180,11 @@ func TestGE1_MultiDimStormAndLargeContext(t *testing.T) {
 			SubBuckets:     20,
 			SmallBurstBPS:  2000, // 0.20 * W = 12,000 tokens burst cap (smaller than 40K!)
 			ConcurrencyTTL: 10 * time.Second,
-			MaxQueueWait:   2500 * time.Millisecond,
-			Switches:       TestSwitches{DisableBigBarrier: disableBigBarrier},
+			MaxQueueWait: 2500 * time.Millisecond,
+			Switches: TestSwitches{
+				DisableBigBarrier:               disableBigBarrier,
+				DisableAIMDAndHeaderCalibration: true, // GE1 isolates TokenAlgo under fixed known limits
+			},
 		}, store)
 		if err != nil {
 			t.Fatalf("New gateway (%s): %v", name, err)

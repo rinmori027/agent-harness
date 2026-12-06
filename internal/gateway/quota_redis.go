@@ -254,6 +254,28 @@ func (s *RedisQuotaStore) Settle(
 	return settled, nil
 }
 
+// SyncITPMUsed synchronizes the sliding_buckets ITPM usage floor in Redis with an
+// upstream X-Ratelimit-Remaining-Tokens calibration. When monotonicOnly is true (GD5),
+// it only raises Redis usage (never rolls back on stale out-of-order headers).
+func (s *RedisQuotaStore) SyncITPMUsed(ctx context.Context, b BucketKey, window time.Duration, subBuckets int, targetUsed int64, monotonicOnly bool) error {
+	if window <= 0 {
+		window = 60 * time.Second
+	}
+	if subBuckets <= 0 {
+		subBuckets = 20
+	}
+	if targetUsed < 0 {
+		targetUsed = 0
+	}
+	keys := s.keysFor(b)
+	return luaSyncITPMUsedScript.Run(ctx, s.rdb, []string{keys[1]},
+		window.Microseconds(),
+		subBuckets,
+		targetUsed,
+		boolToInt(monotonicOnly),
+	).Err()
+}
+
 // AuditReservations returns a snapshot of all recorded reservations for Q6 offline verification.
 func (s *RedisQuotaStore) AuditReservations() []gwverify.ReservationRecord {
 	s.mu.Lock()
@@ -676,4 +698,51 @@ local new_meta = string.format('%s|%s|%s|%s|%s|%s|%s', parts[1], parts[2], bkt_i
 redis.call('HSET', res_key, res_id, new_meta)
 
 return {1, kind, now_us}
+`)
+
+var luaSyncITPMUsedScript = redis.NewScript(`
+local itpm_key    = KEYS[1]
+local window_us   = tonumber(ARGV[1])
+local sub_buckets = tonumber(ARGV[2])
+local target_used = tonumber(ARGV[3])
+local monotonic   = tonumber(ARGV[4]) == 1
+
+local t = redis.call('TIME')
+local now_us = tonumber(t[1]) * 1000000 + tonumber(t[2])
+local bucket_us = math.max(1, math.floor(window_us / sub_buckets))
+local cur_bkt = math.floor(now_us / bucket_us)
+local min_keep_bkt = cur_bkt - sub_buckets
+local key_ttl_ms = math.max(math.floor(window_us / 1000) * 3, 15000)
+
+local all = redis.call('HGETALL', itpm_key)
+local cur_used = 0
+local stale = {}
+for i = 1, #all, 2 do
+  local b = tonumber(all[i])
+  local v = tonumber(all[i + 1])
+  if b < min_keep_bkt then
+    table.insert(stale, all[i])
+  elseif v > 0 then
+    cur_used = cur_used + v
+  end
+end
+if #stale > 0 then
+  redis.call('HDEL', itpm_key, unpack(stale))
+end
+
+if monotonic then
+  if target_used > cur_used then
+    redis.call('HINCRBY', itpm_key, tostring(cur_bkt), target_used - cur_used)
+    redis.call('PEXPIRE', itpm_key, key_ttl_ms)
+  end
+else
+  -- Non-monotonic broken control (GE2): blindly overwrite active usage with header value,
+  -- allowing stale out-of-order responses to roll back quota and cause over-issuance.
+  redis.call('DEL', itpm_key)
+  if target_used > 0 then
+    redis.call('HSET', itpm_key, tostring(cur_bkt), target_used)
+    redis.call('PEXPIRE', itpm_key, key_ttl_ms)
+  end
+end
+return 1
 `)

@@ -292,3 +292,28 @@
 | **`p90_margin_10`（已定）** | **27** | **8,280** | **76.4%** | **0.3%** | **0 (0.0%)** | **PASS** |
 
   - **决策变化（GD4 推翻）**：在 8 并发在途重叠的双峰输出负载下，`P75 + 10%` 预估偏低导致 36.0% OTPM 429 率（触发 SPEC 推翻条件）；切换为 **`P90 + 10%`** 将上游 OTPM 429 归零（`36.0% → 0.0%`）、超额降至 `0.3%`，同时保持 `max_tokens` 对照 **1.88 倍**的稳态利用率（`76.4%` vs `40.6%`）。
+
+---
+
+### [2026-12-07 | G-M3 | 实验数据] GE2 厂商动态降额与乱序头防护、GE3 两层 Key/QuotaGroup 故障转移与 GE9 发包后 EOF 防盲目重试
+
+- **实验条件**：Apple M2 Pro (macOS 26.6.2), Go `1.26.5`, 本地单机 Redis `8.8.1` (`127.0.0.1:6379`), `go test -v -race -count=1 -run "TestGE2|TestGE3|TestGE9" ./internal/gateway`（单机多协程边界）。
+- **GE2-A：运行中 TPM 突降 50%（`12,000 → 6,000 / 1s`，4 并发持续 `~1,000 tok` 请求，`2.7s` 窗口，`550ms` 处注入降额）**：
+
+| 实验臂 | 降额后 429 数 | 收敛期（`1.05s`）后 429 数 | 429 收敛耗时 | 最终生效 ITPM | Q2 / Q6 |
+| --- | --- | --- | --- | --- | --- |
+| `control_static_config`（静态配置） | **14** | **10（持续不收敛）** | `2.333s`（至结束） | `12,000` | **F** / T |
+| `fixed_aimd_deepseek_mode`（无头纯 AIMD） | **1** | **0** | **`472ms`** | **`6,000`** | **T / T** |
+| `fixed_header_calibration_mode`（带 `x-ratelimit-*` 头） | **1** | **0** | **`462ms`** | **`6,000`** | **T / T** |
+
+- **GE2-B：乱序响应头回滚防护（`ITPM=3,000/2s`，慢请求 1 早发慢回携带旧 `remaining=2500`，晚于快请求 2/3 的 `remaining=500` 到达）**：
+  - `control_non_monotonic`（允许覆盖回滚）：旧头将额度从 `500` 回滚至 `2500`，立即放行超发请求，峰值 **`3,400/3,000`**，触发上游 429，**Q2 FAIL**；
+  - `fixed_monotonic`（同 `reset_at` 内单调取 `min`）：忽略陈旧大 `remaining`，峰值 **`2,500/3,000`**、**0 次上游 429**，**Q2 / Q6 PASS**。
+- **GE3：两层 Key / `quota_group` 故障转移（GD10）**：
+  - `control_single_key`：单 Key `401` 吊销后后续 **`0/5`** 成功（全集群停摆）；
+  - `fixed_pool`（`acct-1` 含 `k1a+k1b`、`acct-2` 含 `k2a`）：① `k1a` `401` 吊销仅禁用 `k1a`，同账号 `k1b` 正常接管（8/8 `200 OK`，`114ms`）；② `acct-1` `402` 余额耗尽禁用整个 `quota_group`，100% 切至 `acct-2`（6/6 `200 OK`，`120ms`）；③ `acct-c1` 持续 `429` 仅首探 1 次即进冷却，8/8 `200 OK` 切至 `acct-c2`（`165ms`）；**Q1/Q2/Q3/Q6 全 PASS**。
+- **GE9：发包后 EOF 防盲目重试（GD6 / Q5）**：
+  - `control_blind_retry_on_eof`：对 `FaultDropAfter`（EOF）自动重试 → 同一 `(intent, epoch)` 执行 **2 次**（`dupExec=1`），**Q5 FAIL**；
+  - `fixed_no_blind_retry`：`httptrace.WroteRequest` 判定字节已发出，保守结算并直接返回 `502` + `X-Gateway-Upstream-Unknown: true`，上游严格 **1 次**（`dupExec=0`），**Q5 / Q6 PASS**；
+  - 建连失败对照（`ECONNREFUSED`，字节未发出）：全额退回并安全切健康 Key 重试成功（`200 OK`，上游 1 次）。
+- **意外（G-M3 回归发现：AIMD 与债务 GCRA 的连锁退化）**：全量 `-race` 回归时，G-M2 的 `GE1[candidate_debt_gcra]` 意外从 `bigOK=3/3` 跌至 `bigOK=1/3`。根因：债务 GCRA 自身滑窗冲高触发上游 429，新接入的 AIMD 随即把生效 ITPM 从 `60,000` 折半到 `30,000`，导致后续 `40,063`-token 长上下文直接命中 `itpm_exceeds_limit` 被锁死（而 `sliding_buckets` 0 次 429、完全免疫）。在 GE1 中显式关闭 AIMD 以隔离纯算法对比，同时也从侧面二次印证了 G-M2 淘汰债务 GCRA 的决定。

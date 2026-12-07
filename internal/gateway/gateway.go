@@ -32,6 +32,7 @@ type TestSwitches struct {
 	DisablePriorityQueue              bool // GE6 control: strict FIFO queue ignoring priority
 	DisableQueueAging                 bool // GE6 control: strict priority without aging (causes batch starvation)
 	DisableBackpressure               bool // GE6 control: always emit green backpressure
+	DisableEpochVerifier              bool // GE8 control: bypass GD8 outbound MySQL epoch fencing
 }
 
 // UpstreamKeyConfig describes one upstream API credential held exclusively inside Gateway.
@@ -52,6 +53,8 @@ type Config struct {
 	PoolOptions         PoolOptions
 	QueueConfig         QueueConfig
 	BackpressureConfig  BackpressureConfig
+	EpochVerifier       EpochVerifier // optional GD8 outbound lease/epoch verifier (MySQL PK read-only lookup)
+	RequireTaskFencing  bool          // when true and EpochVerifier is set, reject requests missing task_id/epoch
 	TokenAlgo           TokenAlgo
 	SubBuckets          int
 	SmallBurstBPS       int
@@ -70,7 +73,7 @@ type Config struct {
 // calibration + AIMD, and safe settlement/retry (Q1-Q6 / L1-L2).
 type Gateway struct {
 	cfg    Config
-	store  *RedisQuotaStore
+	store  QuotaStore
 	pool   *KeyPool
 	queue  *ShortQueue
 	bp     *BackpressureTracker
@@ -80,12 +83,13 @@ type Gateway struct {
 	reqSeq atomic.Int64
 	resSeq atomic.Int64
 
-	mu      sync.Mutex
-	gwAudit []gwverify.GatewayRequestRecord
+	mu             sync.Mutex
+	gwAudit        []gwverify.GatewayRequestRecord
+	fenceLatencies []time.Duration
 }
 
-// New constructs a Gateway backed by RedisQuotaStore.
-func New(cfg Config, store *RedisQuotaStore) (*Gateway, error) {
+// New constructs a Gateway backed by a QuotaStore (Redis, Local, or Failover).
+func New(cfg Config, store QuotaStore) (*Gateway, error) {
 	if store == nil {
 		return nil, errors.New("redis quota store is required")
 	}
@@ -200,14 +204,40 @@ func (g *Gateway) Backpressure() BackpressureSnapshot {
 	return g.bp.Snapshot(now, g.queue.Len(), allUnavailable)
 }
 
+// IsQuotaDegraded reports whether the underlying QuotaStore is currently in
+// GD9 fail-open local fallback mode.
+func (g *Gateway) IsQuotaDegraded() bool {
+	if d, ok := g.store.(interface{ IsDegraded() bool }); ok {
+		return d.IsDegraded()
+	}
+	return false
+}
+
+// FencingLatencies returns a copy of all observed EpochVerifier lookup latencies.
+func (g *Gateway) FencingLatencies() []time.Duration {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	out := make([]time.Duration, len(g.fenceLatencies))
+	copy(out, g.fenceLatencies)
+	return out
+}
+
 // Handler returns the HTTP handler exposing /chat/completions, /backpressure, and /healthz.
 func (g *Gateway) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/chat/completions", g.handleChatCompletions)
 	mux.HandleFunc("/backpressure", g.handleBackpressure)
 	mux.HandleFunc("/healthz", func(w http.ResponseWriter, r *http.Request) {
+		degraded := g.IsQuotaDegraded()
+		w.Header().Set("Content-Type", "application/json")
+		if degraded {
+			w.Header().Set("X-Gateway-Quota-Degraded", "true")
+		}
 		w.WriteHeader(http.StatusOK)
-		_, _ = w.Write([]byte("ok"))
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"status":         "ok",
+			"quota_degraded": degraded,
+		})
 	})
 	return mux
 }
@@ -306,6 +336,49 @@ func (g *Gateway) handleChatCompletions(w http.ResponseWriter, r *http.Request) 
 	taskKind := r.Header.Get("X-Harness-Task-Kind")
 	if taskKind == "" {
 		taskKind = "default"
+	}
+
+	// 1b. Outbound Fencing (GD8): verify (task_id, epoch) against MySQL PK before
+	// reserving any quota or contacting upstream.
+	if g.cfg.EpochVerifier != nil && !g.cfg.Switches.DisableEpochVerifier && (taskID != "" || g.cfg.RequireTaskFencing) {
+		vctx, vcancel := context.WithTimeout(r.Context(), 2*time.Second)
+		ver, verr := g.cfg.EpochVerifier.VerifyEpoch(vctx, taskID, epoch)
+		vcancel()
+		g.mu.Lock()
+		g.fenceLatencies = append(g.fenceLatencies, ver.LookupLatency)
+		g.mu.Unlock()
+		if verr != nil {
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusServiceUnavailable)
+			_, _ = fmt.Fprintf(w, `{"error":{"message":"epoch verification unavailable: %s"}}`, verr.Error())
+			g.recordGatewayAudit(gwverify.GatewayRequestRecord{
+				RequestID: reqID, TaskID: taskID, StepSeq: stepSeq, Epoch: epoch, IntentID: intentID,
+				Priority: priority, ArrivedAt: arrivedAt, FinishedAt: time.Now().UTC(),
+				QueueWait: time.Since(arrivedAt), StatusCode: http.StatusServiceUnavailable,
+			})
+			return
+		}
+		if !ver.Valid {
+			w.Header().Set("Content-Type", "application/json")
+			w.Header().Set("X-Gateway-Fenced", "true")
+			w.WriteHeader(http.StatusConflict)
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"error": map[string]any{
+					"code":          "ownership_lost",
+					"message":       fmt.Sprintf("outbound fencing rejected task=%s epoch=%d (%s)", taskID, epoch, ver.Reason),
+					"reason":        ver.Reason,
+					"current_epoch": ver.CurrentEpoch,
+					"state":         ver.State,
+				},
+			})
+			g.recordGatewayAudit(gwverify.GatewayRequestRecord{
+				RequestID: reqID, TaskID: taskID, StepSeq: stepSeq, Epoch: epoch, IntentID: intentID,
+				Priority: priority, ArrivedAt: arrivedAt, FinishedAt: time.Now().UTC(),
+				QueueWait: time.Since(arrivedAt), StatusCode: http.StatusConflict,
+				Fenced: true, BackpressureLevel: g.Backpressure().Level,
+			})
+			return
+		}
 	}
 
 	// 2. Local token estimation (G-M0 calibrated input estimator + GD4 P90 OTPM tracker).
@@ -456,6 +529,9 @@ func (g *Gateway) handleChatCompletions(w http.ResponseWriter, r *http.Request) 
 				if ra := outcome.hdr.Get("Retry-After"); ra != "" {
 					w.Header().Set("Retry-After", ra)
 				}
+			}
+			if g.IsQuotaDegraded() {
+				w.Header().Set("X-Gateway-Quota-Degraded", "true")
 			}
 			w.Header().Set("X-Gateway-Key-ID", selected.Key.KeyID)
 			w.Header().Set("X-Gateway-Quota-Group", selected.Key.QuotaGroup)

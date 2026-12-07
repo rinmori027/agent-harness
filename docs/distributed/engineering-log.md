@@ -335,3 +335,24 @@
   - `fixed_with_aging`（老化 `200/s`）：**`2/2` 全部派发**（`batchMaxWait=794ms`），`interactive` 同步派发 `25` 个，**L1 / L2 全 PASS**。
 - **GE6-C：真实 MySQL Worker `AdmissionOpen` 联调**：两个真实 `worker.Worker`（`batchWorker` + `interactiveWorker`）通过 `HTTPAdmissionController` 轮询网关 `GET /backpressure` 验证全周期：`green`（`batch` 正常领取完成 `t-green`）→ `yellow`（`batch` 被 `ErrCircuitOpen` 拦截，`interactive` 仍正常领取完成 `t-yellow`）→ `red`（两者全拦截，`t-red` 保持 `pending, attempts=0`）→ 窗口排空恢复 `green`（`batch` 自动恢复并完成 `t-red`）。
 - **决策变化（关闭开放问题 #4，GD7 定型）**：短排队默认 `MaxQueueWait=3s`、`MaxDepth=256`、`AgingRate=100/s`（`batch` 等待 `1s` 追平新 `interactive`）；三档背压默认阈值定为 `yellow`=`WaitP95≥25%(750ms) | 拒绝率≥5% | 队深≥8`，`red`=`WaitP95≥60%(1.8s) | 拒绝率≥20% | 队深≥24 | 全组不可用`。
+
+---
+
+### [2026-12-07 | G-M5 | 意外 & 实验数据] `go-redis/v9` `MaxRetries=0` 隐式重试陷阱、GE4 双副本 Redis 故障降级与 GE8 MySQL 出站 Fencing
+
+- **意外（`go-redis/v9` `MaxRetries: 0` 触发 3 次隐式重试）**：
+  - **现象**：首次跑 GE4 `control_fail_closed` 时，Redis 全断期间仅记录 `outage503=5` 且有 `4` 个请求跨越断连窗口在恢复后成功，故障检测延迟超过 `> 500ms`。
+  - **根因**：`go-redis/v9` 将 `Options.MaxRetries == 0` 解释为“使用默认值 **3 次重试**（指数退避最高 `512ms`）”，只有显式设置 **`MaxRetries: -1`** 才关闭客户端重试。
+  - **改了什么**：在 [cmd/llmgateway/main.go](../../cmd/llmgateway/main.go) 与 GE4 测试中显式设置 `MaxRetries: -1`，使 Redis 黑洞/断连立即快速失败并触发 `FailoverQuotaStore` 本地降级（`fail_closed` 对照立即暴增至 `outage503=56, outageOK=0`）。
+- **实验条件**：Apple M2 Pro (macOS 26.6.2), Go `1.26.5`, 本地单机 Redis `8.8.1`（经 `verify.TCPFaultProxy`）+ MySQL `8.4.11` (`agent_harness_dist`), `go test -v -race -count=1 -run "TestGE4|TestGE8" ./internal/gateway`（单机多副本边界）。
+- **GE4：2 个无状态网关副本共享代理 Redis，依次注入 `550ms` 黑洞 + `500ms` 全断 + `Restore()`**（`RPM=20/1s`, `ITPM=24,000/1s`, `MaxConc=6`, `DegradedScale=0.80`, `RecoveryScale=0.80`）：
+
+| 实验臂 | 故障前 OK | 故障中 OK | 故障中 503 | 恢复后 OK | 降级/恢复次数 | 峰值 RPM / ITPM / 并发 | Q1 / Q2 / Q3 / Q6 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `control_fail_closed` | 11 | **0** | **56（全中断）** | 25 | 0 / 0 | 20/20 · 18,880/24,000 · 1/6 | T / T / T / T（可用性崩溃） |
+| **`fixed_fail_open_conservative`** | **11** | **10** | **0** | **19** | **2 / 2** | **18/20 · 16,992/24,000 · 2/6** | **T / T / T / T** |
+
+- **GE8：出站 Fencing（`MySQLEpochVerifier` 主键只读点查 `SELECT epoch, state, COALESCE(expires_at > NOW(6), 0) FROM tasks WHERE id = ?`）**：
+  - 覆盖 3 类僵尸请求：`stale_epoch`（已换主 `epoch=1 → 2`）、`lease_expired`（`state='leased'` 但 `expires_at <= NOW(6)` 尚未被他人领取）、`state_not_leased`（已完成 `succeeded`），加 10 次合法 `epoch=2` 请求；
+  - `control_disable_fencing`：`zombie409=0/3`，**3/3 僵尸全部穿透上游**（多耗 3 笔配额预留），**Q4 FAIL**；
+  - `fixed_mysql_epoch_verifier`：**`zombie409=3/3`、`zombieUpstream=0`**、`legit200=10/10`、`reservations=10`（被拦请求 0 配额消耗）、真实 MySQL 主键点查延迟 **`P50 = 649µs` / `P99 = 921µs`**、**Q4 / Q6 全 PASS**。

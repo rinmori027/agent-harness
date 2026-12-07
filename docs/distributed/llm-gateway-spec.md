@@ -180,9 +180,9 @@ flowchart LR
 - **已定**：采用 **(b) 接口隔离的 MySQL 主键只读点查**（定义 `EpochVerifier` 接口，MySQL 实现封装在独立 adapter）。理由：严格守住 D2 单一时钟权威（消除 MySQL `NOW(6)` 与 Redis/网关时钟漂移漏洞），立即感知任务换主/取消/隔离，主键点查 ~0.2ms 相对秒级 LLM 调用开销可忽略；Worker 侧 `selfFenceHorizon` 保留作为第二道防线
 - **演进路径**：若未来演进为多业务共享网关且引入独立 Coordinator 签票服务，可无缝替换 `EpochVerifier` 实现为 (a) + NTP 误差裕量
 
-### GD9 Redis 故障降级
-- **暂定**：**fail-open 本地保守降级**——Redis 不可达时各网关实例自动切至内存本地 GCRA，配额取 `生效限额 / 已知实例数 × 0.8`，叠加响应头与 429 退避并告警；Redis 恢复或主从切主后临时下调限额一个窗口吸收可能丢失的近期预留
-- **推翻条件**：若上游对偶发超额存在封号级严惩，则该 Provider 切为 fail-closed
+### GD9 Redis 故障降级（G-M5 实测验证定型）
+- **已定（GE4 双副本实测验证）**：**fail-open 本地保守降级**——Redis 不可达时各网关实例自动切至内存本地 4D 限流器（`LocalQuotaStore`），配额取 `生效限额 / 已知实例数 × 0.8`，响应头带 `X-Gateway-Quota-Degraded: true` 并告警，同时将 `go-redis` 客户端设 `MaxRetries = -1` 避免隐式退避阻塞故障切换；Redis 恢复后进入 1 个窗口的 `0.8×` 恢复保护期平滑吸收丢失的近期预留。GE4 实测双副本在黑洞+全断期间持续 200 OK（0 次 503，fail-closed 对照 56 次 503 全中断），全程 Q1/Q2/Q3/Q6 全 PASS
+- **推翻条件**：若上游对偶发超额存在封号级严惩，可通过 `FailClosed=true` / `GATEWAY_FAIL_CLOSED=true` 按 Provider 切为 fail-closed
 
 ### GD10 Key 管理与健康状态机（G-M0 修订）
 - **已定**：密钥由环境变量/受控配置文件加载至网关进程（Worker 零密钥）。引入 **`quota_group`（默认 `account_id`，独立账号时退化为 `key_id`）**：因 G-M0 确认 DeepSeek 并发配额按账号级共享，同账号多 Key 共享同一 `{provider:model:quota_group}` 配额桶与冷却状态，避免误判容量翻倍。状态机分两层：

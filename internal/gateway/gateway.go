@@ -29,6 +29,9 @@ type TestSwitches struct {
 	DisableAIMDAndHeaderCalibration   bool // GE2 control: static limits only
 	DisableMonotonicHeaderCalibration bool // GE2 control: allow stale out-of-order headers to roll back remaining
 	EnableBlindRetryOnEOF             bool // GE9 control: blindly retry after post-send EOF (violates Q5)
+	DisablePriorityQueue              bool // GE6 control: strict FIFO queue ignoring priority
+	DisableQueueAging                 bool // GE6 control: strict priority without aging (causes batch starvation)
+	DisableBackpressure               bool // GE6 control: always emit green backpressure
 }
 
 // UpstreamKeyConfig describes one upstream API credential held exclusively inside Gateway.
@@ -47,6 +50,8 @@ type Config struct {
 	Key                 UpstreamKeyConfig
 	Keys                []UpstreamKeyConfig // multi-key pool; falls back to single Key when empty
 	PoolOptions         PoolOptions
+	QueueConfig         QueueConfig
+	BackpressureConfig  BackpressureConfig
 	TokenAlgo           TokenAlgo
 	SubBuckets          int
 	SmallBurstBPS       int
@@ -67,6 +72,8 @@ type Gateway struct {
 	cfg    Config
 	store  *RedisQuotaStore
 	pool   *KeyPool
+	queue  *ShortQueue
+	bp     *BackpressureTracker
 	otpm   *OTPMTracker
 	client *http.Client
 
@@ -159,10 +166,24 @@ func New(cfg Config, store *RedisQuotaStore) (*Gateway, error) {
 			},
 		}
 	}
+	qCfg := cfg.QueueConfig
+	if cfg.Switches.DisablePriorityQueue {
+		qCfg.DisablePriority = true
+	}
+	if cfg.Switches.DisableQueueAging {
+		qCfg.DisableAging = true
+	}
+	bpCfg := cfg.BackpressureConfig
+	if cfg.Switches.DisableBackpressure {
+		bpCfg.Disabled = true
+	}
+
 	return &Gateway{
 		cfg:    cfg,
 		store:  store,
 		pool:   NewKeyPool(keys, poolOpts),
+		queue:  NewShortQueue(qCfg),
+		bp:     NewBackpressureTracker(bpCfg, cfg.MaxQueueWait),
 		otpm:   NewOTPMTracker(cfg.OTPMConfig),
 		client: hc,
 	}, nil
@@ -171,15 +192,41 @@ func New(cfg Config, store *RedisQuotaStore) (*Gateway, error) {
 // Pool exposes the KeyPool for observability and experiment assertions.
 func (g *Gateway) Pool() *KeyPool { return g.pool }
 
-// Handler returns the HTTP handler exposing /chat/completions and /healthz.
+// Backpressure computes the live three-tier backpressure snapshot (GD7).
+func (g *Gateway) Backpressure() BackpressureSnapshot {
+	now := time.Now().UTC()
+	cands, _, anyNonDisabled := g.pool.PickCandidates(now, nil, nil)
+	allUnavailable := !anyNonDisabled || len(cands) == 0
+	return g.bp.Snapshot(now, g.queue.Len(), allUnavailable)
+}
+
+// Handler returns the HTTP handler exposing /chat/completions, /backpressure, and /healthz.
 func (g *Gateway) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/chat/completions", g.handleChatCompletions)
+	mux.HandleFunc("/backpressure", g.handleBackpressure)
 	mux.HandleFunc("/healthz", func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write([]byte("ok"))
 	})
 	return mux
+}
+
+func (g *Gateway) handleBackpressure(w http.ResponseWriter, r *http.Request) {
+	if g.cfg.InternalAuthToken != "" {
+		got := strings.TrimSpace(strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer "))
+		if got != g.cfg.InternalAuthToken {
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusUnauthorized)
+			_, _ = w.Write([]byte(`{"error":{"message":"invalid internal gateway token"}}`))
+			return
+		}
+	}
+	snap := g.Backpressure()
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("X-Gateway-Backpressure", snap.Level)
+	w.WriteHeader(http.StatusOK)
+	_ = json.NewEncoder(w).Encode(snap)
 }
 
 // AuditGatewayRequests returns all recorded GatewayRequestRecord entries for offline L1/L2/Q4 checks.
@@ -287,9 +334,10 @@ func (g *Gateway) handleChatCompletions(w http.ResponseWriter, r *http.Request) 
 
 	// Outer safe-retry / failover loop (GD6 + GD10).
 	for attempts < g.cfg.MaxFailoverAttempts {
-		// 3. Select a healthy candidate & acquire atomic 4D Redis reservation within queueDeadline.
+		// 3. Select a healthy candidate & acquire atomic 4D Redis reservation within queueDeadline
+		//    through the bounded priority + aging ShortQueue (GD7).
 		selected, resID, bucket, denyReason, retryAfter, allDisabled, storeErr := g.acquireCandidate(
-			r.Context(), parsed.Model, estITPM, estOTPM, concTTL, queueDeadline, excludeKeys, excludeGroups,
+			r.Context(), parsed.Model, priority, arrivedAt, estITPM, estOTPM, concTTL, queueDeadline, excludeKeys, excludeGroups,
 		)
 		if storeErr != nil {
 			if errors.Is(storeErr, context.Canceled) || errors.Is(storeErr, context.DeadlineExceeded) {
@@ -300,11 +348,14 @@ func (g *Gateway) handleChatCompletions(w http.ResponseWriter, r *http.Request) 
 				})
 				return
 			}
+			g.bp.Observe(time.Now().UTC(), time.Since(arrivedAt), true)
+			bpSnap := g.Backpressure()
+			w.Header().Set("X-Gateway-Backpressure", bpSnap.Level)
 			g.recordGatewayAudit(gwverify.GatewayRequestRecord{
 				RequestID: reqID, TaskID: taskID, StepSeq: stepSeq, Epoch: epoch, IntentID: intentID,
 				Priority: priority, ArrivedAt: arrivedAt, DispatchedAt: firstDispatchedAt,
 				FinishedAt: time.Now().UTC(), QueueWait: time.Since(arrivedAt),
-				StatusCode: http.StatusServiceUnavailable, Attempts: attempts,
+				StatusCode: http.StatusServiceUnavailable, BackpressureLevel: bpSnap.Level, Attempts: attempts,
 			})
 			http.Error(w, fmt.Sprintf("quota store error: %v", storeErr), http.StatusServiceUnavailable)
 			return
@@ -312,14 +363,20 @@ func (g *Gateway) handleChatCompletions(w http.ResponseWriter, r *http.Request) 
 
 		if resID == "" {
 			// Could not reserve any candidate.
+			nowEnd := time.Now().UTC()
+			qw := queueWaitFrom(arrivedAt, firstDispatchedAt)
+			g.bp.Observe(nowEnd, qw, true)
+			bpSnap := g.Backpressure()
+			w.Header().Set("X-Gateway-Backpressure", bpSnap.Level)
+
 			if attempts > 0 && lastUpstreamStatus > 0 {
 				// Return the last upstream error after exhausting failover candidates.
 				g.writeUpstreamError(w, lastUpstreamStatus, lastUpstreamHdr, lastUpstreamBody)
 				g.recordGatewayAudit(gwverify.GatewayRequestRecord{
 					RequestID: reqID, TaskID: taskID, StepSeq: stepSeq, Epoch: epoch, IntentID: intentID,
 					Priority: priority, ArrivedAt: arrivedAt, DispatchedAt: firstDispatchedAt,
-					FinishedAt: time.Now().UTC(), QueueWait: queueWaitFrom(arrivedAt, firstDispatchedAt),
-					StatusCode: lastUpstreamStatus, BackpressureLevel: gwverify.BackpressureYellow,
+					FinishedAt: nowEnd, QueueWait: qw,
+					StatusCode: lastUpstreamStatus, BackpressureLevel: bpSnap.Level,
 					RetryAfter: retryAfter, Attempts: attempts,
 				})
 				return
@@ -330,9 +387,9 @@ func (g *Gateway) handleChatCompletions(w http.ResponseWriter, r *http.Request) 
 				_, _ = w.Write([]byte(`{"error":{"message":"all upstream keys or quota groups are disabled"}}`))
 				g.recordGatewayAudit(gwverify.GatewayRequestRecord{
 					RequestID: reqID, TaskID: taskID, StepSeq: stepSeq, Epoch: epoch, IntentID: intentID,
-					Priority: priority, ArrivedAt: arrivedAt, FinishedAt: time.Now().UTC(),
-					QueueWait: time.Since(arrivedAt), StatusCode: http.StatusServiceUnavailable,
-					BackpressureLevel: gwverify.BackpressureRed, Attempts: attempts,
+					Priority: priority, ArrivedAt: arrivedAt, FinishedAt: nowEnd,
+					QueueWait: qw, StatusCode: http.StatusServiceUnavailable,
+					BackpressureLevel: bpSnap.Level, Attempts: attempts,
 				})
 				return
 			}
@@ -350,9 +407,9 @@ func (g *Gateway) handleChatCompletions(w http.ResponseWriter, r *http.Request) 
 			_, _ = fmt.Fprintf(w, `{"error":{"message":"gateway quota exhausted (%s)","denied_by":%q}}`, denyReason, denyReason)
 			g.recordGatewayAudit(gwverify.GatewayRequestRecord{
 				RequestID: reqID, TaskID: taskID, StepSeq: stepSeq, Epoch: epoch, IntentID: intentID,
-				Priority: priority, ArrivedAt: arrivedAt, FinishedAt: time.Now().UTC(),
-				QueueWait: time.Since(arrivedAt), StatusCode: http.StatusTooManyRequests,
-				BackpressureLevel: gwverify.BackpressureYellow, RetryAfter: retryAfter, Attempts: attempts,
+				Priority: priority, ArrivedAt: arrivedAt, FinishedAt: nowEnd,
+				QueueWait: qw, StatusCode: http.StatusTooManyRequests,
+				BackpressureLevel: bpSnap.Level, RetryAfter: retryAfter, Attempts: attempts,
 			})
 			return
 		}
@@ -372,6 +429,12 @@ func (g *Gateway) handleChatCompletions(w http.ResponseWriter, r *http.Request) 
 
 		switch outcome.action {
 		case attemptDone:
+			nowEnd := time.Now().UTC()
+			qw := firstDispatchedAt.Sub(arrivedAt)
+			g.bp.Observe(nowEnd, qw, outcome.statusCode == http.StatusTooManyRequests || outcome.statusCode == http.StatusServiceUnavailable)
+			bpSnap := g.Backpressure()
+			w.Header().Set("X-Gateway-Backpressure", bpSnap.Level)
+
 			if outcome.upstreamUnknown {
 				w.Header().Set("Content-Type", "application/json")
 				w.Header().Set("X-Gateway-Upstream-Unknown", "true")
@@ -380,8 +443,9 @@ func (g *Gateway) handleChatCompletions(w http.ResponseWriter, r *http.Request) 
 				g.recordGatewayAudit(gwverify.GatewayRequestRecord{
 					RequestID: reqID, TaskID: taskID, StepSeq: stepSeq, Epoch: epoch, IntentID: intentID,
 					Priority: priority, ArrivedAt: arrivedAt, DispatchedAt: firstDispatchedAt,
-					FinishedAt: time.Now().UTC(), QueueWait: firstDispatchedAt.Sub(arrivedAt),
-					StatusCode: http.StatusBadGateway, UpstreamUnknown: true, Attempts: attempts,
+					FinishedAt: nowEnd, QueueWait: qw,
+					StatusCode: http.StatusBadGateway, UpstreamUnknown: true,
+					BackpressureLevel: bpSnap.Level, Attempts: attempts,
 				})
 				return
 			}
@@ -401,8 +465,8 @@ func (g *Gateway) handleChatCompletions(w http.ResponseWriter, r *http.Request) 
 			g.recordGatewayAudit(gwverify.GatewayRequestRecord{
 				RequestID: reqID, TaskID: taskID, StepSeq: stepSeq, Epoch: epoch, IntentID: intentID,
 				Priority: priority, ArrivedAt: arrivedAt, DispatchedAt: firstDispatchedAt,
-				FinishedAt: time.Now().UTC(), QueueWait: firstDispatchedAt.Sub(arrivedAt),
-				StatusCode: outcome.statusCode, BackpressureLevel: gwverify.BackpressureGreen, Attempts: attempts,
+				FinishedAt: nowEnd, QueueWait: qw,
+				StatusCode: outcome.statusCode, BackpressureLevel: bpSnap.Level, Attempts: attempts,
 			})
 			return
 
@@ -442,6 +506,8 @@ func (g *Gateway) handleChatCompletions(w http.ResponseWriter, r *http.Request) 
 func (g *Gateway) acquireCandidate(
 	ctx context.Context,
 	model string,
+	priority string,
+	enqueuedAt time.Time,
 	estITPM, estOTPM int64,
 	concTTL time.Duration,
 	queueDeadline time.Time,
@@ -452,9 +518,26 @@ func (g *Gateway) acquireCandidate(
 	var lastRetryAfter time.Duration
 
 	for {
+		if err := g.queue.WaitTurn(ctx, priority, enqueuedAt, queueDeadline); err != nil {
+			if errors.Is(err, ErrQueueFull) {
+				return Candidate{}, "", BucketKey{}, "queue_full", 100 * time.Millisecond, false, nil
+			}
+			if errors.Is(err, ErrQueueTimeout) {
+				if lastDeny == "" {
+					lastDeny = "queue_timeout"
+				}
+				if lastRetryAfter <= 0 {
+					lastRetryAfter = 100 * time.Millisecond
+				}
+				return Candidate{}, "", BucketKey{}, lastDeny, lastRetryAfter, false, nil
+			}
+			return Candidate{}, "", BucketKey{}, "", 0, false, err
+		}
+
 		now := time.Now().UTC()
 		candidates, soonestCool, anyNonDisabled := g.pool.PickCandidates(now, excludeKeys, excludeGroups)
 		if !anyNonDisabled {
+			g.queue.ReleaseTurn(false, 0, priority)
 			return Candidate{}, "", BucketKey{}, "all_disabled", 0, true, nil
 		}
 
@@ -492,10 +575,12 @@ func (g *Gateway) acquireCandidate(
 				EnableBigRequestBarrier: !g.cfg.Switches.DisableBigBarrier,
 			})
 			if err != nil {
+				g.queue.ReleaseTurn(false, 0, priority)
 				return Candidate{}, "", BucketKey{}, "", 0, false, err
 			}
 			if res.Allowed {
 				g.pool.ConsumePeriodRemaining(cand.Key.QuotaGroup, now, estITPM)
+				g.queue.ReleaseTurn(false, 0, priority)
 				return cand, resID, bucket, "", 0, false, nil
 			}
 			lastDeny = res.DeniedBy
@@ -522,27 +607,16 @@ func (g *Gateway) acquireCandidate(
 		lastRetryAfter = bestWait
 
 		if allHardDenied {
+			g.queue.ReleaseTurn(false, 0, priority)
 			return Candidate{}, "", BucketKey{}, lastDeny, lastRetryAfter, false, nil
 		}
 
-		rem := queueDeadline.Sub(time.Now().UTC())
-		if rem <= 0 {
+		if !queueDeadline.After(time.Now().UTC()) {
+			g.queue.ReleaseTurn(false, 0, priority)
 			return Candidate{}, "", BucketKey{}, lastDeny, lastRetryAfter, false, nil
 		}
-		sleepDur := bestWait
-		if sleepDur > 50*time.Millisecond {
-			sleepDur = 50 * time.Millisecond
-		}
-		if sleepDur > rem {
-			return Candidate{}, "", BucketKey{}, lastDeny, lastRetryAfter, false, nil
-		}
-		timer := time.NewTimer(sleepDur)
-		select {
-		case <-timer.C:
-		case <-ctx.Done():
-			timer.Stop()
-			return Candidate{}, "", BucketKey{}, "", 0, false, ctx.Err()
-		}
+
+		g.queue.ReleaseTurn(true, bestWait, priority)
 	}
 }
 
@@ -606,6 +680,7 @@ func (g *Gateway) dispatchAttempt(
 		sctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 		defer cancel()
 		_, _ = g.store.Settle(sctx, bucket, resID, kind, actualIn, actualOut, selected.EffectiveLimits)
+		g.queue.NotifyAvailable()
 	}
 
 	// Track whether request bytes were written to distinguish dial error from post-send EOF (Q5 / GE9).

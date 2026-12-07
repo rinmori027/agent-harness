@@ -317,3 +317,21 @@
   - `fixed_no_blind_retry`：`httptrace.WroteRequest` 判定字节已发出，保守结算并直接返回 `502` + `X-Gateway-Upstream-Unknown: true`，上游严格 **1 次**（`dupExec=0`），**Q5 / Q6 PASS**；
   - 建连失败对照（`ECONNREFUSED`，字节未发出）：全额退回并安全切健康 Key 重试成功（`200 OK`，上游 1 次）。
 - **意外（G-M3 回归发现：AIMD 与债务 GCRA 的连锁退化）**：全量 `-race` 回归时，G-M2 的 `GE1[candidate_debt_gcra]` 意外从 `bigOK=3/3` 跌至 `bigOK=1/3`。根因：债务 GCRA 自身滑窗冲高触发上游 429，新接入的 AIMD 随即把生效 ITPM 从 `60,000` 折半到 `30,000`，导致后续 `40,063`-token 长上下文直接命中 `itpm_exceeds_limit` 被锁死（而 `sliding_buckets` 0 次 429、完全免疫）。在 GE1 中显式关闭 AIMD 以隔离纯算法对比，同时也从侧面二次印证了 G-M2 淘汰债务 GCRA 的决定。
+
+---
+
+### [2026-12-07 | G-M4 | 决策变化 & 实验数据] GE6 优先级抢占、老化防饿死与三档背压联动 Worker `AdmissionOpen`（关闭开放问题 #4）
+
+- **实验条件**：Apple M2 Pro (macOS 26.6.2), Go `1.26.5`, 本地单机 Redis `8.8.1` + MySQL `8.4.11` (`agent_harness_dist`), `go test -v -race -count=1 -run "TestGE6" ./internal/gateway`。
+- **GE6-A：饱和 `batch` 积压下的优先级抢占**（`MaxConcurrency=2`, `BaseLatency=90ms`, `MaxQueueWait=2.2s`, `t=0` 注入 14 个 `batch` 压满，随后插入 4 个 `interactive` + 2 个 `ci`）：
+
+| 实验臂 | `interactive` P99 等待 | `ci` P99 等待 | `batch` 最长等待 | 背压触发 | L1 / L2 / Q3 / Q6 |
+| --- | --- | --- | --- | --- | --- |
+| `control_fifo_no_backpressure` | **`667ms`** | `732ms` | `585ms` | `false` | T / **F** / T / T |
+| **`fixed_priority_aging`** | **`108ms`（−83.8%）** | **`174ms`（−76.2%）** | `873ms` | **`true`** | **T / T / T / T** |
+
+- **GE6-B：持续 `interactive` 流下的低优先级老化防饿死**（`MaxConcurrency=1`, `BaseLatency=70ms`, `MaxQueueWait=1.2s`, 2 个 `batch` 入队后每 `55ms` 持续注入 24 个新 `interactive`）：
+  - `control_strict_no_aging`（纯严格优先级无老化）：`batch` 被彻底饿死（**`0/2` 派发**，**L2 FAIL**）；
+  - `fixed_with_aging`（老化 `200/s`）：**`2/2` 全部派发**（`batchMaxWait=794ms`），`interactive` 同步派发 `25` 个，**L1 / L2 全 PASS**。
+- **GE6-C：真实 MySQL Worker `AdmissionOpen` 联调**：两个真实 `worker.Worker`（`batchWorker` + `interactiveWorker`）通过 `HTTPAdmissionController` 轮询网关 `GET /backpressure` 验证全周期：`green`（`batch` 正常领取完成 `t-green`）→ `yellow`（`batch` 被 `ErrCircuitOpen` 拦截，`interactive` 仍正常领取完成 `t-yellow`）→ `red`（两者全拦截，`t-red` 保持 `pending, attempts=0`）→ 窗口排空恢复 `green`（`batch` 自动恢复并完成 `t-red`）。
+- **决策变化（关闭开放问题 #4，GD7 定型）**：短排队默认 `MaxQueueWait=3s`、`MaxDepth=256`、`AgingRate=100/s`（`batch` 等待 `1s` 追平新 `interactive`）；三档背压默认阈值定为 `yellow`=`WaitP95≥25%(750ms) | 拒绝率≥5% | 队深≥8`，`red`=`WaitP95≥60%(1.8s) | 拒绝率≥20% | 队深≥24 | 全组不可用`。

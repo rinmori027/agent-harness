@@ -169,10 +169,11 @@ flowchart LR
 ### GD6 安全重试策略
 - **已定（G-M0 校准）**：仅在可证明上游未处理（`429`、`503` 过载、建连失败）时由网关切换健康 `quota_group` 重试；`401`/`402`/`403` 绝不在同组重试；请求字节已发出但发生 EOF/超时一律不重试，返回 `UpstreamUnknown` 交由 Worker 的 `intents` 意图对账处理，守住 I3/Q5
 
-### GD7 短排队、优先级与背压
-- **暂定**：网关仅做**有界短排队（如 `≤ 3s`）**吸收微突刺，避免长连接占用与跨副本优先级反转；超过短排队阈值立即返回明确退避时间与背压水位。优先级 `interactive > ci > batch` + 老化；按排队等待 P95 与拒绝率计算 `green`/`yellow`/`red`：
-  - `yellow`：调度层仅放行 `interactive` 领取新任务；
-  - `red`：调度层 `AdmissionOpen` 全面暂停领取新任务。
+### GD7 短排队、优先级与背压（G-M4 实测定型）
+- **已定（GE6 实测闭环）**：网关内仅做**有界短排队（生产默认 `MaxQueueWait = 3s`、`MaxDepth = 256`）**吸收微突刺，超时立即返回 `429` + `Retry-After` + `X-Gateway-Backpressure`；优先级权重 `interactive (100) > ci (50) > batch (0)` + 线性等待老化（`AgingRate = 100/s`，即等待 `1s` 的 `batch` 追平新到 `interactive`，避免饿死）。通过 `GET /backpressure` 与响应头输出三档水位并接入 Worker `AdmissionOpen`：
+  - `green`：默认全放行；
+  - `yellow`（`WaitP95 ≥ 25% MaxQueueWait` 即 `750ms`，或拒绝率 `≥ 5%`，或队深 `≥ 8`）：调度层仅放行 `interactive` 领取新任务，暂停 `ci`/`batch`；
+  - `red`（`WaitP95 ≥ 60% MaxQueueWait` 即 `1.8s`，或拒绝率 `≥ 20%`，或队深 `≥ 24`，或全部 `quota_group` 不可用）：调度层 `AdmissionOpen` 全面暂停领取新任务。
 
 ### GD8 网关出站 Fencing（已定）
 - **选项**：(a) 轻量租约票据 `(task_id, epoch, expires_at)`；(b) 网关通过窄接口只读点查 MySQL `tasks` 主键
@@ -243,4 +244,4 @@ flowchart LR
 - [x] DeepSeek API 实际返回哪些限流头、429 语义及本地 token 计数误差？已于 **G-M0** 实测闭环，见 [gm0-deepseek-calibration.md](gm0-deepseek-calibration.md)（无 `x-ratelimit-*` 头、账号级在途并发主限流、`402` 余额不足、`tools` 模板固定 `+220` tokens）
 - [x] ITPM/OTPM 债务 GCRA vs 秒级分桶滑窗的实际利用率与突发表现？已于 **G-M2 / GE1** 实测闭环：推翻债务 GCRA（滑窗冲高至 `L+40K` 致 Q2 FAIL），定型为 **20 子分桶保守滑窗**（峰值 `59,643/60,000`、0 429、Q1/Q2/Q3/Q6 全 PASS）
 - [x] OTPM 预占最优分位（P75 vs P90）？已于 **G-M2 / GE7** 实测闭环：双峰 Coding 负载下 P75 引发 36.0% OTPM 429，定型为 **P90 + 10%**（0% 429、0.3% 超额、76.4% 利用率）
-- [ ] 背压三档水位（`green`/`yellow`/`red`）与短排队上限的具体阈值？由 **GE6** 实测决定
+- [x] 背压三档水位（`green`/`yellow`/`red`）与短排队上限的具体阈值？已于 **G-M4 / GE6** 实测定型：`MaxQueueWait=3s`、`AgingRate=100/s`、`yellow`=`WaitP95≥25%(750ms) / 拒绝率≥5% / 队深≥8`、`red`=`WaitP95≥60%(1.8s) / 拒绝率≥20% / 队深≥24` 或全组不可用

@@ -73,12 +73,20 @@ func (f StepExecutorFunc) ExecuteStep(ctx context.Context, sc StepContext) (Step
 	return f(ctx, sc)
 }
 
+// AdmissionController gates new task claiming based on downstream pressure
+// (e.g. LLM Gateway backpressure green/yellow/red per SPEC GD7).
+type AdmissionController interface {
+	AdmissionOpen(ctx context.Context, priority string) (bool, error)
+}
+
 // Config configures a Worker instance.
 type Config struct {
 	WorkerID        string
 	Store           *store.Store
 	CAS             *cas.Store
-	Quota           *quota.Client // optional D6 global quota & circuit-breaker admission control
+	Quota           *quota.Client       // optional D6 global quota & circuit-breaker admission control
+	Admission       AdmissionController // optional GD7 LLM Gateway backpressure admission control
+	TaskPriority    string              // priority class for AdmissionOpen ("interactive"|"ci"|"batch", defaults to "batch")
 	WorkRoot        string
 	Executor        StepExecutor
 	LeaseTTL        time.Duration
@@ -140,17 +148,14 @@ func (w *Worker) Run(ctx context.Context) error {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		if w.cfg.Quota != nil {
-			open, err := w.cfg.Quota.AdmissionOpen(ctx)
-			if err != nil || !open {
-				timer := time.NewTimer(w.cfg.PollInterval)
-				select {
-				case <-timer.C:
-					continue
-				case <-ctx.Done():
-					timer.Stop()
-					return ctx.Err()
-				}
+		if !w.admissionOpen(ctx) {
+			timer := time.NewTimer(w.cfg.PollInterval)
+			select {
+			case <-timer.C:
+				continue
+			case <-ctx.Done():
+				timer.Stop()
+				return ctx.Err()
 			}
 		}
 		claimed, err := w.cfg.Store.ClaimTask(ctx, w.cfg.WorkerID, w.cfg.LeaseTTL)
@@ -197,6 +202,15 @@ func (w *Worker) RunOnce(ctx context.Context) (bool, error) {
 			return false, quota.ErrCircuitOpen
 		}
 	}
+	if w.cfg.Admission != nil {
+		open, err := w.cfg.Admission.AdmissionOpen(ctx, w.cfg.TaskPriority)
+		if err != nil {
+			return false, err
+		}
+		if !open {
+			return false, quota.ErrCircuitOpen
+		}
+	}
 	claimed, err := w.cfg.Store.ClaimTask(ctx, w.cfg.WorkerID, w.cfg.LeaseTTL)
 	if errors.Is(err, store.ErrNoTaskAvailable) {
 		return false, nil
@@ -208,6 +222,22 @@ func (w *Worker) RunOnce(ctx context.Context) (bool, error) {
 		w.cfg.OnClaimed(claimed)
 	}
 	return true, w.executeClaimed(ctx, claimed)
+}
+
+func (w *Worker) admissionOpen(ctx context.Context) bool {
+	if w.cfg.Quota != nil {
+		open, err := w.cfg.Quota.AdmissionOpen(ctx)
+		if err != nil || !open {
+			return false
+		}
+	}
+	if w.cfg.Admission != nil {
+		open, err := w.cfg.Admission.AdmissionOpen(ctx, w.cfg.TaskPriority)
+		if err != nil || !open {
+			return false
+		}
+	}
+	return true
 }
 
 func (w *Worker) executeClaimed(parent context.Context, claimed *store.ClaimedTask) error {

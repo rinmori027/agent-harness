@@ -356,3 +356,15 @@
   - 覆盖 3 类僵尸请求：`stale_epoch`（已换主 `epoch=1 → 2`）、`lease_expired`（`state='leased'` 但 `expires_at <= NOW(6)` 尚未被他人领取）、`state_not_leased`（已完成 `succeeded`），加 10 次合法 `epoch=2` 请求；
   - `control_disable_fencing`：`zombie409=0/3`，**3/3 僵尸全部穿透上游**（多耗 3 笔配额预留），**Q4 FAIL**；
   - `fixed_mysql_epoch_verifier`：**`zombie409=3/3`、`zombieUpstream=0`**、`legit200=10/10`、`reservations=10`（被拦请求 0 配额消耗）、真实 MySQL 主键点查延迟 **`P50 = 649µs` / `P99 = 921µs`**、**Q4 / Q6 全 PASS**。
+
+---
+
+### [2026-12-07 | G-M6 | 实验数据] 网关 + 多 Worker + MySQL + 代理 Redis 全栈组合混沌长跑验收
+
+- **实验条件**：Apple M2 Pro (macOS 26.6.2), Go `1.26.5`, 2 个无状态网关副本 + 6 个真实 `worker.Worker`（2 `interactive` / 2 `ci` / 2 `batch`，经 `HTTPAdmissionController` 接入 `/backpressure`）+ 本地 MySQL `8.4.11` (`REPEATABLE-READ`, `EpochVerifier` 主键点查) + 本地 Redis `8.8.1`（经 `verify.TCPFaultProxy`）+ 3 Key / 2 `quota_group` 四维 Mock LLM，`GM6_CHAOS_DURATION=30s go test -v -race -count=1 -run "^TestGM6_CombinedChaosEndurance$" ./internal/gateway`（`seed=20261207`）。
+- **30s 实测数据**：
+  - 耗时：`active = 30.0s, drain = 17ms`；
+  - 任务与 Step：**`260 / 260` 全终态**（253 成功 / 7 因注入发包后 EOF `UpstreamUnknown` 安全终止 / 0 隔离），提交 `511` Step，MySQL 死锁 **`0`**；
+  - 注入组合故障：**`64` 次**（`redis_blackhole:7`, `redis_disconnect:11`, `key_401_revoke_k1a:1`, `acct1_429_burst:16`, `upstream_eof_drop_after:7`, `worker_step_crash:15`, `zombie_stale_epoch_probe:7`）；
+  - 网关指标：上游请求 `532`、网关请求 `525`、预留记录 `532`、僵尸旧 `epoch` `409` 拦截 **`7/7`**、发包后 EOF 不重发 **`7/7`**、Redis fail-open 自动降级与恢复 **`36/36`**；
+  - 双重离线不变量：**Phase 1（I1 / I2 / I5）与 Phase 2（Q1–Q6 / L1–L2）全部 PASS（0 安全性违反、0 数据竞态）**。完整总结与 Top 3 工程意外见 [gm6-summary.md](gm6-summary.md)。

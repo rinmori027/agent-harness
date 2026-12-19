@@ -9,6 +9,8 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
+	"time"
 
 	"github.com/secacy/agent-harness/internal/agent"
 	"github.com/secacy/agent-harness/internal/cas"
@@ -99,23 +101,93 @@ func (o *Orchestrator) ExecuteClaimedNode(ctx context.Context, claimed *ClaimedN
 		return err
 	}
 
-	// 1. Materialize isolated (repoID, epoch) workspace from prior verified artifact
-	//    (preserving prior patches during reverify/stale!) or from baseline.
+	// 0. When MySQL Store is active, start a progress-gated lease renewer and
+	//    load any prior committed session_events for step-level crash recovery!
+	var (
+		resumedTurns []agent.Message
+		lastSeq      int
+		lastEvHash   string
+		lastStepSnap string
+	)
+	var lastProgressNs atomic.Int64
+	lastProgressNs.Store(time.Now().UnixNano())
+	markProgress := func() { lastProgressNs.Store(time.Now().UnixNano()) }
+
+	runCtx, cancelRun := context.WithCancel(ctx)
+	defer cancelRun()
+
+	if o.cfg.Store != nil {
+		events, loadErr := o.cfg.Store.LoadSessionEvents(ctx, o.cfg.ChangeSetID, claimed.RepoID)
+		if loadErr != nil {
+			_ = o.CommitNodeTransition(claimed.RepoID, claimed.Epoch, NodeFailed, loadErr.Error(), nil)
+			return loadErr
+		}
+		if len(events) > 0 {
+			turns, lSeq, lHash, lSnap, recErr := ReconstructMessagesFromSessionEvents(events)
+			if recErr != nil {
+				_ = o.CommitNodeTransition(claimed.RepoID, claimed.Epoch, NodeFailed, recErr.Error(), nil)
+				return recErr
+			}
+			resumedTurns = turns
+			lastSeq = lSeq
+			lastEvHash = lHash
+			lastStepSnap = lSnap
+		}
+
+		// Progress-gated lease renewal loop: renews lease only while progress
+		// advances, and cancels runCtx immediately on ErrOwnershipLost!
+		renewInterval := o.cfg.LeaseTTL / 3
+		if renewInterval < 50*time.Millisecond {
+			renewInterval = 50 * time.Millisecond
+		}
+		go func() {
+			ticker := time.NewTicker(renewInterval)
+			defer ticker.Stop()
+			for {
+				select {
+				case <-runCtx.Done():
+					return
+				case <-ticker.C:
+					if time.Since(time.Unix(0, lastProgressNs.Load())) > o.cfg.LeaseTTL {
+						// No forward progress -> let lease expire for healthy takeover.
+						continue
+					}
+					if err := o.cfg.Store.RenewRepoNodeLease(runCtx, o.cfg.ChangeSetID, claimed.RepoID, claimed.Epoch, o.cfg.LeaseTTL); err != nil {
+						if errors.Is(err, ErrStaleEpoch) || strings.Contains(err.Error(), "ownership lost") {
+							cancelRun()
+							return
+						}
+					}
+				}
+			}
+		}()
+	}
+
+	// 1. Materialize isolated (repoID, epoch) workspace:
+	//    - If resuming after a crash with committed step snapshots (lastStepSnap),
+	//      restore directly from the latest committed step's CAS snapshot!
+	//    - Else if reverify/stale with prior verified artifact, restore from activeArtID.
+	//    - Else materialize from baseline.
 	workDir := cas.EpochWorkspaceDir(filepath.Join(o.cfg.WorkRoot, "workspaces"), claimed.RepoID, claimed.Epoch)
-	if activeArtID != "" {
+	switch {
+	case lastStepSnap != "" && activeArtID == "":
+		if err := o.cfg.CAS.RestoreToNewDir(runCtx, lastStepSnap, workDir); err != nil {
+			return fmt.Errorf("restore crashed step snapshot %s: %w", lastStepSnap[:12], err)
+		}
+	case activeArtID != "":
 		art, ok := o.Artifact(activeArtID)
 		if !ok {
 			return fmt.Errorf("active artifact %q missing", activeArtID)
 		}
-		if err := o.cfg.CAS.RestoreToNewDir(ctx, art.TreeSnapshotSHA, workDir); err != nil {
+		if err := o.cfg.CAS.RestoreToNewDir(runCtx, art.TreeSnapshotSHA, workDir); err != nil {
 			return fmt.Errorf("restore prior artifact %s: %w", activeArtID, err)
 		}
-	} else {
-		baseSnap, err := o.cfg.CAS.PutWorkspace(ctx, baseDir)
+	default:
+		baseSnap, err := o.cfg.CAS.PutWorkspace(runCtx, baseDir)
 		if err != nil {
 			return fmt.Errorf("snapshot baseline %s: %w", claimed.RepoID, err)
 		}
-		if err := o.cfg.CAS.RestoreToNewDir(ctx, baseSnap, workDir); err != nil {
+		if err := o.cfg.CAS.RestoreToNewDir(runCtx, baseSnap, workDir); err != nil {
 			return fmt.Errorf("materialize baseline workspace %s: %w", claimed.RepoID, err)
 		}
 	}
@@ -239,8 +311,27 @@ func (o *Orchestrator) ExecuteClaimedNode(ctx context.Context, claimed *ClaimedN
 	ctxMgr := contextmgr.New(contextmgr.Config{
 		Blobs: o.cfg.CAS,
 	})
-	managedExec := &contextmgr.ManagedExecutor{Manager: ctxMgr, Inner: repoExec}
-	managedModel := &contextmgr.ManagedModel{Manager: ctxMgr, Inner: rawModel}
+	var execChain agent.ToolExecutor = &contextmgr.ManagedExecutor{Manager: ctxMgr, Inner: repoExec}
+	var modelChain agent.Model = rawModel
+	if o.cfg.Store != nil && (o.cfg.ChangeSetBudgetMicros > 0 || o.cfg.NodeBudgetMicros > 0) {
+		modelChain = NewBudgetedModel(modelChain, BudgetModelConfig{
+			Store:               o.cfg.Store,
+			ChangeSetID:         o.cfg.ChangeSetID,
+			RepoID:              claimed.RepoID,
+			Epoch:               claimed.Epoch,
+			MaxCallCostMicros:   o.cfg.MaxCallCostMicros,
+			DefaultSettleMicros: o.cfg.DefaultSettleMicros,
+		})
+	}
+	modelChain = &contextmgr.ManagedModel{Manager: ctxMgr, Inner: modelChain}
+	if o.cfg.Store != nil {
+		cp := NewStepCheckpointer(
+			o.cfg.Store, o.cfg.CAS, o.cfg.ChangeSetID, claimed.RepoID, claimed.Epoch,
+			workDir, lastSeq, lastEvHash, markProgress, o.cfg.OnStepCommitted,
+		)
+		modelChain = cp.WrapModel(modelChain)
+		execChain = cp.WrapExecutor(execChain)
+	}
 	tools := append(repoExec.Specs(), contextmgr.ReadArtifactToolSpec())
 
 	basePrompt := strings.TrimSpace(o.cfg.GoalPrompt)
@@ -254,6 +345,9 @@ func (o *Orchestrator) ExecuteClaimedNode(ctx context.Context, claimed *ClaimedN
 	messages := []agent.Message{
 		{Role: agent.RoleSystem, Content: sysPrompt},
 		{Role: agent.RoleUser, Content: fmt.Sprintf("Please migrate repository %s. Do not create go.work or local go.mod replace directives. Run go_check when ready.", claimed.RepoID)},
+	}
+	if len(resumedTurns) > 0 {
+		messages = append(messages, resumedTurns...)
 	}
 	if initialDiagFeedback != "" {
 		messages = append(messages, agent.Message{
@@ -270,15 +364,15 @@ func (o *Orchestrator) ExecuteClaimedNode(ctx context.Context, claimed *ClaimedN
 
 		loop := agent.Loop{
 			ModelName: "multirepo-agent",
-			Model:     managedModel,
-			Executor:  managedExec,
+			Model:     modelChain,
+			Executor:  execChain,
 			Tools:     tools,
 			Limits: agent.Limits{
 				MaxModelCalls: o.cfg.MaxModelCallsPerRound,
 				MaxToolCalls:  o.cfg.MaxToolCallsPerRound,
 			},
 		}
-		res, loopErr := loop.Run(ctx, messages)
+		res, loopErr := loop.Run(runCtx, messages)
 		o.mu.Lock()
 		o.nodes[claimed.RepoID].ModelCalls += res.ModelCalls
 		o.nodes[claimed.RepoID].ToolCalls += res.ToolCalls
@@ -349,5 +443,9 @@ func (o *Orchestrator) finalizeChangeSetStatus() {
 		o.status = ChangeSetAwaitingReview
 	default:
 		o.status = ChangeSetRunning
+	}
+	st := string(o.status)
+	if o.cfg.Store != nil {
+		_ = o.cfg.Store.UpdateChangeSetStatus(context.Background(), o.cfg.ChangeSetID, st)
 	}
 }

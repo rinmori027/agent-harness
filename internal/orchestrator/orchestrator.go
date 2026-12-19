@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"maps"
@@ -12,9 +13,11 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/secacy/agent-harness/internal/agent"
 	"github.com/secacy/agent-harness/internal/cas"
+	"github.com/secacy/agent-harness/internal/dist/store"
 	"github.com/secacy/agent-harness/internal/execution"
 	"github.com/secacy/agent-harness/internal/multirepo/graph"
 	"github.com/secacy/agent-harness/internal/quality"
@@ -43,14 +46,23 @@ type Config struct {
 	Repos                 []graph.RepoSpec
 	ServiceEdges          []graph.ServiceEdge
 	NodeSpecs             map[string]NodeTaskSpec
-	CAS                   *cas.LocalFSStore
-	WorkRoot              string // host root for isolated (repo, epoch) workspaces and materialized artifacts
-	Backend               execution.Executor
-	ModelFactory          ModelFactory
-	MaxConcurrency        int
-	MaxRepairRounds       int // max independent verifier -> Agent self-repair rounds per claim
-	MaxModelCallsPerRound int
-	MaxToolCallsPerRound  int
+	CAS                       *cas.LocalFSStore
+	Store                     *store.Store // optional MySQL 8.4 control plane for multi-process orchestration, step-level resume & live two-level budget
+	WorkRoot                  string       // host root for isolated (repo, epoch) workspaces and materialized artifacts
+	Backend                   execution.Executor
+	ModelFactory              ModelFactory
+	MaxConcurrency            int
+	MaxRepairRounds           int // max independent verifier -> Agent self-repair rounds per claim
+	MaxModelCallsPerRound     int
+	MaxToolCallsPerRound      int
+	LeaseTTL                  time.Duration // MySQL repo_node lease TTL when Store != nil (default 30s)
+	ChangeSetBudgetMicros     int64         // hard ChangeSet-level budget cap when Store != nil (0 = unlimited)
+	NodeBudgetMicros          int64         // hard per-RepoNode budget cap when Store != nil (0 = unlimited)
+	MaxCallCostMicros         int64         // pre-call budget reservation per LLM call when Store != nil
+	DefaultSettleMicros       int64         // fallback settlement when reply.Usage is nil
+	// OnStepCommitted is an optional hook fired right after a turn_step is
+	// durably committed to CAS + MySQL session_events (used by SIGKILL tests).
+	OnStepCommitted func(repoID string, epoch int64, seq int, snapSHA string)
 	// Optional trusted pre-warmed read-only GOCACHE for acceptance runs and
 	// optional read-only GOMODCACHE.
 	AcceptanceReadOnlyGoCache string
@@ -104,6 +116,15 @@ func New(ctx context.Context, cfg Config) (*Orchestrator, error) {
 	}
 	if cfg.MaxToolCallsPerRound <= 0 {
 		cfg.MaxToolCallsPerRound = 32
+	}
+	if cfg.LeaseTTL <= 0 {
+		cfg.LeaseTTL = 30 * time.Second
+	}
+	if cfg.MaxCallCostMicros <= 0 {
+		cfg.MaxCallCostMicros = 100
+	}
+	if cfg.DefaultSettleMicros <= 0 {
+		cfg.DefaultSettleMicros = 50
 	}
 
 	dag, err := graph.BuildDAGWithTopology(cfg.Repos, cfg.ServiceEdges)
@@ -189,7 +210,113 @@ func New(ctx context.Context, cfg Config) (*Orchestrator, error) {
 		o.nodes[id] = rec
 	}
 
+	if cfg.Store != nil {
+		if err := o.initAndHydrateFromMySQL(ctx); err != nil {
+			return nil, fmt.Errorf("hydrate orchestrator from MySQL: %w", err)
+		}
+	}
+
 	return o, nil
+}
+
+// initAndHydrateFromMySQL ensures changesets/repo_nodes rows exist in MySQL and
+// hydrates live state & artifacts so multiple OS processes share one ChangeSet.
+func (o *Orchestrator) initAndHydrateFromMySQL(ctx context.Context) error {
+	if err := o.cfg.Store.EnsureChangeSet(ctx, store.ChangeSetRow{
+		ID:                o.cfg.ChangeSetID,
+		SpecSHA256:        o.specSHA256,
+		Title:             o.cfg.Title,
+		Status:            string(ChangeSetRunning),
+		BudgetLimitMicros: o.cfg.ChangeSetBudgetMicros,
+	}); err != nil {
+		return err
+	}
+	for _, id := range o.dag.TopoOrder {
+		n := o.nodes[id]
+		if err := o.cfg.Store.EnsureRepoNode(ctx, store.RepoNodeRow{
+			ChangeSetID:       o.cfg.ChangeSetID,
+			RepoID:            id,
+			ModulePath:        n.ModulePath,
+			Mode:              string(n.Mode),
+			State:             string(n.State),
+			Epoch:             n.Epoch,
+			BaseCommit:        n.BaseCommit,
+			ActiveArtifactID:  n.ActiveArtifactID,
+			BudgetLimitMicros: o.cfg.NodeBudgetMicros,
+		}); err != nil {
+			return err
+		}
+	}
+	return o.SyncFromMySQL(ctx)
+}
+
+// SyncFromMySQL refreshes in-memory node states and artifacts from the shared
+// MySQL control plane so cross-process progress is immediately visible.
+func (o *Orchestrator) SyncFromMySQL(ctx context.Context) error {
+	if o.cfg.Store == nil {
+		return nil
+	}
+	arts, err := o.cfg.Store.ListRepoArtifacts(ctx, o.cfg.ChangeSetID)
+	if err != nil {
+		return err
+	}
+	nodes, err := o.cfg.Store.ListRepoNodes(ctx, o.cfg.ChangeSetID)
+	if err != nil {
+		return err
+	}
+	csRow, err := o.cfg.Store.GetChangeSetBudget(ctx, o.cfg.ChangeSetID)
+	if err != nil {
+		return err
+	}
+
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	o.status = ChangeSetStatus(csRow.Status)
+	for _, ar := range arts {
+		if _, exists := o.artifacts[ar.ID]; !exists {
+			var parsedAPI *graph.ModuleAPI
+			if ar.ExportedAPIJSON != "" {
+				var api graph.ModuleAPI
+				if json.Unmarshal([]byte(ar.ExportedAPIJSON), &api) == nil {
+					parsedAPI = &api
+				}
+			}
+			// Re-materialize artifact dir on local disk if missing.
+			if ar.MaterializedDir != "" {
+				if _, statErr := os.Stat(ar.MaterializedDir); statErr != nil && o.cfg.CAS != nil {
+					_ = o.cfg.CAS.RestoreToNewDir(ctx, ar.TreeSnapshotSHA, ar.MaterializedDir)
+				}
+			}
+			o.artifacts[ar.ID] = &RepoArtifact{
+				ID:                ar.ID,
+				RepoID:            ar.RepoID,
+				BaseCommit:        ar.BaseCommit,
+				TreeSnapshotSHA:   ar.TreeSnapshotSHA,
+				ExportedAPI:       parsedAPI,
+				MigrationContract: ar.MigrationContract,
+				VerificationMode:  ar.VerificationMode,
+				MaterializedDir:   ar.MaterializedDir,
+			}
+			o.liveSnapshots[ar.TreeSnapshotSHA] = true
+		}
+	}
+	for _, nr := range nodes {
+		local, ok := o.nodes[nr.RepoID]
+		if !ok {
+			continue
+		}
+		local.State = NodeState(nr.State)
+		local.Epoch = nr.Epoch
+		local.LeaseOwner = nr.LeaseOwner
+		local.BaseCommit = nr.BaseCommit
+		local.ActiveArtifactID = nr.ActiveArtifactID
+		local.Attempts = nr.Attempts
+		local.PinnedUpstreams = maps.Clone(nr.PinnedUpstreams)
+		local.BoundUpstreams = maps.Clone(nr.BoundUpstreams)
+		local.LastDecision = nr.LastDecision
+		local.LastFeedback = nr.LastFeedback
+	}
+	return nil
 }
 
 // DAG returns the resolved compile+runtime dependency graph.
@@ -285,8 +412,18 @@ func (o *Orchestrator) IngestExternalSnapshot(ctx context.Context, repoID, snaps
 	}
 
 	o.mu.Lock()
-	defer o.mu.Unlock()
+	isRevision := o.nodes[repoID].ActiveArtifactID != ""
 	o.applyNewUpstreamArtifactLocked(repoID, art, NodeVerified)
+	o.mu.Unlock()
+
+	if o.cfg.Store != nil {
+		if err := o.saveArtifactToMySQL(ctx, art); err != nil {
+			return nil, err
+		}
+		if err := o.cfg.Store.RecordUpstreamActivated(ctx, o.cfg.ChangeSetID, repoID, art.ID, baseCommit, string(NodeVerified), o.dag.TransitiveDependents(repoID), isRevision); err != nil {
+			return nil, err
+		}
+	}
 	cp := *art
 	return &cp, nil
 }
@@ -333,16 +470,30 @@ func (o *Orchestrator) ApplyUpstreamRevision(ctx context.Context, repoID, snapsh
 	}
 
 	o.mu.Lock()
-	defer o.mu.Unlock()
+	isRevision := o.nodes[repoID].ActiveArtifactID != ""
 	o.applyNewUpstreamArtifactLocked(repoID, art, NodeVerified)
+	o.mu.Unlock()
+
+	if o.cfg.Store != nil {
+		if err := o.saveArtifactToMySQL(ctx, art); err != nil {
+			return nil, err
+		}
+		if err := o.cfg.Store.RecordUpstreamActivated(ctx, o.cfg.ChangeSetID, repoID, art.ID, baseCommit, string(NodeVerified), o.dag.TransitiveDependents(repoID), isRevision); err != nil {
+			return nil, err
+		}
+	}
 	cp := *art
 	return &cp, nil
 }
 
 // ClaimNextNode atomically claims the next ready, reverify_required, or stale
 // AgentManaged node in topological order, increments epoch, and pins all
-// upstream active artifact IDs (pinned_upstreams).
+// upstream active artifact IDs (pinned_upstreams). When Store != nil, claiming
+// is performed directly in MySQL via FOR UPDATE SKIP LOCKED + expired-lease reaping.
 func (o *Orchestrator) ClaimNextNode(workerID string) (*ClaimedNode, error) {
+	if o.cfg.Store != nil {
+		return o.claimNextNodeMySQL(context.Background(), workerID)
+	}
 	o.mu.Lock()
 	defer o.mu.Unlock()
 
@@ -379,6 +530,32 @@ func (o *Orchestrator) ClaimNextNode(workerID string) (*ClaimedNode, error) {
 	return nil, ErrNoClaimableNode
 }
 
+func (o *Orchestrator) claimNextNodeMySQL(ctx context.Context, workerID string) (*ClaimedNode, error) {
+	directDeps := make(map[string][]string, len(o.dag.TopoOrder))
+	transDeps := make(map[string][]string, len(o.dag.TopoOrder))
+	for _, id := range o.dag.TopoOrder {
+		directDeps[id] = o.dag.Nodes[id].Deps
+		transDeps[id] = o.dag.TransitiveDeps(id)
+	}
+	claimed, err := o.cfg.Store.ClaimRepoNode(ctx, o.cfg.ChangeSetID, workerID, o.cfg.LeaseTTL, o.dag.TopoOrder, directDeps, transDeps)
+	if err != nil {
+		if errors.Is(err, store.ErrNoTaskAvailable) {
+			return nil, ErrNoClaimableNode
+		}
+		return nil, err
+	}
+	if err := o.SyncFromMySQL(ctx); err != nil {
+		return nil, err
+	}
+	return &ClaimedNode{
+		RepoID:          claimed.RepoID,
+		Epoch:           claimed.Epoch,
+		WorkerID:        claimed.WorkerID,
+		PriorState:      NodeState(claimed.PriorState),
+		PinnedUpstreams: claimed.PinnedUpstreams,
+	}, nil
+}
+
 // CommitNodeVerified fences on epoch and checks whether pinned_upstreams still
 // matches the current active upstream artifacts:
 //   - Stale epoch -> ErrStaleEpoch (zombie worker rejected)
@@ -396,6 +573,41 @@ func (o *Orchestrator) CommitNodeVerified(
 ) (NodeState, error) {
 	if finalState != NodeVerified && finalState != NodeNeedsAttention {
 		return "", fmt.Errorf("invalid verified commit state %q", finalState)
+	}
+	if o.cfg.Store != nil {
+		ctx := context.Background()
+		artID := ""
+		if art != nil {
+			// Compute migration contract before persisting artifact row.
+			o.mu.Lock()
+			prevAPI := o.baselineAPIs[repoID]
+			if curArtID := o.nodes[repoID].ActiveArtifactID; curArtID != "" {
+				if prevArt, ok := o.artifacts[curArtID]; ok && prevArt.ExportedAPI != nil {
+					prevAPI = prevArt.ExportedAPI
+				}
+			}
+			o.mu.Unlock()
+			if prevAPI != nil && art.ExportedAPI != nil {
+				diff := graph.DiffModuleAPI(prevAPI, art.ExportedAPI)
+				art.MigrationContract = diff.FormatMigrationContract()
+			}
+			if err := o.saveArtifactToMySQL(ctx, art); err != nil {
+				return "", err
+			}
+			artID = art.ID
+		}
+		effective, err := o.cfg.Store.CommitRepoNodeVerified(
+			ctx, o.cfg.ChangeSetID, repoID, epoch, artID, pinnedUpstreams,
+			o.dag.TransitiveDeps(repoID), string(finalState), verdict,
+		)
+		if err != nil {
+			if errors.Is(err, store.ErrOwnershipLost) {
+				return "", ErrStaleEpoch
+			}
+			return "", err
+		}
+		_ = o.SyncFromMySQL(ctx)
+		return NodeState(effective), nil
 	}
 	o.mu.Lock()
 	defer o.mu.Unlock()
@@ -439,6 +651,26 @@ func (o *Orchestrator) CommitNodeVerified(
 // CommitNodeTransition transitions a running node (fenced by epoch) to a
 // non-verified state such as NodeStale, NodeBlocked, or NodeFailed.
 func (o *Orchestrator) CommitNodeTransition(repoID string, epoch int64, nextState NodeState, feedback string, gap *repotools.UpstreamGap) error {
+	if o.cfg.Store != nil {
+		verdict := ""
+		if nextState == NodeFailed {
+			verdict = quality.Rejected
+		}
+		if err := o.cfg.Store.CommitRepoNodeTransition(context.Background(), o.cfg.ChangeSetID, repoID, epoch, string(nextState), verdict, feedback); err != nil {
+			if errors.Is(err, store.ErrOwnershipLost) {
+				return ErrStaleEpoch
+			}
+			return err
+		}
+		_ = o.SyncFromMySQL(context.Background())
+		if gap != nil {
+			o.mu.Lock()
+			g := *gap
+			o.nodes[repoID].UpstreamGap = &g
+			o.mu.Unlock()
+		}
+		return nil
+	}
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	n, ok := o.nodes[repoID]
@@ -459,6 +691,29 @@ func (o *Orchestrator) CommitNodeTransition(repoID string, epoch int64, nextStat
 		n.LastDecision = quality.Rejected
 	}
 	return nil
+}
+
+func (o *Orchestrator) saveArtifactToMySQL(ctx context.Context, art *RepoArtifact) error {
+	if o.cfg.Store == nil || art == nil {
+		return nil
+	}
+	apiJSON := ""
+	if art.ExportedAPI != nil {
+		if raw, err := json.Marshal(art.ExportedAPI); err == nil {
+			apiJSON = string(raw)
+		}
+	}
+	return o.cfg.Store.SaveRepoArtifact(ctx, store.RepoArtifactRow{
+		ID:                art.ID,
+		ChangeSetID:       o.cfg.ChangeSetID,
+		RepoID:            art.RepoID,
+		BaseCommit:        art.BaseCommit,
+		TreeSnapshotSHA:   art.TreeSnapshotSHA,
+		ExportedAPIJSON:   apiJSON,
+		MigrationContract: art.MigrationContract,
+		VerificationMode:  art.VerificationMode,
+		MaterializedDir:   art.MaterializedDir,
+	})
 }
 
 // InvalidateForMainAdvance implements the SPEC ready_to_merge / pr_drafted
@@ -496,7 +751,7 @@ func (o *Orchestrator) persistVerifiedArtifact(
 
 	o.mu.Lock()
 	o.artifactSeq++
-	artID := fmt.Sprintf("%s-art-%04d-%s", repoID, o.artifactSeq, snapHash[:8])
+	artID := fmt.Sprintf("%s-art-p%d-%04d-%s", repoID, os.Getpid(), o.artifactSeq, snapHash[:10])
 	o.mu.Unlock()
 
 	matDir := filepath.Join(o.cfg.WorkRoot, "artifacts", artID)

@@ -211,7 +211,6 @@ func (o *Orchestrator) PublishChangeSet(ctx context.Context, cfg PublishConfig) 
 	}
 
 	o.mu.Lock()
-	defer o.mu.Unlock()
 	for _, id := range o.dag.TopoOrder {
 		relArt := report.ReleaseArtifacts[id]
 		o.artifacts[relArt.ID] = relArt
@@ -225,5 +224,16 @@ func (o *Orchestrator) PublishChangeSet(ctx context.Context, cfg PublishConfig) 
 		o.nodes[id].BoundUpstreams = o.currentUpstreamActiveMapLocked(id)
 	}
 	o.status = ChangeSetReadyToMerge
+	o.mu.Unlock()
+
+	if o.cfg.Store != nil {
+		for _, id := range o.dag.TopoOrder {
+			relArt := report.ReleaseArtifacts[id]
+			_ = o.saveArtifactToMySQL(ctx, relArt)
+			n, _ := o.NodeSnapshot(id)
+			_ = o.cfg.Store.RecordUpstreamActivated(ctx, o.cfg.ChangeSetID, id, relArt.ID, n.BaseCommit, string(NodeReadyToMerge), nil, false)
+		}
+		_ = o.cfg.Store.UpdateChangeSetStatus(ctx, o.cfg.ChangeSetID, string(ChangeSetReadyToMerge))
+	}
 	return report, nil
 }

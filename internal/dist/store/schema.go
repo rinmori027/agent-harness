@@ -145,7 +145,7 @@ func (s *Store) EnsureSchema(ctx context.Context) error {
 
 // ResetSchema drops and recreates all coordination tables cleanly for tests/experiments.
 func (s *Store) ResetSchema(ctx context.Context) error {
-	for _, tbl := range []string{"delivery_intents", "budget_reservations", "repo_nodes", "changesets", "intents", "step_log", "tasks"} {
+	for _, tbl := range []string{"session_events", "repo_artifacts", "delivery_intents", "budget_reservations", "repo_nodes", "changesets", "intents", "step_log", "tasks"} {
 		if _, err := s.db.ExecContext(ctx, "DROP TABLE IF EXISTS "+tbl); err != nil {
 			return fmt.Errorf("drop table %s: %w", tbl, err)
 		}
@@ -228,17 +228,52 @@ func schemaStatements(disableStepUnique bool) []string {
 			state                 VARCHAR(32) NOT NULL DEFAULT 'pending',
 			epoch                 BIGINT NOT NULL DEFAULT 0,
 			lease_owner           VARCHAR(128) NULL,
+			lease_expires_at      DATETIME(6) NULL,
 			base_commit           VARCHAR(64) NOT NULL DEFAULT '',
 			active_artifact_id    VARCHAR(128) NOT NULL DEFAULT '',
+			last_seq              INT NOT NULL DEFAULT 0,
+			last_snapshot_sha     CHAR(64) NOT NULL DEFAULT '',
+			attempts              INT NOT NULL DEFAULT 0,
 			pinned_upstreams_json MEDIUMTEXT NULL,
 			bound_upstreams_json  MEDIUMTEXT NULL,
+			last_decision         VARCHAR(32) NOT NULL DEFAULT '',
+			last_feedback         MEDIUMTEXT NULL,
 			budget_limit_micros   BIGINT NOT NULL DEFAULT 0,
 			spent_micros          BIGINT NOT NULL DEFAULT 0,
 			reserved_micros       BIGINT NOT NULL DEFAULT 0,
 			unknown_micros        BIGINT NOT NULL DEFAULT 0,
 			updated_at            DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
 			PRIMARY KEY (changeset_id, repo_id),
-			INDEX idx_repo_nodes_state (changeset_id, state)
+			INDEX idx_repo_nodes_state (changeset_id, state),
+			INDEX idx_repo_nodes_lease (changeset_id, state, lease_expires_at)
+		) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+		`CREATE TABLE IF NOT EXISTS repo_artifacts (
+			id                 VARCHAR(128) PRIMARY KEY,
+			changeset_id       VARCHAR(128) NOT NULL,
+			repo_id            VARCHAR(128) NOT NULL,
+			base_commit        VARCHAR(64) NOT NULL DEFAULT '',
+			tree_snapshot_sha  CHAR(64) NOT NULL,
+			exported_api_json  MEDIUMTEXT NULL,
+			migration_contract MEDIUMTEXT NULL,
+			verification_mode  VARCHAR(32) NOT NULL DEFAULT 'gowork_overlay',
+			materialized_dir   TEXT NOT NULL,
+			created_at         DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+			INDEX idx_repo_artifacts_cs_repo (changeset_id, repo_id)
+		) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+		`CREATE TABLE IF NOT EXISTS session_events (
+			id            BIGINT AUTO_INCREMENT PRIMARY KEY,
+			changeset_id  VARCHAR(128) NOT NULL,
+			repo_id       VARCHAR(128) NOT NULL,
+			seq           INT NOT NULL,
+			epoch         BIGINT NOT NULL,
+			kind          VARCHAR(32) NOT NULL,
+			snapshot_hash CHAR(64) NOT NULL DEFAULT '',
+			payload_json  MEDIUMTEXT NOT NULL,
+			prev_hash     CHAR(64) NOT NULL DEFAULT '',
+			event_hash    CHAR(64) NOT NULL,
+			committed_at  DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+			UNIQUE KEY uq_se_cs_repo_seq (changeset_id, repo_id, seq),
+			INDEX idx_se_cs_repo (changeset_id, repo_id, seq)
 		) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
 		`CREATE TABLE IF NOT EXISTS budget_reservations (
 			id              VARCHAR(128) PRIMARY KEY,

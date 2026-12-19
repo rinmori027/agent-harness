@@ -801,6 +801,7 @@ func (o *Orchestrator) applyNewUpstreamArtifactLocked(repoID string, art *RepoAr
 	o.artifacts[art.ID] = art
 	o.liveSnapshots[art.TreeSnapshotSHA] = true
 	n.ActiveArtifactID = art.ID
+	n.BoundUpstreams = o.currentUpstreamActiveMapLocked(repoID)
 	n.State = targetState
 	n.LastDecision = quality.ReadyForReview
 	if targetState == NodeNeedsAttention {

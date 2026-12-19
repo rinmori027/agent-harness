@@ -1,32 +1,35 @@
 # Coding Agent Harness
 
-面向**多仓库 Go 微服务协同改动**的 Coding Agent Runtime。
+面向多仓库 Go 微服务改造的 Coding Agent 运行时。
 
-核心理念：大模型的生成天然是概率性、不可信的；本系统用确定性的后端运行时把多仓库长程代码改造约束在**「过程可信」**与**「结果可信」**两条防线之内：
+当公共库或核心契约发生不兼容升级时，多个下游业务仓库需要同步修改、联调编译并一起交付。本项目围绕这一场景构建确定性的执行基础设施：
 
-- **过程可信（多仓编排与执行可靠性）**：基于跨仓依赖 DAG 按层推进与下游并行、单仓步级崩溃恢复（CAS + 追加日志）、并发所有权（租约与 Fencing）、两级硬预算前置预留与跨仓关联交付一致性。
-- **结果可信（隔离沙箱与跨仓验证闭环）**：零密钥/断网/限资源 Docker 沙箱、上游候选快照只读叠加 + `GOWORK` 跨仓真编译真单测、持久化 `GOCACHE` 加速与生成/验收阶段缓存防投毒隔离、独立不可篡改验收门禁与结构化错误反馈。
+- **依赖分析**：解析 `go.mod` 与 Go 类型引用，算出受影响的下游仓库、接口变更和调用点。
+- **多仓编排**：按依赖图推进各仓库任务，无依赖的下游并发执行；持久化步级进度与两级预算，中断后可续跑，全部通过后再关联交付。
+- **沙箱执行**：在断网、零密钥的 Docker 容器中只读挂载上游候选代码，通过 `GOWORK` 跑跨仓编译与单测，并隔离构建缓存。
+- **独立验收**：不采信模型自报结果，用独立缓存复验编译与单测，检查补丁纯净度和受保护测试不被篡改，将失败日志整理成结构化报错回喂修复。
+- **上下文管理**：每个仓库独立会话，超长命令输出落盘按需读取，超阈值时压缩历史。
 
-> 当前分支 `v2/multirepo-runtime` 已完成向多仓协同主线的代码与文档收敛；历史单仓 `rpcx` 评测、MySQL 混沌压测与 LLM Gateway 实验均完整归档于 Git Tag `v1-legacy-snapshot` 与 `main` 分支。
+> 当前分支 `v2/multirepo-runtime` 已收敛至多仓改造主线；历史单仓 `rpcx` 评测、分布式混沌压测与 LLM Gateway 实验均保留在 Git Tag `v1-legacy-snapshot` 与 `main` 分支。
 
-## 架构文档
+## 文档入口
 
-- 架构设计与里程碑唯一事实来源：[docs/multirepo/SPEC.md](docs/multirepo/SPEC.md)
-- 文档入口与有效 ADR 索引：[docs/README.md](docs/README.md)
+- 架构设计与里程碑：[docs/multirepo/SPEC.md](docs/multirepo/SPEC.md)
+- 文档入口与历史归档说明：[docs/README.md](docs/README.md)
 
-## 当前代码结构
+## 代码结构
 
 | 位置 | 职责 |
 | --- | --- |
-| `cmd/harness` | CLI 入口（现有单仓 `step` 恢复入口，后续承接多仓协同命令） |
-| `internal/execution`、`repotools`、`quality`、`task` | **结果可信底座**：Docker 强隔离沙箱、`GOCACHE` 防投毒隔离、受限仓库工具、证据绑定质量门禁 |
-| `internal/dist/store`、`dist/cas`、`dist/worker`、`dist/verify` | **过程可信底座**：MySQL 事务租约与 Fencing、不可变 CAS 快照、进展门控心跳、外部 PR 意图对账与验证设施 |
-| `internal/stepresume`、`budget`、`runlimit`、`writer` | 单仓步级崩溃恢复（`JournalCASStore`）、调用前预算预留与未知费用保守占用、截止时间控制 |
-| `internal/agent`、`deepseek`、`trace` | Agent 核心循环、模型适配（含 `CacheHitTokens` 观测）、事件轨迹 |
+| `cmd/harness` | CLI 入口（现有单仓 `step` 恢复入口，后续接入多仓命令） |
+| `internal/execution`、`repotools`、`quality`、`task` | Docker 沙箱、`GOCACHE` 隔离、受限仓库工具、质量门禁 |
+| `internal/dist/store`、`dist/cas`、`dist/worker`、`dist/verify` | MySQL 租约与 epoch 校验、CAS 快照、心跳、外部 PR 对账与验证工具 |
+| `internal/stepresume`、`budget`、`runlimit`、`writer` | 单仓步级恢复（`JournalCASStore`）、预算预留与结算、截止时间、文件写锁 |
+| `internal/agent`、`deepseek`、`trace` | Agent 循环、模型客户端（含缓存命中统计）、事件记录 |
 
-## 快速验证
+## 本地验证
 
-需要本机 Go（`go.mod` 声明 Go 1.25）；Docker 与本地 MySQL 8.4 为可选依赖（无环境时相关集成测试自动跳过或按需执行）。
+需要 Go（`go.mod` 声明 Go 1.25）；Docker 与本地 MySQL 8.4 为可选依赖。
 
 ```sh
 go test -p 1 ./...

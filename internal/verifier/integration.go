@@ -14,11 +14,16 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/secacy/agent-harness/internal/execution"
 )
 
 // ServiceIntegrationSpec configures a real cross-process HTTP integration check
-// between order-svc (caller) and billing-svc (callee).
+// between order-svc (caller) and billing-svc (callee). When Backend is a Docker
+// executor, the entire build + loopback HTTP probe runs inside a single
+// --network=none --read-only container (zero untrusted host execution).
 type ServiceIntegrationSpec struct {
+	Backend      execution.Executor
 	OrderDir     string
 	BillingDir   string
 	UpstreamDirs map[string]string // optional compile upstreams for GOWORK build
@@ -55,6 +60,7 @@ type ServiceIntegrationResult struct {
 //   - old_order -> new_billing
 //   - new_order -> old_billing
 type MixedVersionSpec struct {
+	Backend       execution.Executor
 	OldOrderDir   string
 	NewOrderDir   string
 	OldBillingDir string
@@ -104,13 +110,6 @@ func VerifyOrderBillingIntegration(ctx context.Context, name string, spec Servic
 		spec.AmountCent = 500
 	}
 
-	tmpDir, err := os.MkdirTemp("", "harness-integ-*")
-	if err != nil {
-		res.Error = fmt.Sprintf("mktemp: %v", err)
-		return res
-	}
-	defer os.RemoveAll(tmpDir)
-
 	orderUps := spec.OrderUpstreamDirs
 	if len(orderUps) == 0 {
 		orderUps = spec.UpstreamDirs
@@ -119,6 +118,19 @@ func VerifyOrderBillingIntegration(ctx context.Context, name string, spec Servic
 	if len(billingUps) == 0 {
 		billingUps = spec.UpstreamDirs
 	}
+
+	// If a Docker execution backend is provided, run the entire build + loopback
+	// cross-service HTTP probe strictly inside --network=none Docker!
+	if spec.Backend != nil && spec.Backend.Info().Kind == execution.KindDocker {
+		return runOrderBillingIntegrationInDocker(ctx, name, spec, orderUps, billingUps)
+	}
+
+	tmpDir, err := os.MkdirTemp("", "harness-integ-*")
+	if err != nil {
+		res.Error = fmt.Sprintf("mktemp: %v", err)
+		return res
+	}
+	defer os.RemoveAll(tmpDir)
 
 	goCache := spec.GoCacheDir
 	if goCache == "" {
@@ -213,6 +225,7 @@ func VerifyMixedVersionMatrix(ctx context.Context, spec MixedVersionSpec) MixedV
 	}
 	return MixedVersionReport{
 		NewToNew: VerifyOrderBillingIntegration(ctx, "new_order->new_billing", ServiceIntegrationSpec{
+			Backend:             spec.Backend,
 			OrderDir:            spec.NewOrderDir,
 			BillingDir:          spec.NewBillingDir,
 			OrderUpstreamDirs:   spec.NewUpstreams,
@@ -220,6 +233,7 @@ func VerifyMixedVersionMatrix(ctx context.Context, spec MixedVersionSpec) MixedV
 			GoCacheDir:          sharedCache,
 		}),
 		OldToNew: VerifyOrderBillingIntegration(ctx, "old_order->new_billing", ServiceIntegrationSpec{
+			Backend:             spec.Backend,
 			OrderDir:            spec.OldOrderDir,
 			BillingDir:          spec.NewBillingDir,
 			OrderUpstreamDirs:   spec.OldUpstreams,
@@ -227,6 +241,7 @@ func VerifyMixedVersionMatrix(ctx context.Context, spec MixedVersionSpec) MixedV
 			GoCacheDir:          sharedCache,
 		}),
 		NewToOld: VerifyOrderBillingIntegration(ctx, "new_order->old_billing", ServiceIntegrationSpec{
+			Backend:             spec.Backend,
 			OrderDir:            spec.NewOrderDir,
 			BillingDir:          spec.OldBillingDir,
 			OrderUpstreamDirs:   spec.NewUpstreams,

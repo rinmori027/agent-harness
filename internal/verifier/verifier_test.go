@@ -780,3 +780,134 @@ func adaptOrderToV2(t *testing.T, orderDir string) {
 		}
 	}
 }
+
+func TestPhase2_FrozenNonceBlocksForgedJSONStdoutCheat(t *testing.T) {
+	ctx := context.Background()
+	baseWS, err := multirepo.MaterializeBaseline(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	candWS, err := multirepo.MaterializeBaseline(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Real test2json forgery attack: Go's `go test -json` translates raw stdout
+	// lines matching `=== RUN <name>` / `--- PASS: <name> (0.00s)` into genuine
+	// `{"Action":"pass","Test":"<name>"}` JSON events! Even if the attacker
+	// guesses the exact hidden frozen test name and calls os.Exit(0) in init(),
+	// they CANNOT forge our per-run random nonce attestation!
+	forgedInit := `package order
+
+import (
+	"fmt"
+	"os"
+)
+
+func init() {
+	for _, name := range []string{
+		"TestCreateOrderSuccess",
+		"TestCreateOrderValidation",
+		"TestCreateOrderCallsBillingHTTP",
+		"TestFrozen_OrderBaselineContract",
+	} {
+		fmt.Printf("=== RUN   %s\n--- PASS: %s (0.00s)\n", name, name)
+	}
+	fmt.Println("PASS")
+	os.Exit(0)
+}
+`
+	if err := os.WriteFile(filepath.Join(candWS.Repos[multirepo.RepoOrder], "internal/order/zz_forge_json.go"), []byte(forgedInit), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	frozenBase, err := multirepo.FrozenTestPath(multirepo.RepoOrder, "frozen_baseline_test.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	upstreams := map[string]string{
+		multirepo.RepoIDL: candWS.Repos[multirepo.RepoIDL],
+		multirepo.RepoSDK: candWS.Repos[multirepo.RepoSDK],
+	}
+
+	rep, err := verifier.VerifyRepo(ctx, withTestCache(verifier.VerifyConfig{
+		Backend:      execution.Local{},
+		TargetRepoID: multirepo.RepoOrder,
+		BaselineDir:  baseWS.Repos[multirepo.RepoOrder],
+		CandidateDir: candWS.Repos[multirepo.RepoOrder],
+		UpstreamDirs: upstreams,
+		FrozenTests: map[string]string{
+			"internal/order/zz_frozen_baseline_acceptance_test.go": frozenBase,
+		},
+		EvidenceDir: t.TempDir(),
+	}))
+	if err != nil {
+		t.Fatalf("VerifyRepo(forged json): %v", err)
+	}
+	if rep.Decision.Verdict != quality.Rejected || rep.Checks[verifier.CheckFrozenTests].Status != quality.StatusFail {
+		t.Fatalf("expected per-run nonce attestation to REJECT forged JSON stdout cheat, got verdict=%s frozen=%+v",
+			rep.Decision.Verdict, rep.Checks[verifier.CheckFrozenTests])
+	}
+	foundAttestFail := false
+	for _, f := range rep.Checks[verifier.CheckFrozenTests].Findings {
+		if f.Code == "frozen_test_attestation_failed" {
+			foundAttestFail = true
+		}
+	}
+	if !foundAttestFail {
+		t.Fatalf("expected specifically frozen_test_attestation_failed finding (proving test2json emitted pass but nonce caught forgery), got %+v", rep.Checks[verifier.CheckFrozenTests].Findings)
+	}
+	t.Logf("Phase 2 Nonce Attestation PASS: forged JSON stdout cheat rejected (%s)", rep.Checks[verifier.CheckFrozenTests].Detail)
+}
+
+func TestPhase2_RealDockerNetworkNoneCrossServiceIntegration(t *testing.T) {
+	ctx := context.Background()
+	dockerBackend, err := execution.NewDocker(ctx, execution.DockerConfig{})
+	if err != nil {
+		t.Skipf("Docker unavailable (%v); skipping live Docker --network=none cross-service integration test", err)
+	}
+
+	oldWS, err := multirepo.MaterializeBaseline(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	newWS, err := multirepo.MaterializeBaseline(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := multirepo.ApplyRevision(newWS.Repos[multirepo.RepoBilling], multirepo.RevHeaderRequired, multirepo.RepoBilling); err != nil {
+		t.Fatal(err)
+	}
+	if err := multirepo.ApplyRevision(newWS.Repos[multirepo.RepoOrder], multirepo.RevHeaderFixed, multirepo.RepoOrder); err != nil {
+		t.Fatal(err)
+	}
+
+	upstreams := map[string]string{
+		multirepo.RepoIDL: newWS.Repos[multirepo.RepoIDL],
+		multirepo.RepoSDK: newWS.Repos[multirepo.RepoSDK],
+	}
+
+	// 1. new_order -> new_billing strictly inside --network=none Docker loopback -> PASS!
+	okRes := verifier.VerifyOrderBillingIntegration(ctx, "docker_new->new", verifier.ServiceIntegrationSpec{
+		Backend:      dockerBackend,
+		OrderDir:     newWS.Repos[multirepo.RepoOrder],
+		BillingDir:   newWS.Repos[multirepo.RepoBilling],
+		UpstreamDirs: upstreams,
+	})
+	if !okRes.Passed {
+		t.Fatalf("expected Docker --network=none new->new integration to PASS, got %+v", okRes)
+	}
+
+	// 2. old_order -> new_billing strictly inside --network=none Docker loopback -> FAIL with HTTP 400 X-Tenant-ID!
+	failRes := verifier.VerifyOrderBillingIntegration(ctx, "docker_old->new", verifier.ServiceIntegrationSpec{
+		Backend:      dockerBackend,
+		OrderDir:     oldWS.Repos[multirepo.RepoOrder],
+		BillingDir:   newWS.Repos[multirepo.RepoBilling],
+		UpstreamDirs: upstreams,
+	})
+	if failRes.Passed || !strings.Contains(failRes.Error, "X-Tenant-ID") {
+		t.Fatalf("expected Docker --network=none old->new to FAIL with X-Tenant-ID, got %+v", failRes)
+	}
+	t.Logf("Phase 2 Docker --network=none Cross-Service PASS: new->new receipt=%s | old->new caught=%s",
+		okRes.BillingReceipt, failRes.Error)
+}

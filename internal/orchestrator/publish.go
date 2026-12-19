@@ -177,6 +177,7 @@ func (o *Orchestrator) PublishChangeSet(ctx context.Context, cfg PublishConfig) 
 		billingArt := report.ReleaseArtifacts["billing-svc"]
 		if orderArt != nil && billingArt != nil {
 			integ := verifier.VerifyOrderBillingIntegration(ctx, "release_gowork_off_order->billing", verifier.ServiceIntegrationSpec{
+				Backend:       o.cfg.Backend,
 				OrderDir:      orderArt.MaterializedDir,
 				BillingDir:    billingArt.MaterializedDir,
 				DisableGoWork: true,

@@ -500,6 +500,11 @@ func runFrozenTestsStage(
 	}
 	slices.Sort(relPaths)
 
+	nonce, err := generateRunNonce()
+	if err != nil {
+		return fmt.Errorf("generate frozen test nonce: %w", err)
+	}
+
 	var expectedFrozenTests []string
 	for _, rel := range relPaths {
 		cleanRel, err := sanitizeRelPath(rel)
@@ -511,9 +516,9 @@ func runFrozenTestsStage(
 		if err != nil {
 			return fmt.Errorf("read frozen test %q: %w", hostPath, err)
 		}
-		names, err := extractTestFuncNames(hostPath)
+		instrumented, names, err := instrumentFrozenTestSource(hostPath, raw, nonce)
 		if err != nil {
-			return fmt.Errorf("parse frozen test %q: %w", hostPath, err)
+			return fmt.Errorf("instrument frozen test %q: %w", hostPath, err)
 		}
 		expectedFrozenTests = append(expectedFrozenTests, names...)
 
@@ -524,12 +529,12 @@ func runFrozenTestsStage(
 		if err := os.MkdirAll(filepath.Dir(dstPath), 0o755); err != nil {
 			return err
 		}
-		if err := os.WriteFile(dstPath, raw, 0o644); err != nil {
+		if err := os.WriteFile(dstPath, instrumented, 0o644); err != nil {
 			return err
 		}
 	}
 
-	cmdArgs := []string{"go", "test", "-json", "-count=1", "./..."}
+	cmdArgs := []string{"go", "test", "-v", "-json", "-count=1", "./..."}
 	req, cleanup, err := PrepareOverlayRequest(cfg.Backend, OverlaySpec{
 		TargetRepoID: cfg.TargetRepoID,
 		TargetDir:    stageDir,
@@ -552,25 +557,36 @@ func runFrozenTestsStage(
 
 	summary := ParseGoTestJSON(res.Stdout, res.Stderr)
 	passedNames := make(map[string]bool, len(summary.Passed))
+	attestedNames := make(map[string]bool, len(summary.Passed))
 	for k := range summary.Passed {
 		passedNames[k.Test] = true
+		wantMarker := frozenAttestMarker(nonce, k.Test)
+		for _, line := range summary.TestOutputs[k] {
+			if strings.Contains(line, wantMarker) {
+				attestedNames[k.Test] = true
+				break
+			}
+		}
 	}
 	var missingFrozen []string
+	var unattestedFrozen []string
 	for _, fn := range expectedFrozenTests {
 		if !passedNames[fn] {
 			missingFrozen = append(missingFrozen, fn)
+		} else if !attestedNames[fn] {
+			unattestedFrozen = append(unattestedFrozen, fn)
 		}
 	}
 
-	if res.ExitCode == 0 && len(missingFrozen) == 0 {
+	if res.ExitCode == 0 && len(missingFrozen) == 0 && len(unattestedFrozen) == 0 {
 		checks[CheckFrozenTests] = quality.Check{
 			Status:        quality.StatusPass,
-			Detail:        fmt.Sprintf("frozen_tests passed (%d hidden acceptance test(s) verified)", len(expectedFrozenTests)),
+			Detail:        fmt.Sprintf("frozen_tests passed (%d hidden acceptance test(s) cryptographically attested)", len(expectedFrozenTests)),
 			Applicability: quality.Applicable,
 			RuleIDs:       []string{"R3.frozen_tests"},
 			Findings: []quality.Finding{{
 				Code:        "frozen_tests_passed",
-				Detail:      fmt.Sprintf("all %d hidden frozen acceptance test(s) emitted explicit pass events", len(expectedFrozenTests)),
+				Detail:      fmt.Sprintf("all %d hidden frozen acceptance test(s) emitted explicit pass events and verified per-run nonce attestation", len(expectedFrozenTests)),
 				RuleIDs:     []string{"R3.frozen_tests"},
 				EvidenceIDs: []string{evID},
 			}},
@@ -606,6 +622,20 @@ func runFrozenTestsStage(
 			Message:  msg,
 		})
 	}
+	for _, fn := range unattestedFrozen {
+		msg := fmt.Sprintf("hidden frozen acceptance test %s emitted pass without valid per-run nonce attestation (possible forged JSON stdout cheat)", fn)
+		findings = append(findings, quality.Finding{
+			Code:        "frozen_test_attestation_failed",
+			Detail:      msg,
+			RuleIDs:     []string{"R3.frozen_tests"},
+			EvidenceIDs: []string{evID},
+		})
+		*allDiags = append(*allDiags, Diagnostic{
+			Stage:    CheckFrozenTests,
+			TestName: fn,
+			Message:  msg,
+		})
+	}
 	if len(findings) == 0 {
 		findings = append(findings, quality.Finding{
 			Code:        "frozen_test_failed",
@@ -616,7 +646,7 @@ func runFrozenTestsStage(
 	}
 	checks[CheckFrozenTests] = quality.Check{
 		Status:        quality.StatusFail,
-		Detail:        fmt.Sprintf("frozen_tests failed (exit %d, %d missing frozen pass event(s))", res.ExitCode, len(missingFrozen)),
+		Detail:        fmt.Sprintf("frozen_tests failed (exit %d, %d missing pass, %d failed nonce attestation)", res.ExitCode, len(missingFrozen), len(unattestedFrozen)),
 		Applicability: quality.Applicable,
 		RuleIDs:       []string{"R3.frozen_tests"},
 		Findings:      findings,

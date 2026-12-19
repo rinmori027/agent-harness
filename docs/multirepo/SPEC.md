@@ -136,9 +136,9 @@
    - **缓存隔离**：严禁复用生成阶段可写 `GOCACHE`，验收容器只用全新 `tmpfs` 或可信预热的只读缓存（`PersistentGoCacheReadOnly=true`）。
    - **补丁纯净检查**：拒绝残留 `go.work`/`go.work.sum` 与 `go.mod` 中的本地路径 `replace`；若配置了显式 `ProtectedPaths`（如非测试契约文件/鉴权配置），校验字节未篡改。
    - **基线 `go test -json` 通过集合核对**：先在基线仓库（挂基线上游）执行 `go test -json -count=1 ./...` 记录基线通过的 `(Package, Test)` 集合（同时排除仓库原有已知失败用例）；再在候选仓库执行 `go test -json -count=1 ./...`，要求基线集合中的每个测试都有明确的 `"Action":"pass"` 事件，缺失或变成 `"Action":"skip"` 直接判 `Rejected`（拦截 `TestMain` / `init()` 中 `os.Exit(0)` 提前退出及 `t.Skip` 绕过）。
-   - **冻结隐藏测试执行**：将宿主侧冻结验收测试注入候选只读副本并解析 `go test -json`，要求全部冻结用例显式 `pass`。
-   - **跨服务联调与新旧版本混跑检查**：对存在 `runtime_deps` 边的服务对（如 `order-svc → billing-svc`），拉起真实服务进程/HTTP 实例执行三组契约检查：① `新调用方 → 新服务端`；② `旧调用方 → 新服务端`；③ `新调用方 → 旧服务端`。若服务端新增了必填字段/Header 而调用方未同步改造或破坏了滚动发布期兼容策略，即使两仓单测全绿也会在联调阶段被拦截。
-   - **判定与边界说明**：通过 `quality.Decide` 绑定 `(SpecSHA, BaselineSHA, CandidateSHA)` 输出 `ReadyForReview` / `NeedsAttention` / `Rejected`，失败时提取结构化报错回喂下一轮修复。已知边界：仅靠解析仓内测试的 `go test -json` 理论上仍可能被恶意代码向 stdout 伪造 JSON 行，因此强保证依赖 **Agent 不可见的冻结测试** 与 **独立进程级跨服务联调** 共同兜底。
+   - **冻结隐藏测试执行与随机 Nonce 防伪造**：宿主每次验收生成随机 128-bit `nonce`，在向候选临时副本注入冻结测试时通过 AST 向每个 `Test*` 注入 `t.Cleanup` 签名钩子（输出 `HARNESS_FROZEN_ATTEST:<test>:<sha256(nonce|test)>`），要求全部冻结用例既有显式 `"pass"` 事件又通过当次 `nonce` 验签，封死恶意 `init()` 向 stdout 伪造 JSON `"pass"` 事件的绕过。
+   - **容器内跨服务联调与新旧版本混跑检查**：对存在 `runtime_deps` 边的服务对（如 `order-svc → billing-svc`），在**单个 `--network=none --read-only` Docker 容器内经 `127.0.0.1` loopback** 拉起真实编译后的双服务进程执行三组契约检查：① `新调用方 → 新服务端`；② `旧调用方 → 新服务端`；③ `新调用方 → 旧服务端`，既拦住“单测全绿但必填 Header 导致联调 400/滚动升级故障”，又杜绝不可信候选代码在宿主机裸跑。
+   - **判定与回喂**：通过 `quality.Decide` 绑定 `(SpecSHA, BaselineSHA, CandidateSHA)` 输出 `ReadyForReview` / `NeedsAttention` / `Rejected`，失败时提取结构化报错回喂下一轮修复。
 
 #### D. 步级持久化与上下文管理
 1. **提交顺序**：先将工作区 blob / 大输出写入本地共享盘不可变 CAS 并 `syncDir`，再在带 `epoch` 校验的 MySQL 事务里追加 `SessionEvent`（先对象后日志，防止悬空引用）。

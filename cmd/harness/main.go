@@ -19,6 +19,9 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	if len(args) > 0 && args[0] == "step" {
 		return runStep(ctx, args[1:], stdout, stderr)
 	}
+	if len(args) > 0 && args[0] == "multirepo" {
+		return runMultiRepo(ctx, args[1:], stdout, stderr)
+	}
 	if len(args) > 0 && (args[0] == "-h" || args[0] == "--help" || args[0] == "help") {
 		printUsage(stdout)
 		return 0
@@ -28,5 +31,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 }
 
 func printUsage(w io.Writer) {
-	fmt.Fprintln(w, "Usage: harness step --config <file.json> [--check | --resume [--cleanup-resources] [--retry-model-error]]")
+	fmt.Fprintln(w, "Usage:")
+	fmt.Fprintln(w, "  harness step --config <file.json> [--check | --resume [--cleanup-resources] [--retry-model-error]]")
+	fmt.Fprintln(w, "  harness multirepo analyze --repo id=dir [--repo id=dir ...] [--topology topology.json]")
 }

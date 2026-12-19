@@ -145,7 +145,7 @@ func (s *Store) EnsureSchema(ctx context.Context) error {
 
 // ResetSchema drops and recreates all coordination tables cleanly for tests/experiments.
 func (s *Store) ResetSchema(ctx context.Context) error {
-	for _, tbl := range []string{"intents", "step_log", "tasks"} {
+	for _, tbl := range []string{"delivery_intents", "budget_reservations", "repo_nodes", "changesets", "intents", "step_log", "tasks"} {
 		if _, err := s.db.ExecContext(ctx, "DROP TABLE IF EXISTS "+tbl); err != nil {
 			return fmt.Errorf("drop table %s: %w", tbl, err)
 		}
@@ -207,6 +207,63 @@ func schemaStatements(disableStepUnique bool) []string {
 			completed_at DATETIME(6) NULL,
 			UNIQUE KEY uq_intent_task_seq_kind (task_id, seq, effect_kind),
 			INDEX idx_intent_task (task_id)
+		) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+		`CREATE TABLE IF NOT EXISTS changesets (
+			id                  VARCHAR(128) PRIMARY KEY,
+			spec_sha256         CHAR(64) NOT NULL,
+			title               VARCHAR(255) NOT NULL,
+			status              VARCHAR(32) NOT NULL DEFAULT 'running',
+			budget_limit_micros BIGINT NOT NULL DEFAULT 0,
+			spent_micros        BIGINT NOT NULL DEFAULT 0,
+			reserved_micros     BIGINT NOT NULL DEFAULT 0,
+			unknown_micros      BIGINT NOT NULL DEFAULT 0,
+			created_at          DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+			updated_at          DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6)
+		) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+		`CREATE TABLE IF NOT EXISTS repo_nodes (
+			changeset_id          VARCHAR(128) NOT NULL,
+			repo_id               VARCHAR(128) NOT NULL,
+			module_path           VARCHAR(255) NOT NULL,
+			mode                  VARCHAR(32) NOT NULL,
+			state                 VARCHAR(32) NOT NULL DEFAULT 'pending',
+			epoch                 BIGINT NOT NULL DEFAULT 0,
+			lease_owner           VARCHAR(128) NULL,
+			base_commit           VARCHAR(64) NOT NULL DEFAULT '',
+			active_artifact_id    VARCHAR(128) NOT NULL DEFAULT '',
+			pinned_upstreams_json MEDIUMTEXT NULL,
+			bound_upstreams_json  MEDIUMTEXT NULL,
+			budget_limit_micros   BIGINT NOT NULL DEFAULT 0,
+			spent_micros          BIGINT NOT NULL DEFAULT 0,
+			reserved_micros       BIGINT NOT NULL DEFAULT 0,
+			unknown_micros        BIGINT NOT NULL DEFAULT 0,
+			updated_at            DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
+			PRIMARY KEY (changeset_id, repo_id),
+			INDEX idx_repo_nodes_state (changeset_id, state)
+		) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+		`CREATE TABLE IF NOT EXISTS budget_reservations (
+			id              VARCHAR(128) PRIMARY KEY,
+			changeset_id    VARCHAR(128) NOT NULL,
+			repo_id         VARCHAR(128) NOT NULL,
+			epoch           BIGINT NOT NULL,
+			reserved_micros BIGINT NOT NULL,
+			actual_micros   BIGINT NOT NULL DEFAULT 0,
+			status          ENUM('reserved','settled','unknown') NOT NULL DEFAULT 'reserved',
+			created_at      DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+			settled_at      DATETIME(6) NULL,
+			INDEX idx_budget_res_cs_repo (changeset_id, repo_id)
+		) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+		`CREATE TABLE IF NOT EXISTS delivery_intents (
+			changeset_id VARCHAR(128) NOT NULL,
+			repo_id      VARCHAR(128) NOT NULL,
+			branch       VARCHAR(255) NOT NULL,
+			artifact_id  VARCHAR(128) NOT NULL,
+			pushed_epoch BIGINT NOT NULL,
+			base_commit  VARCHAR(64) NOT NULL DEFAULT '',
+			pr_id        VARCHAR(128) NOT NULL DEFAULT '',
+			status       ENUM('pending','drafted','publishing','ready','closed') NOT NULL DEFAULT 'pending',
+			created_at   DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+			updated_at   DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
+			PRIMARY KEY (changeset_id, repo_id)
 		) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
 	}
 }

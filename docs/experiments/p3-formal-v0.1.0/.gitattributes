@@ -1,2 +1,0 @@
-# Preserve the frozen reporter's original CSV bytes and their evidence digest.
-machine/results.csv -text whitespace=cr-at-eol

@@ -13,10 +13,13 @@ import (
 	"time"
 
 	"github.com/secacy/agent-harness/internal/dist/cas"
-	"github.com/secacy/agent-harness/internal/dist/quota"
 	"github.com/secacy/agent-harness/internal/dist/store"
 	"github.com/secacy/agent-harness/internal/dist/verify"
 )
+
+// ErrAdmissionClosed is returned by RunOnce when AdmissionController blocks
+// claiming new tasks.
+var ErrAdmissionClosed = errors.New("worker task admission closed")
 
 // HeartbeatMode selects the D4 lease-renewal strategy.
 type HeartbeatMode string
@@ -84,8 +87,7 @@ type Config struct {
 	WorkerID        string
 	Store           *store.Store
 	CAS             *cas.Store
-	Quota           *quota.Client       // optional D6 global quota & circuit-breaker admission control
-	Admission       AdmissionController // optional GD7 LLM Gateway backpressure admission control
+	Admission       AdmissionController // optional admission controller gating new task claims
 	TaskPriority    string              // priority class for AdmissionOpen ("interactive"|"ci"|"batch", defaults to "batch")
 	WorkRoot        string
 	Executor        StepExecutor
@@ -193,22 +195,13 @@ func (w *Worker) Run(ctx context.Context) error {
 // RunOnce claims and executes at most one task. Returns (true, err) if a task
 // was claimed, or (false, nil) if no task was available.
 func (w *Worker) RunOnce(ctx context.Context) (bool, error) {
-	if w.cfg.Quota != nil {
-		open, err := w.cfg.Quota.AdmissionOpen(ctx)
-		if err != nil {
-			return false, err
-		}
-		if !open {
-			return false, quota.ErrCircuitOpen
-		}
-	}
 	if w.cfg.Admission != nil {
 		open, err := w.cfg.Admission.AdmissionOpen(ctx, w.cfg.TaskPriority)
 		if err != nil {
 			return false, err
 		}
 		if !open {
-			return false, quota.ErrCircuitOpen
+			return false, ErrAdmissionClosed
 		}
 	}
 	claimed, err := w.cfg.Store.ClaimTask(ctx, w.cfg.WorkerID, w.cfg.LeaseTTL)
@@ -225,12 +218,6 @@ func (w *Worker) RunOnce(ctx context.Context) (bool, error) {
 }
 
 func (w *Worker) admissionOpen(ctx context.Context) bool {
-	if w.cfg.Quota != nil {
-		open, err := w.cfg.Quota.AdmissionOpen(ctx)
-		if err != nil || !open {
-			return false
-		}
-	}
 	if w.cfg.Admission != nil {
 		open, err := w.cfg.Admission.AdmissionOpen(ctx, w.cfg.TaskPriority)
 		if err != nil || !open {

@@ -1,5 +1,0 @@
---- FAIL: TestStepDeadlineIncludesCapabilityDiscovery (2.01s)
-    step_deadline_test.go:29: discovery escaped absolute deadline: code=1 elapsed=2.001532708s error=query model capabilities: Get "http://127.0.0.1:49407/models": context deadline exceeded
-FAIL
-FAIL	github.com/secacy/agent-harness/cmd/harness	2.919s
-FAIL

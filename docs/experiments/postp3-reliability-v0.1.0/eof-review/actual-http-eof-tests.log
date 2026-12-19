@@ -1,6 +1,0 @@
-=== RUN   TestStepCLIExplicitEOFRecoveryRetainsOldFailureAndUnknownUsage
---- PASS: TestStepCLIExplicitEOFRecoveryRetainsOldFailureAndUnknownUsage (1.72s)
-=== RUN   TestStepCLIModelRetryRequiresResumeAndTypedTransportFailure
---- PASS: TestStepCLIModelRetryRequiresResumeAndTypedTransportFailure (1.11s)
-PASS
-ok  	github.com/secacy/agent-harness/cmd/harness	4.234s

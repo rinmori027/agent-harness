@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -154,19 +153,26 @@ func (m scriptedModel) Complete(ctx context.Context, messages []agent.Message, s
 
 func TestLoopRepairsRealFixtureUsingToolFeedback(t *testing.T) {
 	requireLocalChecks(t)
-	fixtures, err := filepath.Abs("../../scenarios/rpcx/fixtures")
-	if err != nil {
-		t.Fatal(err)
-	}
 	layout := t.TempDir()
-	for _, name := range []string{"demo-orders", "rpcx-v1", "rpcx-v2"} {
-		copyFixture(t, filepath.Join(fixtures, name), filepath.Join(layout, name))
-	}
 	workspace := filepath.Join(layout, "demo-orders")
+	sdkV1 := filepath.Join(layout, "sdk-v1")
+	sdkV2 := filepath.Join(layout, "sdk-v2")
+	originalClient := "package inventory\n\nfunc Ping() string { return \"ok\" }\n"
+	originalTest := "package inventory\n\nimport \"testing\"\n\nfunc TestPing(t *testing.T) {\n\tif Ping() != \"ok\" {\n\t\tt.Fatal(\"bad ping\")\n\t}\n}\n"
+	sdkV1Src := "package sdk\n\nconst Version = 1\n"
+	sdkV2Src := "package sdk\n\nconst Version = 2\n"
+
+	writeTestFile(t, filepath.Join(workspace, "go.mod"), "module example.com/demo-orders\n\ngo 1.23\n")
+	writeTestFile(t, filepath.Join(workspace, "internal/inventory/client.go"), originalClient)
+	writeTestFile(t, filepath.Join(workspace, "internal/inventory/client_test.go"), originalTest)
+	writeTestFile(t, filepath.Join(workspace, "internal/pb/schema.go"), "package pb\n")
+	writeTestFile(t, filepath.Join(sdkV1, "client.go"), sdkV1Src)
+	writeTestFile(t, filepath.Join(sdkV2, "client.go"), sdkV2Src)
+
 	cache := t.TempDir()
 	executor, err := New(Config{
 		Workspace: workspace, ProtectedPaths: []string{"internal/pb"},
-		ReadOnlyRoots: map[string]string{"rpcx-v1": filepath.Join(layout, "rpcx-v1"), "rpcx-v2": filepath.Join(layout, "rpcx-v2")},
+		ReadOnlyRoots: map[string]string{"sdk-v1": sdkV1, "sdk-v2": sdkV2},
 		GoCheck:       &GoCheckConfig{CacheDir: cache},
 	})
 	if err != nil {
@@ -177,7 +183,7 @@ func TestLoopRepairsRealFixtureUsingToolFeedback(t *testing.T) {
 		name string
 		args map[string]string
 	}{
-		{"read_file", map[string]string{"root": "rpcx-v2", "path": "client.go"}},
+		{"read_file", map[string]string{"root": "sdk-v2", "path": "client.go"}},
 		{"replace_text", map[string]string{"path": path, "old": "package inventory", "new": "package ???"}},
 		{"go_check", map[string]string{"kind": "build"}},
 		{"replace_text", map[string]string{"path": path, "old": "package ???", "new": "package inventory"}},
@@ -207,34 +213,20 @@ func TestLoopRepairsRealFixtureUsingToolFeedback(t *testing.T) {
 	if err != nil || result.Reason != agent.ExitCompleted || result.ToolCalls != 5 || result.ModelCalls != 6 {
 		t.Fatalf("loop failed: %+v %v", result, err)
 	}
-	if readFile(t, filepath.Join(workspace, path)) != readFile(t, filepath.Join(fixtures, "demo-orders", path)) {
+	if readFile(t, filepath.Join(workspace, path)) != originalClient {
 		t.Fatal("repair did not restore fixture")
 	}
-	for _, name := range []string{"rpcx-v1", "rpcx-v2"} {
-		if readFile(t, filepath.Join(layout, name, "client.go")) != readFile(t, filepath.Join(fixtures, name, "client.go")) {
-			t.Fatal("read-only SDK changed")
-		}
+	if readFile(t, filepath.Join(sdkV1, "client.go")) != sdkV1Src || readFile(t, filepath.Join(sdkV2, "client.go")) != sdkV2Src {
+		t.Fatal("read-only SDK changed")
 	}
 }
 
-func copyFixture(t *testing.T, source, destination string) {
+func writeTestFile(t *testing.T, path, content string) {
 	t.Helper()
-	err := filepath.WalkDir(source, func(path string, entry fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		relative, err := filepath.Rel(source, path)
-		if err != nil {
-			return err
-		}
-		target := filepath.Join(destination, relative)
-		if entry.IsDir() {
-			return os.MkdirAll(target, 0755)
-		}
-		writeFile(t, target, readFile(t, path))
-		return nil
-	})
-	if err != nil {
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
 		t.Fatal(err)
 	}
 }

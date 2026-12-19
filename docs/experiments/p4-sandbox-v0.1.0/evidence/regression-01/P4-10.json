@@ -1,7 +1,0 @@
-{
-  "id": "P4-10",
-  "expected": "bounded memory allocation triggers actual cgroup OOM and production ErrOOM",
-  "classification": "unknown",
-  "verified": false,
-  "observations": []
-}

@@ -1,6 +1,0 @@
-ok  	github.com/secacy/agent-harness/internal/runlimit	1.865s
-ok  	github.com/secacy/agent-harness/internal/agent	4.778s
-ok  	github.com/secacy/agent-harness/internal/budget	10.383s
-ok  	github.com/secacy/agent-harness/internal/deepseek	5.073s
-ok  	github.com/secacy/agent-harness/internal/stepresume	85.618s
-ok  	github.com/secacy/agent-harness/cmd/harness	148.728s

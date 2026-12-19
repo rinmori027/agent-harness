@@ -308,3 +308,24 @@ func stepExecutionContext(parent context.Context, c stepRequest, resume bool) (c
 	}
 	return runlimit.WithDeadline(parent, deadline)
 }
+
+func writeBatchFile(path string, data []byte) error {
+	file, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
+	if err != nil {
+		return err
+	}
+	_, writeErr := file.Write(data)
+	err = errors.Join(writeErr, file.Sync(), file.Close())
+	if err != nil {
+		return err
+	}
+	return syncBatchDirectory(filepath.Dir(path))
+}
+
+func syncBatchDirectory(path string) error {
+	dir, err := os.Open(path)
+	if err != nil {
+		return err
+	}
+	return errors.Join(dir.Sync(), dir.Close())
+}

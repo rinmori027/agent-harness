@@ -16,10 +16,17 @@ import (
 	"time"
 
 	"github.com/secacy/agent-harness/internal/dist/cas"
-	"github.com/secacy/agent-harness/internal/dist/quota"
 	"github.com/secacy/agent-harness/internal/dist/store"
 	"github.com/secacy/agent-harness/internal/dist/verify"
 )
+
+type stubAdmissionController struct {
+	open bool
+}
+
+func (s stubAdmissionController) AdmissionOpen(_ context.Context, _ string) (bool, error) {
+	return s.open, nil
+}
 
 // ============================================================================
 // E5: Long Tool Call vs Hung Main Loop — D4 (a) vs (b) vs (c) + Clock Drift D2
@@ -699,40 +706,21 @@ func TestM5_D7_EDFAgingPreventsStarvationAndQuotaAdmission(t *testing.T) {
 			rankAged, waitAged, rankPure, waitPure)
 	}
 
-	// Verify D7 quota-pause admission control blocks new task claims during 429 global pause.
+	// Verify admission control blocks new task claims when AdmissionController reports closed.
 	st, casStore, root, _, initSnap := setupM3Env(t, store.DefaultConfig("agent_harness_dist"))
-	if err := quota.ResetSchema(ctx, st.DB()); err != nil {
-		t.Fatal(err)
-	}
-	if err := quota.InitBucket(ctx, quota.Config{
-		DB: st.DB(), BucketID: "admit-llm", RPMLimit: 10, RPMWindow: time.Second,
-	}); err != nil {
-		t.Fatal(err)
-	}
-	qc, err := quota.NewClient(quota.Config{
-		DB: st.DB(), BucketID: "admit-llm", Mode: quota.ModeCentralized,
-		RPMLimit: 10, RPMWindow: time.Second, BaseBackoff: 300 * time.Millisecond, CircuitThreshold: 10,
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
 	payloadBytes, _ := json.Marshal(TaskPayload{InitialSnapshotHash: initSnap})
 	if err := st.EnqueueTask(ctx, store.TaskInput{
 		ID: "admit-task", Payload: string(payloadBytes), Deadline: time.Now().UTC().Add(time.Hour),
 	}); err != nil {
 		t.Fatal(err)
 	}
-	// Trigger a single 429 global pause (below circuit threshold!).
-	if err := qc.Report429(ctx, 250*time.Millisecond); err != nil {
-		t.Fatal(err)
-	}
 	w, _ := New(Config{
-		WorkerID: "admit-w", Store: st, CAS: casStore, Quota: qc,
+		WorkerID: "admit-w", Store: st, CAS: casStore, Admission: stubAdmissionController{open: false},
 		WorkRoot: filepath.Join(root, "work"), Executor: makeStepExecutor(), LeaseTTL: time.Second,
 	})
 	claimed, err := w.RunOnce(ctx)
-	if claimed || !errors.Is(err, quota.ErrCircuitOpen) {
-		t.Fatalf("expected admission control to block claiming during 429 global pause, got claimed=%v err=%v", claimed, err)
+	if claimed || !errors.Is(err, ErrAdmissionClosed) {
+		t.Fatalf("expected admission control to block claiming when closed, got claimed=%v err=%v", claimed, err)
 	}
-	t.Logf("D7 QUOTA ADMISSION CONTROL PASS: blocked new task claim during active 429 global pause")
+	t.Logf("D7 ADMISSION CONTROL PASS: blocked new task claim while admission controller closed")
 }

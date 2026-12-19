@@ -1,5 +1,0 @@
-=== RUN   TestOwnedDockerControlOutageThenExactRecovery
-    resources_docker_test.go:167: real owned outage/recovery evidence: /Users/can/src/golang/agent-harness-new/runs/postp3-resources/docker/owned-outage-2520657262
---- PASS: TestOwnedDockerControlOutageThenExactRecovery (1.58s)
-PASS
-ok  	github.com/secacy/agent-harness/internal/execution	2.073s

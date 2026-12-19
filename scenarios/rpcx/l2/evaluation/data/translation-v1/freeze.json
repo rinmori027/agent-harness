@@ -1,9 +1,0 @@
-{
-  "schema_version": 1,
-  "version": "rpcx-l2-reference-translation-data-v1",
-  "spec_sha256": "d45937d461cf056a82aba50741a27ba3c991c73967047e0d4e723cc70feb5e5f",
-  "files": {
-    "review.md": "294938d4c97dd4952465964b8cf873e0e84c94d02c7de2f0bf36d9844ac7fe24",
-    "translation_test.go.txt": "c5e6440baeb97b1f2315113fe8a0e37c90301834ecbe5b79e2c086768d18787c"
-  }
-}

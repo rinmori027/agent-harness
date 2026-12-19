@@ -1,47 +1,33 @@
 # Coding Agent Harness
 
-基于 Go 的 Coding Agent 运行与验证框架，以代码迁移为验证负载。当前开发重点是**运行时可靠性**与**评测验证**：记录一次运行，解释失败，验证中断恢复，并通过独立对照衡量效果与成本。
+面向**多仓库 Go 微服务协同改动**的 Coding Agent Runtime。
 
-项目处于开发中。当前阶段和下一步见[开发入口](docs/README.md)，目标、范围及验收标准见[需求](docs/REQUIREMENTS.md)。
+核心理念：大模型的生成天然是概率性、不可信的；本系统用确定性的后端运行时把多仓库长程代码改造约束在**「过程可信」**与**「结果可信」**两条防线之内：
 
-## 当前能力
+- **过程可信（多仓编排与执行可靠性）**：基于跨仓依赖 DAG 按层推进与下游并行、单仓步级崩溃恢复（CAS + 追加日志）、并发所有权（租约与 Fencing）、两级硬预算前置预留与跨仓关联交付一致性。
+- **结果可信（隔离沙箱与跨仓验证闭环）**：零密钥/断网/限资源 Docker 沙箱、上游候选快照只读叠加 + `GOWORK` 跨仓真编译真单测、持久化 `GOCACHE` 加速与生成/验收阶段缓存防投毒隔离、独立不可篡改验收门禁与结构化错误反馈。
 
-已有单机多仓库批次、预算预留与结算、Docker 执行、独立质量门禁、运行记录审计，以及受控整代重跑。rpcx v1 → v2 迁移提供固定开发任务和独立参考。
+> 当前分支 `v2/multirepo-runtime` 已完成向多仓协同主线的代码与文档收敛；历史单仓 `rpcx` 评测、MySQL 混沌压测与 LLM Gateway 实验均完整归档于 Git Tag `v1-legacy-snapshot` 与 `main` 分支。
 
-已有结构化 trace、记录结果驱动的离线回放与失败归因；范围与验证依据见[开发入口](docs/README.md)。step 级恢复和三组重复对照已按各自协议验收，P3 未见样本评测带限制收尾，随后完成一轮可靠性修复与回归。验收不代表稳定收益或普遍泛化；P3 运行覆盖未齐，P4 已完成十三项有限沙箱保护用例验证，宿主总磁盘与并发文件竞态等限制保留。项目继续开发，暂缓发布，下一步依据剩余问题审查确定。
+## 架构文档
 
-```mermaid
-flowchart LR
-    Task[固定任务] --> Agent[Agent 与工具]
-    Budget[调用预算] --> Agent
-    Agent --> Candidate[候选补丁]
-    Candidate --> Gate[独立门禁]
-    Gate --> Report[补丁与审核材料]
-    Candidate -.生成后评测.-> Truth[独立参考与复核]
-```
+- 架构设计与里程碑唯一事实来源：[docs/multirepo/SPEC.md](docs/multirepo/SPEC.md)
+- 文档入口与有效 ADR 索引：[docs/README.md](docs/README.md)
 
-执行完成与候选质量分别记录：`Completed` 表示交付流程完成；`ReadyForReview`、`NeedsAttention`、`Rejected` 分别表示证据充分、仍需确认和已有违规证据。交付范围是补丁与审核材料。
-
-## 快速开始
-
-需要本机 Go 与 Git。根模块声明 Go 1.23；固定场景此前使用 Go 1.26.5 验证。
-
-```sh
-./scripts/verify-rpcx-t1-t2.sh
-```
-
-该命令运行五个固定候选的门禁检查，无需模型密钥或 Docker。预期全部显示 `expected=true`：正确候选为 `ReadyForReview`，四个反例为 `Rejected`。产物写入新建的 `runs/` 子目录；它不运行自主 Agent。
-
-其他日常操作见[命令](docs/command.md)。
-
-## 代码入口
+## 当前代码结构
 
 | 位置 | 职责 |
 | --- | --- |
-| `cmd/harness` | 单任务、batch、audit 命令组装 |
-| `internal/agent`、`repotools`、`deepseek` | Agent 循环、受限仓库工具、模型适配 |
-| `internal/campaign`、`budget`、`execution` | 调度、预算、执行与资源归属 |
-| `internal/audit`、`recovery` | 审计与受控恢复 |
-| `scenarios/rpcx` | 迁移负载、领域门禁与独立评测 |
+| `cmd/harness` | CLI 入口（现有单仓 `step` 恢复入口，后续承接多仓协同命令） |
+| `internal/execution`、`repotools`、`quality`、`task` | **结果可信底座**：Docker 强隔离沙箱、`GOCACHE` 防投毒隔离、受限仓库工具、证据绑定质量门禁 |
+| `internal/dist/store`、`dist/cas`、`dist/worker`、`dist/verify` | **过程可信底座**：MySQL 事务租约与 Fencing、不可变 CAS 快照、进展门控心跳、外部 PR 意图对账与验证设施 |
+| `internal/stepresume`、`budget`、`runlimit`、`writer` | 单仓步级崩溃恢复（`JournalCASStore`）、调用前预算预留与未知费用保守占用、截止时间控制 |
+| `internal/agent`、`deepseek`、`trace` | Agent 核心循环、模型适配（含 `CacheHitTokens` 观测）、事件轨迹 |
 
-历史实验和设计按需查阅，入口见[开发文档](docs/README.md#参考材料)。
+## 快速验证
+
+需要本机 Go（`go.mod` 声明 Go 1.25）；Docker 与本地 MySQL 8.4 为可选依赖（无环境时相关集成测试自动跳过或按需执行）。
+
+```sh
+go test -p 1 ./...
+```

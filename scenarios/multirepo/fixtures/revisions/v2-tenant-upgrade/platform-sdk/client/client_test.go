@@ -26,7 +26,7 @@ func (f *fakeTransport) DoStream(_ context.Context, _ types.TenantContext, _ Cal
 	return nil
 }
 
-func TestClientCallAndStreamTenant(t *testing.T) {
+func TestClientCallAndStream(t *testing.T) {
 	tr := &fakeTransport{
 		resp:  CallResponse{Payload: []byte("ok")},
 		items: []StreamItem{{Seq: 1, Data: []byte("a")}, {Seq: 2, Data: []byte("b")}},
@@ -38,6 +38,15 @@ func TestClientCallAndStreamTenant(t *testing.T) {
 	if err != nil || string(resp.Payload) != "ok" {
 		t.Fatalf("unexpected call result: %+v %v", resp, err)
 	}
+
+	var got int
+	if err := c.Stream(context.Background(), tc, CallRequest{Method: "List"}, func(item StreamItem) error {
+		got += item.Seq
+		return nil
+	}); err != nil || got != 3 {
+		t.Fatalf("unexpected stream result: got=%d err=%v", got, err)
+	}
+
 	_, err = c.Call(context.Background(), types.TenantContext{Caller: "sdk-test"}, CallRequest{Method: "Ping"})
 	var rpcErr *types.RPCError
 	if !errors.As(err, &rpcErr) || rpcErr.Code != types.CodeUnauthorized {

@@ -2,8 +2,10 @@ package store
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -254,4 +256,46 @@ func TestConcurrentClaimContentionRRvsRC(t *testing.T) {
 				(metrics.ClaimTotalDuration / time.Duration(max(metrics.ClaimCalls, 1))).Round(time.Microsecond))
 		})
 	}
+}
+
+func TestClaimTask_UsesIndexWithoutFilesort(t *testing.T) {
+	ctx := context.Background()
+	s := openTestStore(t, DefaultConfig("agent_harness_dist"))
+
+	// Seed enough rows so MySQL optimizer uses secondary indexes rather than tiny-table scan.
+	base := time.Now().UTC().Add(time.Hour)
+	for i := 0; i < 64; i++ {
+		if err := s.EnqueueTask(ctx, TaskInput{
+			ID:       fmt.Sprintf("idx-%03d", i),
+			Payload:  "{}",
+			Deadline: base.Add(time.Duration(i) * time.Minute),
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_, _ = s.DB().ExecContext(ctx, "ANALYZE TABLE tasks")
+
+	var (
+		id, selType, tbl, part, accessType, possibleKeys, key, keyLen, ref, rows, filtered, extra sql.NullString
+	)
+	err := s.DB().QueryRowContext(ctx, `
+		EXPLAIN
+		SELECT id, payload, epoch, last_seq, attempts, owner_lost_count, deadline, created_at
+		FROM tasks FORCE INDEX (idx_tasks_claim)
+		WHERE state = 'pending'
+		ORDER BY effective_rank ASC, created_at ASC
+		LIMIT 1
+		FOR UPDATE SKIP LOCKED`).Scan(
+		&id, &selType, &tbl, &part, &accessType, &possibleKeys, &key, &keyLen, &ref, &rows, &filtered, &extra,
+	)
+	if err != nil {
+		t.Fatalf("EXPLAIN ClaimTask: %v", err)
+	}
+	if key.String != "idx_tasks_claim" {
+		t.Fatalf("expected ClaimTask to use idx_tasks_claim, got key=%q type=%q extra=%q", key.String, accessType.String, extra.String)
+	}
+	if strings.Contains(extra.String, "Using filesort") {
+		t.Fatalf("ClaimTask must NOT trigger Using filesort, got extra=%q", extra.String)
+	}
+	t.Logf("ClaimTask EXPLAIN verified: key=%s type=%s extra=%s", key.String, accessType.String, extra.String)
 }

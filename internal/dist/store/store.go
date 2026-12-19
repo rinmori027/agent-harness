@@ -170,22 +170,47 @@ func ComputeStepHash(taskID string, seq int, prevHash, snapshotHash, stateJSON s
 	return hex.EncodeToString(h.Sum(nil))
 }
 
-// EnqueueTask inserts a new pending task into tasks.
+// rankEpoch is the fixed reference timestamp used to compute static
+// effective_rank values in microseconds without int64 overflow:
+//   score(t) = (deadline - t) - alpha*(t - created_at)
+//            = (deadline + alpha*created_at) - (1 + alpha)*t
+// Because -(1+alpha)*t is identical across all rows at query time, ordering by
+// the static column effective_rank = deadline_us + alpha*created_us is
+// mathematically equivalent while using idx_tasks_claim with zero filesort.
+var rankEpoch = time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC)
+
+func computeEffectiveRank(deadline, createdAt time.Time, agingFactor float64) int64 {
+	dUs := deadline.UTC().Sub(rankEpoch).Microseconds()
+	if agingFactor <= 0 {
+		return dUs
+	}
+	cUs := createdAt.UTC().Sub(rankEpoch).Microseconds()
+	return dUs + int64(agingFactor*float64(cUs))
+}
+
+// EnqueueTask inserts a new pending task into tasks with a precomputed static
+// effective_rank so ClaimTask scans idx_tasks_claim without filesort.
 func (s *Store) EnqueueTask(ctx context.Context, in TaskInput) error {
 	if in.ID == "" {
 		return errors.New("task id is required")
 	}
+	now := time.Now().UTC().Truncate(time.Microsecond)
 	if in.Deadline.IsZero() {
-		in.Deadline = time.Now().UTC().Add(time.Hour)
+		in.Deadline = now.Add(time.Hour)
 	}
 	maxLost := in.MaxOwnerLost
 	if maxLost <= 0 {
 		maxLost = 3
 	}
+	aging := s.cfg.AgingFactor
+	if s.switches.DisableAging {
+		aging = 0
+	}
+	rank := computeEffectiveRank(in.Deadline, now, aging)
 	_, err := s.db.ExecContext(ctx,
-		`INSERT INTO tasks (id, payload, state, epoch, last_seq, attempts, owner_lost_count, max_owner_lost, deadline)
-		 VALUES (?, ?, 'pending', 0, 0, 0, 0, ?, ?)`,
-		in.ID, in.Payload, maxLost, in.Deadline.UTC(),
+		`INSERT INTO tasks (id, payload, state, epoch, last_seq, attempts, owner_lost_count, max_owner_lost, deadline, created_at, effective_rank)
+		 VALUES (?, ?, 'pending', 0, 0, 0, 0, ?, ?, ?, ?)`,
+		in.ID, in.Payload, maxLost, in.Deadline.UTC(), now, rank,
 	)
 	if err != nil {
 		s.observeMySQLErr(err)
@@ -194,9 +219,105 @@ func (s *Store) EnqueueTask(ctx context.Context, in TaskInput) error {
 	return nil
 }
 
-// ClaimTask atomically claims the highest-priority pending or expired-lease task
-// using FOR UPDATE SKIP LOCKED. Expired leases increment owner_lost_count (kept
-// separate from attempts) and transition to quarantined if the limit is reached.
+// ReapExpiredLeases scans idx_tasks_reap (state='leased' AND expires_at < NOW(6))
+// without OR or filesort, incrementing owner_lost_count and either quarantining
+// poison tasks or returning recoverable tasks to state='pending'.
+func (s *Store) ReapExpiredLeases(ctx context.Context, limit int) (reaped int, quarantined int, err error) {
+	if limit <= 0 {
+		limit = 32
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		s.observeMySQLErr(err)
+		return 0, 0, err
+	}
+
+	type expiredRow struct {
+		id           string
+		owner        sql.NullString
+		epoch        int64
+		ownerLost    int
+		maxOwnerLost int
+		expiresAt    sql.NullTime
+	}
+	rows, err := tx.QueryContext(ctx, `
+		SELECT id, owner, epoch, owner_lost_count, max_owner_lost, expires_at
+		FROM tasks FORCE INDEX (idx_tasks_reap)
+		WHERE state = 'leased' AND expires_at < NOW(6)
+		ORDER BY expires_at ASC
+		LIMIT ?
+		FOR UPDATE SKIP LOCKED`, limit)
+	if err != nil {
+		s.observeMySQLErr(err)
+		rollbackQuiet(tx)
+		return 0, 0, err
+	}
+	var batch []expiredRow
+	for rows.Next() {
+		var r expiredRow
+		if err := rows.Scan(&r.id, &r.owner, &r.epoch, &r.ownerLost, &r.maxOwnerLost, &r.expiresAt); err != nil {
+			_ = rows.Close()
+			rollbackQuiet(tx)
+			return 0, 0, err
+		}
+		batch = append(batch, r)
+	}
+	if err := rows.Err(); err != nil {
+		_ = rows.Close()
+		rollbackQuiet(tx)
+		return 0, 0, err
+	}
+	_ = rows.Close()
+
+	if len(batch) == 0 {
+		rollbackQuiet(tx)
+		return 0, 0, nil
+	}
+
+	for _, r := range batch {
+		newOwnerLost := r.ownerLost + 1
+		if !s.switches.DisableOwnerLostQuarantine && r.maxOwnerLost > 0 && newOwnerLost >= r.maxOwnerLost {
+			if _, err := tx.ExecContext(ctx,
+				`UPDATE tasks
+				 SET state = 'quarantined', owner = NULL, expires_at = NULL,
+				     owner_lost_count = ?, finished_at = NOW(6),
+				     last_error = 'quarantined: owner_lost_count exceeded'
+				 WHERE id = ?`,
+				newOwnerLost, r.id,
+			); err != nil {
+				s.observeMySQLErr(err)
+				rollbackQuiet(tx)
+				return 0, 0, err
+			}
+			quarantined++
+			continue
+		}
+		if _, err := tx.ExecContext(ctx,
+			`UPDATE tasks
+			 SET state = 'pending', owner = NULL, expires_at = NULL,
+			     owner_lost_count = ?,
+			     last_expired_owner = ?, last_expired_epoch = ?, last_expired_at = ?
+			 WHERE id = ?`,
+			newOwnerLost, r.owner, r.epoch, r.expiresAt, r.id,
+		); err != nil {
+			s.observeMySQLErr(err)
+			rollbackQuiet(tx)
+			return 0, 0, err
+		}
+		reaped++
+	}
+
+	if err := tx.Commit(); err != nil {
+		s.observeMySQLErr(err)
+		return 0, 0, err
+	}
+	return reaped, quarantined, nil
+}
+
+// ClaimTask atomically claims the highest-priority pending task using pure
+// index-ordered scan on idx_tasks_claim (state, effective_rank, created_at)
+// with FOR UPDATE SKIP LOCKED (no OR predicate, no Using filesort).
+// Expired leases are reaped via the decoupled idx_tasks_reap range scan first.
 func (s *Store) ClaimTask(ctx context.Context, workerID string, leaseTTL time.Duration) (*ClaimedTask, error) {
 	if workerID == "" || leaseTTL <= 0 {
 		return nil, errors.New("workerID and positive leaseTTL are required")
@@ -207,126 +328,92 @@ func (s *Store) ClaimTask(ctx context.Context, workerID string, leaseTTL time.Du
 		s.claimTotalDurNs.Add(time.Since(start).Nanoseconds())
 	}()
 
+	// Reclaim a bounded batch of expired leases via idx_tasks_reap before claiming.
+	// Ignore transient contention here so pending tasks can still be claimed immediately.
+	_, _, _ = s.ReapExpiredLeases(ctx, 16)
+
 	ttlMicros := leaseTTL.Microseconds()
-	for {
-		tx, err := s.db.BeginTx(ctx, nil)
-		if err != nil {
-			s.observeMySQLErr(err)
-			return nil, err
-		}
-
-		var (
-			id, payload, state       string
-			prevOwner                sql.NullString
-			epoch                    int64
-			lastSeq, attempts        int
-			ownerLost, maxOwnerLost  int
-			prevExpires              sql.NullTime
-			deadline, createdAt      time.Time
-		)
-		aging := s.cfg.AgingFactor
-		if s.switches.DisableAging {
-			aging = 0
-		}
-		var row *sql.Row
-		if aging > 0 {
-			row = tx.QueryRowContext(ctx, `
-				SELECT id, payload, state, owner, epoch, last_seq, attempts, owner_lost_count, max_owner_lost, expires_at, deadline, created_at
-				FROM tasks
-				WHERE state = 'pending' OR (state = 'leased' AND expires_at < NOW(6))
-				ORDER BY (TIMESTAMPDIFF(MICROSECOND, NOW(6), deadline) - ? * TIMESTAMPDIFF(MICROSECOND, created_at, NOW(6))) ASC, created_at ASC
-				LIMIT 1
-				FOR UPDATE SKIP LOCKED`, aging)
-		} else {
-			row = tx.QueryRowContext(ctx, `
-				SELECT id, payload, state, owner, epoch, last_seq, attempts, owner_lost_count, max_owner_lost, expires_at, deadline, created_at
-				FROM tasks
-				WHERE state = 'pending' OR (state = 'leased' AND expires_at < NOW(6))
-				ORDER BY deadline ASC, created_at ASC
-				LIMIT 1
-				FOR UPDATE SKIP LOCKED`)
-		}
-		err = row.Scan(&id, &payload, &state, &prevOwner, &epoch, &lastSeq, &attempts, &ownerLost, &maxOwnerLost, &prevExpires, &deadline, &createdAt)
-		if errors.Is(err, sql.ErrNoRows) {
-			rollbackQuiet(tx)
-			return nil, ErrNoTaskAvailable
-		}
-		if err != nil {
-			s.observeMySQLErr(err)
-			rollbackQuiet(tx)
-			return nil, err
-		}
-
-		wasExpired := state == string(verify.TaskLeased)
-		newOwnerLost := ownerLost
-		if wasExpired {
-			newOwnerLost++
-		}
-
-		if wasExpired && !s.switches.DisableOwnerLostQuarantine && maxOwnerLost > 0 && newOwnerLost >= maxOwnerLost {
-			if _, err := tx.ExecContext(ctx,
-				`UPDATE tasks
-				 SET state = 'quarantined', owner = NULL, owner_lost_count = ?, finished_at = NOW(6), last_error = 'quarantined: owner_lost_count exceeded'
-				 WHERE id = ?`,
-				newOwnerLost, id,
-			); err != nil {
-				s.observeMySQLErr(err)
-				rollbackQuiet(tx)
-				return nil, err
-			}
-			if err := tx.Commit(); err != nil {
-				s.observeMySQLErr(err)
-				return nil, err
-			}
-			// Poison task quarantined; try claiming the next available task.
-			continue
-		}
-
-		if _, err := tx.ExecContext(ctx,
-			`UPDATE tasks
-			 SET owner = ?, epoch = epoch + 1, attempts = attempts + 1,
-			     owner_lost_count = ?,
-			     state = 'leased',
-			     expires_at = DATE_ADD(NOW(6), INTERVAL ? MICROSECOND)
-			 WHERE id = ?`,
-			workerID, newOwnerLost, ttlMicros, id,
-		); err != nil {
-			s.observeMySQLErr(err)
-			rollbackQuiet(tx)
-			return nil, err
-		}
-
-		var newExpires, serverNow time.Time
-		if err := tx.QueryRowContext(ctx, `SELECT expires_at, NOW(6) FROM tasks WHERE id = ?`, id).Scan(&newExpires, &serverNow); err != nil {
-			s.observeMySQLErr(err)
-			rollbackQuiet(tx)
-			return nil, err
-		}
-		if err := tx.Commit(); err != nil {
-			s.observeMySQLErr(err)
-			return nil, err
-		}
-
-		claimed := &ClaimedTask{
-			ID:              id,
-			Payload:         payload,
-			Owner:           workerID,
-			Epoch:           epoch + 1,
-			LastSeq:         lastSeq,
-			Attempts:        attempts + 1,
-			OwnerLostCount:  newOwnerLost,
-			ExpiresAt:       newExpires.UTC(),
-			ServerNow:       serverNow.UTC(),
-			Deadline:        deadline.UTC(),
-			WasExpiredLease: wasExpired,
-			PrevOwner:       prevOwner.String,
-			PrevEpoch:       epoch,
-		}
-		if prevExpires.Valid {
-			claimed.PrevLeaseExpires = prevExpires.Time.UTC()
-		}
-		return claimed, nil
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		s.observeMySQLErr(err)
+		return nil, err
 	}
+
+	var (
+		id, payload             string
+		epoch                   int64
+		lastSeq, attempts       int
+		ownerLost               int
+		deadline, createdAt     time.Time
+		lastExpOwner            sql.NullString
+		lastExpEpoch            int64
+		lastExpAt               sql.NullTime
+	)
+	row := tx.QueryRowContext(ctx, `
+		SELECT id, payload, epoch, last_seq, attempts, owner_lost_count, deadline, created_at,
+		       last_expired_owner, last_expired_epoch, last_expired_at
+		FROM tasks FORCE INDEX (idx_tasks_claim)
+		WHERE state = 'pending'
+		ORDER BY effective_rank ASC, created_at ASC
+		LIMIT 1
+		FOR UPDATE SKIP LOCKED`)
+	err = row.Scan(&id, &payload, &epoch, &lastSeq, &attempts, &ownerLost, &deadline, &createdAt,
+		&lastExpOwner, &lastExpEpoch, &lastExpAt)
+	if errors.Is(err, sql.ErrNoRows) {
+		rollbackQuiet(tx)
+		return nil, ErrNoTaskAvailable
+	}
+	if err != nil {
+		s.observeMySQLErr(err)
+		rollbackQuiet(tx)
+		return nil, err
+	}
+
+	wasExpired := lastExpEpoch > 0
+	if _, err := tx.ExecContext(ctx,
+		`UPDATE tasks
+		 SET owner = ?, epoch = epoch + 1, attempts = attempts + 1,
+		     state = 'leased',
+		     expires_at = DATE_ADD(NOW(6), INTERVAL ? MICROSECOND),
+		     last_expired_owner = NULL, last_expired_epoch = 0, last_expired_at = NULL
+		 WHERE id = ?`,
+		workerID, ttlMicros, id,
+	); err != nil {
+		s.observeMySQLErr(err)
+		rollbackQuiet(tx)
+		return nil, err
+	}
+
+	var newExpires, serverNow time.Time
+	if err := tx.QueryRowContext(ctx, `SELECT expires_at, NOW(6) FROM tasks WHERE id = ?`, id).Scan(&newExpires, &serverNow); err != nil {
+		s.observeMySQLErr(err)
+		rollbackQuiet(tx)
+		return nil, err
+	}
+	if err := tx.Commit(); err != nil {
+		s.observeMySQLErr(err)
+		return nil, err
+	}
+
+	claimed := &ClaimedTask{
+		ID:              id,
+		Payload:         payload,
+		Owner:           workerID,
+		Epoch:           epoch + 1,
+		LastSeq:         lastSeq,
+		Attempts:        attempts + 1,
+		OwnerLostCount:  ownerLost,
+		ExpiresAt:       newExpires.UTC(),
+		ServerNow:       serverNow.UTC(),
+		Deadline:        deadline.UTC(),
+		WasExpiredLease: wasExpired,
+		PrevOwner:       lastExpOwner.String,
+		PrevEpoch:       lastExpEpoch,
+	}
+	if lastExpAt.Valid {
+		claimed.PrevLeaseExpires = lastExpAt.Time.UTC()
+	}
+	return claimed, nil
 }
 
 // RenewLease extends expires_at using MySQL NOW(6). When fencing is enabled,

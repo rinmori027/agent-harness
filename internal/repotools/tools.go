@@ -14,11 +14,12 @@ import (
 
 const (
 	// 工具名称是对外协议，描述与分发共用同一组常量。
-	toolListFiles   = "list_files"
-	toolReadFile    = "read_file"
-	toolSearch      = "search"
-	toolReplaceText = "replace_text"
-	toolGoCheck     = "go_check"
+	toolListFiles         = "list_files"
+	toolReadFile          = "read_file"
+	toolSearch            = "search"
+	toolReplaceText       = "replace_text"
+	toolGoCheck           = "go_check"
+	ToolReportUpstreamGap = "report_upstream_gap"
 
 	workspaceRoot = "workspace"
 	checkBuild    = "build"
@@ -29,6 +30,14 @@ const (
 	maxEntries         = 10000
 )
 
+// UpstreamGap captures an upstream API defect reported by a downstream Agent
+// that cannot edit read-only upstream repositories.
+type UpstreamGap struct {
+	UpstreamRepo string `json:"upstream_repo"`
+	Reason       string `json:"reason"`
+	SuggestedAPI string `json:"suggested_api"`
+}
+
 // Config 由宿主提供，不能由模型通过工具参数改变。
 type Config struct {
 	Workspace      string
@@ -37,15 +46,18 @@ type Config struct {
 	MaxOutputBytes int
 	// 为空时不公布或执行 Go 检查；后端和挂载由宿主提供。
 	GoCheck *GoCheckConfig
+	// 非空时公布 report_upstream_gap 工具，供下游 Agent 上报上游接口缺口并挂起待人决策。
+	OnUpstreamGap func(ctx context.Context, gap UpstreamGap) error
 }
 
 // Executor 持有一次仓库任务的访问范围，应配合循环串行使用。
 // 运行期间目录不应被其他进程并发替换；当前不防御文件系统竞态攻击。
 type Executor struct {
-	roots     map[string]string
-	protected []string
-	maxOutput int
-	goCheck   *goChecker
+	roots         map[string]string
+	protected     []string
+	maxOutput     int
+	goCheck       *goChecker
+	onUpstreamGap func(ctx context.Context, gap UpstreamGap) error
 }
 
 var _ agent.ToolExecutor = (*Executor)(nil)
@@ -62,7 +74,7 @@ func New(config Config) (*Executor, error) {
 	if limit < 256 || limit > maxFileBytes {
 		return nil, errors.New("output limit must be between 256 bytes and 1 MiB")
 	}
-	executor := &Executor{roots: roots, protected: protected, maxOutput: limit}
+	executor := &Executor{roots: roots, protected: protected, maxOutput: limit, onUpstreamGap: config.OnUpstreamGap}
 	if config.GoCheck != nil {
 		executor.goCheck, err = newGoChecker(roots, *config.GoCheck, limit)
 		if err != nil {
@@ -74,7 +86,15 @@ func New(config Config) (*Executor, error) {
 
 // Specs 返回当前可用的工具及参数约束，每次返回独立副本。
 func (e *Executor) Specs() []agent.ToolSpec {
-	return Specifications(sortedRoots(e.roots), e.goCheck != nil)
+	specs := Specifications(sortedRoots(e.roots), e.goCheck != nil)
+	if e.onUpstreamGap != nil {
+		text := map[string]any{"type": "string"}
+		specs = append(specs, toolSpec(ToolReportUpstreamGap,
+			"Report an upstream API gap that prevents this downstream repository from completing migration without upstream changes.",
+			[]string{"upstream_repo", "reason", "suggested_api"},
+			map[string]any{"upstream_repo": text, "reason": text, "suggested_api": text}))
+	}
+	return specs
 }
 
 // Specifications returns the wire tool definitions without opening a workspace or executing tools.
@@ -139,6 +159,21 @@ func (e *Executor) Execute(ctx context.Context, call agent.ToolCall) (agent.Tool
 		kind, err = e.checkKind(call.Arguments)
 		if err == nil {
 			return e.goCheck.run(ctx, kind)
+		}
+	case ToolReportUpstreamGap:
+		if e.onUpstreamGap == nil {
+			err = fmt.Errorf("unknown tool %q", call.Name)
+		} else {
+			var gap UpstreamGap
+			if err = decode(call.Arguments, &gap, "upstream_repo", "reason", "suggested_api"); err == nil {
+				if strings.TrimSpace(gap.UpstreamRepo) == "" || strings.TrimSpace(gap.Reason) == "" {
+					err = errors.New("upstream_repo and reason must be non-empty")
+				} else if cbErr := e.onUpstreamGap(ctx, gap); cbErr != nil {
+					return agent.ToolResult{Content: cbErr.Error(), IsError: true}, cbErr
+				} else {
+					fmt.Fprintf(output, "upstream gap reported for %s; node will pause for human decision", gap.UpstreamRepo)
+				}
+			}
 		}
 	default:
 		err = fmt.Errorf("unknown tool %q", call.Name)

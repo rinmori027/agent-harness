@@ -18,6 +18,11 @@ type GoCheckConfig struct {
 	BuildConfigurations []task.BuildConfiguration
 	Backend             execution.Executor
 	ReadOnlyDirs        []string
+	// ReadOnlyMounts 与 GoWorkFile 用于多仓只读叠加构建（不改动下游 go.mod）。
+	ReadOnlyMounts        []execution.ReadOnlyMount
+	GoWorkFile            string
+	ReadOnlyGoModCacheDir string
+	PersistentGoCacheDir  string
 	// 缓存目录必须已存在，且不能与任何可见目录重叠。
 	CacheDir string
 	// 为零时一次工具检查最多运行两分钟，所有配置共用此期限。
@@ -25,14 +30,18 @@ type GoCheckConfig struct {
 }
 
 type goChecker struct {
-	workspace string
-	goBinary  string
-	backend   execution.Executor
-	mounts    []string
-	cache     string
-	timeout   time.Duration
-	maxOutput int
-	builds    []task.BuildConfiguration
+	workspace             string
+	goBinary              string
+	backend               execution.Executor
+	mounts                []string
+	namedMounts           []execution.ReadOnlyMount
+	goWorkFile            string
+	readOnlyGoModCacheDir string
+	persistentGoCacheDir  string
+	cache                 string
+	timeout               time.Duration
+	maxOutput             int
+	builds                []task.BuildConfiguration
 }
 
 func (e *Executor) checkKind(raw string) (string, error) {
@@ -107,7 +116,25 @@ func newGoChecker(roots map[string]string, config GoCheckConfig, limit int) (*go
 	if len(builds) == 0 {
 		builds = []task.BuildConfiguration{{ID: "default"}}
 	}
-	return &goChecker{builds: builds, workspace: roots[workspaceRoot], goBinary: goBinary, backend: backend, mounts: mounts, cache: cache, timeout: timeout, maxOutput: limit}, nil
+	var namedMounts []execution.ReadOnlyMount
+	if len(config.ReadOnlyMounts) > 0 {
+		namedMounts = append(namedMounts, config.ReadOnlyMounts...)
+		mounts = nil
+	}
+	return &goChecker{
+		builds:                builds,
+		workspace:             roots[workspaceRoot],
+		goBinary:              goBinary,
+		backend:               backend,
+		mounts:                mounts,
+		namedMounts:           namedMounts,
+		goWorkFile:            config.GoWorkFile,
+		readOnlyGoModCacheDir: config.ReadOnlyGoModCacheDir,
+		persistentGoCacheDir:  config.PersistentGoCacheDir,
+		cache:                 cache,
+		timeout:               timeout,
+		maxOutput:             limit,
+	}, nil
 }
 
 func (c *goChecker) run(parent context.Context, kind string) (agent.ToolResult, error) {
@@ -123,7 +150,16 @@ func (c *goChecker) run(parent context.Context, kind string) (agent.ToolResult, 
 	exitCode := 0
 	for _, config := range c.builds {
 		requestArgs := config.Arguments(append([]string{c.goBinary}, args...))
-		result, err := c.backend.Run(ctx, execution.Request{Args: requestArgs, Directory: c.workspace, ReadOnlyDirs: c.mounts, CacheDir: c.cache})
+		result, err := c.backend.Run(ctx, execution.Request{
+			Args:                  requestArgs,
+			Directory:             c.workspace,
+			ReadOnlyDirs:          c.mounts,
+			ReadOnlyMounts:        c.namedMounts,
+			GoWorkFile:            c.goWorkFile,
+			ReadOnlyGoModCacheDir: c.readOnlyGoModCacheDir,
+			PersistentGoCacheDir:  c.persistentGoCacheDir,
+			CacheDir:              c.cache,
+		})
 		if len(c.builds) > 1 {
 			fmt.Fprintf(output, "configuration %s\n", config.ID)
 		}

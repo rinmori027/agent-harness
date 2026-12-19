@@ -32,7 +32,7 @@ func (Local) Run(ctx context.Context, req Request) (Result, error) {
 	defer cancel()
 	stdout, stderr := outputs(req.MaxBytes, cancel)
 	command := exec.CommandContext(commandCtx, req.Args[0], req.Args[1:]...)
-	command.Dir, command.Env = req.Directory, goEnv(req.CacheDir)
+	command.Dir, command.Env = req.Directory, goEnv(req)
 	command.Stdout, command.Stderr, command.WaitDelay = stdout, stderr, time.Second
 	if err := configureProcess(command); err != nil {
 		return result, err
@@ -57,12 +57,25 @@ func (Local) Run(ctx context.Context, req Request) (Result, error) {
 	return result, errors.Join(err, cleanupErr)
 }
 
-func goEnv(cache string) []string {
+func goEnv(req Request) []string {
+	cache := req.CacheDir
+	goCache := filepath.Join(cache, "build")
+	if req.PersistentGoCacheDir != "" {
+		goCache = req.PersistentGoCacheDir
+	}
+	goModCache := filepath.Join(cache, "modules")
+	if req.ReadOnlyGoModCacheDir != "" {
+		goModCache = req.ReadOnlyGoModCacheDir
+	}
+	goWork := "off"
+	if req.GoWorkFile != "" {
+		goWork = req.GoWorkFile
+	}
 	return []string{
 		"PATH=" + os.Getenv("PATH"), "HOME=" + filepath.Join(cache, "home"),
-		"TMPDIR=" + filepath.Join(cache, "tmp"), "GOCACHE=" + filepath.Join(cache, "build"),
-		"GOMODCACHE=" + filepath.Join(cache, "modules"), "GOPATH=" + filepath.Join(cache, "gopath"),
-		"GOPROXY=off", "GOSUMDB=off", "GOWORK=off", "GOENV=off",
+		"TMPDIR=" + filepath.Join(cache, "tmp"), "GOCACHE=" + goCache,
+		"GOMODCACHE=" + goModCache, "GOPATH=" + filepath.Join(cache, "gopath"),
+		"GOPROXY=off", "GOSUMDB=off", "GOWORK=" + goWork, "GOENV=off",
 		"GOTOOLCHAIN=local", "GOFLAGS=-mod=readonly", "GOTELEMETRY=off", "CGO_ENABLED=0",
 	}
 }

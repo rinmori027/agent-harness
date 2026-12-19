@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -188,8 +189,10 @@ func (d *Docker) Run(ctx context.Context, req Request) (result Result, err error
 	return result, nil
 }
 
+var validMountName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*$`)
+
 func (d *Docker) createArgs(req Request) ([]string, error) {
-	if len(req.Args) == 0 || req.Directory == "" || len(req.ReadOnlyDirs) == 0 {
+	if len(req.Args) == 0 || req.Directory == "" || (len(req.ReadOnlyDirs) == 0 && len(req.ReadOnlyMounts) == 0) {
 		return nil, errors.New("command, directory and explicit read-only mounts are required")
 	}
 	absoluteDir, err := filepath.Abs(req.Directory)
@@ -209,36 +212,56 @@ func (d *Docker) createArgs(req Request) ([]string, error) {
 		"--log-driver=none", "--no-healthcheck", "--entrypoint=/usr/bin/env",
 	}
 	names := map[string]bool{}
+	var allMountedDirs []string
 	work := ""
-	for _, source := range req.ReadOnlyDirs {
+	addReadOnlyMount := func(name, source string) error {
 		abs, err := filepath.Abs(source)
 		if err != nil {
-			return nil, err
+			return err
 		}
 		resolved, err := filepath.EvalSymlinks(abs)
 		if err != nil {
-			return nil, err
+			return err
 		}
-		name := filepath.Base(resolved)
-		if names[name] || name == "." || name == string(filepath.Separator) || strings.ContainsAny(resolved, ",\n\r") {
-			return nil, errors.New("mount names must be distinct and paths must not contain commas or newlines")
+		if name == "" {
+			name = filepath.Base(resolved)
+		}
+		if names[name] || name == "." || name == ".." || !validMountName.MatchString(name) || strings.ContainsAny(resolved, ",\n\r") {
+			return errors.New("mount names must be distinct safe names and paths must not contain commas or newlines")
 		}
 		names[name] = true
 		if err := regularTree(resolved); err != nil {
-			return nil, err
+			return err
 		}
 		target := "/workspace/" + name
 		args = append(args, "--mount", "type=bind,source="+resolved+",target="+target+",readonly")
+		allMountedDirs = append(allMountedDirs, resolved)
 		if workingDir == resolved {
 			work = target
+		}
+		return nil
+	}
+	for _, source := range req.ReadOnlyDirs {
+		if err := addReadOnlyMount("", source); err != nil {
+			return nil, err
+		}
+	}
+	for _, m := range req.ReadOnlyMounts {
+		if strings.TrimSpace(m.Name) == "" || strings.TrimSpace(m.HostDir) == "" {
+			return nil, errors.New("named read-only mount requires non-empty name and host dir")
+		}
+		if err := addReadOnlyMount(m.Name, m.HostDir); err != nil {
+			return nil, err
 		}
 	}
 	if work == "" {
 		return nil, errors.New("working directory must be an explicit mounted root")
 	}
+
 	goCacheEnv := "GOCACHE=/tmp/go-cache"
+	var cacheSource string
 	if req.PersistentGoCacheDir != "" {
-		cacheSource, err := preparePersistentGoCache(req.PersistentGoCacheDir, req.PersistentGoCacheMaxBytes, req.PersistentGoCacheReadOnly, req.ReadOnlyDirs, workingDir)
+		cacheSource, err = preparePersistentGoCache(req.PersistentGoCacheDir, req.PersistentGoCacheMaxBytes, req.PersistentGoCacheReadOnly, allMountedDirs, workingDir)
 		if err != nil {
 			return nil, err
 		}
@@ -249,9 +272,30 @@ func (d *Docker) createArgs(req Request) ([]string, error) {
 		args = append(args, "--mount", mountSpec)
 		goCacheEnv = "GOCACHE=" + PersistentGoCacheMountTarget
 	}
+
+	goModCacheEnv := "GOMODCACHE=/tmp/modules"
+	if req.ReadOnlyGoModCacheDir != "" {
+		modCacheSource, err := prepareReadOnlyDirMount(req.ReadOnlyGoModCacheDir, append(allMountedDirs, cacheSource), workingDir)
+		if err != nil {
+			return nil, fmt.Errorf("read-only gomodcache: %w", err)
+		}
+		args = append(args, "--mount", "type=bind,source="+modCacheSource+",target="+ReadOnlyGoModCacheMountTarget+",readonly")
+		goModCacheEnv = "GOMODCACHE=" + ReadOnlyGoModCacheMountTarget
+	}
+
+	goWorkEnv := "GOWORK=off"
+	if req.GoWorkFile != "" {
+		goWorkSource, err := prepareReadOnlyFileMount(req.GoWorkFile, append(allMountedDirs, cacheSource), workingDir)
+		if err != nil {
+			return nil, fmt.Errorf("go.work mount: %w", err)
+		}
+		args = append(args, "--mount", "type=bind,source="+goWorkSource+",target="+GoWorkMountTarget+",readonly")
+		goWorkEnv = "GOWORK=" + GoWorkMountTarget
+	}
+
 	args = append(args, "--workdir", work, d.info.Image, "-i",
 		"PATH=/usr/local/go/bin:/usr/bin:/bin", "HOME=/tmp", "TMPDIR=/tmp", goCacheEnv,
-		"GOMODCACHE=/tmp/modules", "GOPATH=/tmp/gopath", "GOPROXY=off", "GOSUMDB=off", "GOWORK=off",
+		goModCacheEnv, "GOPATH=/tmp/gopath", "GOPROXY=off", "GOSUMDB=off", goWorkEnv,
 		"GOENV=off", "GOTOOLCHAIN=local", "GOFLAGS=-mod=readonly", "GOTELEMETRY=off", "CGO_ENABLED=0",
 		"GOMAXPROCS="+strconv.Itoa(d.info.CPUs))
 	return append(args, req.Args...), nil
@@ -259,6 +303,8 @@ func (d *Docker) createArgs(req Request) ([]string, error) {
 
 const (
 	PersistentGoCacheMountTarget     = "/var/cache/go-build"
+	ReadOnlyGoModCacheMountTarget    = "/var/cache/go-mod"
+	GoWorkMountTarget                = "/var/run/harness/go.work"
 	DefaultPersistentGoCacheMaxBytes = 512 << 20 // 512 MiB
 )
 
@@ -327,6 +373,81 @@ func preparePersistentGoCache(dir string, maxBytes int64, readOnly bool, readOnl
 		return "", err
 	}
 	return resolved, nil
+}
+
+func prepareReadOnlyDirMount(dir string, forbidden []string, workingDir string) (string, error) {
+	abs, err := filepath.Abs(dir)
+	if err != nil {
+		return "", err
+	}
+	info, err := os.Lstat(abs)
+	if err != nil {
+		return "", err
+	}
+	if !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
+		return "", errors.New("mount must be an existing non-symlink directory")
+	}
+	resolved, err := filepath.EvalSymlinks(abs)
+	if err != nil {
+		return "", err
+	}
+	if strings.ContainsAny(resolved, ",\n\r") {
+		return "", errors.New("mount path must not contain commas or newlines")
+	}
+	if err := checkDisjointPaths(resolved, append(forbidden, workingDir)); err != nil {
+		return "", err
+	}
+	if err := regularTree(resolved); err != nil {
+		return "", err
+	}
+	return resolved, nil
+}
+
+func prepareReadOnlyFileMount(filePath string, forbidden []string, workingDir string) (string, error) {
+	abs, err := filepath.Abs(filePath)
+	if err != nil {
+		return "", err
+	}
+	info, err := os.Lstat(abs)
+	if err != nil {
+		return "", err
+	}
+	if !info.Mode().IsRegular() || info.Mode()&os.ModeSymlink != 0 {
+		return "", errors.New("mount must be an existing non-symlink regular file")
+	}
+	resolved, err := filepath.EvalSymlinks(abs)
+	if err != nil {
+		return "", err
+	}
+	if strings.ContainsAny(resolved, ",\n\r") {
+		return "", errors.New("mount path must not contain commas or newlines")
+	}
+	if err := checkDisjointPaths(resolved, append(forbidden, workingDir)); err != nil {
+		return "", err
+	}
+	return resolved, nil
+}
+
+func checkDisjointPaths(target string, others []string) error {
+	for _, other := range others {
+		if other == "" {
+			continue
+		}
+		otherAbs, err := filepath.Abs(other)
+		if err != nil {
+			return err
+		}
+		otherRes, err := filepath.EvalSymlinks(otherAbs)
+		if err != nil {
+			return err
+		}
+		if target == otherRes ||
+			strings.HasPrefix(target, otherRes+string(filepath.Separator)) ||
+			strings.HasPrefix(otherRes, target+string(filepath.Separator)) {
+			return errors.New("mount path must not overlap workspace or other mounts")
+		}
+	}
+	return nil
 }
 
 func enforceGoCacheQuota(dir string, maxBytes int64) error {

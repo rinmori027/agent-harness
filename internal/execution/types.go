@@ -16,11 +16,24 @@ const (
 	KindDocker = "docker"
 )
 
+// ReadOnlyMount 将宿主机目录以只读方式挂载到容器内 /workspace/<Name>。
+type ReadOnlyMount struct {
+	Name    string
+	HostDir string
+}
+
 type Request struct {
 	Args         []string
 	Directory    string
 	ReadOnlyDirs []string
-	CacheDir     string // 仅本地后端使用；容器默认缓存随命令销毁。
+	// ReadOnlyMounts 允许为多仓只读挂载指定显式容器目录名，避免多个目录 basename 同名冲突。
+	ReadOnlyMounts []ReadOnlyMount
+	// GoWorkFile 为宿主在容器外生成的只读 go.work 文件；非空时以只读挂载并注入 GOWORK，
+	// 支持在不改动下游 go.mod 的前提下完成跨仓编译与单测。
+	GoWorkFile string
+	// ReadOnlyGoModCacheDir 为宿主管理的只读共享 GOMODCACHE 目录；非空时只读挂载并注入 GOMODCACHE。
+	ReadOnlyGoModCacheDir string
+	CacheDir              string // 仅本地后端使用；容器默认缓存随命令销毁。
 	// PersistentGoCacheDir 为单个目标提供独占持久化 GOCACHE 挂载（容器内 /var/cache/go-build）。
 	// 严禁跨目标共享，且严禁在验收阶段复用生成阶段的可写缓存；为空时保持原有 tmpfs 临时缓存。
 	PersistentGoCacheDir string

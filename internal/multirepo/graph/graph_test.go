@@ -184,8 +184,11 @@ func TestM1_ExportedAPIDiffAndCrossRepoImpact(t *testing.T) {
 	// Impact of v1->v2 sdk upgrade hits BOTH order-svc and billing-svc.
 	impactV2 := graph.ComputeImpact(dag, multirepo.RepoSDK, sdkV1ToV2, refsByRepo)
 	for _, d := range impactV2.Downstreams {
-		if d.Action != graph.ActionIncrementalRepair {
-			t.Fatalf("expected %s to require incremental_repair on v1->v2 SDK upgrade, got %s", d.RepoID, d.Action)
+		if d.Risk != graph.RiskSymbolOverlap {
+			t.Fatalf("expected %s to have symbol_overlap on v1->v2 SDK upgrade, got %s", d.RepoID, d.Risk)
+		}
+		if got := graph.EvaluateReverifyOutcome(d, false); got != graph.DecisionStaleRepair {
+			t.Fatalf("expected failed reverify to produce stale_repair, got %s", got)
 		}
 		if len(d.CallSites) == 0 {
 			t.Fatalf("expected concrete CallSites for %s", d.RepoID)
@@ -221,13 +224,17 @@ func TestM1_ExportedAPIDiffAndCrossRepoImpact(t *testing.T) {
 	}
 	impactRev2a := graph.ComputeImpact(dag, multirepo.RepoSDK, diffRev2a, refsByRepo)
 	for _, d := range impactRev2a.Downstreams {
-		if d.Action != graph.ActionFastVerifyOnly {
-			t.Fatalf("expected %s to get 0-LLM fast_verify_only on internal edit, got %s", d.RepoID, d.Action)
+		if d.Risk != graph.RiskNone {
+			t.Fatalf("expected %s to have no_symbol_overlap on internal edit, got %s", d.RepoID, d.Risk)
+		}
+		if got := graph.EvaluateReverifyOutcome(d, true); got != graph.DecisionUpdateBinding {
+			t.Fatalf("expected passing reverify with no overlap to update_binding, got %s", got)
 		}
 	}
 
 	// 5. Scenario Rev2b: Client.Stream-only signature change in platform-sdk.
-	//    Expected: order-svc -> fast_verify_only (0-LLM); billing-svc -> incremental_repair (Stream call sites).
+	//    Expected: order-svc -> no_symbol_overlap (update_binding on pass);
+	//              billing-svc -> symbol_overlap (stale_repair on fail with Stream call sites).
 	rev2bWS, err := multirepo.MaterializeBaseline(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
@@ -257,12 +264,12 @@ func TestM1_ExportedAPIDiffAndCrossRepoImpact(t *testing.T) {
 	for _, d := range impactRev2b.Downstreams {
 		byRepo[d.RepoID] = d
 	}
-	if got := byRepo[multirepo.RepoOrder]; got.Action != graph.ActionFastVerifyOnly {
-		t.Fatalf("expected order-svc to be fast_verify_only on Stream-only change, got %+v", got)
+	if got := byRepo[multirepo.RepoOrder]; got.Risk != graph.RiskNone {
+		t.Fatalf("expected order-svc to have no_symbol_overlap on Stream-only change, got %+v", got)
 	}
 	billingImp := byRepo[multirepo.RepoBilling]
-	if billingImp.Action != graph.ActionIncrementalRepair {
-		t.Fatalf("expected billing-svc to require incremental_repair on Stream-only change, got %+v", billingImp)
+	if billingImp.Risk != graph.RiskSymbolOverlap {
+		t.Fatalf("expected billing-svc to have symbol_overlap on Stream-only change, got %+v", billingImp)
 	}
 	if !reflect.DeepEqual(billingImp.ImpactedSymbols, []string{symStream}) {
 		t.Fatalf("unexpected billing-svc impacted symbols: %v", billingImp.ImpactedSymbols)
@@ -279,7 +286,7 @@ func TestM1_ExportedAPIDiffAndCrossRepoImpact(t *testing.T) {
 
 	t.Logf("M1 CONTRACT (Rev2b):\n%s", diffRev2b.FormatMigrationContract())
 	t.Logf("M1 IMPACT (Rev2b): order-svc=%s | billing-svc=%s (%d call sites)",
-		byRepo[multirepo.RepoOrder].Action, billingImp.Action, len(billingImp.CallSites))
+		byRepo[multirepo.RepoOrder].Risk, billingImp.Risk, len(billingImp.CallSites))
 }
 
 func TestExtractModuleAPI_SkipsInternalAndCatchesInterfaceExtension(t *testing.T) {
@@ -359,7 +366,177 @@ func TestExtractModuleAPI_SkipsInternalAndCatchesInterfaceExtension(t *testing.T
 			orderImp = d
 		}
 	}
-	if orderImp.Action != graph.ActionIncrementalRepair {
-		t.Fatalf("expected implicit Transport implementer order-svc to be flagged incremental_repair, got %+v", orderImp)
+	if orderImp.Risk != graph.RiskSymbolOverlap {
+		t.Fatalf("expected implicit Transport implementer order-svc to have symbol_overlap, got %+v", orderImp)
+	}
+}
+
+func TestBuildDAGWithTopology_RuntimeServiceEdges(t *testing.T) {
+	ws, err := multirepo.MaterializeBaseline(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	topo, err := multirepo.LoadTopology()
+	if err != nil {
+		t.Fatalf("LoadTopology: %v", err)
+	}
+	var edges []graph.ServiceEdge
+	for _, e := range topo.ServiceEdges {
+		edges = append(edges, graph.ServiceEdge{
+			FromRepo: e.From,
+			ToRepo:   e.To,
+			Protocol: e.Protocol,
+			Contract: e.Contract,
+		})
+	}
+	specs := []graph.RepoSpec{
+		{ID: multirepo.RepoOrder, Dir: ws.Repos[multirepo.RepoOrder], Mode: graph.ModeAgentManaged},
+		{ID: multirepo.RepoBilling, Dir: ws.Repos[multirepo.RepoBilling], Mode: graph.ModeAgentManaged},
+		{ID: multirepo.RepoSDK, Dir: ws.Repos[multirepo.RepoSDK], Mode: graph.ModeAgentManaged},
+		{ID: multirepo.RepoIDL, Dir: ws.Repos[multirepo.RepoIDL], Mode: graph.ModeExternal},
+	}
+
+	dag, err := graph.BuildDAGWithTopology(specs, edges)
+	if err != nil {
+		t.Fatalf("BuildDAGWithTopology: %v", err)
+	}
+
+	// With order-svc -> billing-svc runtime edge, billing-svc must precede order-svc!
+	wantLayers := [][]string{
+		{multirepo.RepoIDL},
+		{multirepo.RepoSDK},
+		{multirepo.RepoBilling},
+		{multirepo.RepoOrder},
+	}
+	if !reflect.DeepEqual(dag.Layers, wantLayers) {
+		t.Fatalf("unexpected layers with runtime edge:\n got: %v\nwant: %v", dag.Layers, wantLayers)
+	}
+	if got := dag.TransitiveDependents(multirepo.RepoBilling); !reflect.DeepEqual(got, []string{multirepo.RepoOrder}) {
+		t.Fatalf("expected billing-svc dependents=[order-svc], got %v", got)
+	}
+	// Compile deps of order-svc must NOT include billing-svc (only go.mod deps).
+	if got := dag.TransitiveCompileDeps(multirepo.RepoOrder); !reflect.DeepEqual(got, []string{multirepo.RepoIDL, multirepo.RepoSDK}) {
+		t.Fatalf("expected order-svc compile deps=[platform-idl platform-sdk], got %v", got)
+	}
+	// Runtime deps of order-svc must include billing-svc.
+	if node, _ := dag.Node(multirepo.RepoOrder); !reflect.DeepEqual(node.RuntimeDeps, []string{multirepo.RepoBilling}) {
+		t.Fatalf("expected order-svc runtime deps=[billing-svc], got %v", node.RuntimeDeps)
+	}
+
+	// Adding reverse runtime edge billing-svc -> order-svc must trigger ErrCyclicDependency.
+	_, err = graph.BuildDAGWithTopology(specs, append(edges, graph.ServiceEdge{
+		FromRepo: multirepo.RepoBilling,
+		ToRepo:   multirepo.RepoOrder,
+		Protocol: "http",
+		Contract: "POST /v1/orders",
+	}))
+	if !errors.Is(err, graph.ErrCyclicDependency) {
+		t.Fatalf("expected ErrCyclicDependency on runtime cycle, got %v", err)
+	}
+}
+
+func TestReverifyProtocol_VariadicParamAndConstValueSemanticRisk(t *testing.T) {
+	ctx := context.Background()
+	ws, err := multirepo.MaterializeBaseline(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	specs := []graph.RepoSpec{
+		{ID: multirepo.RepoIDL, Dir: ws.Repos[multirepo.RepoIDL], Mode: graph.ModeExternal},
+		{ID: multirepo.RepoSDK, Dir: ws.Repos[multirepo.RepoSDK], Mode: graph.ModeAgentManaged},
+		{ID: multirepo.RepoOrder, Dir: ws.Repos[multirepo.RepoOrder], Mode: graph.ModeAgentManaged},
+		{ID: multirepo.RepoBilling, Dir: ws.Repos[multirepo.RepoBilling], Mode: graph.ModeAgentManaged},
+	}
+	dag, err := graph.BuildDAG(specs)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Case 1: Exported constant value change (CodeInvalidArgument: "INVALID_ARGUMENT" -> "BAD_ARGUMENT", same type!).
+	idlBefore, err := graph.ExtractModuleAPI(ctx, specs[0], specs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	orderRefs, err := graph.AnalyzeReferences(ctx, dag, multirepo.RepoOrder, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	idlFile := filepath.Join(ws.Repos[multirepo.RepoIDL], "types", "context.go")
+	rawIDL, err := os.ReadFile(idlFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	patchedIDL := strings.Replace(string(rawIDL), `CodeInvalidArgument ErrorCode = "INVALID_ARGUMENT"`, `CodeInvalidArgument ErrorCode = "BAD_ARGUMENT"`, 1)
+	if patchedIDL == string(rawIDL) {
+		t.Fatal("failed to patch constant value")
+	}
+	if err := os.WriteFile(idlFile, []byte(patchedIDL), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	idlAfter, err := graph.ExtractModuleAPI(ctx, specs[0], specs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	constDiff := graph.DiffModuleAPI(idlBefore, idlAfter)
+	const symConst = "github.com/acme/platform-idl/types.CodeInvalidArgument"
+	if !constDiff.BreakingKeys()[symConst] {
+		t.Fatalf("expected constant value change to be detected in BreakingKeys, got %+v", constDiff)
+	}
+	constImpact := graph.ComputeImpact(dag, multirepo.RepoIDL, constDiff, map[string]*graph.RepoReferences{
+		multirepo.RepoOrder: orderRefs,
+	})
+	var orderConstImp graph.DownstreamImpact
+	for _, d := range constImpact.Downstreams {
+		if d.RepoID == multirepo.RepoOrder {
+			orderConstImp = d
+		}
+	}
+	// Even if tests pass without noticing the string value change, EvaluateReverifyOutcome
+	// MUST flag NeedsAttention (human review) rather than silently updating binding!
+	if got := graph.EvaluateReverifyOutcome(orderConstImp, true); got != graph.DecisionNeedsAttention {
+		t.Fatalf("expected NeedsAttention when const value changed and tests passed, got %s (%+v)", got, orderConstImp)
+	}
+
+	// Case 2: Variadic parameter added to Client.Call (backwards-compatible at compile time).
+	sdkBefore, err := graph.ExtractModuleAPI(ctx, specs[1], specs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sdkFile := filepath.Join(ws.Repos[multirepo.RepoSDK], "client", "client.go")
+	rawSDK, err := os.ReadFile(sdkFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	patchedSDK := strings.Replace(
+		string(rawSDK),
+		"func (c *Client) Call(ctx context.Context, rctx types.RequestContext, req CallRequest) (CallResponse, error) {",
+		"type CallOption func()\n\nfunc (c *Client) Call(ctx context.Context, rctx types.RequestContext, req CallRequest, opts ...CallOption) (CallResponse, error) {",
+		1,
+	)
+	if patchedSDK == string(rawSDK) {
+		t.Fatal("failed to patch Client.Call with variadic option")
+	}
+	if err := os.WriteFile(sdkFile, []byte(patchedSDK), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	sdkAfter, err := graph.ExtractModuleAPI(ctx, specs[1], specs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	varDiff := graph.DiffModuleAPI(sdkBefore, sdkAfter)
+	varImpact := graph.ComputeImpact(dag, multirepo.RepoSDK, varDiff, map[string]*graph.RepoReferences{
+		multirepo.RepoOrder: orderRefs,
+	})
+	var orderVarImp graph.DownstreamImpact
+	for _, d := range varImpact.Downstreams {
+		if d.RepoID == multirepo.RepoOrder {
+			orderVarImp = d
+		}
+	}
+	// Re-verification passes without modifying order-svc -> DecisionNeedsAttention (0 LLM!),
+	// NOT unnecessary LLM invocation!
+	if got := graph.EvaluateReverifyOutcome(orderVarImp, true); got != graph.DecisionNeedsAttention {
+		t.Fatalf("expected NeedsAttention (0 LLM) when variadic param compiles & passes, got %s (%+v)", got, orderVarImp)
 	}
 }

@@ -4,6 +4,7 @@
 package multirepo
 
 import (
+	"encoding/json"
 	"fmt"
 	"io/fs"
 	"os"
@@ -19,10 +20,26 @@ const (
 	RepoOrder   = "order-svc"
 	RepoBilling = "billing-svc"
 
-	RevTenantUpgrade = "v2-tenant-upgrade"
-	RevInternalOnly  = "v2-rev2a-internal"
-	RevStreamSig     = "v2-rev2b-stream-sig"
+	RevTenantUpgrade  = "v2-tenant-upgrade"
+	RevInternalOnly   = "v2-rev2a-internal"
+	RevStreamSig      = "v2-rev2b-stream-sig"
+	RevHeaderRequired = "v2-header-required"
+	RevHeaderFixed    = "v2-header-fixed"
 )
+
+// ServiceEdgeManifest describes one runtime service-to-service dependency declared
+// in fixtures/topology.json.
+type ServiceEdgeManifest struct {
+	From     string `json:"from"`
+	To       string `json:"to"`
+	Protocol string `json:"protocol"`
+	Contract string `json:"contract"`
+}
+
+// TopologyManifest is the JSON schema of fixtures/topology.json.
+type TopologyManifest struct {
+	ServiceEdges []ServiceEdgeManifest `json:"service_edges"`
+}
 
 // AllRepos lists the 4 repositories in the multi-repo microservice fixture.
 var AllRepos = []string{RepoIDL, RepoSDK, RepoOrder, RepoBilling}
@@ -52,6 +69,46 @@ func RevisionRepoDir(rev, repoID string) (string, error) {
 		return "", err
 	}
 	return filepath.Join(base, "revisions", rev, repoID), nil
+}
+
+// TopologyPath returns the path to fixtures/topology.json.
+func TopologyPath() (string, error) {
+	base, err := FixtureDir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(base, "topology.json"), nil
+}
+
+// LoadTopology parses fixtures/topology.json.
+func LoadTopology() (TopologyManifest, error) {
+	p, err := TopologyPath()
+	if err != nil {
+		return TopologyManifest{}, err
+	}
+	raw, err := os.ReadFile(p)
+	if err != nil {
+		return TopologyManifest{}, err
+	}
+	var m TopologyManifest
+	if err := json.Unmarshal(raw, &m); err != nil {
+		return TopologyManifest{}, err
+	}
+	return m, nil
+}
+
+// FrozenTestPath returns the host path to a hidden frozen acceptance test file
+// stored outside repository workspaces under acceptance/testdata/<repoID>/<file>.
+func FrozenTestPath(repoID, fileName string) (string, error) {
+	_, file, _, ok := runtime.Caller(0)
+	if !ok {
+		return "", fmt.Errorf("resolve caller path")
+	}
+	p := filepath.Join(filepath.Dir(file), "acceptance", "testdata", repoID, fileName)
+	if _, err := os.Stat(p); err != nil {
+		return "", err
+	}
+	return p, nil
 }
 
 // Workspace holds materialized Git repository paths for all 4 fixture repos.

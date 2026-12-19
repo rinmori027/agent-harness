@@ -1,7 +1,7 @@
 // Package graph provides deterministic cross-repository static analysis for Go
-// multi-repo workspaces: go.mod dependency DAG construction, go/types exported
-// API signature extraction and diffing, and cross-repo symbol reference impact
-// analysis.
+// multi-repo workspaces: go.mod compile dependency + explicit service runtime
+// topology DAG construction, go/types exported API signature & constant-value
+// diffing, and cross-repo symbol reference & semantic risk analysis.
 package graph
 
 import (
@@ -15,7 +15,7 @@ import (
 	"golang.org/x/mod/modfile"
 )
 
-// ErrCyclicDependency is returned when workspace go.mod requires form a cycle.
+// ErrCyclicDependency is returned when workspace compile and/or runtime edges form a cycle.
 var ErrCyclicDependency = errors.New("cyclic repository dependency")
 
 // RepoMode distinguishes externally maintained upstream repos (e.g. human Draft PR)
@@ -27,6 +27,24 @@ const (
 	ModeAgentManaged RepoMode = "agent_managed"
 )
 
+// EdgeKind distinguishes go.mod compile dependencies from explicit runtime
+// service-to-service call edges (HTTP/RPC/MQ).
+type EdgeKind string
+
+const (
+	EdgeCompile EdgeKind = "compile"
+	EdgeRuntime EdgeKind = "runtime"
+)
+
+// ServiceEdge declares a runtime contract dependency where FromRepo invokes
+// ToRepo (so ToRepo is an upstream dependency of FromRepo).
+type ServiceEdge struct {
+	FromRepo string `json:"from"`
+	ToRepo   string `json:"to"`
+	Protocol string `json:"protocol"`
+	Contract string `json:"contract"`
+}
+
 // RepoSpec identifies one repository participating in a multi-repo workspace.
 type RepoSpec struct {
 	ID   string
@@ -36,26 +54,37 @@ type RepoSpec struct {
 
 // RepoNode is a parsed repository node inside a dependency DAG.
 type RepoNode struct {
-	ID         string
-	Dir        string
-	ModulePath string
-	Mode       RepoMode
-	Requires   []string // all go.mod require module paths
-	Deps       []string // upstream repo IDs in this workspace (sorted)
-	Dependents []string // downstream repo IDs in this workspace (sorted)
+	ID                string
+	Dir               string
+	ModulePath        string
+	Mode              RepoMode
+	Requires          []string // all go.mod require module paths
+	CompileDeps       []string // direct upstream repo IDs via go.mod (sorted)
+	RuntimeDeps       []string // direct upstream repo IDs via explicit ServiceEdge (sorted)
+	Deps              []string // union of CompileDeps and RuntimeDeps (sorted)
+	CompileDependents []string // direct downstream repo IDs via go.mod (sorted)
+	RuntimeDependents []string // direct downstream repo IDs via ServiceEdge (sorted)
+	Dependents        []string // union of CompileDependents and RuntimeDependents (sorted)
 }
 
 // DAG represents the resolved acyclic dependency graph across workspace repos.
 type DAG struct {
-	Nodes     map[string]RepoNode
-	ByModule  map[string]string // module path -> repo ID
-	TopoOrder []string          // upstream-first deterministic topological order
-	Layers    [][]string        // wavefront layers suitable for parallel execution
+	Nodes        map[string]RepoNode
+	ByModule     map[string]string // module path -> repo ID
+	ServiceEdges []ServiceEdge     // explicit runtime service call edges
+	TopoOrder    []string          // upstream-first deterministic topological order
+	Layers       [][]string        // wavefront layers suitable for parallel execution
 }
 
-// BuildDAG parses go.mod in every RepoSpec, connects internal workspace edges,
+// BuildDAG parses go.mod in every RepoSpec, connects compile dependency edges,
 // validates acyclicity, and computes deterministic topological order and layers.
 func BuildDAG(specs []RepoSpec) (*DAG, error) {
+	return BuildDAGWithTopology(specs, nil)
+}
+
+// BuildDAGWithTopology parses go.mod compile edges and merges explicit runtime
+// ServiceEdges (e.g. order-svc -> billing-svc HTTP calls) into one acyclic DAG.
+func BuildDAGWithTopology(specs []RepoSpec, serviceEdges []ServiceEdge) (*DAG, error) {
 	if len(specs) == 0 {
 		return nil, errors.New("at least one repository spec is required")
 	}
@@ -95,7 +124,7 @@ func BuildDAG(specs []RepoSpec) (*DAG, error) {
 		byModule[modPath] = sp.ID
 	}
 
-	// Wire internal workspace dependency edges (downstream -> upstream).
+	// 1. Wire go.mod compile dependency edges (downstream -> upstream).
 	for id, node := range nodes {
 		seenDep := make(map[string]bool)
 		for _, reqMod := range node.Requires {
@@ -104,20 +133,65 @@ func BuildDAG(specs []RepoSpec) (*DAG, error) {
 				continue
 			}
 			seenDep[upID] = true
-			node.Deps = append(node.Deps, upID)
+			node.CompileDeps = append(node.CompileDeps, upID)
 			up := nodes[upID]
-			up.Dependents = append(up.Dependents, id)
+			up.CompileDependents = append(up.CompileDependents, id)
 			nodes[upID] = up
 		}
-		slices.Sort(node.Deps)
-		nodes[id] = node
-	}
-	for id, node := range nodes {
-		slices.Sort(node.Dependents)
+		slices.Sort(node.CompileDeps)
 		nodes[id] = node
 	}
 
-	// Wavefront Kahn's algorithm for deterministic topological order & layers.
+	// 2. Wire explicit runtime service-to-service call edges (caller -> callee).
+	normalizedEdges := make([]ServiceEdge, 0, len(serviceEdges))
+	seenRuntime := make(map[string]bool)
+	for _, edge := range serviceEdges {
+		from := strings.TrimSpace(edge.FromRepo)
+		to := strings.TrimSpace(edge.ToRepo)
+		if from == "" || to == "" {
+			return nil, fmt.Errorf("service edge requires non-empty from and to repos: %+v", edge)
+		}
+		if _, ok := nodes[from]; !ok {
+			return nil, fmt.Errorf("service edge references unknown caller repo %q", from)
+		}
+		if _, ok := nodes[to]; !ok {
+			return nil, fmt.Errorf("service edge references unknown callee repo %q", to)
+		}
+		if from == to {
+			return nil, fmt.Errorf("%w: self runtime edge on %s", ErrCyclicDependency, from)
+		}
+		normalizedEdges = append(normalizedEdges, ServiceEdge{
+			FromRepo: from,
+			ToRepo:   to,
+			Protocol: strings.TrimSpace(edge.Protocol),
+			Contract: strings.TrimSpace(edge.Contract),
+		})
+		pairKey := from + "->" + to
+		if seenRuntime[pairKey] {
+			continue
+		}
+		seenRuntime[pairKey] = true
+		caller := nodes[from]
+		caller.RuntimeDeps = append(caller.RuntimeDeps, to)
+		nodes[from] = caller
+
+		callee := nodes[to]
+		callee.RuntimeDependents = append(callee.RuntimeDependents, from)
+		nodes[to] = callee
+	}
+
+	// 3. Finalize sorted Compile/Runtime and combined Deps/Dependents slices.
+	for id, node := range nodes {
+		slices.Sort(node.CompileDeps)
+		slices.Sort(node.RuntimeDeps)
+		slices.Sort(node.CompileDependents)
+		slices.Sort(node.RuntimeDependents)
+		node.Deps = unionSorted(node.CompileDeps, node.RuntimeDeps)
+		node.Dependents = unionSorted(node.CompileDependents, node.RuntimeDependents)
+		nodes[id] = node
+	}
+
+	// 4. Wavefront Kahn's algorithm for deterministic topological order & layers.
 	inDegree := make(map[string]int, len(nodes))
 	var currentLayer []string
 	for id, node := range nodes {
@@ -160,10 +234,11 @@ func BuildDAG(specs []RepoSpec) (*DAG, error) {
 	}
 
 	return &DAG{
-		Nodes:     nodes,
-		ByModule:  byModule,
-		TopoOrder: topoOrder,
-		Layers:    layers,
+		Nodes:        nodes,
+		ByModule:     byModule,
+		ServiceEdges: normalizedEdges,
+		TopoOrder:    topoOrder,
+		Layers:       layers,
 	}, nil
 }
 
@@ -174,7 +249,7 @@ func (d *DAG) Node(repoID string) (RepoNode, bool) {
 }
 
 // TransitiveDependents returns all direct and indirect downstream repo IDs
-// depending on repoID, ordered in topological order.
+// depending on repoID (via either compile or runtime edges), in topological order.
 func (d *DAG) TransitiveDependents(repoID string) []string {
 	visited := make(map[string]bool)
 	queue := append([]string(nil), d.Nodes[repoID].Dependents...)
@@ -197,7 +272,7 @@ func (d *DAG) TransitiveDependents(repoID string) []string {
 }
 
 // TransitiveDeps returns all direct and indirect upstream repo IDs that repoID
-// depends on, ordered in topological order.
+// depends on (via either compile or runtime edges), in topological order.
 func (d *DAG) TransitiveDeps(repoID string) []string {
 	visited := make(map[string]bool)
 	queue := append([]string(nil), d.Nodes[repoID].Deps...)
@@ -217,6 +292,41 @@ func (d *DAG) TransitiveDeps(repoID string) []string {
 		}
 	}
 	return out
+}
+
+// TransitiveCompileDeps returns only go.mod compile-time upstream repo IDs for
+// repoID (used to construct minimal GOWORK overlays without mounting unrelated
+// runtime peer services).
+func (d *DAG) TransitiveCompileDeps(repoID string) []string {
+	visited := make(map[string]bool)
+	queue := append([]string(nil), d.Nodes[repoID].CompileDeps...)
+	for len(queue) > 0 {
+		cur := queue[0]
+		queue = queue[1:]
+		if visited[cur] {
+			continue
+		}
+		visited[cur] = true
+		queue = append(queue, d.Nodes[cur].CompileDeps...)
+	}
+	var out []string
+	for _, id := range d.TopoOrder {
+		if visited[id] {
+			out = append(out, id)
+		}
+	}
+	return out
+}
+
+func unionSorted(a, b []string) []string {
+	if len(a) == 0 && len(b) == 0 {
+		return nil
+	}
+	out := make([]string, 0, len(a)+len(b))
+	out = append(out, a...)
+	out = append(out, b...)
+	slices.Sort(out)
+	return slices.Compact(out)
 }
 
 func parseGoMod(path string) (string, []string, error) {

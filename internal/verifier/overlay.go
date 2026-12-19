@@ -32,7 +32,11 @@ type OverlaySpec struct {
 type OverlayOptions struct {
 	// AcceptanceMode enforces strict isolation: any PersistentGoCacheDir MUST have
 	// PersistentGoCacheReadOnly=true (otherwise ErrWritableCacheInAcceptance).
-	AcceptanceMode            bool
+	AcceptanceMode bool
+	// DisableGoWork forces GOWORK=off and skips mounting UpstreamDirs, verifying
+	// that the target repository builds and passes tests strictly from its own
+	// go.mod + ReadOnlyGoModCacheDir (release/CI verification mode).
+	DisableGoWork             bool
 	PersistentGoCacheDir      string
 	PersistentGoCacheReadOnly bool
 	PersistentGoCacheMaxBytes int64
@@ -63,23 +67,24 @@ func PrepareOverlayRequest(backend execution.Executor, spec OverlaySpec, args []
 		return execution.Request{}, nil, fmt.Errorf("resolve target dir %s: %w", spec.TargetRepoID, err)
 	}
 
-	upIDs := make([]string, 0, len(spec.UpstreamDirs))
-	for id := range spec.UpstreamDirs {
-		if id == "" || id == spec.TargetRepoID {
-			return execution.Request{}, nil, fmt.Errorf("invalid upstream repo ID %q", id)
-		}
-		upIDs = append(upIDs, id)
-	}
-	slices.Sort(upIDs)
-
-	mounts := make([]execution.ReadOnlyMount, 0, 1+len(upIDs))
+	mounts := make([]execution.ReadOnlyMount, 0, 1+len(spec.UpstreamDirs))
 	mounts = append(mounts, execution.ReadOnlyMount{Name: spec.TargetRepoID, HostDir: targetAbs})
-	for _, id := range upIDs {
-		upAbs, err := resolveRealDir(spec.UpstreamDirs[id])
-		if err != nil {
-			return execution.Request{}, nil, fmt.Errorf("resolve upstream dir %s: %w", id, err)
+	if !opts.DisableGoWork {
+		upIDs := make([]string, 0, len(spec.UpstreamDirs))
+		for id := range spec.UpstreamDirs {
+			if id == "" || id == spec.TargetRepoID {
+				return execution.Request{}, nil, fmt.Errorf("invalid upstream repo ID %q", id)
+			}
+			upIDs = append(upIDs, id)
 		}
-		mounts = append(mounts, execution.ReadOnlyMount{Name: id, HostDir: upAbs})
+		slices.Sort(upIDs)
+		for _, id := range upIDs {
+			upAbs, err := resolveRealDir(spec.UpstreamDirs[id])
+			if err != nil {
+				return execution.Request{}, nil, fmt.Errorf("resolve upstream dir %s: %w", id, err)
+			}
+			mounts = append(mounts, execution.ReadOnlyMount{Name: id, HostDir: upAbs})
+		}
 	}
 
 	tmpDir, err := os.MkdirTemp("", "harness-overlay-*")
@@ -89,19 +94,22 @@ func PrepareOverlayRequest(backend execution.Executor, spec OverlaySpec, args []
 	cleanup := func() { _ = os.RemoveAll(tmpDir) }
 
 	isDocker := backend.Info().Kind == execution.KindDocker
-	var workDirs []string
-	for _, m := range mounts {
-		if isDocker {
-			workDirs = append(workDirs, "/workspace/"+m.Name)
-		} else {
-			workDirs = append(workDirs, m.HostDir)
+	goWorkPath := ""
+	if !opts.DisableGoWork {
+		var workDirs []string
+		for _, m := range mounts {
+			if isDocker {
+				workDirs = append(workDirs, "/workspace/"+m.Name)
+			} else {
+				workDirs = append(workDirs, m.HostDir)
+			}
 		}
-	}
 
-	goWorkPath := filepath.Join(tmpDir, "go.work")
-	if err := writeOverlayGoWork(goWorkPath, workDirs); err != nil {
-		cleanup()
-		return execution.Request{}, nil, err
+		goWorkPath = filepath.Join(tmpDir, "go.work")
+		if err := writeOverlayGoWork(goWorkPath, workDirs); err != nil {
+			cleanup()
+			return execution.Request{}, nil, err
+		}
 	}
 
 	req := execution.Request{

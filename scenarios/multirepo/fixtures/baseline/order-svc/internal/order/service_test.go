@@ -2,7 +2,10 @@ package order
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"net/http"
+	"net/http/httptest"
 	"testing"
 
 	"github.com/acme/platform-idl/types"
@@ -57,5 +60,40 @@ func TestCreateOrderValidation(t *testing.T) {
 	var rpcErr *types.RPCError
 	if !errors.As(err, &rpcErr) || rpcErr.Code != types.CodeInvalidArgument {
 		t.Fatalf("expected invalid argument RPCError, got %v", err)
+	}
+}
+
+func TestCreateOrderCallsBillingHTTP(t *testing.T) {
+	var gotTrace string
+	billingSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/v1/charge" || r.Method != http.MethodPost {
+			http.Error(w, "unexpected path", http.StatusNotFound)
+			return
+		}
+		gotTrace = r.Header.Get("X-Trace-ID")
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]string{"receipt": "rcpt-ord-2"})
+	}))
+	defer billingSrv.Close()
+
+	tr := &stubTransport{resp: client.CallResponse{Payload: []byte("res-456")}}
+	svc := NewService(client.NewClient("rpc://inventory", tr)).WithBillingURL(billingSrv.URL)
+
+	res, err := svc.CreateOrder(context.Background(), CreateOrderInput{
+		TenantID:   "tenant-alpha",
+		TraceID:    "trace-order-2",
+		OrderID:    "ord-2",
+		SKU:        "sku-7",
+		Quantity:   3,
+		AmountCent: 900,
+	})
+	if err != nil {
+		t.Fatalf("CreateOrder with billing failed: %v", err)
+	}
+	if res.BillingReceipt != "rcpt-ord-2" {
+		t.Fatalf("unexpected billing receipt: %q", res.BillingReceipt)
+	}
+	if gotTrace != "trace-order-2" {
+		t.Fatalf("expected X-Trace-ID=trace-order-2, got %q", gotTrace)
 	}
 }

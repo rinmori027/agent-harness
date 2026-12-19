@@ -1,0 +1,10 @@
+{
+  "service_edges": [
+    {
+      "from": "order-svc",
+      "to": "billing-svc",
+      "protocol": "http",
+      "contract": "POST /v1/charge"
+    }
+  ]
+}

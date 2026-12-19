@@ -29,25 +29,57 @@ type RepoReferences struct {
 	CallSites    []CallSite                  `json:"call_sites"`
 }
 
-// ImpactAction indicates how the orchestrator should respond for a downstream repo
-// when an upstream repo produces a new revision.
-type ImpactAction string
+// ImpactRisk summarizes static symbol overlap between an upstream API diff and a
+// downstream repository's referenced symbols.
+//
+// Under the re-run-first protocol, static overlap does NOT by itself invoke the
+// LLM: the orchestrator ALWAYS re-runs independent verification first (0 LLM),
+// and uses ImpactRisk + CallSites to (1) supply exact repair context if
+// re-verification fails, or (2) flag semantic risk (NeedsAttention) if
+// re-verification passes despite referenced signature/constant changes.
+type ImpactRisk string
 
 const (
-	// ActionFastVerifyOnly means ChangedSymbols ∩ UsedSymbols == ∅: run offline
-	// compile/test verification against the new upstream without invoking the LLM.
-	ActionFastVerifyOnly ImpactAction = "fast_verify_only"
-	// ActionIncrementalRepair means at least one upstream symbol actually used by
-	// this downstream repo was removed or had its signature modified.
-	ActionIncrementalRepair ImpactAction = "incremental_repair"
+	RiskNone          ImpactRisk = "no_symbol_overlap"
+	RiskSymbolOverlap ImpactRisk = "symbol_overlap"
 )
 
-// DownstreamImpact captures the computed blast radius for one downstream repo.
+// ReverifyDecision is the deterministic orchestrator action after re-running
+// independent acceptance against a new upstream revision.
+type ReverifyDecision string
+
+const (
+	// DecisionUpdateBinding means re-verification passed AND static symbol overlap
+	// is empty: update bound upstream snapshot directly (0 LLM).
+	DecisionUpdateBinding ReverifyDecision = "update_binding"
+	// DecisionNeedsAttention means re-verification passed BUT at least one
+	// referenced upstream symbol changed signature or constant value (e.g.
+	// variadic parameter added or exported constant changed 1000->10 without test
+	// coverage): flag for human review (0 LLM).
+	DecisionNeedsAttention ReverifyDecision = "needs_attention"
+	// DecisionStaleRepair means re-verification failed: mark node stale and run
+	// incremental LLM repair seeded with ImpactedSymbols + CallSites + diagnostics.
+	DecisionStaleRepair ReverifyDecision = "stale_repair"
+)
+
+// DownstreamImpact captures the computed static impact & call sites for one downstream repo.
 type DownstreamImpact struct {
 	RepoID          string       `json:"repo_id"`
-	Action          ImpactAction `json:"action"`
+	Risk            ImpactRisk   `json:"risk"`
 	ImpactedSymbols []string     `json:"impacted_symbols,omitempty"`
 	CallSites       []CallSite   `json:"call_sites,omitempty"`
+}
+
+// EvaluateReverifyOutcome combines the authoritative re-verification result with
+// static symbol overlap under the re-run-first protocol.
+func EvaluateReverifyOutcome(impact DownstreamImpact, reverifyPassed bool) ReverifyDecision {
+	if !reverifyPassed {
+		return DecisionStaleRepair
+	}
+	if impact.Risk == RiskSymbolOverlap {
+		return DecisionNeedsAttention
+	}
+	return DecisionUpdateBinding
 }
 
 // ImpactReport summarizes blast radius across all transitive dependents of an upstream repo.
@@ -284,9 +316,10 @@ func AnalyzeReferences(ctx context.Context, dag *DAG, downstreamRepoID string, i
 	return refs, nil
 }
 
-// ComputeImpact intersects upstream's breaking/modified exported symbols with
-// each transitive downstream repo's referenced symbol set, classifying every
-// downstream into ActionFastVerifyOnly (0-LLM) or ActionIncrementalRepair.
+// ComputeImpact intersects upstream's breaking/modified exported symbols
+// (including exact constant value changes) with each transitive downstream
+// repo's referenced symbol set. Callers always re-run verification first and
+// pass the outcome to EvaluateReverifyOutcome.
 func ComputeImpact(dag *DAG, upstreamRepoID string, diff APIDiff, refsByRepo map[string]*RepoReferences) ImpactReport {
 	breaking := diff.BreakingKeys()
 	dependents := dag.TransitiveDependents(upstreamRepoID)
@@ -299,7 +332,7 @@ func ComputeImpact(dag *DAG, upstreamRepoID string, diff APIDiff, refsByRepo map
 	for _, depID := range dependents {
 		di := DownstreamImpact{
 			RepoID: depID,
-			Action: ActionFastVerifyOnly,
+			Risk:   RiskNone,
 		}
 		r := refsByRepo[depID]
 		if r != nil && len(breaking) > 0 {
@@ -311,7 +344,7 @@ func ComputeImpact(dag *DAG, upstreamRepoID string, diff APIDiff, refsByRepo map
 				}
 			}
 			if len(impactedSet) > 0 {
-				di.Action = ActionIncrementalRepair
+				di.Risk = RiskSymbolOverlap
 				for sym := range impactedSet {
 					di.ImpactedSymbols = append(di.ImpactedSymbols, sym)
 				}

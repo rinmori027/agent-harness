@@ -1,8 +1,6 @@
 // Package workflow defines the pure, deterministic ChangeSet state machine,
-// its event log schema, invariant checks, and append-only FileJournal.
-//
-// All state transitions pass through Apply(prev, ev) -> (next, effects, err),
-// eliminating dual-path divergence between in-memory and persistent execution.
+// desired-state delivery reconciliation planner, invariant checks, and
+// append-only FileJournal.
 package workflow
 
 import (
@@ -48,27 +46,32 @@ const (
 	ChangeSetCanceled  ChangeSetStatus = "canceled"
 )
 
-// OutboxAction identifies a durable external delivery side effect stored in State.Outbox.
-type OutboxAction string
+// DeliveryPhase represents the external PR lifecycle phase on the Forge.
+type DeliveryPhase string
 
 const (
-	OutboxDeliverDraft OutboxAction = "deliver_draft"
-	OutboxDeliverReady OutboxAction = "deliver_ready"
-	OutboxDemoteDraft  OutboxAction = "demote_draft"
-	OutboxClosePR      OutboxAction = "close_pr"
+	DeliveryNone   DeliveryPhase = "none"
+	DeliveryDraft  DeliveryPhase = "draft"
+	DeliveryReady  DeliveryPhase = "ready"
+	DeliveryClosed DeliveryPhase = "closed"
 )
 
-// OutboxTask represents one pending durable external delivery action reconciled
-// by the runtime DeliveryReconciler on completion and on process restart.
-type OutboxTask struct {
-	RepoID     string       `json:"repo_id"`
-	Action     OutboxAction `json:"action"`
-	ArtifactID string       `json:"artifact_id,omitempty"`
-	Attempt    int          `json:"attempt,omitempty"`
-	Reason     string       `json:"reason,omitempty"`
+// DeliveryObserved records the last confirmed external delivery state on the
+// Forge for a repository node, plus decoupled retry/backoff state on failure.
+type DeliveryObserved struct {
+	Phase               DeliveryPhase `json:"phase"`
+	PRID                string        `json:"pr_id,omitempty"`
+	PRURL               string        `json:"pr_url,omitempty"`
+	Branch              string        `json:"branch,omitempty"`
+	HeadSHA             string        `json:"head_sha,omitempty"`
+	ArtifactID          string        `json:"artifact_id,omitempty"`
+	UpdatedAt           time.Time     `json:"updated_at,omitempty"`
+	LastError           string        `json:"last_error,omitempty"`
+	ConsecutiveFailures int           `json:"consecutive_failures,omitempty"`
+	NextRetryAt         time.Time     `json:"next_retry_at,omitempty"`
 }
 
-func cloneOutboxTask(in *OutboxTask) *OutboxTask {
+func cloneDeliveryObserved(in *DeliveryObserved) *DeliveryObserved {
 	if in == nil {
 		return nil
 	}
@@ -76,9 +79,8 @@ func cloneOutboxTask(in *OutboxTask) *OutboxTask {
 	return &cp
 }
 
-// ImpactSummary records static API/constant diff intersection between an
-// upstream revision and a downstream node so semantic-risk decisions survive
-// crashes and process restarts.
+// ImpactSummary records static exported API/constant diff intersection between
+// an upstream revision and a downstream node (heuristic risk hint).
 type ImpactSummary struct {
 	UpstreamRepoID     string   `json:"upstream_repo_id"`
 	UpstreamArtifactID string   `json:"upstream_artifact_id"`
@@ -138,25 +140,6 @@ func cloneGateSummary(in *GateSummary) *GateSummary {
 	return &cp
 }
 
-// PRRecord tracks a pushed delivery branch and PR reference for a node.
-type PRRecord struct {
-	Phase      string    `json:"phase"` // "draft" or "ready"
-	ID         string    `json:"id"`
-	URL        string    `json:"url,omitempty"`
-	Branch     string    `json:"branch"`
-	HeadSHA    string    `json:"head_sha"`
-	ArtifactID string    `json:"artifact_id"`
-	UpdatedAt  time.Time `json:"updated_at"`
-}
-
-func clonePRRecord(in *PRRecord) *PRRecord {
-	if in == nil {
-		return nil
-	}
-	cp := *in
-	return &cp
-}
-
 // NodeState holds the deterministic state of one repository in a ChangeSet.
 type NodeState struct {
 	RepoID             string            `json:"repo_id"`
@@ -181,8 +164,7 @@ type NodeState struct {
 	GapReason          string            `json:"gap_reason,omitempty"`
 	AttentionReason    string            `json:"attention_reason,omitempty"`
 	FailReason         string            `json:"fail_reason,omitempty"`
-	DraftPR            *PRRecord         `json:"draft_pr,omitempty"`
-	ReadyPR            *PRRecord         `json:"ready_pr,omitempty"`
+	ObservedDelivery   *DeliveryObserved `json:"observed_delivery,omitempty"`
 }
 
 func (n *NodeState) clone() *NodeState {
@@ -201,23 +183,23 @@ func (n *NodeState) clone() *NodeState {
 	cp.PendingImpact = cloneImpact(n.PendingImpact)
 	cp.LastCheckpoint = cloneCheckpoint(n.LastCheckpoint)
 	cp.LastGate = cloneGateSummary(n.LastGate)
-	cp.DraftPR = clonePRRecord(n.DraftPR)
-	cp.ReadyPR = clonePRRecord(n.ReadyPR)
+	cp.ObservedDelivery = cloneDeliveryObserved(n.ObservedDelivery)
 	return &cp
 }
 
-// ReleaseState tracks the transactional GOWORK=off release verification phase.
+// ReleaseState tracks the transactional predictive GOWORK=off release phase.
 type ReleaseState struct {
-	Attempt           int                          `json:"attempt"`
-	InFlight          bool                         `json:"in_flight"`
-	Version           string                       `json:"version,omitempty"`
-	PassedNodes       map[string]bool              `json:"passed_nodes,omitempty"`
-	ReleasedArtifacts map[string]string            `json:"released_artifacts,omitempty"`
-	PublishedVersions map[string]string            `json:"published_versions,omitempty"`
-	PreviousStatus    map[string]NodeStatus        `json:"previous_status,omitempty"`
-	PreviousArtifacts map[string]string            `json:"previous_artifacts,omitempty"`
-	PreviousPins      map[string]map[string]string `json:"previous_pins,omitempty"`
-	LastError         string                       `json:"last_error,omitempty"`
+	Attempt            int                          `json:"attempt"`
+	InFlight           bool                         `json:"in_flight"`
+	Version            string                       `json:"version,omitempty"`
+	PassedNodes        map[string]bool              `json:"passed_nodes,omitempty"`
+	ReleasedArtifacts  map[string]string            `json:"released_artifacts,omitempty"`
+	PublishedVersions  map[string]string            `json:"published_versions,omitempty"`
+	BaselineResolution map[string]string            `json:"baseline_resolution,omitempty"` // repoID -> "git_tag" | "unverified_head_fallback"
+	PreviousStatus     map[string]NodeStatus        `json:"previous_status,omitempty"`
+	PreviousArtifacts  map[string]string            `json:"previous_artifacts,omitempty"`
+	PreviousPins       map[string]map[string]string `json:"previous_pins,omitempty"`
+	LastError          string                       `json:"last_error,omitempty"`
 }
 
 func (r *ReleaseState) clone() *ReleaseState {
@@ -236,6 +218,10 @@ func (r *ReleaseState) clone() *ReleaseState {
 	if r.PublishedVersions != nil {
 		cp.PublishedVersions = make(map[string]string, len(r.PublishedVersions))
 		maps.Copy(cp.PublishedVersions, r.PublishedVersions)
+	}
+	if r.BaselineResolution != nil {
+		cp.BaselineResolution = make(map[string]string, len(r.BaselineResolution))
+		maps.Copy(cp.BaselineResolution, r.BaselineResolution)
 	}
 	if r.PreviousStatus != nil {
 		cp.PreviousStatus = make(map[string]NodeStatus, len(r.PreviousStatus))
@@ -256,11 +242,25 @@ func (r *ReleaseState) clone() *ReleaseState {
 	return &cp
 }
 
-// ContractSummary stores cross-service mixed-version contract verification results.
+// RollingOverrideAudit durably records a human approval overriding a
+// rolling-upgrade incompatibility on a specific contract edge.
+type RollingOverrideAudit struct {
+	Edge         string    `json:"edge"`
+	ApprovedBy   string    `json:"approved_by"`
+	Reason       string    `json:"reason"`
+	RolloutOrder []string  `json:"rollout_order,omitempty"` // e.g. ["order-svc", "billing-svc"]
+	ApprovedAt   time.Time `json:"approved_at"`
+}
+
+// ContractSummary stores cross-service mixed-version contract verification
+// results together with explicit rollout ordering and any human override audit.
 type ContractSummary struct {
-	Passed      bool              `json:"passed"`
-	EvidenceRef string            `json:"evidence_ref,omitempty"`
-	Details     map[string]string `json:"details,omitempty"`
+	Passed              bool                   `json:"passed"`
+	CompatibilityStatus string                 `json:"compatibility_status,omitempty"` // "all_compatible" | "approved_with_override"
+	EvidenceRef         string                 `json:"evidence_ref,omitempty"`
+	Details             map[string]string      `json:"details,omitempty"`
+	RolloutOrder        []string               `json:"rollout_order,omitempty"`
+	Overrides           []RollingOverrideAudit `json:"overrides,omitempty"`
 }
 
 func cloneContractSummary(in *ContractSummary) *ContractSummary {
@@ -272,23 +272,30 @@ func cloneContractSummary(in *ContractSummary) *ContractSummary {
 		cp.Details = make(map[string]string, len(in.Details))
 		maps.Copy(cp.Details, in.Details)
 	}
+	cp.RolloutOrder = slices.Clone(in.RolloutOrder)
+	if in.Overrides != nil {
+		cp.Overrides = make([]RollingOverrideAudit, len(in.Overrides))
+		for i, ov := range in.Overrides {
+			ov.RolloutOrder = slices.Clone(ov.RolloutOrder)
+			cp.Overrides[i] = ov
+		}
+	}
 	return &cp
 }
 
 // State is the complete, deterministic state of a ChangeSet obtained by
 // folding its append-only event journal.
 type State struct {
-	Version        int                    `json:"version"`
-	ChangeSetID    string                 `json:"changeset_id"`
-	Status         ChangeSetStatus        `json:"status"`
-	SpecDigest     string                 `json:"spec_digest,omitempty"`
-	LastSeq        uint64                 `json:"last_seq"`
-	TopoOrder      []string               `json:"topo_order,omitempty"`
-	Nodes          map[string]*NodeState  `json:"nodes"`
-	Outbox         map[string]*OutboxTask `json:"outbox,omitempty"`
-	Release        *ReleaseState          `json:"release,omitempty"`
-	ContractMatrix *ContractSummary       `json:"contract_matrix,omitempty"`
-	CancelReason   string                 `json:"cancel_reason,omitempty"`
+	Version        int                   `json:"version"`
+	ChangeSetID    string                `json:"changeset_id"`
+	Status         ChangeSetStatus       `json:"status"`
+	SpecDigest     string                `json:"spec_digest,omitempty"`
+	LastSeq        uint64                `json:"last_seq"`
+	TopoOrder      []string              `json:"topo_order,omitempty"`
+	Nodes          map[string]*NodeState `json:"nodes"`
+	Release        *ReleaseState         `json:"release,omitempty"`
+	ContractMatrix *ContractSummary      `json:"contract_matrix,omitempty"`
+	CancelReason   string                `json:"cancel_reason,omitempty"`
 }
 
 // Clone returns a deep copy of State so Apply remains strictly pure.
@@ -299,12 +306,6 @@ func (s State) Clone() State {
 		cp.Nodes = make(map[string]*NodeState, len(s.Nodes))
 		for id, node := range s.Nodes {
 			cp.Nodes[id] = node.clone()
-		}
-	}
-	if s.Outbox != nil {
-		cp.Outbox = make(map[string]*OutboxTask, len(s.Outbox))
-		for id, task := range s.Outbox {
-			cp.Outbox[id] = cloneOutboxTask(task)
 		}
 	}
 	cp.Release = s.Release.clone()

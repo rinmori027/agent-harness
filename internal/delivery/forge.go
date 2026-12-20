@@ -23,6 +23,7 @@ var ErrRefConflict = errors.New("remote branch ref conflict (lease-on-ref reject
 // PRRef identifies a Pull Request managed by a Forge implementation.
 type PRRef struct {
 	ID     string `json:"id"`
+	URL    string `json:"url,omitempty"`
 	Branch string `json:"branch"`
 	Draft  bool   `json:"draft"`
 	Closed bool   `json:"closed,omitempty"`

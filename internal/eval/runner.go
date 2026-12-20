@@ -592,7 +592,13 @@ func runRuntimeTrial(ctx context.Context, cfg RunConfig, task TaskSpec, repeat i
 	}
 
 	if allOverlayVerified {
-		if relErr := coord.VerifyPredictiveRelease(ctx, runtime.ReleaseOptions{AllowRollingIncompatibility: true}); relErr != nil {
+		if relErr := coord.VerifyPredictiveRelease(ctx, runtime.ReleaseOptions{
+			RollingOverride: &runtime.RollingOverrideApproval{
+				ApprovedBy:   "eval-harness",
+				Reason:       "coordinated breaking benchmark task",
+				AllowedEdges: []string{"*"},
+			},
+		}); relErr != nil {
 			tr.Error = relErr.Error()
 		} else {
 			relState := coord.State()

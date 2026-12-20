@@ -335,11 +335,25 @@ func TestRuntime_SpecEndToEnd_ReleaseAndForgeDelivery(t *testing.T) {
 		if n.Status != workflow.StatusReadyToMerge {
 			t.Fatalf("expected %s ready_to_merge, got %s", id, n.Status)
 		}
-		if n.DraftPR == nil || n.ReadyPR == nil {
-			t.Fatalf("expected both DraftPR and ReadyPR recorded for %s, got draft=%+v ready=%+v", id, n.DraftPR, n.ReadyPR)
+		if n.ObservedDelivery == nil || n.ObservedDelivery.Phase != workflow.DeliveryReady {
+			t.Fatalf("expected ObservedDelivery phase=ready for %s, got %+v", id, n.ObservedDelivery)
 		}
-		if n.ReadyPR.HeadSHA == n.DraftPR.HeadSHA {
-			t.Fatalf("expected ReadyPR to push new bumped go.mod commit distinct from DraftPR for %s", id)
+		if n.ObservedDelivery.ArtifactID != n.ActiveArtifactID {
+			t.Fatalf("expected ObservedDelivery artifact=%s to match ActiveArtifactID=%s for %s",
+				n.ObservedDelivery.ArtifactID, n.ActiveArtifactID, id)
+		}
+	}
+	if actions := workflow.PlanDeliveryReconciliation(st); len(actions) != 0 {
+		t.Fatalf("expected 0 pending delivery reconciliation actions after completion, got %+v", actions)
+	}
+	// Verify PR bodies include explicit upstream merge & tag prerequisite order!
+	prs := prSrv.PRs()
+	if len(prs) != 2 {
+		t.Fatalf("expected 2 PRs, got %d", len(prs))
+	}
+	for _, pr := range prs {
+		if !strings.Contains(pr.Body, "### Merge & Tag Prerequisites") {
+			t.Fatalf("expected PR body for %s to include Merge & Tag Prerequisites, got:\n%s", pr.Repo, pr.Body)
 		}
 	}
 	// Verify upper-bound budget accounting recorded exact token usage!
@@ -564,13 +578,13 @@ func TestRuntime_UpstreamRevisionReverifySemanticRiskAndHumanApprove(t *testing.
 	}
 }
 
-func TestRuntime_OutboxCrashRecoveryDemoteCloseAndNonV010PredictiveRelease(t *testing.T) {
+func TestRuntime_DesiredStateReconcileDemoteCloseAndNonV010PredictiveRelease(t *testing.T) {
 	ctx := context.Background()
 	root := t.TempDir()
 
 	// Build a 2-repo workspace whose real baseline version is v1.4.2 (NOT v0.1.0!)
-	// and target version is v1.5.0, configured purely through spec.Forge (same path as CLI)!
-	writeRepo := func(id string, files map[string]string) (string, string) {
+	// and target version is v1.5.0.
+	writeRepo := func(id string, files map[string]string, tag string) (string, string) {
 		dir := filepath.Join(root, "repos", id)
 		for rel, content := range files {
 			p := filepath.Join(dir, filepath.FromSlash(rel))
@@ -582,6 +596,9 @@ func TestRuntime_OutboxCrashRecoveryDemoteCloseAndNonV010PredictiveRelease(t *te
 			}
 		}
 		initGit(t, dir)
+		if tag != "" {
+			runGit(t, dir, "tag", tag)
+		}
 		bare := filepath.Join(root, "bare", id+".git")
 		runGit(t, root, "clone", "--bare", "-q", dir, bare)
 		return dir, bare
@@ -590,12 +607,12 @@ func TestRuntime_OutboxCrashRecoveryDemoteCloseAndNonV010PredictiveRelease(t *te
 	libBase, libBare := writeRepo("my-lib", map[string]string{
 		"go.mod": "module example.com/my-lib\n\ngo 1.25.0\n",
 		"lib.go": "package mylib\n\nfunc Hello(name string) string { return \"hi:\" + name }\n",
-	})
+	}, "v1.4.2")
 	svcBase, svcBare := writeRepo("my-svc", map[string]string{
 		"go.mod":      "module example.com/my-svc\n\ngo 1.25.0\n\nrequire example.com/my-lib v1.4.2\n",
 		"svc.go":      "package mysvc\n\nimport mylib \"example.com/my-lib\"\n\nfunc Run() string { return mylib.Hello(\"world\") }\n",
 		"svc_test.go": "package mysvc\n\nimport \"testing\"\n\nfunc TestRun(t *testing.T) { if Run() != \"hi:world\" { t.Fatal(Run()) } }\n",
-	})
+	}, "")
 	_ = libBare
 
 	libV2 := filepath.Join(root, "my-lib-v2")
@@ -607,28 +624,33 @@ func TestRuntime_OutboxCrashRecoveryDemoteCloseAndNonV010PredictiveRelease(t *te
 	defer prSrv.Close()
 
 	stateDir := filepath.Join(root, "state")
+	casStore, err := cas.NewLocalFSStore(filepath.Join(stateDir, "cas"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	forge := &delivery.LocalBareForge{
+		Remotes: map[string]string{"my-svc": svcBare},
+		CAS:     casStore,
+		PRs:     &deliverytest.MockPRClient{BaseURL: prSrv.URL()},
+	}
+
 	spec := runtime.ChangeSetSpec{
-		ID:          "cs-outbox-v150",
+		ID:          "cs-reconcile-v150",
 		StateDir:    stateDir,
 		Concurrency: 1,
 		AutoRelease: false,
-		Forge: &runtime.ForgeSpec{
-			Type:       "local_bare",
-			Remotes:    map[string]string{"my-svc": svcBare},
-			PREndpoint: prSrv.URL(),
-		},
 		Repos: []runtime.RepoSource{
 			{ID: "my-lib", Kind: workflow.KindExternal, Dir: libBase, TargetDir: libV2, TargetVersion: "v1.5.0"},
 			{ID: "my-svc", Kind: workflow.KindAgentManaged, Dir: svcBase, TargetVersion: "v1.5.0"},
 		},
 	}
 
-	// Step 1: Run WITHOUT Forge first to simulate crash AFTER NodeVerified BEFORE SyncDelivery!
-	// Wait: we simulate that cleanly by injecting a transient transport error on call 1 too!
+	// Step 1: Run with transient ErrModelTransport on call 1 to verify automatic retry + draft reconciliation!
 	transportErrInjected := false
 	coord1, err := runtime.Open(ctx, spec, runtime.Options{
 		Backend:       execution.Local{},
 		SkipCacheWarm: true,
+		Forge:         forge,
 		ModelFactory: func(_ string, _ int) (agent.Model, error) {
 			return &scriptedModel{
 				profile: testBudgetProfile(),
@@ -666,19 +688,26 @@ func TestRuntime_OutboxCrashRecoveryDemoteCloseAndNonV010PredictiveRelease(t *te
 	if !transportErrInjected {
 		t.Fatal("expected ErrModelTransport to be injected and retried cleanly")
 	}
-	if st.Nodes["my-svc"].Status != workflow.StatusVerified || st.Nodes["my-svc"].DraftPR == nil {
-		t.Fatalf("expected my-svc verified with DraftPR via spec.Forge, got status=%s draft=%+v",
-			st.Nodes["my-svc"].Status, st.Nodes["my-svc"].DraftPR)
+	if st.Nodes["my-svc"].Status != workflow.StatusVerified ||
+		st.Nodes["my-svc"].ObservedDelivery == nil ||
+		st.Nodes["my-svc"].ObservedDelivery.Phase != workflow.DeliveryDraft {
+		t.Fatalf("expected my-svc verified with draft ObservedDelivery, got status=%s obs=%+v",
+			st.Nodes["my-svc"].Status, st.Nodes["my-svc"].ObservedDelivery)
 	}
 
-	// Step 2: Run predictive GOWORK=off release on non-v0.1.0 baseline (v1.4.2 -> v1.5.0)!
-	// Verify delivered artifact stripped synthetic go.sum hashes AND ReadyPR was created!
-	if err := coord1.Release(ctx); err != nil {
-		t.Fatalf("Release (v1.4.2 -> v1.5.0): %v", err)
+	// Step 2: Run predictive GOWORK=off release with StrictBaselineTags=true on real git tag v1.4.2 -> v1.5.0!
+	if err := coord1.VerifyPredictiveRelease(ctx, runtime.ReleaseOptions{StrictBaselineTags: true}); err != nil {
+		t.Fatalf("Release (v1.4.2 tag -> v1.5.0): %v", err)
 	}
 	st = coord1.State()
-	if st.Nodes["my-svc"].Status != workflow.StatusReadyToMerge || st.Nodes["my-svc"].ReadyPR == nil {
-		t.Fatalf("expected ready_to_merge + ReadyPR, got status=%s ready=%+v", st.Nodes["my-svc"].Status, st.Nodes["my-svc"].ReadyPR)
+	if st.Nodes["my-svc"].Status != workflow.StatusReadyToMerge ||
+		st.Nodes["my-svc"].ObservedDelivery == nil ||
+		st.Nodes["my-svc"].ObservedDelivery.Phase != workflow.DeliveryReady {
+		t.Fatalf("expected ready_to_merge + ready ObservedDelivery, got status=%s obs=%+v",
+			st.Nodes["my-svc"].Status, st.Nodes["my-svc"].ObservedDelivery)
+	}
+	if got := st.Release.BaselineResolution["my-svc"]; got != "git_tag" {
+		t.Fatalf("expected BaselineResolution[my-svc]=git_tag, got %+v", st.Release.BaselineResolution)
 	}
 	checkDir := filepath.Join(t.TempDir(), "delivered-tree")
 	if err := coord1.CAS().RestoreToNewDir(ctx, st.Nodes["my-svc"].ActiveArtifactID, checkDir); err != nil {
@@ -688,13 +717,16 @@ func TestRuntime_OutboxCrashRecoveryDemoteCloseAndNonV010PredictiveRelease(t *te
 		t.Fatalf("expected synthetic local go.sum hash for v1.5.0 to be stripped from delivered artifact, got:\n%s", string(rawSum))
 	}
 
-	// Step 3: Reject my-svc -> MUST demote ReadyPR back to draft on Forge!
+	// Step 3: Reject my-svc -> MUST demote Ready PR back to draft on Forge!
 	if err := coord1.Reject(ctx, "my-svc", "alice", "needs rework"); err != nil {
 		t.Fatalf("Reject: %v", err)
 	}
 	st = coord1.State()
-	if st.Nodes["my-svc"].ReadyPR != nil || len(st.Outbox) != 0 {
-		t.Fatalf("expected ReadyPR demoted and outbox drained after Reject, got ready=%+v outbox=%+v", st.Nodes["my-svc"].ReadyPR, st.Outbox)
+	if st.Nodes["my-svc"].ObservedDelivery == nil || st.Nodes["my-svc"].ObservedDelivery.Phase != workflow.DeliveryDraft {
+		t.Fatalf("expected ObservedDelivery demoted to draft after Reject, got %+v", st.Nodes["my-svc"].ObservedDelivery)
+	}
+	if actions := workflow.PlanDeliveryReconciliation(st); len(actions) != 0 {
+		t.Fatalf("expected 0 pending reconciliation actions after Reject, got %+v", actions)
 	}
 	prs := prSrv.PRs()
 	if len(prs) != 1 || !prs[0].Draft {
@@ -706,8 +738,11 @@ func TestRuntime_OutboxCrashRecoveryDemoteCloseAndNonV010PredictiveRelease(t *te
 		t.Fatalf("Cancel: %v", err)
 	}
 	st = coord1.State()
-	if st.Nodes["my-svc"].DraftPR != nil || len(st.Outbox) != 0 {
-		t.Fatalf("expected PR closed and outbox empty after Cancel, got draft=%+v outbox=%+v", st.Nodes["my-svc"].DraftPR, st.Outbox)
+	if st.Nodes["my-svc"].ObservedDelivery == nil || st.Nodes["my-svc"].ObservedDelivery.Phase != workflow.DeliveryClosed {
+		t.Fatalf("expected ObservedDelivery phase=closed after Cancel, got %+v", st.Nodes["my-svc"].ObservedDelivery)
+	}
+	if actions := workflow.PlanDeliveryReconciliation(st); len(actions) != 0 {
+		t.Fatalf("expected 0 pending reconciliation actions after Cancel, got %+v", actions)
 	}
 	prs = prSrv.PRs()
 	if len(prs) != 1 || !prs[0].Closed {
@@ -860,6 +895,342 @@ func TestRuntime_BetweenRoundsCrashRecoveryPreservesGateFeedbackWithoutRerunning
 	}
 	if resumedCalls != 2 {
 		t.Fatalf("expected exactly 2 model calls in resumed Round 2 (without re-running Round 1), got %d", resumedCalls)
+	}
+}
+
+type flakyForge struct {
+	mu      sync.Mutex
+	inner   delivery.Forge
+	failing map[string]bool
+}
+
+func (f *flakyForge) SetFailing(repo string, fail bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if fail {
+		f.failing[repo] = true
+	} else {
+		delete(f.failing, repo)
+	}
+}
+
+func (f *flakyForge) PushBranch(ctx context.Context, repo, branch, expectedOldSHA, baseCommit, snapshotSHA, commitMsg string) (string, error) {
+	f.mu.Lock()
+	shouldFail := f.failing[repo]
+	f.mu.Unlock()
+	if shouldFail {
+		return "", fmt.Errorf("simulated transient forge outage for %s", repo)
+	}
+	return f.inner.PushBranch(ctx, repo, branch, expectedOldSHA, baseCommit, snapshotSHA, commitMsg)
+}
+
+func (f *flakyForge) EnsurePR(ctx context.Context, repo, branch, idempotencyKey string, draft bool, title, body string) (delivery.PRRef, error) {
+	return f.inner.EnsurePR(ctx, repo, branch, idempotencyKey, draft, title, body)
+}
+
+func (f *flakyForge) ClosePR(ctx context.Context, repo string, pr delivery.PRRef) error {
+	return f.inner.ClosePR(ctx, repo, pr)
+}
+
+func (f *flakyForge) DeleteBranch(ctx context.Context, repo, branch string) error {
+	return f.inner.DeleteBranch(ctx, repo, branch)
+}
+
+func TestRuntime_DecoupledDeliveryFailureDoesNotAbortSchedulingAndConvergesOnRetry(t *testing.T) {
+	ctx := context.Background()
+	baseDirs, coreV2Dir, bareDirs := buildThreeRepoFixture(t)
+	stateDir := filepath.Join(t.TempDir(), "state")
+
+	prSrv := deliverytest.NewMockPRServer(nil)
+	defer prSrv.Close()
+	casStore, err := cas.NewLocalFSStore(filepath.Join(stateDir, "cas"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	flaky := &flakyForge{
+		inner: &delivery.LocalBareForge{
+			Remotes: bareDirs,
+			CAS:     casStore,
+			PRs:     &deliverytest.MockPRClient{BaseURL: prSrv.URL()},
+		},
+		failing: map[string]bool{"helper-lib": true},
+	}
+
+	spec := runtime.ChangeSetSpec{
+		ID:          "cs-decoupled-delivery",
+		StateDir:    stateDir,
+		Concurrency: 2,
+		Repos: []runtime.RepoSource{
+			{ID: "core-lib", Kind: workflow.KindExternal, Dir: baseDirs["core-lib"], TargetDir: coreV2Dir},
+			{ID: "helper-lib", Kind: workflow.KindAgentManaged, Dir: baseDirs["helper-lib"]},
+			{ID: "app-svc", Kind: workflow.KindAgentManaged, Dir: baseDirs["app-svc"]},
+		},
+	}
+
+	coord, err := runtime.Open(ctx, spec, runtime.Options{
+		Backend:       execution.Local{},
+		SkipCacheWarm: true,
+		Forge:         flaky,
+		ModelFactory: func(repoID string, _ int) (agent.Model, error) {
+			if repoID == "helper-lib" {
+				return &scriptedModel{
+					profile: testBudgetProfile(),
+					steps: []func([]agent.Message) (agent.Reply, error){
+						func(_ []agent.Message) (agent.Reply, error) {
+							return agent.Reply{
+								ToolCalls: []agent.ToolCall{
+									replaceCall("h1", "helper.go", `core.Greet(name)`, `core.Greet("default", name)`),
+									replaceCall("h2", "helper_test.go", `"[hi:bob]"`, `"[default/hi:bob]"`),
+								},
+								Finish: agent.FinishToolCalls,
+							}, nil
+						},
+						func(_ []agent.Message) (agent.Reply, error) {
+							return agent.Reply{Content: "done", Finish: agent.FinishStop}, nil
+						},
+					},
+				}, nil
+			}
+			return &scriptedModel{
+				profile: testBudgetProfile(),
+				steps: []func([]agent.Message) (agent.Reply, error){
+					func(_ []agent.Message) (agent.Reply, error) {
+						return agent.Reply{
+							ToolCalls: []agent.ToolCall{
+								replaceCall("a1", "app.go", `core.Greet(name)`, `core.Greet("default", name)`),
+								replaceCall("a2", "app_test.go", `"hi:carol|[hi:carol]"`, `"default/hi:carol|[default/hi:carol]"`),
+							},
+							Finish: agent.FinishToolCalls,
+						}, nil
+					},
+					func(_ []agent.Message) (agent.Reply, error) {
+						return agent.Reply{Content: "done", Finish: agent.FinishStop}, nil
+					},
+				},
+			}, nil
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = coord.Close() }()
+
+	// Run MUST NOT abort when helper-lib's draft push transiently fails; app-svc must still be scheduled and verified!
+	st, err := coord.Run(ctx)
+	if err != nil {
+		t.Fatalf("Run aborted on transient delivery failure: %v", err)
+	}
+	if st.Nodes["helper-lib"].Status != workflow.StatusVerified || st.Nodes["app-svc"].Status != workflow.StatusVerified {
+		t.Fatalf("expected both helper-lib and app-svc verified despite transient push error, got helper=%s app=%s",
+			st.Nodes["helper-lib"].Status, st.Nodes["app-svc"].Status)
+	}
+	if obs := st.Nodes["helper-lib"].ObservedDelivery; obs == nil || obs.ConsecutiveFailures < 1 || obs.LastError == "" {
+		t.Fatalf("expected helper-lib ObservedDelivery to record transient failure + backoff, got %+v", obs)
+	}
+	if obs := st.Nodes["app-svc"].ObservedDelivery; obs == nil || obs.Phase != workflow.DeliveryDraft {
+		t.Fatalf("expected app-svc draft delivery to succeed independently, got %+v", obs)
+	}
+
+	// Restore Forge health; explicit SyncDelivery converges helper-lib!
+	flaky.SetFailing("helper-lib", false)
+	if err := coord.SyncDelivery(ctx); err != nil {
+		t.Fatalf("SyncDelivery recovery: %v", err)
+	}
+	st = coord.State()
+	if obs := st.Nodes["helper-lib"].ObservedDelivery; obs == nil || obs.Phase != workflow.DeliveryDraft || obs.ConsecutiveFailures != 0 {
+		t.Fatalf("expected helper-lib delivery converged after SyncDelivery, got %+v", obs)
+	}
+	if actions := workflow.PlanDeliveryReconciliation(st); len(actions) != 0 {
+		t.Fatalf("expected 0 pending reconciliation actions after convergence, got %+v", actions)
+	}
+}
+
+func TestRuntime_StructuredConcurrencyJoinsWorkersAndPreventsReentry(t *testing.T) {
+	ctx := context.Background()
+	baseDirs, coreV2Dir, _ := buildThreeRepoFixture(t)
+	stateDir := filepath.Join(t.TempDir(), "state")
+
+	spec := runtime.ChangeSetSpec{
+		ID:          "cs-structured-concurrency",
+		StateDir:    stateDir,
+		Concurrency: 2,
+		Repos: []runtime.RepoSource{
+			{ID: "core-lib", Kind: workflow.KindExternal, Dir: baseDirs["core-lib"], TargetDir: coreV2Dir},
+			{ID: "helper-lib", Kind: workflow.KindAgentManaged, Dir: baseDirs["helper-lib"]},
+		},
+	}
+
+	workerEntered := make(chan struct{})
+	workerExited := make(chan struct{})
+	runCtx, cancelRun := context.WithCancel(ctx)
+
+	coord, err := runtime.Open(ctx, spec, runtime.Options{
+		Backend:       execution.Local{},
+		SkipCacheWarm: true,
+		ModelFactory: func(_ string, _ int) (agent.Model, error) {
+			return &scriptedModel{
+				profile: testBudgetProfile(),
+				steps: []func([]agent.Message) (agent.Reply, error){
+					func(_ []agent.Message) (agent.Reply, error) {
+						close(workerEntered)
+						<-runCtx.Done()
+						time.Sleep(40 * time.Millisecond) // prove Run() waits for goroutine exit!
+						close(workerExited)
+						return agent.Reply{}, runCtx.Err()
+					},
+				},
+			}, nil
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = coord.Close() }()
+
+	done := make(chan error, 1)
+	go func() {
+		_, err := coord.Run(runCtx)
+		done <- err
+	}()
+
+	<-workerEntered
+	// Concurrent Run on the same Coordinator MUST be rejected!
+	if _, reenterErr := coord.Run(ctx); reenterErr == nil || !strings.Contains(reenterErr.Error(), "already active") {
+		t.Fatalf("expected concurrent Run() to fail with 'already active', got %v", reenterErr)
+	}
+
+	cancelRun()
+	runErr := <-done
+	if runErr == nil {
+		t.Fatal("expected canceled Run to return error")
+	}
+	// Structured concurrency guarantee: workerExited MUST ALREADY be closed when Run() returned!
+	select {
+	case <-workerExited:
+	default:
+		t.Fatal("Run() returned before in-flight worker goroutine exited (orphan goroutine leak!)")
+	}
+}
+
+func TestRuntime_StrictModifiedBumpAndStrictBaselineTagsGuard(t *testing.T) {
+	ctx := context.Background()
+	root := t.TempDir()
+
+	writeRepo := func(id string, files map[string]string) string {
+		dir := filepath.Join(root, "repos", id)
+		for rel, content := range files {
+			p := filepath.Join(dir, filepath.FromSlash(rel))
+			if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(p, []byte(content), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		initGit(t, dir)
+		return dir
+	}
+
+	libBase := writeRepo("lib-a", map[string]string{
+		"go.mod": "module example.com/lib-a\n\ngo 1.25.0\n",
+		"a.go":   "package liba\n\nfunc V() string { return \"old\" }\n",
+	})
+	svcBase := writeRepo("svc-b", map[string]string{
+		"go.mod":    "module example.com/svc-b\n\ngo 1.25.0\n\nrequire example.com/lib-a v1.4.2\n",
+		"b.go":      "package svcb\n\nimport liba \"example.com/lib-a\"\n\nfunc Run() string { return liba.V() }\n",
+		"b_test.go": "package svcb\n\nimport \"testing\"\n\nfunc TestRun(t *testing.T) { if Run() != \"old\" { t.Fatal(Run()) } }\n",
+	})
+	libV2 := filepath.Join(root, "lib-a-v2")
+	_ = os.MkdirAll(libV2, 0o755)
+	_ = os.WriteFile(filepath.Join(libV2, "go.mod"), []byte("module example.com/lib-a\n\ngo 1.25.0\n"), 0o644)
+	_ = os.WriteFile(filepath.Join(libV2, "a.go"), []byte("package liba\n\nfunc V() string { return \"new\" }\n"), 0o644)
+
+	// Case 1: Modified External module attempting to reuse v1.4.2 (same version) MUST be rejected!
+	specSameVer := runtime.ChangeSetSpec{
+		ID:       "cs-same-ver",
+		StateDir: filepath.Join(root, "state-same"),
+		Repos: []runtime.RepoSource{
+			{ID: "lib-a", Kind: workflow.KindExternal, Dir: libBase, TargetDir: libV2, TargetVersion: "v1.4.2"},
+			{ID: "svc-b", Kind: workflow.KindAgentManaged, Dir: svcBase, TargetVersion: "v1.5.0"},
+		},
+	}
+	coordSame, err := runtime.Open(ctx, specSameVer, runtime.Options{
+		Backend:       execution.Local{},
+		SkipCacheWarm: true,
+		ModelFactory: func(_ string, _ int) (agent.Model, error) {
+			return &scriptedModel{
+				profile: testBudgetProfile(),
+				steps: []func([]agent.Message) (agent.Reply, error){
+					func(_ []agent.Message) (agent.Reply, error) {
+						return agent.Reply{
+							ToolCalls: []agent.ToolCall{replaceCall("b1", "b_test.go", `"old"`, `"new"`)},
+							Finish:    agent.FinishToolCalls,
+						}, nil
+					},
+					func(_ []agent.Message) (agent.Reply, error) {
+						return agent.Reply{Content: "done", Finish: agent.FinishStop}, nil
+					},
+				},
+			}, nil
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := coordSame.Run(ctx); err != nil {
+		t.Fatalf("Run(same-ver): %v", err)
+	}
+	if relErr := coordSame.VerifyPredictiveRelease(ctx, runtime.ReleaseOptions{}); relErr == nil || !strings.Contains(relErr.Error(), "must strictly bump") {
+		t.Fatalf("expected modified module with equal version v1.4.2 to be rejected, got: %v", relErr)
+	}
+	_ = coordSame.Close()
+
+	// Case 2: StrictBaselineTags=true MUST reject missing git tag v1.4.2, and pass once tagged!
+	specStrict := runtime.ChangeSetSpec{
+		ID:       "cs-strict-tags",
+		StateDir: filepath.Join(root, "state-strict"),
+		Repos: []runtime.RepoSource{
+			{ID: "lib-a", Kind: workflow.KindExternal, Dir: libBase, TargetDir: libV2, TargetVersion: "v1.5.0"},
+			{ID: "svc-b", Kind: workflow.KindAgentManaged, Dir: svcBase, TargetVersion: "v1.5.0"},
+		},
+	}
+	coordStrict, err := runtime.Open(ctx, specStrict, runtime.Options{
+		Backend:       execution.Local{},
+		SkipCacheWarm: true,
+		ModelFactory: func(_ string, _ int) (agent.Model, error) {
+			return &scriptedModel{
+				profile: testBudgetProfile(),
+				steps: []func([]agent.Message) (agent.Reply, error){
+					func(_ []agent.Message) (agent.Reply, error) {
+						return agent.Reply{
+							ToolCalls: []agent.ToolCall{replaceCall("b1", "b_test.go", `"old"`, `"new"`)},
+							Finish:    agent.FinishToolCalls,
+						}, nil
+					},
+					func(_ []agent.Message) (agent.Reply, error) {
+						return agent.Reply{Content: "done", Finish: agent.FinishStop}, nil
+					},
+				},
+			}, nil
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = coordStrict.Close() }()
+	if _, err := coordStrict.Run(ctx); err != nil {
+		t.Fatalf("Run(strict): %v", err)
+	}
+	if relErr := coordStrict.VerifyPredictiveRelease(ctx, runtime.ReleaseOptions{StrictBaselineTags: true}); relErr == nil || !strings.Contains(relErr.Error(), "has no real git tag") {
+		t.Fatalf("expected StrictBaselineTags to reject missing git tag v1.4.2, got: %v", relErr)
+	}
+	// Now create the real git tag v1.4.2 -> StrictBaselineTags succeeds with BaselineResolution="git_tag"!
+	runGit(t, libBase, "tag", "v1.4.2")
+	if relErr := coordStrict.VerifyPredictiveRelease(ctx, runtime.ReleaseOptions{StrictBaselineTags: true}); relErr != nil {
+		t.Fatalf("expected StrictBaselineTags to succeed after tagging v1.4.2, got: %v", relErr)
+	}
+	if got := coordStrict.State().Release.BaselineResolution["svc-b"]; got != "git_tag" {
+		t.Fatalf("expected BaselineResolution[svc-b]=git_tag, got %+v", coordStrict.State().Release.BaselineResolution)
 	}
 }
 

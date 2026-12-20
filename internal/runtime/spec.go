@@ -17,7 +17,6 @@ import (
 	"github.com/secacy/agent-harness/internal/budget"
 	"github.com/secacy/agent-harness/internal/cas"
 	"github.com/secacy/agent-harness/internal/delivery"
-	"github.com/secacy/agent-harness/internal/delivery/deliverytest"
 	"github.com/secacy/agent-harness/internal/gate"
 	"github.com/secacy/agent-harness/internal/workflow"
 )
@@ -40,34 +39,52 @@ type RepoSource struct {
 	FrozenTests        map[string]string `json:"frozen_tests,omitempty"` // destRelPath -> host file path
 }
 
-// ForgeSpec configures the external Forge adapter used by CLI commands (run/resume/review/release/cancel).
+// ForgeSpec configures the external Forge adapter used by CLI commands.
+// Supports "github" (real GitHub REST + GraphQL Forge) and "local_bare" (local bare git remotes).
 type ForgeSpec struct {
-	Type       string            `json:"type"`                  // "local_bare"
-	Remotes    map[string]string `json:"remotes"`               // repoID -> bare git remote path
-	PREndpoint string            `json:"pr_endpoint,omitempty"` // optional HTTP PR backend URL
+	Type       string                               `json:"type"`                  // "github" | "local_bare"
+	APIBaseURL string                               `json:"api_base_url,omitempty"`
+	GraphQLURL string                               `json:"graphql_url,omitempty"`
+	TokenEnv   string                               `json:"token_env,omitempty"` // env var name (default GITHUB_TOKEN)
+	Repos      map[string]delivery.GitHubRepoConfig `json:"repos,omitempty"`     // for type="github"
+	Remotes    map[string]string                    `json:"remotes,omitempty"`   // for type="local_bare"
 }
 
-// BuildForge instantiates a delivery.Forge from ForgeSpec backed by casStore.
+// BuildForge instantiates a production delivery.Forge from ForgeSpec backed by casStore.
 func (f *ForgeSpec) BuildForge(casStore *cas.LocalFSStore) (delivery.Forge, error) {
 	if f == nil {
 		return nil, nil
 	}
 	switch strings.ToLower(strings.TrimSpace(f.Type)) {
+	case "github":
+		if len(f.Repos) == 0 {
+			return nil, errors.New("github forge requires at least one repo mapping in forge.repos")
+		}
+		tokEnv := strings.TrimSpace(f.TokenEnv)
+		if tokEnv == "" {
+			tokEnv = "GITHUB_TOKEN"
+		}
+		token := strings.TrimSpace(os.Getenv(tokEnv))
+		if token == "" {
+			return nil, fmt.Errorf("github forge requires token in environment variable %s", tokEnv)
+		}
+		return &delivery.GitHubForge{
+			APIBaseURL: f.APIBaseURL,
+			GraphQLURL: f.GraphQLURL,
+			Token:      token,
+			Repos:      f.Repos,
+			CAS:        casStore,
+		}, nil
 	case "", "local_bare":
 		if len(f.Remotes) == 0 {
-			return nil, errors.New("forge.remotes must map at least one repoID to a bare remote directory")
-		}
-		var prClient delivery.PRBackend
-		if strings.TrimSpace(f.PREndpoint) != "" {
-			prClient = &deliverytest.MockPRClient{BaseURL: strings.TrimSpace(f.PREndpoint)}
+			return nil, errors.New("local_bare forge requires at least one repo mapping in forge.remotes")
 		}
 		return &delivery.LocalBareForge{
 			Remotes: f.Remotes,
 			CAS:     casStore,
-			PRs:     prClient,
 		}, nil
 	default:
-		return nil, fmt.Errorf("unsupported forge.type %q", f.Type)
+		return nil, fmt.Errorf("unsupported forge.type %q (want github or local_bare)", f.Type)
 	}
 }
 

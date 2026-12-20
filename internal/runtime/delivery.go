@@ -3,137 +3,228 @@ package runtime
 import (
 	"context"
 	"fmt"
+	"strings"
+	"time"
 
 	"github.com/secacy/agent-harness/internal/delivery"
 	"github.com/secacy/agent-harness/internal/workflow"
 )
 
-// SyncDelivery reconciles every pending task in the durable workflow State.Outbox
-// against the configured delivery.Forge.
+// DeliveryError records one repository's failed reconciliation attempt.
+type DeliveryError struct {
+	RepoID string
+	Action workflow.ReconcileActionKind
+	Err    error
+}
+
+// SyncDelivery reconciles every repository's ObservedDelivery against its
+// pure DesiredDelivery (derived from current workflow.State via
+// workflow.PlanDeliveryReconciliation).
 //
-// Because Outbox tasks live in the event-sourced workflow.State (never in an
-// ephemeral in-memory slice), crashes between committing NodeVerified /
-// ReleaseCompleted / ReviewRejected / ChangeSetCanceled and calling Forge are
-// automatically recovered on the next Open + Run/SyncDelivery. Combined with
-// idempotent tree-matching PushBranch and idempotent EnsurePR/ClosePR, delivery
-// survives crashes at every boundary without losing updates or deadlocking.
+// Because desired state is computed on demand from current workflow state
+// (level-triggered), invalidated or canceled nodes NEVER have stale queued
+// commands pushed to the Forge.
 func (c *Coordinator) SyncDelivery(ctx context.Context) error {
+	errs := c.reconcileDelivery(ctx, true)
+	if len(errs) == 0 {
+		return nil
+	}
+	var msgs []string
+	for _, de := range errs {
+		msgs = append(msgs, fmt.Sprintf("%s(%s): %v", de.RepoID, de.Action, de.Err))
+	}
+	return fmt.Errorf("delivery reconciliation had %d failure(s): %s", len(errs), strings.Join(msgs, "; "))
+}
+
+// reconcileDeliveryBestEffort runs decoupled delivery reconciliation during
+// active DAG scheduling: transient Forge failures are recorded durably with
+// exponential backoff (EventDeliveryFailed) without aborting unrelated nodes!
+func (c *Coordinator) reconcileDeliveryBestEffort(ctx context.Context) []DeliveryError {
+	return c.reconcileDelivery(ctx, false)
+}
+
+func (c *Coordinator) reconcileDelivery(ctx context.Context, ignoreBackoff bool) []DeliveryError {
 	if c.forge == nil {
 		return nil
 	}
 	st := c.State()
-	if len(st.Outbox) == 0 {
+	actions := workflow.PlanDeliveryReconciliation(st)
+	if len(actions) == 0 {
 		return nil
 	}
 
-	for _, repoID := range sortedMapKeys(st.Outbox) {
-		task := st.Outbox[repoID]
-		if task == nil {
-			continue
+	now := time.Now().UTC()
+	var failures []DeliveryError
+
+	for _, act := range actions {
+		if ctx.Err() != nil {
+			failures = append(failures, DeliveryError{RepoID: act.RepoID, Action: act.Kind, Err: ctx.Err()})
+			break
 		}
-		n := st.Nodes[repoID]
+		n := st.Nodes[act.RepoID]
 		if n == nil {
 			continue
 		}
-		branch := delivery.DeterministicBranch(c.spec.ID, repoID)
+		if !ignoreBackoff && n.ObservedDelivery != nil && !n.ObservedDelivery.NextRetryAt.IsZero() && now.Before(n.ObservedDelivery.NextRetryAt) {
+			continue
+		}
 
-		switch task.Action {
-		case workflow.OutboxDeliverDraft, workflow.OutboxDeliverReady:
-			if task.ArtifactID == "" {
-				continue
+		if err := c.executeReconcileAction(ctx, st, n, act); err != nil {
+			failures = append(failures, DeliveryError{RepoID: act.RepoID, Action: act.Kind, Err: err})
+			consec := 1
+			if n.ObservedDelivery != nil {
+				consec = n.ObservedDelivery.ConsecutiveFailures + 1
 			}
-			phase := "draft"
-			draft := true
-			if task.Action == workflow.OutboxDeliverReady {
-				phase = "ready"
-				draft = false
-			}
-			expectedOldSHA := currentExpectedHeadSHA(n, branch)
-			commitMsg := fmt.Sprintf("harness(%s): %s update for %s (attempt %d)", c.spec.ID, phase, repoID, task.Attempt)
-			newSHA, err := c.forge.PushBranch(ctx, repoID, branch, expectedOldSHA, n.BaselineCommit, task.ArtifactID, commitMsg)
-			if err != nil {
-				return fmt.Errorf("forge push %s (%s): %w", repoID, phase, err)
-			}
-			idemKey := fmt.Sprintf("%s:%s:%s:%s", c.spec.ID, repoID, phase, task.ArtifactID)
-			pr, err := c.forge.EnsurePR(ctx, repoID, branch, idemKey, draft,
-				fmt.Sprintf("[%s] Adapt %s (%s)", c.spec.ID, repoID, phase),
-				fmt.Sprintf("Artifact: %s\nPhase: %s", task.ArtifactID, phase),
-			)
-			if err != nil {
-				return fmt.Errorf("forge EnsurePR %s (%s): %w", repoID, phase, err)
-			}
-			if err := c.appendEvent(ctx, workflow.EventDeliveryRecorded, workflow.DeliveryRecordedPayload{
-				RepoID:     repoID,
-				Phase:      phase,
-				PRID:       pr.ID,
-				Branch:     branch,
-				HeadSHA:    newSHA,
-				ArtifactID: task.ArtifactID,
-			}); err != nil {
-				return err
-			}
+			backoff := min(60*time.Second, time.Duration(1<<min(consec, 5))*time.Second)
+			_ = c.appendEvent(context.WithoutCancel(ctx), workflow.EventDeliveryFailed, workflow.DeliveryFailedPayload{
+				RepoID:      act.RepoID,
+				Action:      string(act.Kind),
+				Error:       err.Error(),
+				NextRetryAt: now.Add(backoff),
+			})
+		}
+	}
+	return failures
+}
 
-		case workflow.OutboxDemoteDraft:
-			// Demote an invalidated Ready PR back to draft so reviewers cannot merge stale code.
-			curHead := currentExpectedHeadSHA(n, branch)
-			curArt := task.ArtifactID
-			if curArt == "" && n.ReadyPR != nil {
-				curArt = n.ReadyPR.ArtifactID
-			}
-			idemKey := fmt.Sprintf("%s:%s:demote:%d", c.spec.ID, repoID, st.LastSeq)
-			pr, err := c.forge.EnsurePR(ctx, repoID, branch, idemKey, true,
-				fmt.Sprintf("[%s] [INVALIDATED - DRAFT] Adapt %s", c.spec.ID, repoID),
-				fmt.Sprintf("Demoted back to draft: %s", task.Reason),
-			)
-			if err != nil {
-				return fmt.Errorf("forge demote PR %s: %w", repoID, err)
-			}
-			if err := c.appendEvent(ctx, workflow.EventDeliveryRecorded, workflow.DeliveryRecordedPayload{
-				RepoID:     repoID,
-				Phase:      "demoted",
-				PRID:       pr.ID,
-				Branch:     branch,
-				HeadSHA:    curHead,
-				ArtifactID: curArt,
-			}); err != nil {
-				return err
-			}
+func (c *Coordinator) executeReconcileAction(ctx context.Context, st workflow.State, n *workflow.NodeState, act workflow.ReconcileAction) error {
+	branch := delivery.DeterministicBranch(c.spec.ID, act.RepoID)
 
-		case workflow.OutboxClosePR:
-			// Close active PR (if any) and delete remote harness branch idempotently.
-			var prRef delivery.PRRef
-			if n.ReadyPR != nil {
-				prRef = delivery.PRRef{ID: n.ReadyPR.ID, Branch: n.ReadyPR.Branch, Draft: false}
-			} else if n.DraftPR != nil {
-				prRef = delivery.PRRef{ID: n.DraftPR.ID, Branch: n.DraftPR.Branch, Draft: true}
-			}
-			if prRef.ID != "" {
-				if err := c.forge.ClosePR(ctx, repoID, prRef); err != nil {
-					return fmt.Errorf("forge ClosePR %s: %w", repoID, err)
-				}
-			}
-			if err := c.forge.DeleteBranch(ctx, repoID, branch); err != nil {
-				return fmt.Errorf("forge DeleteBranch %s: %w", repoID, err)
-			}
-			if err := c.appendEvent(ctx, workflow.EventDeliveryRecorded, workflow.DeliveryRecordedPayload{
-				RepoID: repoID,
-				Phase:  "closed",
-				PRID:   prRef.ID,
-				Branch: branch,
-			}); err != nil {
-				return err
+	switch act.Kind {
+	case workflow.ReconcilePushDraft, workflow.ReconcilePushReady:
+		if act.ArtifactID == "" {
+			return nil
+		}
+		phase := workflow.DeliveryDraft
+		draft := true
+		if act.Kind == workflow.ReconcilePushReady {
+			phase = workflow.DeliveryReady
+			draft = false
+		}
+		expectedOldSHA := observedHeadSHA(n, branch)
+		commitMsg := fmt.Sprintf("harness(%s): %s update for %s (attempt %d)", c.spec.ID, phase, act.RepoID, act.Attempt)
+		newSHA, err := c.forge.PushBranch(ctx, act.RepoID, branch, expectedOldSHA, n.BaselineCommit, act.ArtifactID, commitMsg)
+		if err != nil {
+			return fmt.Errorf("push branch: %w", err)
+		}
+		idemKey := fmt.Sprintf("%s:%s:%s:%s", c.spec.ID, act.RepoID, phase, act.ArtifactID)
+		body := c.buildPRBody(st, n, phase, act.ArtifactID)
+		pr, err := c.forge.EnsurePR(ctx, act.RepoID, branch, idemKey, draft,
+			fmt.Sprintf("[%s] Adapt %s (%s)", c.spec.ID, act.RepoID, phase),
+			body,
+		)
+		if err != nil {
+			return fmt.Errorf("ensure PR: %w", err)
+		}
+		return c.appendEvent(ctx, workflow.EventDeliveryRecorded, workflow.DeliveryRecordedPayload{
+			RepoID:     act.RepoID,
+			Phase:      phase,
+			PRID:       pr.ID,
+			PRURL:      pr.URL,
+			Branch:     branch,
+			HeadSHA:    newSHA,
+			ArtifactID: act.ArtifactID,
+		})
+
+	case workflow.ReconcileDemoteDraft:
+		curHead := observedHeadSHA(n, branch)
+		curArt := act.ArtifactID
+		if curArt == "" && n.ObservedDelivery != nil {
+			curArt = n.ObservedDelivery.ArtifactID
+		}
+		idemKey := fmt.Sprintf("%s:%s:demote:%d", c.spec.ID, act.RepoID, st.LastSeq)
+		pr, err := c.forge.EnsurePR(ctx, act.RepoID, branch, idemKey, true,
+			fmt.Sprintf("[%s] [INVALIDATED - DRAFT] Adapt %s", c.spec.ID, act.RepoID),
+			fmt.Sprintf("Demoted back to draft because node is now %s (%s).", n.Status, act.Reason),
+		)
+		if err != nil {
+			return fmt.Errorf("demote PR to draft: %w", err)
+		}
+		return c.appendEvent(ctx, workflow.EventDeliveryRecorded, workflow.DeliveryRecordedPayload{
+			RepoID:     act.RepoID,
+			Phase:      workflow.DeliveryDraft,
+			PRID:       pr.ID,
+			PRURL:      pr.URL,
+			Branch:     branch,
+			HeadSHA:    curHead,
+			ArtifactID: curArt,
+		})
+
+	case workflow.ReconcileClosePR:
+		var prRef delivery.PRRef
+		if n.ObservedDelivery != nil && n.ObservedDelivery.PRID != "" {
+			prRef = delivery.PRRef{
+				ID:     n.ObservedDelivery.PRID,
+				URL:    n.ObservedDelivery.PRURL,
+				Branch: n.ObservedDelivery.Branch,
+				Draft:  n.ObservedDelivery.Phase == workflow.DeliveryDraft,
 			}
 		}
+		if prRef.ID != "" {
+			if err := c.forge.ClosePR(ctx, act.RepoID, prRef); err != nil {
+				return fmt.Errorf("close PR: %w", err)
+			}
+		}
+		if err := c.forge.DeleteBranch(ctx, act.RepoID, branch); err != nil {
+			return fmt.Errorf("delete branch: %w", err)
+		}
+		return c.appendEvent(ctx, workflow.EventDeliveryRecorded, workflow.DeliveryRecordedPayload{
+			RepoID: act.RepoID,
+			Phase:  workflow.DeliveryClosed,
+			PRID:   prRef.ID,
+			PRURL:  prRef.URL,
+			Branch: branch,
+		})
 	}
 	return nil
 }
 
-func currentExpectedHeadSHA(n *workflow.NodeState, branch string) string {
-	if n.ReadyPR != nil && n.ReadyPR.Branch == branch && n.ReadyPR.HeadSHA != "" {
-		return n.ReadyPR.HeadSHA
+// buildPRBody includes explicit upstream merge/tag prerequisite order, baseline
+// verification resolution mode, and any required rolling deployment order or
+// human override audit so reviewers have complete operational context.
+func (c *Coordinator) buildPRBody(st workflow.State, n *workflow.NodeState, phase workflow.DeliveryPhase, artifactID string) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "ChangeSet: `%s`\nRepository: `%s`\nPhase: `%s`\nArtifact CAS: `%s`\n",
+		st.ChangeSetID, n.RepoID, phase, artifactID)
+
+	// Explicit merge & tag prerequisites in topological order!
+	compileDeps := c.dag.TransitiveCompileDeps(n.RepoID)
+	if len(compileDeps) > 0 {
+		b.WriteString("\n### Merge & Tag Prerequisites\n")
+		b.WriteString("Merge and tag upstream repositories in this order before merging this PR (then run `go mod tidy` / refresh `go.sum` against real upstream tags):\n")
+		for i, depID := range compileDeps {
+			ver := ""
+			if st.Release != nil && st.Release.PublishedVersions[depID] != "" {
+				ver = "@" + st.Release.PublishedVersions[depID]
+			}
+			fmt.Fprintf(&b, "%d. `%s%s`\n", i+1, depID, ver)
+		}
 	}
-	if n.DraftPR != nil && n.DraftPR.Branch == branch && n.DraftPR.HeadSHA != "" {
-		return n.DraftPR.HeadSHA
+
+	if st.Release != nil && len(st.Release.BaselineResolution) > 0 {
+		if res := st.Release.BaselineResolution[n.RepoID]; res != "" {
+			fmt.Fprintf(&b, "\n### Predictive Verification Metadata\n- Baseline resolution: `%s`\n", res)
+		}
+	}
+
+	if st.ContractMatrix != nil {
+		b.WriteString("\n### Cross-Service Contract & Rollout Order\n")
+		if st.ContractMatrix.CompatibilityStatus != "" {
+			fmt.Fprintf(&b, "- Compatibility status: `%s`\n", st.ContractMatrix.CompatibilityStatus)
+		}
+		if len(st.ContractMatrix.RolloutOrder) > 0 {
+			fmt.Fprintf(&b, "- Required deployment order: `%s`\n", strings.Join(st.ContractMatrix.RolloutOrder, " -> "))
+		}
+		for _, ov := range st.ContractMatrix.Overrides {
+			fmt.Fprintf(&b, "- Override approved by `%s` on edge `%s`: %s\n", ov.ApprovedBy, ov.Edge, ov.Reason)
+		}
+	}
+	return b.String()
+}
+
+func observedHeadSHA(n *workflow.NodeState, branch string) string {
+	if n.ObservedDelivery != nil && n.ObservedDelivery.Branch == branch && n.ObservedDelivery.Phase != workflow.DeliveryClosed {
+		return n.ObservedDelivery.HeadSHA
 	}
 	return ""
 }

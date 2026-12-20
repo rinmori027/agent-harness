@@ -37,18 +37,25 @@ func ParseGoModRequires(repoDir string) (modulePath string, requires map[string]
 	return mf.Module.Mod.Path, requires, nil
 }
 
-// ValidateModuleVersionBump verifies that newVer is a valid SemVer, does not
-// downgrade from currentVer (when non-empty), and matches modulePath's Go
-// major-version suffix rule (v2+ requires /vN suffix).
-func ValidateModuleVersionBump(modulePath, currentVer, newVer string) error {
+// ValidateModuleVersionBump verifies that newVer is a valid SemVer, obeys
+// Go's major-version path suffix rule (v2+ requires /vN suffix), never
+// downgrades from currentVer, and strictly increments (> currentVer) whenever
+// modified is true.
+func ValidateModuleVersionBump(modulePath, currentVer, newVer string, modified bool) error {
 	if !semver.IsValid(newVer) {
 		return fmt.Errorf("invalid semantic version %q for %s", newVer, modulePath)
 	}
 	if err := module.Check(modulePath, newVer); err != nil {
 		return fmt.Errorf("module/version compatibility check for %s@%s: %w", modulePath, newVer, err)
 	}
-	if currentVer != "" && semver.IsValid(currentVer) && semver.Compare(newVer, currentVer) < 0 {
-		return fmt.Errorf("version downgrade forbidden for %s: %s -> %s", modulePath, currentVer, newVer)
+	if currentVer != "" && semver.IsValid(currentVer) {
+		cmp := semver.Compare(newVer, currentVer)
+		if cmp < 0 {
+			return fmt.Errorf("version downgrade forbidden for %s: %s -> %s", modulePath, currentVer, newVer)
+		}
+		if modified && cmp == 0 {
+			return fmt.Errorf("modified module %s must strictly bump version above %s (got %s)", modulePath, currentVer, newVer)
+		}
 	}
 	return nil
 }

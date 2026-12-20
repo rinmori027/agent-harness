@@ -13,34 +13,29 @@ var (
 	ErrUnknownNode       = errors.New("unknown node")
 )
 
-// EffectKind identifies a side effect requested by Apply for the runtime to execute.
+// EffectKind identifies an in-process scheduling hint returned by Apply.
+// External delivery side effects are NOT queued as effects; they are computed
+// purely via PlanDeliveryReconciliation(State).
 type EffectKind string
 
 const (
-	EffectRunNode      EffectKind = "run_node"
-	EffectDeliverDraft EffectKind = "deliver_draft"
-	EffectDeliverReady EffectKind = "deliver_ready"
-	EffectDemoteDraft  EffectKind = "demote_draft"
-	EffectClosePR      EffectKind = "close_pr"
+	EffectRunNode EffectKind = "run_node"
 )
 
-// Effect is a declarative command emitted by Apply and executed by the Coordinator.
+// Effect is a declarative scheduling hint emitted by Apply.
 type Effect struct {
-	Kind       EffectKind `json:"kind"`
-	RepoID     string     `json:"repo_id,omitempty"`
-	Attempt    int        `json:"attempt,omitempty"`
-	ArtifactID string     `json:"artifact_id,omitempty"`
-	Reason     string     `json:"reason,omitempty"`
+	Kind    EffectKind `json:"kind"`
+	RepoID  string     `json:"repo_id,omitempty"`
+	Attempt int        `json:"attempt,omitempty"`
 }
 
 // Apply is the single pure state transition function for a ChangeSet.
-// It never mutates prev, performs zero IO, and returns the next State along
-// with any declarative Effects to execute.
+// It never mutates prev, performs zero IO, and returns the next State.
 func Apply(prev State, ev Event) (State, []Effect, error) {
 	if ev.Seq != 0 && prev.LastSeq != 0 && ev.Seq != prev.LastSeq+1 {
 		return prev, nil, fmt.Errorf("%w: event seq %d expected %d", ErrInvalidTransition, ev.Seq, prev.LastSeq+1)
 	}
-	if prev.Status == ChangeSetCanceled && ev.Type != EventChangeSetCanceled && ev.Type != EventDeliveryRecorded {
+	if prev.Status == ChangeSetCanceled && ev.Type != EventChangeSetCanceled && ev.Type != EventDeliveryRecorded && ev.Type != EventDeliveryFailed {
 		return prev, nil, fmt.Errorf("%w: changeset is canceled", ErrInvalidTransition)
 	}
 
@@ -114,10 +109,8 @@ func Apply(prev State, ev Event) (State, []Effect, error) {
 				return prev, nil, fmt.Errorf("%w: topo_order references unknown node %s", ErrInvalidTransition, id)
 			}
 		}
-		// Compute transitive dependency closure deterministically when callers only supplied direct Deps.
 		for _, id := range next.TopoOrder {
-			node := next.Nodes[id]
-			node.TransitiveDeps = computeTransitiveDeps(next, id)
+			next.Nodes[id].TransitiveDeps = computeTransitiveDeps(next, id)
 		}
 
 	case EventBaselineCaptured:
@@ -161,7 +154,7 @@ func Apply(prev State, ev Event) (State, []Effect, error) {
 		node.Status = StatusVerified
 		if changed {
 			abortInFlightRelease(&next, fmt.Sprintf("upstream %s updated to %s", p.RepoID, p.ArtifactID))
-			effects = append(effects, propagateUpstreamChange(&next, p.RepoID, p.ArtifactID, p.DownstreamImpacts)...)
+			propagateUpstreamChange(&next, p.RepoID, p.ArtifactID, p.DownstreamImpacts)
 			if next.Status == ChangeSetCompleted {
 				next.Status = ChangeSetActive
 			}
@@ -262,7 +255,6 @@ func Apply(prev State, ev Event) (State, []Effect, error) {
 		if p.ArtifactID == "" {
 			return prev, nil, fmt.Errorf("%w: verified event requires non-empty artifact_id", ErrInvalidTransition)
 		}
-		// Check whether any upstream drifted while this node was running!
 		if upstreamsDrifted(next, node) {
 			node.ActiveArtifactID = p.ArtifactID
 			node.Status = StatusReverifyRequired
@@ -279,16 +271,9 @@ func Apply(prev State, ev Event) (State, []Effect, error) {
 		node.AttentionReason = ""
 		node.GapReason = ""
 		node.FailReason = ""
-		queueOutbox(&next, &effects, OutboxTask{
-			RepoID:     node.RepoID,
-			Action:     OutboxDeliverDraft,
-			ArtifactID: node.ActiveArtifactID,
-			Attempt:    node.Attempt,
-		})
-		// Propagate to downstreams when an AgentManaged node produces a NEW artifact.
 		if prevArt != "" && prevArt != p.ArtifactID {
 			abortInFlightRelease(&next, fmt.Sprintf("node %s produced new artifact %s", p.RepoID, p.ArtifactID))
-			effects = append(effects, propagateUpstreamChange(&next, p.RepoID, p.ArtifactID, p.DownstreamImpacts)...)
+			propagateUpstreamChange(&next, p.RepoID, p.ArtifactID, p.DownstreamImpacts)
 		}
 
 	case EventNodeNeedsAttention:
@@ -387,12 +372,6 @@ func Apply(prev State, ev Event) (State, []Effect, error) {
 			node.Status = StatusVerified
 			node.PendingImpact = nil
 			node.AttentionReason = ""
-			queueOutbox(&next, &effects, OutboxTask{
-				RepoID:     node.RepoID,
-				Action:     OutboxDeliverDraft,
-				ArtifactID: node.ActiveArtifactID,
-				Attempt:    node.Attempt,
-			})
 		}
 
 	case EventReviewRejected:
@@ -408,19 +387,11 @@ func Apply(prev State, ev Event) (State, []Effect, error) {
 			return prev, nil, fmt.Errorf("%w: cannot reject node %s in status %s", ErrInvalidTransition, p.RepoID, node.Status)
 		}
 		abortInFlightRelease(&next, fmt.Sprintf("review rejected on %s", p.RepoID))
-		if node.ReadyPR != nil {
-			queueOutbox(&next, &effects, OutboxTask{
-				RepoID:     node.RepoID,
-				Action:     OutboxDemoteDraft,
-				ArtifactID: node.ReadyPR.ArtifactID,
-				Reason:     "review rejected: " + p.Feedback,
-			})
-		}
 		node.Status = StatusStale
 		node.ReviewFeedback = p.Feedback
 		node.AttentionReason = ""
 		node.FailReason = ""
-		effects = append(effects, invalidateTransitiveReady(&next, p.RepoID)...)
+		invalidateTransitiveReady(&next, p.RepoID)
 		if next.Status == ChangeSetCompleted {
 			next.Status = ChangeSetActive
 		}
@@ -457,20 +428,11 @@ func Apply(prev State, ev Event) (State, []Effect, error) {
 		}
 		node.BaselineCommit = p.NewBaseCommit
 		abortInFlightRelease(&next, fmt.Sprintf("main advanced on %s to %s", p.RepoID, p.NewBaseCommit))
-		if node.ReadyPR != nil {
-			queueOutbox(&next, &effects, OutboxTask{
-				RepoID:     node.RepoID,
-				Action:     OutboxDemoteDraft,
-				ArtifactID: node.ReadyPR.ArtifactID,
-				Reason:     fmt.Sprintf("base branch advanced to %s", p.NewBaseCommit),
-			})
-		}
 		if node.Kind == KindAgentManaged && (node.Status == StatusVerified || node.Status == StatusReadyToMerge || node.Status == StatusNeedsAttention) {
-			// Reverify-first after base branch advance before invoking LLM.
 			node.Status = StatusReverifyRequired
 			node.ReviewFeedback = fmt.Sprintf("base branch advanced to %s; re-verify required", p.NewBaseCommit)
 		}
-		effects = append(effects, invalidateTransitiveReady(&next, p.RepoID)...)
+		invalidateTransitiveReady(&next, p.RepoID)
 		if next.Status == ChangeSetCompleted {
 			next.Status = ChangeSetActive
 		}
@@ -505,15 +467,16 @@ func Apply(prev State, ev Event) (State, []Effect, error) {
 		}
 		next.Status = ChangeSetReleasing
 		next.Release = &ReleaseState{
-			Attempt:           attempt,
-			InFlight:          true,
-			Version:           p.Version,
-			PassedNodes:       map[string]bool{},
-			ReleasedArtifacts: map[string]string{},
-			PublishedVersions: map[string]string{},
-			PreviousStatus:    prevStatus,
-			PreviousArtifacts: prevArtifacts,
-			PreviousPins:      prevPins,
+			Attempt:            attempt,
+			InFlight:           true,
+			Version:            p.Version,
+			PassedNodes:        map[string]bool{},
+			ReleasedArtifacts:  map[string]string{},
+			PublishedVersions:  map[string]string{},
+			BaselineResolution: map[string]string{},
+			PreviousStatus:     prevStatus,
+			PreviousArtifacts:  prevArtifacts,
+			PreviousPins:       prevPins,
 		}
 
 	case EventReleaseNodePassed:
@@ -539,8 +502,13 @@ func Apply(prev State, ev Event) (State, []Effect, error) {
 		if p.PublishedVersion != "" {
 			next.Release.PublishedVersions[p.RepoID] = p.PublishedVersion
 		}
+		if p.BaselineResolution != "" {
+			if next.Release.BaselineResolution == nil {
+				next.Release.BaselineResolution = map[string]string{}
+			}
+			next.Release.BaselineResolution[p.RepoID] = p.BaselineResolution
+		}
 		node.ActiveArtifactID = p.ArtifactID
-		// Keep pinned upstreams aligned across the full transitive closure.
 		if node.PinnedUpstreams == nil {
 			node.PinnedUpstreams = map[string]string{}
 		}
@@ -585,12 +553,6 @@ func Apply(prev State, ev Event) (State, []Effect, error) {
 			n := next.Nodes[id]
 			if n.Kind == KindAgentManaged {
 				n.Status = StatusReadyToMerge
-				queueOutbox(&next, &effects, OutboxTask{
-					RepoID:     n.RepoID,
-					Action:     OutboxDeliverReady,
-					ArtifactID: n.ActiveArtifactID,
-					Attempt:    n.Attempt,
-				})
 			}
 		}
 		next.Status = ChangeSetCompleted
@@ -604,36 +566,46 @@ func Apply(prev State, ev Event) (State, []Effect, error) {
 		if !ok {
 			return prev, nil, fmt.Errorf("%w: %s", ErrUnknownNode, p.RepoID)
 		}
-		rec := &PRRecord{
-			Phase:      p.Phase,
-			ID:         p.PRID,
-			URL:        p.PRURL,
-			Branch:     p.Branch,
-			HeadSHA:    p.HeadSHA,
-			ArtifactID: p.ArtifactID,
-			UpdatedAt:  ev.Timestamp,
+		// Enforce state-coupled delivery safety:
+		//   - After ChangeSetCanceled, ONLY DeliveryClosed may be recorded!
+		//   - DeliveryReady may ONLY be recorded while node is StatusReadyToMerge!
+		if prev.Status == ChangeSetCanceled && p.Phase != DeliveryClosed {
+			return prev, nil, fmt.Errorf("%w: cannot record %s delivery on canceled changeset", ErrInvalidTransition, p.Phase)
+		}
+		if p.Phase == DeliveryReady && node.Status != StatusReadyToMerge {
+			return prev, nil, fmt.Errorf("%w: cannot record ready delivery for node %s in status %s", ErrInvalidTransition, p.RepoID, node.Status)
 		}
 		switch p.Phase {
-		case "draft":
-			node.DraftPR = rec
-			clearOutboxIfMatches(&next, p.RepoID, OutboxDeliverDraft, p.ArtifactID)
-		case "ready":
-			node.ReadyPR = rec
-			clearOutboxIfMatches(&next, p.RepoID, OutboxDeliverReady, p.ArtifactID)
-		case "demoted":
-			node.ReadyPR = nil
-			if p.PRID != "" {
-				rec.Phase = "draft"
-				node.DraftPR = rec
+		case DeliveryDraft, DeliveryReady, DeliveryClosed:
+			node.ObservedDelivery = &DeliveryObserved{
+				Phase:      p.Phase,
+				PRID:       p.PRID,
+				PRURL:      p.PRURL,
+				Branch:     p.Branch,
+				HeadSHA:    p.HeadSHA,
+				ArtifactID: p.ArtifactID,
+				UpdatedAt:  ev.Timestamp,
 			}
-			clearOutboxIfMatches(&next, p.RepoID, OutboxDemoteDraft, "")
-		case "closed":
-			node.ReadyPR = nil
-			node.DraftPR = nil
-			clearOutboxIfMatches(&next, p.RepoID, OutboxClosePR, "")
 		default:
 			return prev, nil, fmt.Errorf("%w: invalid delivery phase %q", ErrInvalidTransition, p.Phase)
 		}
+
+	case EventDeliveryFailed:
+		var p DeliveryFailedPayload
+		if err := ev.DecodePayload(&p); err != nil {
+			return prev, nil, err
+		}
+		node, ok := next.Nodes[p.RepoID]
+		if !ok {
+			return prev, nil, fmt.Errorf("%w: %s", ErrUnknownNode, p.RepoID)
+		}
+		if node.ObservedDelivery == nil {
+			node.ObservedDelivery = &DeliveryObserved{Phase: DeliveryNone}
+		}
+		node.ObservedDelivery.LastError = p.Error
+		node.ObservedDelivery.ConsecutiveFailures++
+		node.ObservedDelivery.NextRetryAt = p.NextRetryAt
+		node.ObservedDelivery.UpdatedAt = ev.Timestamp
 
 	case EventChangeSetCanceled:
 		var p ChangeSetCanceledPayload
@@ -641,16 +613,6 @@ func Apply(prev State, ev Event) (State, []Effect, error) {
 			return prev, nil, err
 		}
 		abortInFlightRelease(&next, "changeset canceled")
-		for _, id := range next.TopoOrder {
-			n := next.Nodes[id]
-			if n != nil && (n.ReadyPR != nil || n.DraftPR != nil) {
-				queueOutbox(&next, &effects, OutboxTask{
-					RepoID: id,
-					Action: OutboxClosePR,
-					Reason: p.Reason,
-				})
-			}
-		}
 		next.Status = ChangeSetCanceled
 		next.CancelReason = p.Reason
 
@@ -676,8 +638,6 @@ func Fold(events []Event) (State, error) {
 
 // ReadyNodes returns all AgentManaged nodes whose dependencies are currently
 // satisfied (verified or ready_to_merge), preserving deterministic TopoOrder.
-// There is no wave barrier: a node becomes ready as soon as its own direct
-// dependencies complete.
 func ReadyNodes(s State) []string {
 	if s.Status != ChangeSetActive {
 		return nil
@@ -699,7 +659,7 @@ func ReadyNodes(s State) []string {
 }
 
 // AllReadyForRelease reports whether every node in the DAG is verified (or
-// already ready_to_merge) with up-to-date upstream pins and zero blockers.
+// already ready_to_merge) with up-to-date transitive upstream pins and zero blockers.
 func AllReadyForRelease(s State) bool {
 	if len(s.Nodes) == 0 || s.Status != ChangeSetActive {
 		return false
@@ -735,7 +695,6 @@ func CheckInvariants(s State) []string {
 	}
 	var violations []string
 
-	// I2: Release atomicity — no node stuck in releasing when release is not in flight.
 	inFlightRelease := s.Release != nil && s.Release.InFlight
 	for _, id := range s.TopoOrder {
 		n := s.Nodes[id]
@@ -743,10 +702,11 @@ func CheckInvariants(s State) []string {
 			violations = append(violations, fmt.Sprintf("topo_order references missing node %s", id))
 			continue
 		}
+		// I2: Release atomicity.
 		if !inFlightRelease && n.Status == StatusReleasing {
 			violations = append(violations, fmt.Sprintf("I2: node %s stuck in releasing while no release is in flight", id))
 		}
-		// I3: Verified / ready_to_merge nodes must have an active artifact and attempt > 0 (for AgentManaged).
+		// I3: Active artifact and monotonic attempt.
 		if n.Status == StatusVerified || n.Status == StatusReadyToMerge {
 			if n.ActiveArtifactID == "" {
 				violations = append(violations, fmt.Sprintf("I3: node %s is %s with empty active_artifact_id", id, n.Status))
@@ -755,7 +715,7 @@ func CheckInvariants(s State) []string {
 				violations = append(violations, fmt.Sprintf("I3: agent node %s is %s with attempt=%d", id, n.Status, n.Attempt))
 			}
 		}
-		// I1: Transitive dependency & pinning consistency for verified / ready_to_merge agent nodes.
+		// I1: Transitive dependency & pinning consistency.
 		if n.Kind == KindAgentManaged && (n.Status == StatusVerified || n.Status == StatusReadyToMerge) {
 			for _, depID := range nodePinDeps(n) {
 				dep := s.Nodes[depID]
@@ -786,6 +746,18 @@ func CheckInvariants(s State) []string {
 			if n.Kind == KindAgentManaged && n.Status != StatusReadyToMerge {
 				violations = append(violations, fmt.Sprintf("I5: changeset completed but node %s has status %s", id, n.Status))
 			}
+		}
+	}
+
+	// I6: Desired-state delivery safety — never plan a ready push for a non-ready
+	// node, and never plan any push when the ChangeSet is canceled!
+	for _, act := range PlanDeliveryReconciliation(s) {
+		n := s.Nodes[act.RepoID]
+		if act.Kind == ReconcilePushReady && (n == nil || n.Status != StatusReadyToMerge) {
+			violations = append(violations, fmt.Sprintf("I6: planned push_ready for node %s in non-ready status %v", act.RepoID, n.Status))
+		}
+		if s.Status == ChangeSetCanceled && (act.Kind == ReconcilePushDraft || act.Kind == ReconcilePushReady) {
+			violations = append(violations, fmt.Sprintf("I6: planned %s for node %s on canceled changeset", act.Kind, act.RepoID))
 		}
 	}
 
@@ -865,52 +837,7 @@ func upstreamsDrifted(s State, n *NodeState) bool {
 	return false
 }
 
-func queueOutbox(s *State, effects *[]Effect, task OutboxTask) {
-	if s.Outbox == nil {
-		s.Outbox = make(map[string]*OutboxTask)
-	}
-	tCopy := task
-	s.Outbox[task.RepoID] = &tCopy
-	var kind EffectKind
-	switch task.Action {
-	case OutboxDeliverDraft:
-		kind = EffectDeliverDraft
-	case OutboxDeliverReady:
-		kind = EffectDeliverReady
-	case OutboxDemoteDraft:
-		kind = EffectDemoteDraft
-	case OutboxClosePR:
-		kind = EffectClosePR
-	}
-	if kind != "" && effects != nil {
-		*effects = append(*effects, Effect{
-			Kind:       kind,
-			RepoID:     task.RepoID,
-			Attempt:    task.Attempt,
-			ArtifactID: task.ArtifactID,
-			Reason:     task.Reason,
-		})
-	}
-}
-
-func clearOutboxIfMatches(s *State, repoID string, action OutboxAction, artifactID string) {
-	if s.Outbox == nil {
-		return
-	}
-	cur, ok := s.Outbox[repoID]
-	if !ok || cur == nil || cur.Action != action {
-		return
-	}
-	if artifactID != "" && cur.ArtifactID != "" && cur.ArtifactID != artifactID {
-		return
-	}
-	delete(s.Outbox, repoID)
-}
-
-func propagateUpstreamChange(s *State, upstreamID, newArtID string, impacts map[string]*ImpactSummary) []Effect {
-	// Mark direct dependents first, and cascade invalidation through BOTH
-	// External and AgentManaged intermediate nodes so transitive closure I1 holds!
-	var effects []Effect
+func propagateUpstreamChange(s *State, upstreamID, newArtID string, impacts map[string]*ImpactSummary) {
 	affected := map[string]bool{upstreamID: true}
 	for _, id := range s.TopoOrder {
 		if id == upstreamID {
@@ -931,7 +858,7 @@ func propagateUpstreamChange(s *State, upstreamID, newArtID string, impacts map[
 		if !direct && !transitive {
 			continue
 		}
-		// Always propagate affected marker through External intermediate nodes!
+		// Propagate affected marker through External intermediate nodes!
 		if n.Kind != KindAgentManaged {
 			affected[id] = true
 			continue
@@ -947,14 +874,6 @@ func propagateUpstreamChange(s *State, upstreamID, newArtID string, impacts map[
 				UpstreamArtifactID: newArtID,
 			}
 		}
-		if n.ReadyPR != nil {
-			queueOutbox(s, &effects, OutboxTask{
-				RepoID:     id,
-				Action:     OutboxDemoteDraft,
-				ArtifactID: n.ReadyPR.ArtifactID,
-				Reason:     fmt.Sprintf("upstream %s updated to %s", upstreamID, newArtID),
-			})
-		}
 		switch n.Status {
 		case StatusVerified, StatusReadyToMerge, StatusNeedsAttention:
 			n.Status = StatusReverifyRequired
@@ -964,11 +883,9 @@ func propagateUpstreamChange(s *State, upstreamID, newArtID string, impacts map[
 			affected[id] = true
 		}
 	}
-	return effects
 }
 
-func invalidateTransitiveReady(s *State, rootID string) []Effect {
-	var effects []Effect
+func invalidateTransitiveReady(s *State, rootID string) {
 	affected := map[string]bool{rootID: true}
 	for _, id := range s.TopoOrder {
 		if id == rootID {
@@ -981,24 +898,13 @@ func invalidateTransitiveReady(s *State, rootID string) []Effect {
 		for _, depID := range n.Deps {
 			if affected[depID] {
 				affected[id] = true
-				if n.Kind == KindAgentManaged {
-					if n.ReadyPR != nil {
-						queueOutbox(s, &effects, OutboxTask{
-							RepoID:     id,
-							Action:     OutboxDemoteDraft,
-							ArtifactID: n.ReadyPR.ArtifactID,
-							Reason:     fmt.Sprintf("upstream %s invalidated", rootID),
-						})
-					}
-					if n.Status == StatusReadyToMerge || n.Status == StatusVerified {
-						n.Status = StatusReverifyRequired
-					}
+				if n.Kind == KindAgentManaged && (n.Status == StatusReadyToMerge || n.Status == StatusVerified) {
+					n.Status = StatusReverifyRequired
 				}
 				break
 			}
 		}
 	}
-	return effects
 }
 
 func abortInFlightRelease(s *State, reason string) {
@@ -1023,7 +929,6 @@ func abortInFlightRelease(s *State, reason string) {
 	if s.Status == ChangeSetReleasing {
 		s.Status = ChangeSetActive
 	}
-	// Clear maps from aborted release so I4 never mistakes an aborted pass for a completed release.
 	maps.DeleteFunc(s.Release.PassedNodes, func(string, bool) bool { return true })
 	maps.DeleteFunc(s.Release.ReleasedArtifacts, func(string, string) bool { return true })
 }

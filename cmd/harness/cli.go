@@ -58,7 +58,7 @@ Usage:
   harness resume  --spec <changeset.json> [--unsafe-local] [--auto-release]
   harness status  --state <state_dir> [--json]
   harness review  --spec <changeset.json> --repo <id> (--approve | --reject --feedback <msg> | --resolve-gap) [--reviewer <name>] [--note <msg>]
-  harness release --spec <changeset.json> [--unsafe-local] [--allow-rolling-incompatibility]
+  harness release --spec <changeset.json> [--unsafe-local] [--strict-baseline-tags] [--override-rolling-edges <from->to,...> --approved-by <name> --override-reason <msg>]
   harness cancel  --spec <changeset.json> [--reason <msg>]
   harness analyze --spec <changeset.json>
   harness eval    [--tasks all|T01,T02] [--arms baseline,runtime] [--repeats 1] [--budget 24] [--rounds 3] [--out <dir>] [--unsafe-local]
@@ -224,12 +224,32 @@ func cmdRelease(ctx context.Context, args []string) error {
 	fs := flag.NewFlagSet("release", flag.ContinueOnError)
 	specPath := fs.String("spec", "", "path to ChangeSet JSON spec")
 	unsafeLocal := fs.Bool("unsafe-local", false, "run release checks on host instead of Docker")
-	allowRolling := fs.Bool("allow-rolling-incompatibility", false, "allow predictive release completion when mixed-version rolling compatibility requires coordinated deployment")
+	strictTags := fs.Bool("strict-baseline-tags", false, "require real git tags for all baseline go.mod dependency versions")
+	overrideEdges := fs.String("override-rolling-edges", "", "comma-separated from->to edges explicitly approved for rolling incompatibility")
+	approvedBy := fs.String("approved-by", "", "operator identity authorizing rolling-incompatibility override")
+	overrideReason := fs.String("override-reason", "", "audit reason for rolling-incompatibility override")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
 	if *specPath == "" {
 		return errors.New("--spec is required")
+	}
+	var override *runtime.RollingOverrideApproval
+	if strings.TrimSpace(*overrideEdges) != "" {
+		if strings.TrimSpace(*approvedBy) == "" || strings.TrimSpace(*overrideReason) == "" {
+			return errors.New("--approved-by and --override-reason are required when using --override-rolling-edges")
+		}
+		var edges []string
+		for _, tok := range strings.Split(*overrideEdges, ",") {
+			if t := strings.TrimSpace(tok); t != "" {
+				edges = append(edges, t)
+			}
+		}
+		override = &runtime.RollingOverrideApproval{
+			ApprovedBy:   strings.TrimSpace(*approvedBy),
+			Reason:       strings.TrimSpace(*overrideReason),
+			AllowedEdges: edges,
+		}
 	}
 	spec, err := runtime.LoadChangeSetSpec(*specPath)
 	if err != nil {
@@ -246,7 +266,8 @@ func cmdRelease(ctx context.Context, args []string) error {
 	defer func() { _ = coord.Close() }()
 
 	if err := coord.VerifyPredictiveRelease(ctx, runtime.ReleaseOptions{
-		AllowRollingIncompatibility: *allowRolling,
+		StrictBaselineTags: *strictTags,
+		RollingOverride:    override,
 	}); err != nil {
 		printStateTable(coord.State())
 		return err
@@ -505,10 +526,11 @@ func printStateTable(st workflow.State) {
 			note = firstLine(n.AttentionReason)
 		case n.GapReason != "":
 			note = firstLine(n.GapReason)
-		case n.ReadyPR != nil:
-			note = fmt.Sprintf("ready PR %s (%s)", n.ReadyPR.ID, n.ReadyPR.Branch)
-		case n.DraftPR != nil:
-			note = fmt.Sprintf("draft PR %s (%s)", n.DraftPR.ID, n.DraftPR.Branch)
+		case n.ObservedDelivery != nil && n.ObservedDelivery.Phase != workflow.DeliveryNone:
+			note = fmt.Sprintf("%s PR %s (%s)", n.ObservedDelivery.Phase, n.ObservedDelivery.PRID, n.ObservedDelivery.Branch)
+			if n.ObservedDelivery.LastError != "" {
+				note += " [delivery err: " + firstLine(n.ObservedDelivery.LastError) + "]"
+			}
 		}
 		fmt.Printf("%-18s %-14s %-18s %-8d %s\n", id, n.Kind, n.Status, n.Attempt, note)
 	}

@@ -5,23 +5,51 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
+	"time"
 
 	"github.com/secacy/agent-harness/internal/gate"
 	"github.com/secacy/agent-harness/internal/workflow"
+	"golang.org/x/mod/semver"
 )
+
+// RollingOverrideApproval explicitly authorizes completing release despite a
+// rolling-upgrade incompatibility on specific contract edges, leaving a
+// durable audit record in EventReleaseCompleted.
+type RollingOverrideApproval struct {
+	ApprovedBy   string   // operator identity (required when overriding)
+	Reason       string   // justification (required when overriding)
+	AllowedEdges []string // specific "from->to" edges authorized (or ["*"] for eval/explicit wildcard)
+}
+
+func (a *RollingOverrideApproval) allows(edge string) bool {
+	if a == nil || strings.TrimSpace(a.ApprovedBy) == "" || strings.TrimSpace(a.Reason) == "" {
+		return false
+	}
+	for _, e := range a.AllowedEdges {
+		if e == "*" || e == edge {
+			return true
+		}
+	}
+	return false
+}
 
 // ReleaseOptions controls predictive GOWORK=off release verification and
 // cross-service compatibility enforcement.
 type ReleaseOptions struct {
-	// AllowRollingIncompatibility permits completing release when a contract
-	// edge flags NeedsAttention (e.g. old->new fails under forward_only policy
-	// after an operator explicitly approved deployment ordering).
-	AllowRollingIncompatibility bool
+	// StrictBaselineTags fails closed if a historical baseline version required
+	// by go.mod does not exist as a real git tag in the baseline repository
+	// (disabling the unverified_head_fallback mode).
+	StrictBaselineTags bool
+	// RollingOverride provides an explicit, auditable human override for
+	// rolling-upgrade incompatibility on named contract edges.
+	RollingOverride *RollingOverrideApproval
 }
 
-// Release runs VerifyPredictiveRelease with default (fail-closed) compatibility checks.
+// Release runs VerifyPredictiveRelease with strict default (fail-closed) compatibility checks.
 func (c *Coordinator) Release(ctx context.Context) error {
 	return c.VerifyPredictiveRelease(ctx, ReleaseOptions{})
 }
@@ -29,18 +57,18 @@ func (c *Coordinator) Release(ctx context.Context) error {
 // VerifyPredictiveRelease executes transactional predictive GOWORK=off release
 // verification and cross-service compatibility matrix checks:
 //
-//  1. Reads each repository's ACTUAL required baseline module versions from
-//     go.mod (never hardcoding "v0.1.0") and seeds a local offline GOMODCACHE.
-//  2. Uses per-module TargetVersion / PublishedTag (validating SemVer
-//     monotonicity & major-version path rules) rather than blindly stamping a
-//     single version across all modules.
+//  1. Resolves each required baseline version deterministically from real git
+//     tags (`refs/tags/<ver>`) when present; if missing, either fails closed
+//     (StrictBaselineTags=true) or explicitly records `unverified_head_fallback`.
+//  2. Selects External unchanged versions deterministically (highest SemVer)
+//     and strictly requires version bump (`newVer > baseVer`) for every modified
+//     module.
 //  3. Verifies every AgentManaged node strictly with GOWORK=off + GOPROXY=off.
 //  4. Strips locally synthesized predictive go.sum hashes before snapshotting
-//     the delivered artifact so PR branches NEVER commit fabricated local zip
-//     hashes that diverge once real upstream tags are cut.
-//  5. Enforces every declared ContractEdge's CompatibilityPolicy (failing closed
-//     on empty ProbeDir and routing rolling-upgrade incompatibilities to
-//     NeedsAttention or rollback instead of silently passing).
+//     the delivered artifact so PR branches NEVER commit fabricated zip hashes.
+//  5. Enforces every ContractEdge's CompatibilityPolicy; human overrides require
+//     explicit ApprovedBy + Reason + AllowedEdges and are durably audited in
+//     EventReleaseCompleted alongside required RolloutOrder.
 func (c *Coordinator) VerifyPredictiveRelease(ctx context.Context, opts ReleaseOptions) error {
 	if !workflow.AllReadyForRelease(c.State()) {
 		return errors.New("cannot start release: not all nodes are verified")
@@ -72,9 +100,10 @@ func (c *Coordinator) VerifyPredictiveRelease(ctx context.Context, opts ReleaseO
 		return failRelease("", err.Error())
 	}
 
-	// 1. Discover ACTUAL baseline module versions referenced in workspace go.mod files!
+	// 1. Discover ACTUAL baseline module versions referenced in workspace go.mod files.
 	modPathByRepo := make(map[string]string, len(c.dag.TopoOrder))
-	requiredVersionsByMod := make(map[string]map[string]bool)
+	requiredVersionsByMod := make(map[string][]string)
+	seenReqVer := make(map[string]map[string]bool)
 	for _, id := range c.dag.TopoOrder {
 		modPath, reqs, err := gate.ParseGoModRequires(c.repos[id].BaselineDir)
 		if err != nil {
@@ -82,19 +111,49 @@ func (c *Coordinator) VerifyPredictiveRelease(ctx context.Context, opts ReleaseO
 		}
 		modPathByRepo[id] = modPath
 		for reqMod, reqVer := range reqs {
-			if requiredVersionsByMod[reqMod] == nil {
-				requiredVersionsByMod[reqMod] = make(map[string]bool)
+			if seenReqVer[reqMod] == nil {
+				seenReqVer[reqMod] = make(map[string]bool)
 			}
-			requiredVersionsByMod[reqMod][reqVer] = true
+			if !seenReqVer[reqMod][reqVer] {
+				seenReqVer[reqMod][reqVer] = true
+				requiredVersionsByMod[reqMod] = append(requiredVersionsByMod[reqMod], reqVer)
+			}
 		}
 	}
-	// Seed baseline versions actually required by downstream go.mod files into offline GOMODCACHE.
+	for modPath := range requiredVersionsByMod {
+		semver.Sort(requiredVersionsByMod[modPath])
+	}
+
+	// Seed baseline versions using real git tags when available; never silently
+	// pretend HEAD is an exact historical tag!
+	baselineResMode := make(map[string]string, len(c.dag.TopoOrder))
 	for _, id := range c.dag.TopoOrder {
 		modPath := modPathByRepo[id]
-		for ver := range requiredVersionsByMod[modPath] {
-			if _, err := gate.PublishModuleToCache(modCacheDir, c.repos[id].BaselineDir, ver); err != nil {
+		vers := requiredVersionsByMod[modPath]
+		if len(vers) == 0 {
+			baselineResMode[id] = "no_baseline_dependents"
+			continue
+		}
+		allTagged := true
+		for _, ver := range vers {
+			srcDir, fromTag, err := resolveBaselineVersionDir(c.repos[id].BaselineDir, ver, filepath.Join(relTmp, "tags", id, ver))
+			if err != nil {
+				return failRelease(id, fmt.Sprintf("resolve baseline tag %s@%s: %v", modPath, ver, err))
+			}
+			if !fromTag {
+				allTagged = false
+				if opts.StrictBaselineTags {
+					return failRelease(id, fmt.Sprintf("baseline version %s@%s has no real git tag in %s (strict_baseline_tags enabled)", modPath, ver, c.repos[id].BaselineDir))
+				}
+			}
+			if _, err := gate.PublishModuleToCache(modCacheDir, srcDir, ver); err != nil {
 				return failRelease(id, fmt.Sprintf("seed baseline module %s@%s: %v", modPath, ver, err))
 			}
+		}
+		if allTagged {
+			baselineResMode[id] = "git_tag"
+		} else {
+			baselineResMode[id] = "unverified_head_fallback"
 		}
 	}
 
@@ -113,30 +172,29 @@ func (c *Coordinator) VerifyPredictiveRelease(ctx context.Context, opts ReleaseO
 			return failRelease(id, fmt.Sprintf("restore artifact %s: %v", n.ActiveArtifactID, err))
 		}
 
-		// Determine per-module version for predictive offline verification:
-		// - If External node has a real PublishedTag, use it (non-synthetic).
-		// - Otherwise use per-repo TargetVersion, or spec.ReleaseVersion (synthetic predictive).
+		modified := n.ActiveArtifactID != n.BaselineArtifact
+		sortedBaseVers := requiredVersionsByMod[modPathByRepo[id]]
+
+		// Deterministic per-module version selection:
 		targetVer := strings.TrimSpace(mr.Source.PublishedTag)
 		isSynthetic := targetVer == ""
 		if targetVer == "" {
 			targetVer = strings.TrimSpace(mr.Source.TargetVersion)
 		}
 		if targetVer == "" {
-			// If unchanged External node already matches baseline, keep its baseline required version!
-			if n.Kind == workflow.KindExternal && n.ActiveArtifactID == n.BaselineArtifact {
-				for v := range requiredVersionsByMod[modPathByRepo[id]] {
-					targetVer = v
-					isSynthetic = false
-					break
-				}
+			if n.Kind == workflow.KindExternal && !modified && len(sortedBaseVers) > 0 {
+				// Deterministic: pick the highest SemVer among required baseline versions.
+				targetVer = sortedBaseVers[len(sortedBaseVers)-1]
+				isSynthetic = false
 			}
 		}
 		if targetVer == "" {
 			targetVer = c.spec.ReleaseVersion
 		}
-		// Validate SemVer monotonicity & major-version path suffix rule against any existing required version.
-		for baseVer := range requiredVersionsByMod[modPathByRepo[id]] {
-			if err := gate.ValidateModuleVersionBump(modPathByRepo[id], baseVer, targetVer); err != nil {
+
+		// Strictly require version > baseVer for modified modules; never downgrade.
+		for _, baseVer := range sortedBaseVers {
+			if err := gate.ValidateModuleVersionBump(modPathByRepo[id], baseVer, targetVer, modified); err != nil {
 				return failRelease(id, err.Error())
 			}
 		}
@@ -178,8 +236,6 @@ func (c *Coordinator) VerifyPredictiveRelease(ctx context.Context, opts ReleaseO
 				return failRelease(id, fmt.Sprintf("GOWORK=off verification failed:\n%s", rep.Feedback))
 			}
 
-			// Snapshot deliverable tree WITHOUT synthetic local go.sum hashes
-			// (keep a separate copy with go.sum for local downstream contract builds).
 			deliverDir := filepath.Join(relTmp, "deliver", id)
 			if err := copyDirTree(nodeDir, deliverDir); err != nil {
 				return failRelease(id, fmt.Sprintf("stage deliverable tree: %v", err))
@@ -193,18 +249,26 @@ func (c *Coordinator) VerifyPredictiveRelease(ctx context.Context, opts ReleaseO
 			if err != nil {
 				return failRelease(id, fmt.Sprintf("snapshot released tree: %v", err))
 			}
+			// Aggregate baseline resolution status of compile deps for transparency.
+			resMode := "git_tag"
+			for _, depID := range dagNode.CompileDeps {
+				if baselineResMode[depID] == "unverified_head_fallback" {
+					resMode = "unverified_head_fallback"
+					break
+				}
+			}
 			if err := c.appendEvent(ctx, workflow.EventReleaseNodePassed, workflow.ReleaseNodePassedPayload{
-				RepoID:           id,
-				ReleaseAttempt:   relAttempt,
-				ArtifactID:       relArtID,
-				PublishedVersion: targetVer,
-				EvidenceRef:      firstEvidenceRef(rep.EvidenceRefs),
+				RepoID:             id,
+				ReleaseAttempt:     relAttempt,
+				ArtifactID:         relArtID,
+				PublishedVersion:   targetVer,
+				BaselineResolution: resMode,
+				EvidenceRef:        firstEvidenceRef(rep.EvidenceRefs),
 			}); err != nil {
 				return failRelease(id, err.Error())
 			}
 		}
 
-		// Publish into temporary offline GOMODCACHE ONLY for predictive compilation of downstream modules.
 		pm, err := gate.PublishModuleToCache(modCacheDir, nodeDir, targetVer)
 		if err != nil {
 			return failRelease(id, fmt.Sprintf("predictive cache publish %s@%s: %v", id, targetVer, err))
@@ -216,10 +280,14 @@ func (c *Coordinator) VerifyPredictiveRelease(ctx context.Context, opts ReleaseO
 		releasedDirs[id] = nodeDir
 	}
 
-	// 2. Enforce generic black-box mixed-version contract verification & CompatibilityPolicy!
+	// 2. Enforce generic black-box mixed-version contract verification & auditable overrides!
 	var contractSummary *workflow.ContractSummary
 	if len(c.spec.ContractEdges) > 0 {
 		details := make(map[string]string, len(c.spec.ContractEdges))
+		compatStatus := "all_compatible"
+		var overrides []workflow.RollingOverrideAudit
+		var rolloutOrder []string
+
 		for _, edge := range c.spec.ContractEdges {
 			if strings.TrimSpace(edge.ProbeDir) == "" {
 				return failRelease(edge.From, fmt.Sprintf("contract edge %s->%s missing probe_dir (fail-closed)", edge.From, edge.To))
@@ -238,14 +306,35 @@ func (c *Coordinator) VerifyPredictiveRelease(ctx context.Context, opts ReleaseO
 			if blocked {
 				return failRelease(edge.From, reason)
 			}
-			if needsAttention && !opts.AllowRollingIncompatibility {
-				// Fail closed: roll back release so operators explicitly review rolling-upgrade incompatibility!
-				return failRelease(edge.From, reason)
+			if needsAttention {
+				if !opts.RollingOverride.allows(edgeKey) {
+					return failRelease(edge.From, reason)
+				}
+				compatStatus = "approved_with_override"
+				edgeOrder := []string{edge.From, edge.To}
+				if !matrix.NewToOld.Passed && matrix.OldToNew.Passed {
+					edgeOrder = []string{edge.To, edge.From}
+				}
+				for _, svc := range edgeOrder {
+					if !slices.Contains(rolloutOrder, svc) {
+						rolloutOrder = append(rolloutOrder, svc)
+					}
+				}
+				overrides = append(overrides, workflow.RollingOverrideAudit{
+					Edge:         edgeKey,
+					ApprovedBy:   opts.RollingOverride.ApprovedBy,
+					Reason:       opts.RollingOverride.Reason,
+					RolloutOrder: edgeOrder,
+					ApprovedAt:   time.Now().UTC(),
+				})
 			}
 		}
 		contractSummary = &workflow.ContractSummary{
-			Passed:  true,
-			Details: details,
+			Passed:              true,
+			CompatibilityStatus: compatStatus,
+			Details:             details,
+			RolloutOrder:        rolloutOrder,
+			Overrides:           overrides,
 		}
 	}
 
@@ -256,6 +345,38 @@ func (c *Coordinator) VerifyPredictiveRelease(ctx context.Context, opts ReleaseO
 		return err
 	}
 	return c.SyncDelivery(ctx)
+}
+
+// resolveBaselineVersionDir extracts the exact git tag tree if refs/tags/<ver>
+// exists in repoDir; otherwise falls back to repoDir and reports fromTag=false.
+func resolveBaselineVersionDir(repoDir, ver, dstDir string) (dir string, fromTag bool, err error) {
+	check := exec.Command("git", "rev-parse", "--verify", "--quiet", "refs/tags/"+ver)
+	check.Dir = repoDir
+	if err := check.Run(); err != nil {
+		return repoDir, false, nil
+	}
+	if err := os.MkdirAll(dstDir, 0o755); err != nil {
+		return "", false, err
+	}
+	archive := exec.Command("git", "archive", "--format=tar", "refs/tags/"+ver)
+	archive.Dir = repoDir
+	extract := exec.Command("tar", "-x", "-C", dstDir)
+	pipe, err := archive.StdoutPipe()
+	if err != nil {
+		return "", false, err
+	}
+	extract.Stdin = pipe
+	if err := archive.Start(); err != nil {
+		return "", false, err
+	}
+	if err := extract.Run(); err != nil {
+		_ = archive.Wait()
+		return "", false, fmt.Errorf("extract tag %s: %w", ver, err)
+	}
+	if err := archive.Wait(); err != nil {
+		return "", false, fmt.Errorf("git archive %s: %w", ver, err)
+	}
+	return dstDir, true, nil
 }
 
 func defaultCompatPolicy(p gate.CompatibilityPolicy) gate.CompatibilityPolicy {

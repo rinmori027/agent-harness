@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/secacy/agent-harness/internal/agent"
@@ -59,6 +60,7 @@ type Coordinator struct {
 
 	budgetMu     sync.Mutex
 	budgetLedger *budget.Ledger
+	running      atomic.Bool
 
 	mu      sync.Mutex
 	state   workflow.State
@@ -261,20 +263,22 @@ func (c *Coordinator) BudgetSnapshot() *budget.Snapshot {
 	return &snap
 }
 
-// Run executes the ChangeSet to quiescence using continuous dependency-ready
-// scheduling (no wave barrier):
-//  1. Reconciles any durable Outbox deliveries left pending by a prior crash.
-//  2. Rolls back any interrupted in-flight release cleanly.
-//  3. Resumes any node left in StatusRunning after a prior crash.
-//  4. Dispatches ready nodes concurrently up to spec.Concurrency, pinning the
-//     full transitive dependency closure.
-//  5. Reconciles durable Outbox deliveries (draft / ready / demote / close).
-//  6. If spec.AutoRelease is true and all nodes are verified, runs Release(ctx).
+// Run executes the ChangeSet to quiescence using structured concurrency and
+// continuous dependency-ready scheduling (no wave barrier):
+//  1. Rejects concurrent Run() calls on the same Coordinator instance.
+//  2. Derives a cancellable runCtx and WaitGroup so any early exit cancels and
+//     joins ALL in-flight node goroutines (zero orphan LLM/checkpoint workers).
+//  3. Reconciles pending delivery diffs via desired-state reconciliation;
+//     transient Forge errors are recorded with backoff and NEVER abort active
+//     DAG scheduling.
 func (c *Coordinator) Run(ctx context.Context) (workflow.State, error) {
-	// Step 0: Reconcile any pending durable Outbox actions left by a prior crash!
-	if err := c.SyncDelivery(ctx); err != nil {
-		return c.State(), err
+	if !c.running.CompareAndSwap(false, true) {
+		return c.State(), errors.New("coordinator Run is already active in this process")
 	}
+	defer c.running.Store(false)
+
+	// Step 0: Best-effort desired-state delivery reconciliation before starting.
+	c.reconcileDeliveryBestEffort(ctx)
 
 	// If a prior process crashed mid-release, roll it back transactionally first.
 	if st := c.State(); st.Release != nil && st.Release.InFlight {
@@ -293,6 +297,15 @@ func (c *Coordinator) Run(ctx context.Context) (workflow.State, error) {
 		err     error
 	}
 
+	// Structured concurrency scope: ANY return from Run cancels runCtx and waits
+	// for every launched worker goroutine to terminate cleanly!
+	runCtx, cancelRun := context.WithCancel(ctx)
+	var wg sync.WaitGroup
+	defer func() {
+		cancelRun()
+		wg.Wait()
+	}()
+
 	sem := make(chan struct{}, c.spec.Concurrency)
 	doneCh := make(chan nodeDone, len(c.dag.TopoOrder)+2)
 	inFlight := make(map[string]bool)
@@ -300,10 +313,12 @@ func (c *Coordinator) Run(ctx context.Context) (workflow.State, error) {
 	launch := func(node *workflow.NodeState, resumeCP *workflow.CheckpointRef) {
 		inFlight[node.RepoID] = true
 		sem <- struct{}{}
+		wg.Add(1)
 		req := c.buildNodeRunRequest(node, resumeCP)
 		go func(id string, attempt int, r nodeRunRequest) {
+			defer wg.Done()
 			defer func() { <-sem }()
-			out, err := c.executeNodeAttempt(ctx, r)
+			out, err := c.executeNodeAttempt(runCtx, r)
 			doneCh <- nodeDone{repoID: id, attempt: attempt, outcome: out, err: err}
 		}(node.RepoID, node.Attempt, req)
 	}
@@ -329,7 +344,6 @@ func (c *Coordinator) Run(ctx context.Context) (workflow.State, error) {
 			}
 			n := cur.Nodes[id]
 			nextAttempt := n.Attempt + 1
-			// Pin full transitive dependency closure so I1 holds end-to-end!
 			pinDeps := n.TransitiveDeps
 			if len(pinDeps) == 0 {
 				pinDeps = n.Deps
@@ -338,7 +352,7 @@ func (c *Coordinator) Run(ctx context.Context) (workflow.State, error) {
 			for _, depID := range pinDeps {
 				pins[depID] = cur.Nodes[depID].ActiveArtifactID
 			}
-			if err := c.appendEvent(ctx, workflow.EventNodeStarted, workflow.NodeStartedPayload{
+			if err := c.appendEvent(runCtx, workflow.EventNodeStarted, workflow.NodeStartedPayload{
 				RepoID:          id,
 				Attempt:         nextAttempt,
 				ReverifyOnly:    n.Status == workflow.StatusReverifyRequired,
@@ -355,37 +369,35 @@ func (c *Coordinator) Run(ctx context.Context) (workflow.State, error) {
 		}
 
 		select {
-		case <-ctx.Done():
-			return c.State(), ctx.Err()
+		case <-runCtx.Done():
+			return c.State(), runCtx.Err()
 		case res := <-doneCh:
 			delete(inFlight, res.repoID)
 			c.recordMetrics(res.repoID, res.outcome)
 			if res.err != nil {
-				// Record terminal failure durably so the node NEVER stays stuck in running!
-				_ = c.appendEvent(context.WithoutCancel(ctx), workflow.EventNodeFailed, workflow.NodeFailedPayload{
+				_ = c.appendEvent(context.WithoutCancel(runCtx), workflow.EventNodeFailed, workflow.NodeFailedPayload{
 					RepoID:  res.repoID,
 					Attempt: res.attempt,
 					Reason:  res.err.Error(),
 				})
 				continue
 			}
-			if err := c.commitNodeOutcome(ctx, res.repoID, res.attempt, res.outcome); err != nil {
+			if err := c.commitNodeOutcome(runCtx, res.repoID, res.attempt, res.outcome); err != nil {
 				return c.State(), err
 			}
-			if err := c.SyncDelivery(ctx); err != nil {
-				return c.State(), err
-			}
+			// Decoupled delivery: transient Forge errors record backoff and NEVER abort scheduling!
+			c.reconcileDeliveryBestEffort(runCtx)
 		}
 	}
 
-	if err := c.SyncDelivery(ctx); err != nil {
-		return c.State(), err
-	}
-
+	// All worker goroutines have completed; run final best-effort delivery reconciliation & optional auto-release.
+	// Transient Forge failures are durably recorded with backoff via EventDeliveryFailed and can be converged via SyncDelivery.
+	c.reconcileDeliveryBestEffort(ctx)
 	if c.spec.AutoRelease && workflow.AllReadyForRelease(c.State()) {
 		if err := c.Release(ctx); err != nil {
 			return c.State(), err
 		}
+		c.reconcileDeliveryBestEffort(ctx)
 	}
 	return c.State(), nil
 }
@@ -393,7 +405,7 @@ func (c *Coordinator) Run(ctx context.Context) (workflow.State, error) {
 // IngestUpstreamRevision snapshots a new revision of an External upstream repo
 // into CAS, computes fail-closed static API/constant diff impacts for all
 // transitive AgentManaged downstreams, appends EventUpstreamIngested, and
-// reconciles any PR demotions queued in State.Outbox.
+// reconciles any PR demotions needed to match desired delivery state.
 func (c *Coordinator) IngestUpstreamRevision(ctx context.Context, repoID, newDir, migrationGuide string) error {
 	if _, ok := c.repos[repoID]; !ok {
 		return fmt.Errorf("%w: %s", workflow.ErrUnknownNode, repoID)
@@ -459,7 +471,7 @@ func (c *Coordinator) NotifyMainAdvanced(ctx context.Context, repoID, newBaseCom
 	return c.SyncDelivery(ctx)
 }
 
-// Cancel cleanly cancels the ChangeSet and closes all open PRs / deletes harness branches via Outbox.
+// Cancel cleanly cancels the ChangeSet and reconciles Forge state (closing open PRs and deleting harness branches).
 func (c *Coordinator) Cancel(ctx context.Context, reason string) error {
 	if err := c.appendEvent(ctx, workflow.EventChangeSetCanceled, workflow.ChangeSetCanceledPayload{
 		Reason: reason,

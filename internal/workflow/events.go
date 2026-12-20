@@ -30,6 +30,7 @@ const (
 	EventReleaseFailed      EventType = "release_failed"
 	EventReleaseCompleted   EventType = "release_completed"
 	EventDeliveryRecorded   EventType = "delivery_recorded"
+	EventDeliveryFailed     EventType = "delivery_failed"
 	EventChangeSetCanceled  EventType = "changeset_canceled"
 )
 
@@ -207,13 +208,14 @@ type ReleaseStartedPayload struct {
 	Version string `json:"version"`
 }
 
-// ReleaseNodePassedPayload records one node passing GOWORK=off verification in release.
+// ReleaseNodePassedPayload records one node passing predictive GOWORK=off verification.
 type ReleaseNodePassedPayload struct {
-	RepoID           string `json:"repo_id"`
-	ReleaseAttempt   int    `json:"release_attempt"`
-	ArtifactID       string `json:"artifact_id"`
-	PublishedVersion string `json:"published_version,omitempty"`
-	EvidenceRef      string `json:"evidence_ref,omitempty"`
+	RepoID             string `json:"repo_id"`
+	ReleaseAttempt     int    `json:"release_attempt"`
+	ArtifactID         string `json:"artifact_id"`
+	PublishedVersion   string `json:"published_version,omitempty"`
+	BaselineResolution string `json:"baseline_resolution,omitempty"`
+	EvidenceRef        string `json:"evidence_ref,omitempty"`
 }
 
 // ReleaseFailedPayload aborts the in-flight release and rolls back releasing nodes.
@@ -229,16 +231,25 @@ type ReleaseCompletedPayload struct {
 	ContractMatrix *ContractSummary `json:"contract_matrix,omitempty"`
 }
 
-// DeliveryRecordedPayload records completion of an Outbox delivery action
-// (draft push, ready push, demote-to-draft invalidation, or PR close).
+// DeliveryRecordedPayload records an observed external delivery state change
+// on the Forge (draft push, ready push, demote-to-draft, or close).
 type DeliveryRecordedPayload struct {
-	RepoID     string `json:"repo_id"`
-	Phase      string `json:"phase"` // "draft" | "ready" | "demoted" | "closed"
-	PRID       string `json:"pr_id,omitempty"`
-	PRURL      string `json:"pr_url,omitempty"`
-	Branch     string `json:"branch,omitempty"`
-	HeadSHA    string `json:"head_sha,omitempty"`
-	ArtifactID string `json:"artifact_id,omitempty"`
+	RepoID     string        `json:"repo_id"`
+	Phase      DeliveryPhase `json:"phase"` // "draft" | "ready" | "closed"
+	PRID       string        `json:"pr_id,omitempty"`
+	PRURL      string        `json:"pr_url,omitempty"`
+	Branch     string        `json:"branch,omitempty"`
+	HeadSHA    string        `json:"head_sha,omitempty"`
+	ArtifactID string        `json:"artifact_id,omitempty"`
+}
+
+// DeliveryFailedPayload durably records a transient external delivery failure
+// and backoff schedule so delivery errors stay decoupled from DAG scheduling.
+type DeliveryFailedPayload struct {
+	RepoID      string    `json:"repo_id"`
+	Action      string    `json:"action"`
+	Error       string    `json:"error"`
+	NextRetryAt time.Time `json:"next_retry_at"`
 }
 
 // ChangeSetCanceledPayload cancels the ChangeSet cleanly.

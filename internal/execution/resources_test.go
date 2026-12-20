@@ -272,16 +272,26 @@ func TestResourceOwnerCannotBeReplacedByCommandArguments(t *testing.T) {
 func TestOwnedDockerCannotCreateBeforeIntentIsDurable(t *testing.T) {
 	d, o, req, state := resourceFixture(t)
 	dir := filepath.Join(o.Root, "resources")
-	if err := os.Chmod(dir, 0500); err != nil {
+	// Replace resources directory with a regular file so MkdirAll/Create fails
+	// with ENOTDIR reliably even when tests run as root (euid == 0).
+	if err := os.RemoveAll(dir); err != nil {
 		t.Fatal(err)
 	}
-	defer os.Chmod(dir, 0700)
+	if err := os.WriteFile(dir, []byte("block-dir"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		_ = os.Remove(dir)
+		_ = os.MkdirAll(dir, 0o700)
+	}()
 	if _, err := d.Run(context.Background(), req); err == nil {
 		t.Fatal("unwritable intent directory accepted")
 	}
-	for _, raw := range doubleState(t, state)["commands"].([]any) {
-		if raw.([]any)[0] == "create" {
-			t.Fatal("create was dispatched before durable intent")
+	if cmds, ok := doubleState(t, state)["commands"].([]any); ok {
+		for _, raw := range cmds {
+			if raw.([]any)[0] == "create" {
+				t.Fatal("create was dispatched before durable intent")
+			}
 		}
 	}
 }

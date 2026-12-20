@@ -1,0 +1,275 @@
+// Package workflow defines the pure, deterministic ChangeSet state machine,
+// its event log schema, invariant checks, and append-only FileJournal.
+//
+// All state transitions pass through Apply(prev, ev) -> (next, effects, err),
+// eliminating dual-path divergence between in-memory and persistent execution.
+package workflow
+
+import (
+	"maps"
+	"slices"
+	"time"
+)
+
+// SchemaVersion identifies the wire format of workflow State and Events.
+const SchemaVersion = 1
+
+// NodeKind distinguishes externally maintained upstream repos from Agent-managed repos.
+type NodeKind string
+
+const (
+	KindExternal     NodeKind = "external"
+	KindAgentManaged NodeKind = "agent_managed"
+)
+
+// NodeStatus enumerates the lifecycle states of a single repository node.
+type NodeStatus string
+
+const (
+	StatusPending          NodeStatus = "pending"
+	StatusRunning          NodeStatus = "running"
+	StatusVerified         NodeStatus = "verified"
+	StatusNeedsAttention   NodeStatus = "needs_attention"
+	StatusReverifyRequired NodeStatus = "reverify_required"
+	StatusStale            NodeStatus = "stale"
+	StatusBlocked          NodeStatus = "blocked"
+	StatusFailed           NodeStatus = "failed"
+	StatusReleasing        NodeStatus = "releasing"
+	StatusReadyToMerge     NodeStatus = "ready_to_merge"
+)
+
+// ChangeSetStatus is the aggregate status of a ChangeSet workflow.
+type ChangeSetStatus string
+
+const (
+	ChangeSetActive    ChangeSetStatus = "active"
+	ChangeSetReleasing ChangeSetStatus = "releasing"
+	ChangeSetCompleted ChangeSetStatus = "completed"
+	ChangeSetFailed    ChangeSetStatus = "failed"
+	ChangeSetCanceled  ChangeSetStatus = "canceled"
+)
+
+// ImpactSummary records static API/constant diff intersection between an
+// upstream revision and a downstream node so semantic-risk decisions survive
+// crashes and process restarts.
+type ImpactSummary struct {
+	UpstreamRepoID     string   `json:"upstream_repo_id"`
+	UpstreamArtifactID string   `json:"upstream_artifact_id"`
+	ChangedSymbols     []string `json:"changed_symbols,omitempty"`
+	ReferencedSymbols  []string `json:"referenced_symbols,omitempty"`
+	HasSemanticRisk    bool     `json:"has_semantic_risk"`
+	Summary            string   `json:"summary,omitempty"`
+}
+
+func cloneImpact(in *ImpactSummary) *ImpactSummary {
+	if in == nil {
+		return nil
+	}
+	cp := *in
+	cp.ChangedSymbols = slices.Clone(in.ChangedSymbols)
+	cp.ReferencedSymbols = slices.Clone(in.ReferencedSymbols)
+	return &cp
+}
+
+// CheckpointRef binds a node's workspace CAS snapshot, agent Continuation CAS
+// blob, and optional compaction checkpoint CAS blob to an exact (Attempt, Round).
+type CheckpointRef struct {
+	Attempt         int       `json:"attempt"`
+	Round           int       `json:"round"`
+	Phase           string    `json:"phase"`
+	WorkspaceCAS    string    `json:"workspace_cas"`
+	ContinuationCAS string    `json:"continuation_cas"`
+	CompactionCAS   string    `json:"compaction_cas,omitempty"`
+	SavedAt         time.Time `json:"saved_at"`
+}
+
+func cloneCheckpoint(in *CheckpointRef) *CheckpointRef {
+	if in == nil {
+		return nil
+	}
+	cp := *in
+	return &cp
+}
+
+// GateSummary records the outcome of running the verification gate pipeline.
+type GateSummary struct {
+	Attempt        int      `json:"attempt"`
+	Round          int      `json:"round"`
+	Passed         bool     `json:"passed"`
+	EvidenceRef    string   `json:"evidence_ref,omitempty"`
+	Feedback       string   `json:"feedback,omitempty"`
+	FailedGates    []string `json:"failed_gates,omitempty"`
+	GoWorkDisabled bool     `json:"gowork_disabled,omitempty"`
+}
+
+func cloneGateSummary(in *GateSummary) *GateSummary {
+	if in == nil {
+		return nil
+	}
+	cp := *in
+	cp.FailedGates = slices.Clone(in.FailedGates)
+	return &cp
+}
+
+// PRRecord tracks a pushed delivery branch and PR reference for a node.
+type PRRecord struct {
+	Phase      string    `json:"phase"` // "draft" or "ready"
+	ID         string    `json:"id"`
+	URL        string    `json:"url,omitempty"`
+	Branch     string    `json:"branch"`
+	HeadSHA    string    `json:"head_sha"`
+	ArtifactID string    `json:"artifact_id"`
+	UpdatedAt  time.Time `json:"updated_at"`
+}
+
+func clonePRRecord(in *PRRecord) *PRRecord {
+	if in == nil {
+		return nil
+	}
+	cp := *in
+	return &cp
+}
+
+// NodeState holds the deterministic state of one repository in a ChangeSet.
+type NodeState struct {
+	RepoID           string            `json:"repo_id"`
+	Kind             NodeKind          `json:"kind"`
+	Status           NodeStatus        `json:"status"`
+	Attempt          int               `json:"attempt"`
+	ReverifyOnly     bool              `json:"reverify_only,omitempty"`
+	Deps             []string          `json:"deps,omitempty"`
+	RuntimeDeps      []string          `json:"runtime_deps,omitempty"`
+	BaselineCommit   string            `json:"baseline_commit,omitempty"`
+	BaselineArtifact string            `json:"baseline_artifact,omitempty"`
+	BaselinePassed   []string          `json:"baseline_passed,omitempty"`
+	ActiveArtifactID string            `json:"active_artifact_id,omitempty"`
+	PinnedUpstreams  map[string]string `json:"pinned_upstreams,omitempty"`
+	PendingImpact    *ImpactSummary    `json:"pending_impact,omitempty"`
+	LastCheckpoint   *CheckpointRef    `json:"last_checkpoint,omitempty"`
+	LastGate         *GateSummary      `json:"last_gate,omitempty"`
+	ReviewFeedback   string            `json:"review_feedback,omitempty"`
+	GapReason        string            `json:"gap_reason,omitempty"`
+	AttentionReason  string            `json:"attention_reason,omitempty"`
+	FailReason       string            `json:"fail_reason,omitempty"`
+	DraftPR          *PRRecord         `json:"draft_pr,omitempty"`
+	ReadyPR          *PRRecord         `json:"ready_pr,omitempty"`
+}
+
+func (n *NodeState) clone() *NodeState {
+	if n == nil {
+		return nil
+	}
+	cp := *n
+	cp.Deps = slices.Clone(n.Deps)
+	cp.RuntimeDeps = slices.Clone(n.RuntimeDeps)
+	cp.BaselinePassed = slices.Clone(n.BaselinePassed)
+	if n.PinnedUpstreams != nil {
+		cp.PinnedUpstreams = make(map[string]string, len(n.PinnedUpstreams))
+		maps.Copy(cp.PinnedUpstreams, n.PinnedUpstreams)
+	}
+	cp.PendingImpact = cloneImpact(n.PendingImpact)
+	cp.LastCheckpoint = cloneCheckpoint(n.LastCheckpoint)
+	cp.LastGate = cloneGateSummary(n.LastGate)
+	cp.DraftPR = clonePRRecord(n.DraftPR)
+	cp.ReadyPR = clonePRRecord(n.ReadyPR)
+	return &cp
+}
+
+// ReleaseState tracks the transactional GOWORK=off release verification phase.
+type ReleaseState struct {
+	Attempt           int                          `json:"attempt"`
+	InFlight          bool                         `json:"in_flight"`
+	Version           string                       `json:"version,omitempty"`
+	PassedNodes       map[string]bool              `json:"passed_nodes,omitempty"`
+	ReleasedArtifacts map[string]string            `json:"released_artifacts,omitempty"`
+	PublishedVersions map[string]string            `json:"published_versions,omitempty"`
+	PreviousStatus    map[string]NodeStatus        `json:"previous_status,omitempty"`
+	PreviousArtifacts map[string]string            `json:"previous_artifacts,omitempty"`
+	PreviousPins      map[string]map[string]string `json:"previous_pins,omitempty"`
+	LastError         string                       `json:"last_error,omitempty"`
+}
+
+func (r *ReleaseState) clone() *ReleaseState {
+	if r == nil {
+		return nil
+	}
+	cp := *r
+	if r.PassedNodes != nil {
+		cp.PassedNodes = make(map[string]bool, len(r.PassedNodes))
+		maps.Copy(cp.PassedNodes, r.PassedNodes)
+	}
+	if r.ReleasedArtifacts != nil {
+		cp.ReleasedArtifacts = make(map[string]string, len(r.ReleasedArtifacts))
+		maps.Copy(cp.ReleasedArtifacts, r.ReleasedArtifacts)
+	}
+	if r.PublishedVersions != nil {
+		cp.PublishedVersions = make(map[string]string, len(r.PublishedVersions))
+		maps.Copy(cp.PublishedVersions, r.PublishedVersions)
+	}
+	if r.PreviousStatus != nil {
+		cp.PreviousStatus = make(map[string]NodeStatus, len(r.PreviousStatus))
+		maps.Copy(cp.PreviousStatus, r.PreviousStatus)
+	}
+	if r.PreviousArtifacts != nil {
+		cp.PreviousArtifacts = make(map[string]string, len(r.PreviousArtifacts))
+		maps.Copy(cp.PreviousArtifacts, r.PreviousArtifacts)
+	}
+	if r.PreviousPins != nil {
+		cp.PreviousPins = make(map[string]map[string]string, len(r.PreviousPins))
+		for k, pins := range r.PreviousPins {
+			m := make(map[string]string, len(pins))
+			maps.Copy(m, pins)
+			cp.PreviousPins[k] = m
+		}
+	}
+	return &cp
+}
+
+// ContractSummary stores cross-service mixed-version contract verification results.
+type ContractSummary struct {
+	Passed      bool              `json:"passed"`
+	EvidenceRef string            `json:"evidence_ref,omitempty"`
+	Details     map[string]string `json:"details,omitempty"`
+}
+
+func cloneContractSummary(in *ContractSummary) *ContractSummary {
+	if in == nil {
+		return nil
+	}
+	cp := *in
+	if in.Details != nil {
+		cp.Details = make(map[string]string, len(in.Details))
+		maps.Copy(cp.Details, in.Details)
+	}
+	return &cp
+}
+
+// State is the complete, deterministic state of a ChangeSet obtained by
+// folding its append-only event journal.
+type State struct {
+	Version        int                   `json:"version"`
+	ChangeSetID    string                `json:"changeset_id"`
+	Status         ChangeSetStatus       `json:"status"`
+	SpecDigest     string                `json:"spec_digest,omitempty"`
+	LastSeq        uint64                `json:"last_seq"`
+	TopoOrder      []string              `json:"topo_order,omitempty"`
+	Nodes          map[string]*NodeState `json:"nodes"`
+	Release        *ReleaseState         `json:"release,omitempty"`
+	ContractMatrix *ContractSummary      `json:"contract_matrix,omitempty"`
+	CancelReason   string                `json:"cancel_reason,omitempty"`
+}
+
+// Clone returns a deep copy of State so Apply remains strictly pure.
+func (s State) Clone() State {
+	cp := s
+	cp.TopoOrder = slices.Clone(s.TopoOrder)
+	if s.Nodes != nil {
+		cp.Nodes = make(map[string]*NodeState, len(s.Nodes))
+		for id, node := range s.Nodes {
+			cp.Nodes[id] = node.clone()
+		}
+	}
+	cp.Release = s.Release.clone()
+	cp.ContractMatrix = cloneContractSummary(s.ContractMatrix)
+	return cp
+}

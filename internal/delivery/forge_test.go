@@ -56,15 +56,14 @@ func TestLocalBareForge_LeaseOnRefConflictAndIdempotentPR(t *testing.T) {
 		t.Fatalf("initial PushBranch failed: sha=%q err=%v", sha1, err)
 	}
 
-	// 2. Concurrent/stale push with expectedOldSHA="" (or wrong SHA) MUST fail with ErrRefConflict!
-	if _, err := forge.PushBranch(ctx, multirepo.RepoOrder, branch, "", baseSHA, snap1, "stale push"); !errors.Is(err, delivery.ErrRefConflict) {
-		t.Fatalf("expected ErrRefConflict on stale empty lease, got %v", err)
-	}
-	if _, err := forge.PushBranch(ctx, multirepo.RepoOrder, branch, strings.Repeat("0", 40), baseSHA, snap1, "wrong sha"); !errors.Is(err, delivery.ErrRefConflict) {
-		t.Fatalf("expected ErrRefConflict on mismatched expectedOldSHA, got %v", err)
+	// 2. Idempotent retry of the EXACT SAME snapshot with stale expectedOldSHA=""
+	// (simulating crash after PushBranch before EventDeliveryRecorded) succeeds cleanly!
+	idemSHA, err := forge.PushBranch(ctx, multirepo.RepoOrder, branch, "", baseSHA, snap1, "draft 1 retry")
+	if err != nil || idemSHA != sha1 {
+		t.Fatalf("expected idempotent retry to return %s, got sha=%q err=%v", sha1, idemSHA, err)
 	}
 
-	// 3. Push with matching expectedOldSHA == sha1 succeeds cleanly!
+	// 3. Prepare a DIFFERENT snapshot; pushing it with stale expectedOldSHA="" or wrong SHA MUST fail with ErrRefConflict!
 	readme := filepath.Join(ws.Repos[multirepo.RepoOrder], "NOTES.txt")
 	if err := os.WriteFile(readme, []byte("updated\n"), 0o644); err != nil {
 		t.Fatal(err)
@@ -73,6 +72,14 @@ func TestLocalBareForge_LeaseOnRefConflictAndIdempotentPR(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if _, err := forge.PushBranch(ctx, multirepo.RepoOrder, branch, "", baseSHA, snap2, "stale push"); !errors.Is(err, delivery.ErrRefConflict) {
+		t.Fatalf("expected ErrRefConflict on stale empty lease for different tree, got %v", err)
+	}
+	if _, err := forge.PushBranch(ctx, multirepo.RepoOrder, branch, strings.Repeat("0", 40), baseSHA, snap2, "wrong sha"); !errors.Is(err, delivery.ErrRefConflict) {
+		t.Fatalf("expected ErrRefConflict on mismatched expectedOldSHA, got %v", err)
+	}
+
+	// 4. Push with matching expectedOldSHA == sha1 succeeds cleanly!
 	sha2, err := forge.PushBranch(ctx, multirepo.RepoOrder, branch, sha1, baseSHA, snap2, "release 2")
 	if err != nil || sha2 == "" || sha2 == sha1 {
 		t.Fatalf("second PushBranch with matching lease failed: sha2=%q err=%v", sha2, err)

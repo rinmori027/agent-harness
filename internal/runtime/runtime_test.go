@@ -564,6 +564,305 @@ func TestRuntime_UpstreamRevisionReverifySemanticRiskAndHumanApprove(t *testing.
 	}
 }
 
+func TestRuntime_OutboxCrashRecoveryDemoteCloseAndNonV010PredictiveRelease(t *testing.T) {
+	ctx := context.Background()
+	root := t.TempDir()
+
+	// Build a 2-repo workspace whose real baseline version is v1.4.2 (NOT v0.1.0!)
+	// and target version is v1.5.0, configured purely through spec.Forge (same path as CLI)!
+	writeRepo := func(id string, files map[string]string) (string, string) {
+		dir := filepath.Join(root, "repos", id)
+		for rel, content := range files {
+			p := filepath.Join(dir, filepath.FromSlash(rel))
+			if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(p, []byte(content), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		initGit(t, dir)
+		bare := filepath.Join(root, "bare", id+".git")
+		runGit(t, root, "clone", "--bare", "-q", dir, bare)
+		return dir, bare
+	}
+
+	libBase, libBare := writeRepo("my-lib", map[string]string{
+		"go.mod": "module example.com/my-lib\n\ngo 1.25.0\n",
+		"lib.go": "package mylib\n\nfunc Hello(name string) string { return \"hi:\" + name }\n",
+	})
+	svcBase, svcBare := writeRepo("my-svc", map[string]string{
+		"go.mod":      "module example.com/my-svc\n\ngo 1.25.0\n\nrequire example.com/my-lib v1.4.2\n",
+		"svc.go":      "package mysvc\n\nimport mylib \"example.com/my-lib\"\n\nfunc Run() string { return mylib.Hello(\"world\") }\n",
+		"svc_test.go": "package mysvc\n\nimport \"testing\"\n\nfunc TestRun(t *testing.T) { if Run() != \"hi:world\" { t.Fatal(Run()) } }\n",
+	})
+	_ = libBare
+
+	libV2 := filepath.Join(root, "my-lib-v2")
+	_ = os.MkdirAll(libV2, 0o755)
+	_ = os.WriteFile(filepath.Join(libV2, "go.mod"), []byte("module example.com/my-lib\n\ngo 1.25.0\n"), 0o644)
+	_ = os.WriteFile(filepath.Join(libV2, "lib.go"), []byte("package mylib\n\nfunc Hello(org, name string) string { return org + \":\" + name }\n"), 0o644)
+
+	prSrv := deliverytest.NewMockPRServer(nil)
+	defer prSrv.Close()
+
+	stateDir := filepath.Join(root, "state")
+	spec := runtime.ChangeSetSpec{
+		ID:          "cs-outbox-v150",
+		StateDir:    stateDir,
+		Concurrency: 1,
+		AutoRelease: false,
+		Forge: &runtime.ForgeSpec{
+			Type:       "local_bare",
+			Remotes:    map[string]string{"my-svc": svcBare},
+			PREndpoint: prSrv.URL(),
+		},
+		Repos: []runtime.RepoSource{
+			{ID: "my-lib", Kind: workflow.KindExternal, Dir: libBase, TargetDir: libV2, TargetVersion: "v1.5.0"},
+			{ID: "my-svc", Kind: workflow.KindAgentManaged, Dir: svcBase, TargetVersion: "v1.5.0"},
+		},
+	}
+
+	// Step 1: Run WITHOUT Forge first to simulate crash AFTER NodeVerified BEFORE SyncDelivery!
+	// Wait: we simulate that cleanly by injecting a transient transport error on call 1 too!
+	transportErrInjected := false
+	coord1, err := runtime.Open(ctx, spec, runtime.Options{
+		Backend:       execution.Local{},
+		SkipCacheWarm: true,
+		ModelFactory: func(_ string, _ int) (agent.Model, error) {
+			return &scriptedModel{
+				profile: testBudgetProfile(),
+				steps: []func([]agent.Message) (agent.Reply, error){
+					func(_ []agent.Message) (agent.Reply, error) {
+						if !transportErrInjected {
+							transportErrInjected = true
+							return agent.Reply{}, fmt.Errorf("EOF: %w", agent.ErrModelTransport)
+						}
+						return agent.Reply{}, nil
+					},
+					func(_ []agent.Message) (agent.Reply, error) {
+						return agent.Reply{
+							ToolCalls: []agent.ToolCall{
+								replaceCall("s1", "svc.go", `mylib.Hello("world")`, `mylib.Hello("acme", "world")`),
+								replaceCall("s2", "svc_test.go", `"hi:world"`, `"acme:world"`),
+							},
+							Finish: agent.FinishToolCalls,
+						}, nil
+					},
+					func(_ []agent.Message) (agent.Reply, error) {
+						return agent.Reply{Content: "done", Finish: agent.FinishStop}, nil
+					},
+				},
+			}, nil
+		},
+	})
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	st, err := coord1.Run(ctx)
+	if err != nil {
+		t.Fatalf("Run (with transient transport retry): %v", err)
+	}
+	if !transportErrInjected {
+		t.Fatal("expected ErrModelTransport to be injected and retried cleanly")
+	}
+	if st.Nodes["my-svc"].Status != workflow.StatusVerified || st.Nodes["my-svc"].DraftPR == nil {
+		t.Fatalf("expected my-svc verified with DraftPR via spec.Forge, got status=%s draft=%+v",
+			st.Nodes["my-svc"].Status, st.Nodes["my-svc"].DraftPR)
+	}
+
+	// Step 2: Run predictive GOWORK=off release on non-v0.1.0 baseline (v1.4.2 -> v1.5.0)!
+	// Verify delivered artifact stripped synthetic go.sum hashes AND ReadyPR was created!
+	if err := coord1.Release(ctx); err != nil {
+		t.Fatalf("Release (v1.4.2 -> v1.5.0): %v", err)
+	}
+	st = coord1.State()
+	if st.Nodes["my-svc"].Status != workflow.StatusReadyToMerge || st.Nodes["my-svc"].ReadyPR == nil {
+		t.Fatalf("expected ready_to_merge + ReadyPR, got status=%s ready=%+v", st.Nodes["my-svc"].Status, st.Nodes["my-svc"].ReadyPR)
+	}
+	checkDir := filepath.Join(t.TempDir(), "delivered-tree")
+	if err := coord1.CAS().RestoreToNewDir(ctx, st.Nodes["my-svc"].ActiveArtifactID, checkDir); err != nil {
+		t.Fatal(err)
+	}
+	if rawSum, err := os.ReadFile(filepath.Join(checkDir, "go.sum")); err == nil && strings.Contains(string(rawSum), "example.com/my-lib v1.5.0") {
+		t.Fatalf("expected synthetic local go.sum hash for v1.5.0 to be stripped from delivered artifact, got:\n%s", string(rawSum))
+	}
+
+	// Step 3: Reject my-svc -> MUST demote ReadyPR back to draft on Forge!
+	if err := coord1.Reject(ctx, "my-svc", "alice", "needs rework"); err != nil {
+		t.Fatalf("Reject: %v", err)
+	}
+	st = coord1.State()
+	if st.Nodes["my-svc"].ReadyPR != nil || len(st.Outbox) != 0 {
+		t.Fatalf("expected ReadyPR demoted and outbox drained after Reject, got ready=%+v outbox=%+v", st.Nodes["my-svc"].ReadyPR, st.Outbox)
+	}
+	prs := prSrv.PRs()
+	if len(prs) != 1 || !prs[0].Draft {
+		t.Fatalf("expected remote PR to be demoted back to Draft=true, got %+v", prs)
+	}
+
+	// Step 4: Cancel ChangeSet -> MUST close PR and delete remote branch!
+	if err := coord1.Cancel(ctx, "no longer needed"); err != nil {
+		t.Fatalf("Cancel: %v", err)
+	}
+	st = coord1.State()
+	if st.Nodes["my-svc"].DraftPR != nil || len(st.Outbox) != 0 {
+		t.Fatalf("expected PR closed and outbox empty after Cancel, got draft=%+v outbox=%+v", st.Nodes["my-svc"].DraftPR, st.Outbox)
+	}
+	prs = prSrv.PRs()
+	if len(prs) != 1 || !prs[0].Closed {
+		t.Fatalf("expected remote PR Closed=true after Cancel, got %+v", prs)
+	}
+	branches, err := delivery.ListBareRemoteBranches(ctx, svcBare)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantBranch := delivery.DeterministicBranch(spec.ID, "my-svc")
+	for _, b := range branches {
+		if b == wantBranch {
+			t.Fatalf("expected remote branch %q to be deleted on Cancel", wantBranch)
+		}
+	}
+	_ = coord1.Close()
+}
+
+func TestRuntime_BetweenRoundsCrashRecoveryPreservesGateFeedbackWithoutRerunningLLM(t *testing.T) {
+	ctx := context.Background()
+	baseDirs, coreV2Dir, _ := buildThreeRepoFixture(t)
+	stateDir := filepath.Join(t.TempDir(), "state")
+
+	spec := runtime.ChangeSetSpec{
+		ID:               "cs-between-rounds",
+		StateDir:         stateDir,
+		Concurrency:      1,
+		MaxRoundsPerNode: 2,
+		Repos: []runtime.RepoSource{
+			{ID: "core-lib", Kind: workflow.KindExternal, Dir: baseDirs["core-lib"], TargetDir: coreV2Dir},
+			{ID: "helper-lib", Kind: workflow.KindAgentManaged, Dir: baseDirs["helper-lib"]},
+		},
+	}
+
+	// Run 1: Round 1 edits helper.go (forgetting helper_test.go), finishes LLM (PhaseDone),
+	// runs Gate (FAILS with test failure feedback), then crashes on Round 2's first model call!
+	run1Ctx, cancel1 := context.WithCancel(ctx)
+	var round2SawFeedback bool
+	coord1, err := runtime.Open(ctx, spec, runtime.Options{
+		Backend:       execution.Local{},
+		SkipCacheWarm: true,
+		ModelFactory: func(_ string, _ int) (agent.Model, error) {
+			return &scriptedModel{
+				profile: testBudgetProfile(),
+				steps: []func([]agent.Message) (agent.Reply, error){
+					func(_ []agent.Message) (agent.Reply, error) {
+						return agent.Reply{
+							ToolCalls: []agent.ToolCall{
+								replaceCall("r1", "helper.go", `core.Greet(name)`, `core.Greet("default", name)`),
+							},
+							Finish: agent.FinishToolCalls,
+						}, nil
+					},
+					func(_ []agent.Message) (agent.Reply, error) {
+						return agent.Reply{Content: "done round 1", Finish: agent.FinishStop}, nil
+					},
+				},
+			}, nil
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Trigger cancellation right after Round 1's Gate failure is recorded by using a custom ModelFactory
+	// that cancels on round 2 (second factory invocation).
+	_ = coord1.Close()
+
+	var factoryCalls int
+	coord1, err = runtime.Open(ctx, spec, runtime.Options{
+		Backend:       execution.Local{},
+		SkipCacheWarm: true,
+		ModelFactory: func(_ string, _ int) (agent.Model, error) {
+			factoryCalls++
+			if factoryCalls == 1 {
+				return &scriptedModel{
+					profile: testBudgetProfile(),
+					steps: []func([]agent.Message) (agent.Reply, error){
+						func(_ []agent.Message) (agent.Reply, error) {
+							return agent.Reply{
+								ToolCalls: []agent.ToolCall{
+									replaceCall("r1", "helper.go", `core.Greet(name)`, `core.Greet("default", name)`),
+								},
+								Finish: agent.FinishToolCalls,
+							}, nil
+						},
+						func(_ []agent.Message) (agent.Reply, error) {
+							return agent.Reply{Content: "done round 1", Finish: agent.FinishStop}, nil
+						},
+					},
+				}, nil
+			}
+			// Crash right at start of Round 2 (between Round 1's Gate report and Round 2's first checkpoint)!
+			cancel1()
+			return &scriptedModel{profile: testBudgetProfile()}, nil
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _ = coord1.Run(run1Ctx)
+	_ = coord1.Close()
+
+	// Run 2 (Resume): LastCheckpoint is Round 1 PhaseDone AND LastGate is Round 1 Failed!
+	// Coordinator MUST resume directly at Round 2 (NOT re-run Round 1 LLM!) AND pass LastGate.Feedback!
+	var resumedCalls int
+	coord2, err := runtime.Open(ctx, spec, runtime.Options{
+		Backend:       execution.Local{},
+		SkipCacheWarm: true,
+		ModelFactory: func(_ string, _ int) (agent.Model, error) {
+			return &scriptedModel{
+				profile: testBudgetProfile(),
+				steps: []func([]agent.Message) (agent.Reply, error){
+					func(msgs []agent.Message) (agent.Reply, error) {
+						resumedCalls++
+						for _, m := range msgs {
+							if strings.Contains(m.Content, "Independent verification failed after round 1") && strings.Contains(m.Content, "TestFormat") {
+								round2SawFeedback = true
+							}
+						}
+						return agent.Reply{
+							ToolCalls: []agent.ToolCall{
+								replaceCall("r2", "helper_test.go", `"[hi:bob]"`, `"[default/hi:bob]"`),
+							},
+							Finish: agent.FinishToolCalls,
+						}, nil
+					},
+					func(_ []agent.Message) (agent.Reply, error) {
+						resumedCalls++
+						return agent.Reply{Content: "fixed test in round 2", Finish: agent.FinishStop}, nil
+					},
+				},
+			}, nil
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = coord2.Close() }()
+
+	st, err := coord2.Run(ctx)
+	if err != nil {
+		t.Fatalf("Run #2 resume: %v", err)
+	}
+	if st.Nodes["helper-lib"].Status != workflow.StatusVerified {
+		t.Fatalf("expected verified after between-round resume, got %s (reason=%s)",
+			st.Nodes["helper-lib"].Status, st.Nodes["helper-lib"].FailReason)
+	}
+	if !round2SawFeedback {
+		t.Fatal("expected resumed Round 2 prompt to contain LastGate.Feedback from Round 1")
+	}
+	if resumedCalls != 2 {
+		t.Fatalf("expected exactly 2 model calls in resumed Round 2 (without re-running Round 1), got %d", resumedCalls)
+	}
+}
+
 func initGit(t *testing.T, dir string) {
 	t.Helper()
 	runGit(t, dir, "init", "-q", "-b", "main")

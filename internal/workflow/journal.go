@@ -20,7 +20,10 @@ import (
 
 const journalFileName = "events.journal"
 
-var ErrJournalCorrupt = errors.New("workflow journal corrupt")
+var (
+	ErrJournalCorrupt  = errors.New("workflow journal corrupt")
+	ErrJournalPoisoned = errors.New("workflow journal writer poisoned after write/fsync failure")
+)
 
 // Journal persists the ordered event stream of a ChangeSet.
 type Journal interface {
@@ -37,13 +40,15 @@ type Journal interface {
 //     SIGKILL / power loss) is cleanly truncated back to the last valid record
 //     boundary; corruption in any non-final record fails closed with ErrJournalCorrupt.
 type FileJournal struct {
-	mu      sync.Mutex
-	rootDir string
-	path    string
-	lease   *writer.Lease
-	file    *os.File
-	lastSeq uint64
-	closed  bool
+	mu       sync.Mutex
+	rootDir  string
+	path     string
+	lease    *writer.Lease
+	file     *os.File
+	lastSeq  uint64
+	closed   bool
+	poisoned bool
+	syncFn   func(*os.File) error // defaults to (*os.File).Sync; overridable in tests
 }
 
 // OpenFileJournal creates (if new) or opens (if existing) a FileJournal inside
@@ -89,6 +94,7 @@ func OpenFileJournal(rootDir string) (*FileJournal, error) {
 		path:    path,
 		lease:   lease,
 		file:    f,
+		syncFn:  func(file *os.File) error { return file.Sync() },
 	}
 	events, err := j.loadAndRecoverLocked()
 	if err != nil {
@@ -116,6 +122,9 @@ func (j *FileJournal) Append(ctx context.Context, ev Event) (Event, error) {
 	if j.closed {
 		return Event{}, errors.New("journal is closed")
 	}
+	if j.poisoned {
+		return Event{}, ErrJournalPoisoned
+	}
 	if err := j.lease.Verify(); err != nil {
 		return Event{}, fmt.Errorf("verify journal writer lock: %w", err)
 	}
@@ -135,13 +144,24 @@ func (j *FileJournal) Append(ctx context.Context, ev Event) (Event, error) {
 	crc := crc32.ChecksumIEEE(payload)
 	line := fmt.Sprintf("%08x %08x %s\n", len(payload), crc, payload)
 
-	if _, err := j.file.Seek(0, io.SeekEnd); err != nil {
+	prevOffset, err := j.file.Seek(0, io.SeekEnd)
+	if err != nil {
 		return Event{}, fmt.Errorf("seek journal end: %w", err)
 	}
 	if _, err := j.file.WriteString(line); err != nil {
+		_ = j.file.Truncate(prevOffset)
+		j.poisoned = true
 		return Event{}, fmt.Errorf("write journal record: %w", err)
 	}
-	if err := j.file.Sync(); err != nil {
+	syncFn := j.syncFn
+	if syncFn == nil {
+		syncFn = func(file *os.File) error { return file.Sync() }
+	}
+	if err := syncFn(j.file); err != nil {
+		// Roll back uncommitted bytes and poison this writer so a subsequent
+		// Append can NEVER reuse the same seq over on-disk bytes!
+		_ = j.file.Truncate(prevOffset)
+		j.poisoned = true
 		return Event{}, fmt.Errorf("fsync journal: %w", err)
 	}
 	j.lastSeq = ev.Seq

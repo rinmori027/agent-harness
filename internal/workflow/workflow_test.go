@@ -221,16 +221,90 @@ func TestWorkflow_HumanReviewExitsAndTransactionalReleaseRollback(t *testing.T) 
 		t.Fatalf("expected 2 EffectDeliverReady effects, got %+v", eff)
 	}
 
-	// MainAdvanced on sdk MUST pull BOTH sdk and order out of ready_to_merge!
+	// MainAdvanced on sdk MUST pull BOTH sdk and order out of ready_to_merge
+	// (reverify-first for sdk, reverify_required for order)!
 	s, _ = mustApply(t, s, workflow.EventMainAdvanced, workflow.MainAdvancedPayload{
 		RepoID: "sdk", NewBaseCommit: "new-main-sha",
 	})
 	if s.Status != workflow.ChangeSetActive {
 		t.Fatalf("expected active after MainAdvanced, got %s", s.Status)
 	}
-	if s.Nodes["sdk"].Status != workflow.StatusStale || s.Nodes["order"].Status != workflow.StatusReverifyRequired {
-		t.Fatalf("expected sdk=stale order=reverify_required after MainAdvanced, got sdk=%s order=%s",
+	if s.Nodes["sdk"].Status != workflow.StatusReverifyRequired || s.Nodes["order"].Status != workflow.StatusReverifyRequired {
+		t.Fatalf("expected sdk=reverify_required order=reverify_required after MainAdvanced, got sdk=%s order=%s",
 			s.Nodes["sdk"].Status, s.Nodes["order"].Status)
+	}
+}
+
+func TestWorkflow_DurableOutboxDemoteCloseAndExternalTransitivePropagation(t *testing.T) {
+	// Test External A -> External B -> Agent C transitive chain AND Outbox lifecycle!
+	var s workflow.State
+	s, _ = mustApply(t, s, workflow.EventChangeSetCreated, workflow.ChangeSetCreatedPayload{
+		ChangeSetID: "cs-outbox",
+		TopoOrder:   []string{"extA", "extB", "agentC"},
+		Nodes: []workflow.NodeInitSpec{
+			{RepoID: "extA", Kind: workflow.KindExternal, InitialArtifact: "art-a1"},
+			{RepoID: "extB", Kind: workflow.KindExternal, Deps: []string{"extA"}, InitialArtifact: "art-b1"},
+			{RepoID: "agentC", Kind: workflow.KindAgentManaged, Deps: []string{"extB"}},
+		},
+	})
+	if !slices.Equal(s.Nodes["agentC"].TransitiveDeps, []string{"extA", "extB"}) {
+		t.Fatalf("expected agentC transitive deps [extA extB], got %v", s.Nodes["agentC"].TransitiveDeps)
+	}
+
+	s, _ = mustApply(t, s, workflow.EventNodeStarted, workflow.NodeStartedPayload{RepoID: "agentC", Attempt: 1})
+	if s.Nodes["agentC"].PinnedUpstreams["extA"] != "art-a1" || s.Nodes["agentC"].PinnedUpstreams["extB"] != "art-b1" {
+		t.Fatalf("expected transitive pinning of extA and extB, got %+v", s.Nodes["agentC"].PinnedUpstreams)
+	}
+	s, _ = mustApply(t, s, workflow.EventNodeVerified, workflow.NodeVerifiedPayload{RepoID: "agentC", Attempt: 1, ArtifactID: "art-c1"})
+	if s.Outbox["agentC"] == nil || s.Outbox["agentC"].Action != workflow.OutboxDeliverDraft {
+		t.Fatalf("expected OutboxDeliverDraft queued in state, got %+v", s.Outbox)
+	}
+	s, _ = mustApply(t, s, workflow.EventDeliveryRecorded, workflow.DeliveryRecordedPayload{
+		RepoID: "agentC", Phase: "draft", PRID: "pr-1", Branch: "harness/cs-outbox/agentC", HeadSHA: "sha1", ArtifactID: "art-c1",
+	})
+	if len(s.Outbox) != 0 {
+		t.Fatalf("expected outbox cleared after draft delivery recorded, got %+v", s.Outbox)
+	}
+
+	// Complete release -> Ready delivery queued -> Ready recorded.
+	s, _ = mustApply(t, s, workflow.EventReleaseStarted, workflow.ReleaseStartedPayload{Version: "v0.2.0"})
+	s, _ = mustApply(t, s, workflow.EventReleaseNodePassed, workflow.ReleaseNodePassedPayload{RepoID: "agentC", ReleaseAttempt: 1, ArtifactID: "art-c-rel"})
+	s, _ = mustApply(t, s, workflow.EventReleaseCompleted, workflow.ReleaseCompletedPayload{ReleaseAttempt: 1})
+	if s.Outbox["agentC"] == nil || s.Outbox["agentC"].Action != workflow.OutboxDeliverReady {
+		t.Fatalf("expected OutboxDeliverReady queued, got %+v", s.Outbox)
+	}
+	s, _ = mustApply(t, s, workflow.EventDeliveryRecorded, workflow.DeliveryRecordedPayload{
+		RepoID: "agentC", Phase: "ready", PRID: "pr-1", Branch: "harness/cs-outbox/agentC", HeadSHA: "sha2", ArtifactID: "art-c-rel",
+	})
+
+	// Now update extA (2 hops upstream through External extB!):
+	// MUST propagate through External extB to agentC AND queue OutboxDemoteDraft for agentC's ReadyPR!
+	s, _ = mustApply(t, s, workflow.EventUpstreamIngested, workflow.UpstreamIngestedPayload{
+		RepoID: "extA", ArtifactID: "art-a2",
+	})
+	if s.Nodes["agentC"].Status != workflow.StatusReverifyRequired {
+		t.Fatalf("expected extA change to propagate through External extB to agentC, got %s", s.Nodes["agentC"].Status)
+	}
+	if s.Outbox["agentC"] == nil || s.Outbox["agentC"].Action != workflow.OutboxDemoteDraft {
+		t.Fatalf("expected OutboxDemoteDraft queued for invalidated ReadyPR, got %+v", s.Outbox)
+	}
+	s, _ = mustApply(t, s, workflow.EventDeliveryRecorded, workflow.DeliveryRecordedPayload{
+		RepoID: "agentC", Phase: "demoted", PRID: "pr-1", Branch: "harness/cs-outbox/agentC", HeadSHA: "sha2", ArtifactID: "art-c-rel",
+	})
+	if s.Nodes["agentC"].ReadyPR != nil || len(s.Outbox) != 0 {
+		t.Fatalf("expected ReadyPR cleared and outbox drained after demotion, got ready=%+v outbox=%+v", s.Nodes["agentC"].ReadyPR, s.Outbox)
+	}
+
+	// Cancel ChangeSet -> queues OutboxClosePR -> allows EventDeliveryRecorded(phase="closed")!
+	s, _ = mustApply(t, s, workflow.EventChangeSetCanceled, workflow.ChangeSetCanceledPayload{Reason: "aborted"})
+	if s.Outbox["agentC"] == nil || s.Outbox["agentC"].Action != workflow.OutboxClosePR {
+		t.Fatalf("expected OutboxClosePR queued on cancel, got %+v", s.Outbox)
+	}
+	s, _ = mustApply(t, s, workflow.EventDeliveryRecorded, workflow.DeliveryRecordedPayload{
+		RepoID: "agentC", Phase: "closed",
+	})
+	if s.Nodes["agentC"].DraftPR != nil || len(s.Outbox) != 0 {
+		t.Fatalf("expected all PRs cleared and outbox empty after close, got draft=%+v outbox=%+v", s.Nodes["agentC"].DraftPR, s.Outbox)
 	}
 }
 

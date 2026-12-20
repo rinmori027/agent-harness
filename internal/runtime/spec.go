@@ -15,6 +15,9 @@ import (
 	"strings"
 
 	"github.com/secacy/agent-harness/internal/budget"
+	"github.com/secacy/agent-harness/internal/cas"
+	"github.com/secacy/agent-harness/internal/delivery"
+	"github.com/secacy/agent-harness/internal/delivery/deliverytest"
 	"github.com/secacy/agent-harness/internal/gate"
 	"github.com/secacy/agent-harness/internal/workflow"
 )
@@ -27,12 +30,45 @@ type RepoSource struct {
 	Dir                string            `json:"dir,omitempty"`
 	GitURL             string            `json:"git_url,omitempty"`
 	Ref                string            `json:"ref,omitempty"`
-	TargetDir          string            `json:"target_dir,omitempty"` // optional new revision dir for external nodes
-	TargetRef          string            `json:"target_ref,omitempty"` // optional new revision git ref for external nodes
+	TargetDir          string            `json:"target_dir,omitempty"`     // optional new revision dir for external nodes
+	TargetRef          string            `json:"target_ref,omitempty"`     // optional new revision git ref for external nodes
+	TargetVersion      string            `json:"target_version,omitempty"` // per-module predictive/target SemVer (e.g. "v0.2.0")
+	PublishedTag       string            `json:"published_tag,omitempty"`  // real upstream tag once published externally
 	MigrationGuide     string            `json:"migration_guide,omitempty"`
 	MigrationGuideFile string            `json:"migration_guide_file,omitempty"`
 	ProtectedPaths     []string          `json:"protected_paths,omitempty"`
 	FrozenTests        map[string]string `json:"frozen_tests,omitempty"` // destRelPath -> host file path
+}
+
+// ForgeSpec configures the external Forge adapter used by CLI commands (run/resume/review/release/cancel).
+type ForgeSpec struct {
+	Type       string            `json:"type"`                  // "local_bare"
+	Remotes    map[string]string `json:"remotes"`               // repoID -> bare git remote path
+	PREndpoint string            `json:"pr_endpoint,omitempty"` // optional HTTP PR backend URL
+}
+
+// BuildForge instantiates a delivery.Forge from ForgeSpec backed by casStore.
+func (f *ForgeSpec) BuildForge(casStore *cas.LocalFSStore) (delivery.Forge, error) {
+	if f == nil {
+		return nil, nil
+	}
+	switch strings.ToLower(strings.TrimSpace(f.Type)) {
+	case "", "local_bare":
+		if len(f.Remotes) == 0 {
+			return nil, errors.New("forge.remotes must map at least one repoID to a bare remote directory")
+		}
+		var prClient delivery.PRBackend
+		if strings.TrimSpace(f.PREndpoint) != "" {
+			prClient = &deliverytest.MockPRClient{BaseURL: strings.TrimSpace(f.PREndpoint)}
+		}
+		return &delivery.LocalBareForge{
+			Remotes: f.Remotes,
+			CAS:     casStore,
+			PRs:     prClient,
+		}, nil
+	default:
+		return nil, fmt.Errorf("unsupported forge.type %q", f.Type)
+	}
 }
 
 // BudgetSpec optionally enforces upper-bound token and call budgets using internal/budget.
@@ -40,13 +76,14 @@ type BudgetSpec struct {
 	CampaignLimits budget.Limits            `json:"campaign_limits"`
 	NodeLimits     map[string]budget.Limits `json:"node_limits,omitempty"`
 	DefaultNode    budget.Limits            `json:"default_node,omitempty"`
+	Deadline       string                   `json:"deadline,omitempty"` // Go duration string (default "4h")
 }
 
 // ChangeSetSpec is the declarative configuration for a multi-repo ChangeSet run.
 type ChangeSetSpec struct {
 	ID                    string                               `json:"id"`
 	StateDir              string                               `json:"state_dir"`
-	ReleaseVersion        string                               `json:"release_version,omitempty"`
+	ReleaseVersion        string                               `json:"release_version,omitempty"` // default target version when RepoSource.TargetVersion is omitted
 	Concurrency           int                                  `json:"concurrency,omitempty"`
 	MaxRoundsPerNode      int                                  `json:"max_rounds_per_node,omitempty"`
 	MaxModelCallsPerRound int                                  `json:"max_model_calls_per_round,omitempty"`
@@ -55,6 +92,7 @@ type ChangeSetSpec struct {
 	Repos                 []RepoSource                         `json:"repos"`
 	Services              map[string]gate.ServiceRuntimeConfig `json:"services,omitempty"`
 	ContractEdges         []gate.ContractEdgeConfig            `json:"contract_edges,omitempty"`
+	Forge                 *ForgeSpec                           `json:"forge,omitempty"`
 	Budget                *BudgetSpec                          `json:"budget,omitempty"`
 	AutoRelease           bool                                 `json:"auto_release,omitempty"`
 }
@@ -97,6 +135,13 @@ func LoadChangeSetSpec(path string) (ChangeSetSpec, error) {
 	}
 	for i := range spec.ContractEdges {
 		spec.ContractEdges[i].ProbeDir = resolveRel(spec.ContractEdges[i].ProbeDir)
+	}
+	if spec.Forge != nil && len(spec.Forge.Remotes) > 0 {
+		resolvedRemotes := make(map[string]string, len(spec.Forge.Remotes))
+		for k, v := range spec.Forge.Remotes {
+			resolvedRemotes[k] = resolveRel(v)
+		}
+		spec.Forge.Remotes = resolvedRemotes
 	}
 	if err := spec.Validate(); err != nil {
 		return ChangeSetSpec{}, err
@@ -160,6 +205,9 @@ func (s *ChangeSetSpec) Validate() error {
 	for _, e := range s.ContractEdges {
 		if !seen[e.From] || !seen[e.To] {
 			return fmt.Errorf("contract edge %s->%s references unknown repo", e.From, e.To)
+		}
+		if strings.TrimSpace(e.ProbeDir) == "" {
+			return fmt.Errorf("contract edge %s->%s requires non-empty probe_dir (fail-closed)", e.From, e.To)
 		}
 	}
 	return nil

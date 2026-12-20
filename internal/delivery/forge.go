@@ -137,6 +137,31 @@ func (f *LocalBareForge) PushBranch(ctx context.Context, repo, branch, expectedO
 		return "", err
 	}
 	newSHA := strings.TrimSpace(shaOut)
+	newTreeOut, err := runGitOutput(ctx, cloneDir, "rev-parse", "HEAD^{tree}")
+	if err != nil {
+		return "", err
+	}
+	newTree := strings.TrimSpace(newTreeOut)
+
+	// Idempotency check: if a prior crash occurred after PushBranch succeeded
+	// but before the caller persisted the new ref SHA, the remote branch already
+	// points to a commit with the exact target tree (and baseCommit parent).
+	// Treat that exact match as already delivered instead of failing with a
+	// stale expectedOldSHA lease conflict.
+	if remoteSHAOut, err := runGitOutput(ctx, bareRemote, "rev-parse", "--verify", "refs/heads/"+branch); err == nil {
+		remoteSHA := strings.TrimSpace(remoteSHAOut)
+		if remoteTreeOut, treeErr := runGitOutput(ctx, bareRemote, "rev-parse", remoteSHA+"^{tree}"); treeErr == nil && strings.TrimSpace(remoteTreeOut) == newTree {
+			parentMatches := strings.TrimSpace(baseCommit) == ""
+			if !parentMatches {
+				if parentOut, pErr := runGitOutput(ctx, bareRemote, "rev-parse", remoteSHA+"^"); pErr == nil && strings.TrimSpace(parentOut) == strings.TrimSpace(baseCommit) {
+					parentMatches = true
+				}
+			}
+			if parentMatches {
+				return remoteSHA, nil
+			}
+		}
+	}
 
 	// Storage-enforced CAS on remote ref: empty expectedOldSHA asserts ref does not exist!
 	leaseArg := fmt.Sprintf("--force-with-lease=refs/heads/%s:%s", branch, expectedOldSHA)

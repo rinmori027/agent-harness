@@ -17,11 +17,11 @@ var (
 type EffectKind string
 
 const (
-	EffectRunNode       EffectKind = "run_node"
-	EffectDeliverDraft  EffectKind = "deliver_draft"
-	EffectDeliverReady  EffectKind = "deliver_ready"
-	EffectStartRelease  EffectKind = "start_release"
-	EffectNotifyBlocked EffectKind = "notify_blocked"
+	EffectRunNode      EffectKind = "run_node"
+	EffectDeliverDraft EffectKind = "deliver_draft"
+	EffectDeliverReady EffectKind = "deliver_ready"
+	EffectDemoteDraft  EffectKind = "demote_draft"
+	EffectClosePR      EffectKind = "close_pr"
 )
 
 // Effect is a declarative command emitted by Apply and executed by the Coordinator.
@@ -40,7 +40,7 @@ func Apply(prev State, ev Event) (State, []Effect, error) {
 	if ev.Seq != 0 && prev.LastSeq != 0 && ev.Seq != prev.LastSeq+1 {
 		return prev, nil, fmt.Errorf("%w: event seq %d expected %d", ErrInvalidTransition, ev.Seq, prev.LastSeq+1)
 	}
-	if prev.Status == ChangeSetCanceled && ev.Type != EventChangeSetCanceled {
+	if prev.Status == ChangeSetCanceled && ev.Type != EventChangeSetCanceled && ev.Type != EventDeliveryRecorded {
 		return prev, nil, fmt.Errorf("%w: changeset is canceled", ErrInvalidTransition)
 	}
 
@@ -85,11 +85,16 @@ func Apply(prev State, ev Event) (State, []Effect, error) {
 			if kind == KindExternal && n.InitialArtifact != "" {
 				status = StatusVerified
 			}
+			tDeps := slices.Clone(n.TransitiveDeps)
+			if len(tDeps) == 0 {
+				tDeps = slices.Clone(n.Deps)
+			}
 			next.Nodes[n.RepoID] = &NodeState{
 				RepoID:           n.RepoID,
 				Kind:             kind,
 				Status:           status,
 				Deps:             slices.Clone(n.Deps),
+				TransitiveDeps:   tDeps,
 				RuntimeDeps:      slices.Clone(n.RuntimeDeps),
 				BaselineCommit:   n.BaselineCommit,
 				BaselineArtifact: n.BaselineArtifact,
@@ -109,6 +114,11 @@ func Apply(prev State, ev Event) (State, []Effect, error) {
 				return prev, nil, fmt.Errorf("%w: topo_order references unknown node %s", ErrInvalidTransition, id)
 			}
 		}
+		// Compute transitive dependency closure deterministically when callers only supplied direct Deps.
+		for _, id := range next.TopoOrder {
+			node := next.Nodes[id]
+			node.TransitiveDeps = computeTransitiveDeps(next, id)
+		}
 
 	case EventBaselineCaptured:
 		var p BaselineCapturedPayload
@@ -123,6 +133,7 @@ func Apply(prev State, ev Event) (State, []Effect, error) {
 			node.BaselineCommit = p.BaselineCommit
 		}
 		node.BaselineArtifact = p.BaselineArtifact
+		node.BaselineCaptured = true
 		node.BaselinePassed = slices.Clone(p.BaselinePassed)
 		slices.Sort(node.BaselinePassed)
 		if node.Kind == KindExternal && node.ActiveArtifactID == "" && p.BaselineArtifact != "" {
@@ -150,7 +161,7 @@ func Apply(prev State, ev Event) (State, []Effect, error) {
 		node.Status = StatusVerified
 		if changed {
 			abortInFlightRelease(&next, fmt.Sprintf("upstream %s updated to %s", p.RepoID, p.ArtifactID))
-			propagateUpstreamChange(&next, p.RepoID, p.ArtifactID, p.DownstreamImpacts)
+			effects = append(effects, propagateUpstreamChange(&next, p.RepoID, p.ArtifactID, p.DownstreamImpacts)...)
 			if next.Status == ChangeSetCompleted {
 				next.Status = ChangeSetActive
 			}
@@ -260,6 +271,7 @@ func Apply(prev State, ev Event) (State, []Effect, error) {
 		}
 		prevArt := node.ActiveArtifactID
 		node.ActiveArtifactID = p.ArtifactID
+		node.ResumeWorkspaceCAS = ""
 		node.Status = StatusVerified
 		node.ReverifyOnly = false
 		node.PendingImpact = nil
@@ -267,16 +279,16 @@ func Apply(prev State, ev Event) (State, []Effect, error) {
 		node.AttentionReason = ""
 		node.GapReason = ""
 		node.FailReason = ""
-		effects = append(effects, Effect{
-			Kind:       EffectDeliverDraft,
+		queueOutbox(&next, &effects, OutboxTask{
 			RepoID:     node.RepoID,
-			Attempt:    node.Attempt,
+			Action:     OutboxDeliverDraft,
 			ArtifactID: node.ActiveArtifactID,
+			Attempt:    node.Attempt,
 		})
 		// Propagate to downstreams when an AgentManaged node produces a NEW artifact.
 		if prevArt != "" && prevArt != p.ArtifactID {
 			abortInFlightRelease(&next, fmt.Sprintf("node %s produced new artifact %s", p.RepoID, p.ArtifactID))
-			propagateUpstreamChange(&next, p.RepoID, p.ArtifactID, p.DownstreamImpacts)
+			effects = append(effects, propagateUpstreamChange(&next, p.RepoID, p.ArtifactID, p.DownstreamImpacts)...)
 		}
 
 	case EventNodeNeedsAttention:
@@ -297,7 +309,6 @@ func Apply(prev State, ev Event) (State, []Effect, error) {
 		node.Status = StatusNeedsAttention
 		node.ReverifyOnly = false
 		node.AttentionReason = p.Reason
-		effects = append(effects, Effect{Kind: EffectNotifyBlocked, RepoID: node.RepoID, Reason: p.Reason})
 
 	case EventNodeReverifyFailed:
 		var p NodeReverifyFailedPayload
@@ -332,7 +343,9 @@ func Apply(prev State, ev Event) (State, []Effect, error) {
 		node.Status = StatusBlocked
 		node.ReverifyOnly = false
 		node.GapReason = p.Reason
-		effects = append(effects, Effect{Kind: EffectNotifyBlocked, RepoID: node.RepoID, Reason: p.Reason})
+		if node.LastCheckpoint != nil && node.LastCheckpoint.WorkspaceCAS != "" {
+			node.ResumeWorkspaceCAS = node.LastCheckpoint.WorkspaceCAS
+		}
 
 	case EventNodeFailed:
 		var p NodeFailedPayload
@@ -349,6 +362,9 @@ func Apply(prev State, ev Event) (State, []Effect, error) {
 		node.Status = StatusFailed
 		node.ReverifyOnly = false
 		node.FailReason = p.Reason
+		if node.LastCheckpoint != nil && node.LastCheckpoint.WorkspaceCAS != "" {
+			node.ResumeWorkspaceCAS = node.LastCheckpoint.WorkspaceCAS
+		}
 
 	case EventReviewApproved:
 		var p ReviewApprovedPayload
@@ -371,11 +387,11 @@ func Apply(prev State, ev Event) (State, []Effect, error) {
 			node.Status = StatusVerified
 			node.PendingImpact = nil
 			node.AttentionReason = ""
-			effects = append(effects, Effect{
-				Kind:       EffectDeliverDraft,
+			queueOutbox(&next, &effects, OutboxTask{
 				RepoID:     node.RepoID,
-				Attempt:    node.Attempt,
+				Action:     OutboxDeliverDraft,
 				ArtifactID: node.ActiveArtifactID,
+				Attempt:    node.Attempt,
 			})
 		}
 
@@ -392,12 +408,20 @@ func Apply(prev State, ev Event) (State, []Effect, error) {
 			return prev, nil, fmt.Errorf("%w: cannot reject node %s in status %s", ErrInvalidTransition, p.RepoID, node.Status)
 		}
 		abortInFlightRelease(&next, fmt.Sprintf("review rejected on %s", p.RepoID))
+		if node.ReadyPR != nil {
+			queueOutbox(&next, &effects, OutboxTask{
+				RepoID:     node.RepoID,
+				Action:     OutboxDemoteDraft,
+				ArtifactID: node.ReadyPR.ArtifactID,
+				Reason:     "review rejected: " + p.Feedback,
+			})
+		}
 		node.Status = StatusStale
 		node.ReviewFeedback = p.Feedback
 		node.AttentionReason = ""
 		node.FailReason = ""
-		invalidateTransitiveReady(&next, p.RepoID)
-		if next.Status == ChangeSetCompleted || next.Status == ChangeSetFailed {
+		effects = append(effects, invalidateTransitiveReady(&next, p.RepoID)...)
+		if next.Status == ChangeSetCompleted {
 			next.Status = ChangeSetActive
 		}
 
@@ -418,9 +442,6 @@ func Apply(prev State, ev Event) (State, []Effect, error) {
 		if p.Note != "" {
 			node.ReviewFeedback = p.Note
 		}
-		if next.Status == ChangeSetFailed {
-			next.Status = ChangeSetActive
-		}
 
 	case EventMainAdvanced:
 		var p MainAdvancedPayload
@@ -436,13 +457,20 @@ func Apply(prev State, ev Event) (State, []Effect, error) {
 		}
 		node.BaselineCommit = p.NewBaseCommit
 		abortInFlightRelease(&next, fmt.Sprintf("main advanced on %s to %s", p.RepoID, p.NewBaseCommit))
-		if node.Kind == KindAgentManaged && (node.Status == StatusVerified || node.Status == StatusReadyToMerge || node.Status == StatusNeedsAttention) {
-			node.Status = StatusStale
-			node.ReviewFeedback = fmt.Sprintf("base branch advanced to %s; re-verify and rebase required", p.NewBaseCommit)
+		if node.ReadyPR != nil {
+			queueOutbox(&next, &effects, OutboxTask{
+				RepoID:     node.RepoID,
+				Action:     OutboxDemoteDraft,
+				ArtifactID: node.ReadyPR.ArtifactID,
+				Reason:     fmt.Sprintf("base branch advanced to %s", p.NewBaseCommit),
+			})
 		}
-		// Any downstream already ready_to_merge must also drop out of ready_to_merge
-		// if an upstream base moved.
-		invalidateTransitiveReady(&next, p.RepoID)
+		if node.Kind == KindAgentManaged && (node.Status == StatusVerified || node.Status == StatusReadyToMerge || node.Status == StatusNeedsAttention) {
+			// Reverify-first after base branch advance before invoking LLM.
+			node.Status = StatusReverifyRequired
+			node.ReviewFeedback = fmt.Sprintf("base branch advanced to %s; re-verify required", p.NewBaseCommit)
+		}
+		effects = append(effects, invalidateTransitiveReady(&next, p.RepoID)...)
 		if next.Status == ChangeSetCompleted {
 			next.Status = ChangeSetActive
 		}
@@ -512,11 +540,11 @@ func Apply(prev State, ev Event) (State, []Effect, error) {
 			next.Release.PublishedVersions[p.RepoID] = p.PublishedVersion
 		}
 		node.ActiveArtifactID = p.ArtifactID
-		// Keep pinned upstreams aligned with released upstream artifacts.
+		// Keep pinned upstreams aligned across the full transitive closure.
 		if node.PinnedUpstreams == nil {
 			node.PinnedUpstreams = map[string]string{}
 		}
-		for _, dep := range node.Deps {
+		for _, dep := range nodePinDeps(node) {
 			if relArt, ok := next.Release.ReleasedArtifacts[dep]; ok {
 				node.PinnedUpstreams[dep] = relArt
 			} else if depNode, ok := next.Nodes[dep]; ok {
@@ -557,11 +585,11 @@ func Apply(prev State, ev Event) (State, []Effect, error) {
 			n := next.Nodes[id]
 			if n.Kind == KindAgentManaged {
 				n.Status = StatusReadyToMerge
-				effects = append(effects, Effect{
-					Kind:       EffectDeliverReady,
+				queueOutbox(&next, &effects, OutboxTask{
 					RepoID:     n.RepoID,
-					Attempt:    n.Attempt,
+					Action:     OutboxDeliverReady,
 					ArtifactID: n.ActiveArtifactID,
+					Attempt:    n.Attempt,
 				})
 			}
 		}
@@ -588,8 +616,21 @@ func Apply(prev State, ev Event) (State, []Effect, error) {
 		switch p.Phase {
 		case "draft":
 			node.DraftPR = rec
+			clearOutboxIfMatches(&next, p.RepoID, OutboxDeliverDraft, p.ArtifactID)
 		case "ready":
 			node.ReadyPR = rec
+			clearOutboxIfMatches(&next, p.RepoID, OutboxDeliverReady, p.ArtifactID)
+		case "demoted":
+			node.ReadyPR = nil
+			if p.PRID != "" {
+				rec.Phase = "draft"
+				node.DraftPR = rec
+			}
+			clearOutboxIfMatches(&next, p.RepoID, OutboxDemoteDraft, "")
+		case "closed":
+			node.ReadyPR = nil
+			node.DraftPR = nil
+			clearOutboxIfMatches(&next, p.RepoID, OutboxClosePR, "")
 		default:
 			return prev, nil, fmt.Errorf("%w: invalid delivery phase %q", ErrInvalidTransition, p.Phase)
 		}
@@ -600,6 +641,16 @@ func Apply(prev State, ev Event) (State, []Effect, error) {
 			return prev, nil, err
 		}
 		abortInFlightRelease(&next, "changeset canceled")
+		for _, id := range next.TopoOrder {
+			n := next.Nodes[id]
+			if n != nil && (n.ReadyPR != nil || n.DraftPR != nil) {
+				queueOutbox(&next, &effects, OutboxTask{
+					RepoID: id,
+					Action: OutboxClosePR,
+					Reason: p.Reason,
+				})
+			}
+		}
 		next.Status = ChangeSetCanceled
 		next.CancelReason = p.Reason
 
@@ -704,9 +755,9 @@ func CheckInvariants(s State) []string {
 				violations = append(violations, fmt.Sprintf("I3: agent node %s is %s with attempt=%d", id, n.Status, n.Attempt))
 			}
 		}
-		// I1: Dependency & pinning consistency for verified / ready_to_merge agent nodes.
+		// I1: Transitive dependency & pinning consistency for verified / ready_to_merge agent nodes.
 		if n.Kind == KindAgentManaged && (n.Status == StatusVerified || n.Status == StatusReadyToMerge) {
-			for _, depID := range n.Deps {
+			for _, depID := range nodePinDeps(n) {
 				dep := s.Nodes[depID]
 				if dep == nil {
 					violations = append(violations, fmt.Sprintf("I1: node %s references missing dep %s", id, depID))
@@ -757,9 +808,40 @@ func depsReady(s State, n *NodeState) bool {
 	return true
 }
 
+func nodePinDeps(n *NodeState) []string {
+	if len(n.TransitiveDeps) > 0 {
+		return n.TransitiveDeps
+	}
+	return n.Deps
+}
+
+func computeTransitiveDeps(s State, repoID string) []string {
+	visited := make(map[string]bool)
+	queue := append([]string(nil), s.Nodes[repoID].Deps...)
+	for len(queue) > 0 {
+		cur := queue[0]
+		queue = queue[1:]
+		if visited[cur] {
+			continue
+		}
+		visited[cur] = true
+		if depNode, ok := s.Nodes[cur]; ok {
+			queue = append(queue, depNode.Deps...)
+		}
+	}
+	var out []string
+	for _, id := range s.TopoOrder {
+		if visited[id] {
+			out = append(out, id)
+		}
+	}
+	return out
+}
+
 func currentUpstreamPins(s State, n *NodeState) map[string]string {
-	pins := make(map[string]string, len(n.Deps))
-	for _, depID := range n.Deps {
+	deps := nodePinDeps(n)
+	pins := make(map[string]string, len(deps))
+	for _, depID := range deps {
 		if dep, ok := s.Nodes[depID]; ok {
 			pins[depID] = dep.ActiveArtifactID
 		}
@@ -768,7 +850,7 @@ func currentUpstreamPins(s State, n *NodeState) map[string]string {
 }
 
 func upstreamsDrifted(s State, n *NodeState) bool {
-	for _, depID := range n.Deps {
+	for _, depID := range nodePinDeps(n) {
 		dep := s.Nodes[depID]
 		if dep == nil {
 			return true
@@ -783,16 +865,59 @@ func upstreamsDrifted(s State, n *NodeState) bool {
 	return false
 }
 
-func propagateUpstreamChange(s *State, upstreamID, newArtID string, impacts map[string]*ImpactSummary) {
-	// Mark direct dependents first, and cascade ready_to_merge / verified
-	// invalidation downstream in topological order so I1 always holds.
+func queueOutbox(s *State, effects *[]Effect, task OutboxTask) {
+	if s.Outbox == nil {
+		s.Outbox = make(map[string]*OutboxTask)
+	}
+	tCopy := task
+	s.Outbox[task.RepoID] = &tCopy
+	var kind EffectKind
+	switch task.Action {
+	case OutboxDeliverDraft:
+		kind = EffectDeliverDraft
+	case OutboxDeliverReady:
+		kind = EffectDeliverReady
+	case OutboxDemoteDraft:
+		kind = EffectDemoteDraft
+	case OutboxClosePR:
+		kind = EffectClosePR
+	}
+	if kind != "" && effects != nil {
+		*effects = append(*effects, Effect{
+			Kind:       kind,
+			RepoID:     task.RepoID,
+			Attempt:    task.Attempt,
+			ArtifactID: task.ArtifactID,
+			Reason:     task.Reason,
+		})
+	}
+}
+
+func clearOutboxIfMatches(s *State, repoID string, action OutboxAction, artifactID string) {
+	if s.Outbox == nil {
+		return
+	}
+	cur, ok := s.Outbox[repoID]
+	if !ok || cur == nil || cur.Action != action {
+		return
+	}
+	if artifactID != "" && cur.ArtifactID != "" && cur.ArtifactID != artifactID {
+		return
+	}
+	delete(s.Outbox, repoID)
+}
+
+func propagateUpstreamChange(s *State, upstreamID, newArtID string, impacts map[string]*ImpactSummary) []Effect {
+	// Mark direct dependents first, and cascade invalidation through BOTH
+	// External and AgentManaged intermediate nodes so transitive closure I1 holds!
+	var effects []Effect
 	affected := map[string]bool{upstreamID: true}
 	for _, id := range s.TopoOrder {
 		if id == upstreamID {
 			continue
 		}
 		n := s.Nodes[id]
-		if n == nil || n.Kind != KindAgentManaged {
+		if n == nil {
 			continue
 		}
 		direct := slices.Contains(n.Deps, upstreamID)
@@ -806,7 +931,12 @@ func propagateUpstreamChange(s *State, upstreamID, newArtID string, impacts map[
 		if !direct && !transitive {
 			continue
 		}
-		if direct && impacts != nil {
+		// Always propagate affected marker through External intermediate nodes!
+		if n.Kind != KindAgentManaged {
+			affected[id] = true
+			continue
+		}
+		if impacts != nil {
 			if imp, ok := impacts[id]; ok && imp != nil {
 				n.PendingImpact = cloneImpact(imp)
 			}
@@ -817,6 +947,14 @@ func propagateUpstreamChange(s *State, upstreamID, newArtID string, impacts map[
 				UpstreamArtifactID: newArtID,
 			}
 		}
+		if n.ReadyPR != nil {
+			queueOutbox(s, &effects, OutboxTask{
+				RepoID:     id,
+				Action:     OutboxDemoteDraft,
+				ArtifactID: n.ReadyPR.ArtifactID,
+				Reason:     fmt.Sprintf("upstream %s updated to %s", upstreamID, newArtID),
+			})
+		}
 		switch n.Status {
 		case StatusVerified, StatusReadyToMerge, StatusNeedsAttention:
 			n.Status = StatusReverifyRequired
@@ -826,28 +964,41 @@ func propagateUpstreamChange(s *State, upstreamID, newArtID string, impacts map[
 			affected[id] = true
 		}
 	}
+	return effects
 }
 
-func invalidateTransitiveReady(s *State, rootID string) {
+func invalidateTransitiveReady(s *State, rootID string) []Effect {
+	var effects []Effect
 	affected := map[string]bool{rootID: true}
 	for _, id := range s.TopoOrder {
 		if id == rootID {
 			continue
 		}
 		n := s.Nodes[id]
-		if n == nil || n.Kind != KindAgentManaged {
+		if n == nil {
 			continue
 		}
 		for _, depID := range n.Deps {
 			if affected[depID] {
-				if n.Status == StatusReadyToMerge || n.Status == StatusVerified {
-					n.Status = StatusReverifyRequired
-				}
 				affected[id] = true
+				if n.Kind == KindAgentManaged {
+					if n.ReadyPR != nil {
+						queueOutbox(s, &effects, OutboxTask{
+							RepoID:     id,
+							Action:     OutboxDemoteDraft,
+							ArtifactID: n.ReadyPR.ArtifactID,
+							Reason:     fmt.Sprintf("upstream %s invalidated", rootID),
+						})
+					}
+					if n.Status == StatusReadyToMerge || n.Status == StatusVerified {
+						n.Status = StatusReverifyRequired
+					}
+				}
 				break
 			}
 		}
 	}
+	return effects
 }
 
 func abortInFlightRelease(s *State, reason string) {

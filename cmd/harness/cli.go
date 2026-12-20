@@ -57,7 +57,7 @@ Usage:
   harness resume  --spec <changeset.json> [--unsafe-local] [--auto-release]
   harness status  --state <state_dir> [--json]
   harness review  --spec <changeset.json> --repo <id> (--approve | --reject --feedback <msg> | --resolve-gap) [--reviewer <name>] [--note <msg>]
-  harness release --spec <changeset.json> [--unsafe-local]
+  harness release --spec <changeset.json> [--unsafe-local] [--allow-rolling-incompatibility]
   harness cancel  --spec <changeset.json> [--reason <msg>]
   harness analyze --spec <changeset.json>
   harness eval    [--tasks all|T01,T02] [--arms baseline,runtime] [--repeats 1] [--budget 24] [--rounds 3] [--out <dir>] [--unsafe-local]
@@ -222,6 +222,7 @@ func cmdRelease(ctx context.Context, args []string) error {
 	fs := flag.NewFlagSet("release", flag.ContinueOnError)
 	specPath := fs.String("spec", "", "path to ChangeSet JSON spec")
 	unsafeLocal := fs.Bool("unsafe-local", false, "run release checks on host instead of Docker")
+	allowRolling := fs.Bool("allow-rolling-incompatibility", false, "allow predictive release completion when mixed-version rolling compatibility requires coordinated deployment")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -242,7 +243,9 @@ func cmdRelease(ctx context.Context, args []string) error {
 	}
 	defer func() { _ = coord.Close() }()
 
-	if err := coord.Release(ctx); err != nil {
+	if err := coord.VerifyPredictiveRelease(ctx, runtime.ReleaseOptions{
+		AllowRollingIncompatibility: *allowRolling,
+	}); err != nil {
 		printStateTable(coord.State())
 		return err
 	}

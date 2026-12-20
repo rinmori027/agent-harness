@@ -25,15 +25,69 @@ type ServiceRuntimeConfig struct {
 	ReadyHTTP string            `json:"ready_http,omitempty"` // e.g. "/healthz"
 }
 
+// CompatibilityPolicy controls how mixed-version rolling-upgrade outcomes
+// (new->old and old->new) affect release verification.
+type CompatibilityPolicy string
+
+const (
+	// CompatStrict requires new->new, new->old, AND old->new to all pass.
+	CompatStrict CompatibilityPolicy = "strict"
+	// CompatForwardOnly (default) requires new->new and new->old to pass; if
+	// old->new fails (caller must upgrade before callee), it flags NeedsAttention
+	// so operators explicitly confirm rollout order instead of silently passing.
+	CompatForwardOnly CompatibilityPolicy = "forward_only"
+	// CompatBreakingCoordinated requires new->new to pass and flags NeedsAttention
+	// whenever either new->old or old->new fails (coordinated lockstep rollout).
+	CompatBreakingCoordinated CompatibilityPolicy = "breaking_coordinated"
+)
+
 // ContractEdgeConfig declares one directed runtime edge (From -> To) together
 // with an external Go probe directory (ProbeDir) compiled into an isolated
 // black-box binary that exercises the live services over loopback.
 type ContractEdgeConfig struct {
-	From     string `json:"from"`
-	To       string `json:"to"`
-	Protocol string `json:"protocol,omitempty"`
-	Contract string `json:"contract,omitempty"`
-	ProbeDir string `json:"probe_dir"`
+	From                string              `json:"from"`
+	To                  string              `json:"to"`
+	Protocol            string              `json:"protocol,omitempty"`
+	Contract            string              `json:"contract,omitempty"`
+	ProbeDir            string              `json:"probe_dir"`
+	CompatibilityPolicy CompatibilityPolicy `json:"compatibility_policy,omitempty"`
+}
+
+// EvaluateCompatibility evaluates a MixedVersionMatrixResult against policy.
+// Returns (blocked, needsAttention, reason).
+func EvaluateCompatibility(policy CompatibilityPolicy, m MixedVersionMatrixResult) (blocked bool, needsAttention bool, reason string) {
+	if policy == "" {
+		policy = CompatForwardOnly
+	}
+	edge := m.Edge.From + "->" + m.Edge.To
+	if !m.NewToNew.Passed {
+		return true, false, fmt.Sprintf("contract %s new->new failed: %s", edge, m.NewToNew.Error)
+	}
+	switch policy {
+	case CompatStrict:
+		if !m.NewToOld.Passed {
+			return true, false, fmt.Sprintf("contract %s strict policy violated: new->old failed: %s", edge, m.NewToOld.Error)
+		}
+		if !m.OldToNew.Passed {
+			return true, false, fmt.Sprintf("contract %s strict policy violated: old->new failed: %s", edge, m.OldToNew.Error)
+		}
+		return false, false, ""
+	case CompatBreakingCoordinated:
+		if !m.NewToOld.Passed || !m.OldToNew.Passed {
+			return false, true, fmt.Sprintf("contract %s breaks rolling compatibility (new->old=%v, old->new=%v): coordinated rollout approval required",
+				edge, m.NewToOld.Passed, m.OldToNew.Passed)
+		}
+		return false, false, ""
+	default: // CompatForwardOnly
+		if !m.NewToOld.Passed {
+			return true, false, fmt.Sprintf("contract %s forward_only policy violated: new->old failed: %s", edge, m.NewToOld.Error)
+		}
+		if !m.OldToNew.Passed {
+			return false, true, fmt.Sprintf("contract %s old->new incompatible (%s): must deploy %s before %s (needs human approval)",
+				edge, m.OldToNew.Error, m.Edge.From, m.Edge.To)
+		}
+		return false, false, ""
+	}
 }
 
 // ContractRunSpec executes one directed edge (From -> To) with specific repo

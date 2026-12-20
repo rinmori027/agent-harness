@@ -1,6 +1,7 @@
 package gate
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"io/fs"
@@ -11,9 +12,82 @@ import (
 
 	"golang.org/x/mod/modfile"
 	"golang.org/x/mod/module"
+	"golang.org/x/mod/semver"
 	"golang.org/x/mod/sumdb/dirhash"
 	modzip "golang.org/x/mod/zip"
 )
+
+// ParseGoModRequires reads repoDir/go.mod and returns the module's own path
+// plus a map of required modulePath -> version.
+func ParseGoModRequires(repoDir string) (modulePath string, requires map[string]string, err error) {
+	raw, err := os.ReadFile(filepath.Join(repoDir, "go.mod"))
+	if err != nil {
+		return "", nil, err
+	}
+	mf, err := modfile.Parse("go.mod", raw, nil)
+	if err != nil || mf.Module == nil {
+		return "", nil, fmt.Errorf("parse go.mod in %s: %v", repoDir, err)
+	}
+	requires = make(map[string]string, len(mf.Require))
+	for _, r := range mf.Require {
+		if r != nil && r.Mod.Path != "" && r.Mod.Version != "" {
+			requires[r.Mod.Path] = r.Mod.Version
+		}
+	}
+	return mf.Module.Mod.Path, requires, nil
+}
+
+// ValidateModuleVersionBump verifies that newVer is a valid SemVer, does not
+// downgrade from currentVer (when non-empty), and matches modulePath's Go
+// major-version suffix rule (v2+ requires /vN suffix).
+func ValidateModuleVersionBump(modulePath, currentVer, newVer string) error {
+	if !semver.IsValid(newVer) {
+		return fmt.Errorf("invalid semantic version %q for %s", newVer, modulePath)
+	}
+	if err := module.Check(modulePath, newVer); err != nil {
+		return fmt.Errorf("module/version compatibility check for %s@%s: %w", modulePath, newVer, err)
+	}
+	if currentVer != "" && semver.IsValid(currentVer) && semver.Compare(newVer, currentVer) < 0 {
+		return fmt.Errorf("version downgrade forbidden for %s: %s -> %s", modulePath, currentVer, newVer)
+	}
+	return nil
+}
+
+// StripSyntheticGoSumEntries removes go.sum entries for locally synthesized
+// predictive modules so delivered PR branches never commit fabricated local
+// zip hashes that will diverge once real upstream tags are cut.
+func StripSyntheticGoSumEntries(repoDir string, syntheticModules []PublishedModule) error {
+	sumPath := filepath.Join(repoDir, "go.sum")
+	raw, err := os.ReadFile(sumPath)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	strip := make(map[string]bool, len(syntheticModules)*2)
+	for _, m := range syntheticModules {
+		strip[m.Path+" "+m.Version] = true
+		strip[m.Path+" "+m.Version+"/go.mod"] = true
+	}
+	var kept []string
+	for _, line := range strings.Split(string(raw), "\n") {
+		trimmed := strings.TrimSpace(line)
+		if trimmed == "" {
+			continue
+		}
+		fields := strings.Fields(trimmed)
+		if len(fields) >= 2 && strip[fields[0]+" "+fields[1]] {
+			continue
+		}
+		kept = append(kept, line)
+	}
+	if len(kept) == 0 {
+		_ = os.Remove(sumPath)
+		return nil
+	}
+	return os.WriteFile(sumPath, []byte(strings.Join(kept, "\n")+"\n"), 0o644)
+}
 
 // PublishedModule describes a module published into a local GOMODCACHE together
 // with the exact h1: checksums needed for go.sum under -mod=readonly and GOWORK=off.

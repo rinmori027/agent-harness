@@ -269,7 +269,7 @@ func instrumentFrozenTestSource(filename string, raw []byte, nonce string) ([]by
 		}
 		param := fn.Type.Params.List[0]
 		if len(param.Names) == 0 || param.Names[0].Name == "" || param.Names[0].Name == "_" {
-			continue
+			return nil, nil, fmt.Errorf("frozen test %s in %s must declare a named *testing.T parameter (unnamed '_' cannot be attested)", name, filename)
 		}
 		tVar := param.Names[0].Name
 		lbraceOffset := fset.Position(fn.Body.Lbrace).Offset + 1

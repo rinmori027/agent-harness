@@ -28,7 +28,7 @@ type Options struct {
 	ModelFactory    func(repoID string, attempt int) (agent.Model, error)
 	CompactionModel agent.Model // optional model for compaction checkpoints
 	BudgetProfile   *budget.Profile
-	Forge          delivery.Forge
+	Forge           delivery.Forge
 	// GoCacheSeedDir optionally provides an already-warmed trusted read-only GOCACHE
 	// seed directory (skipping per-Coordinator baseline cache warming).
 	GoCacheSeedDir string
@@ -44,28 +44,32 @@ type NodeMetrics struct {
 }
 
 // Coordinator is the single-writer, event-sourced runtime for a multi-repo ChangeSet.
+// Delivery reconciliation lives in delivery.go, static impact analysis in impact.go,
+// predictive GOWORK=off release verification in release.go, and node execution in runner.go.
 type Coordinator struct {
 	spec           ChangeSetSpec
 	opts           Options
 	backend        execution.Executor
+	forge          delivery.Forge
 	journal        *workflow.FileJournal
 	cas            *cas.LocalFSStore
 	dag            *graph.DAG
 	repos          map[string]materializedRepo
-	budgetLedger   *budget.Ledger
 	goCacheSeedDir string
 
-	mu          sync.Mutex
-	state       workflow.State
-	guides      map[string]string
-	metrics     map[string]NodeMetrics
-	effectQueue []workflow.Effect
+	budgetMu     sync.Mutex
+	budgetLedger *budget.Ledger
+
+	mu      sync.Mutex
+	state   workflow.State
+	guides  map[string]string
+	metrics map[string]NodeMetrics
 }
 
 // Open initializes a new ChangeSet or resumes an existing one from spec.StateDir.
 // It acquires the exclusive FileJournal flock, replays all committed events,
-// captures fail-closed baselines for any uninitialized node, and pre-warms the
-// trusted read-only GoCacheSeedDir.
+// initializes Forge (from opts.Forge or spec.Forge), captures fail-closed
+// baselines for any uninitialized node, and pre-warms GoCacheSeedDir.
 func Open(ctx context.Context, spec ChangeSetSpec, opts Options) (*Coordinator, error) {
 	if err := spec.Validate(); err != nil {
 		return nil, err
@@ -90,6 +94,15 @@ func Open(ctx context.Context, spec ChangeSetSpec, opts Options) (*Coordinator, 
 	if err != nil {
 		_ = journal.Close()
 		return nil, fmt.Errorf("open cas store: %w", err)
+	}
+
+	forge := opts.Forge
+	if forge == nil && spec.Forge != nil {
+		forge, err = spec.Forge.BuildForge(blobStore)
+		if err != nil {
+			_ = journal.Close()
+			return nil, fmt.Errorf("configure forge: %w", err)
+		}
 	}
 
 	repos, err := materializeRepos(spec.StateDir, spec.Repos)
@@ -137,6 +150,7 @@ func Open(ctx context.Context, spec ChangeSetSpec, opts Options) (*Coordinator, 
 		spec:    spec,
 		opts:    opts,
 		backend: opts.Backend,
+		forge:   forge,
 		journal: journal,
 		cas:     blobStore,
 		dag:     dag,
@@ -169,16 +183,6 @@ func Open(ctx context.Context, spec ChangeSetSpec, opts Options) (*Coordinator, 
 		}
 	}
 
-	// Setup or recover upper-bound budget ledger if configured.
-	if spec.Budget != nil && opts.BudgetProfile != nil {
-		ledger, err := openOrRecoverBudget(filepath.Join(spec.StateDir, "budget"), spec, *opts.BudgetProfile)
-		if err != nil {
-			_ = journal.Close()
-			return nil, fmt.Errorf("init budget ledger: %w", err)
-		}
-		c.budgetLedger = ledger
-	}
-
 	// Pre-warm trusted read-only GoCacheSeedDir once from baseline (or reuse caller's seed).
 	if opts.GoCacheSeedDir != "" {
 		c.goCacheSeedDir = opts.GoCacheSeedDir
@@ -191,7 +195,7 @@ func Open(ctx context.Context, spec ChangeSetSpec, opts Options) (*Coordinator, 
 		c.goCacheSeedDir = seedDir
 	}
 
-	// Fail-closed baseline capture for any node missing BaselineArtifact / BaselinePassed.
+	// Fail-closed baseline capture for any node missing BaselineCaptured.
 	if err := c.ensureBaselinesCaptured(ctx); err != nil {
 		_ = journal.Close()
 		return nil, err
@@ -247,22 +251,31 @@ func (c *Coordinator) CAS() *cas.LocalFSStore { return c.cas }
 
 // BudgetSnapshot returns the authoritative upper-bound budget ledger snapshot (if enabled).
 func (c *Coordinator) BudgetSnapshot() *budget.Snapshot {
-	if c.budgetLedger == nil {
+	c.budgetMu.Lock()
+	ledger := c.budgetLedger
+	c.budgetMu.Unlock()
+	if ledger == nil {
 		return nil
 	}
-	snap := c.budgetLedger.Snapshot()
+	snap := ledger.Snapshot()
 	return &snap
 }
 
 // Run executes the ChangeSet to quiescence using continuous dependency-ready
 // scheduling (no wave barrier):
-//  1. Resumes any node left in StatusRunning after a prior crash.
+//  1. Reconciles any durable Outbox deliveries left pending by a prior crash.
 //  2. Rolls back any interrupted in-flight release cleanly.
-//  3. Dispatches ready nodes concurrently up to spec.Concurrency, starting
-//     downstreams the instant their own dependencies verify.
-//  4. Executes Draft PR delivery effects if Forge is configured.
-//  5. If spec.AutoRelease is true and all nodes are verified, runs Release(ctx).
+//  3. Resumes any node left in StatusRunning after a prior crash.
+//  4. Dispatches ready nodes concurrently up to spec.Concurrency, pinning the
+//     full transitive dependency closure.
+//  5. Reconciles durable Outbox deliveries (draft / ready / demote / close).
+//  6. If spec.AutoRelease is true and all nodes are verified, runs Release(ctx).
 func (c *Coordinator) Run(ctx context.Context) (workflow.State, error) {
+	// Step 0: Reconcile any pending durable Outbox actions left by a prior crash!
+	if err := c.SyncDelivery(ctx); err != nil {
+		return c.State(), err
+	}
+
 	// If a prior process crashed mid-release, roll it back transactionally first.
 	if st := c.State(); st.Release != nil && st.Release.InFlight {
 		if err := c.appendEvent(ctx, workflow.EventReleaseFailed, workflow.ReleaseFailedPayload{
@@ -306,7 +319,6 @@ func (c *Coordinator) Run(ctx context.Context) (workflow.State, error) {
 
 	// Step 2: Continuous scheduling loop.
 	for {
-		// Dispatch every ready node not already running.
 		cur := c.State()
 		if cur.Status == workflow.ChangeSetCanceled {
 			break
@@ -317,8 +329,13 @@ func (c *Coordinator) Run(ctx context.Context) (workflow.State, error) {
 			}
 			n := cur.Nodes[id]
 			nextAttempt := n.Attempt + 1
-			pins := make(map[string]string, len(n.Deps))
-			for _, depID := range n.Deps {
+			// Pin full transitive dependency closure so I1 holds end-to-end!
+			pinDeps := n.TransitiveDeps
+			if len(pinDeps) == 0 {
+				pinDeps = n.Deps
+			}
+			pins := make(map[string]string, len(pinDeps))
+			for _, depID := range pinDeps {
 				pins[depID] = cur.Nodes[depID].ActiveArtifactID
 			}
 			if err := c.appendEvent(ctx, workflow.EventNodeStarted, workflow.NodeStartedPayload{
@@ -355,13 +372,13 @@ func (c *Coordinator) Run(ctx context.Context) (workflow.State, error) {
 			if err := c.commitNodeOutcome(ctx, res.repoID, res.attempt, res.outcome); err != nil {
 				return c.State(), err
 			}
-			if err := c.drainDeliveryEffects(ctx); err != nil {
+			if err := c.SyncDelivery(ctx); err != nil {
 				return c.State(), err
 			}
 		}
 	}
 
-	if err := c.drainDeliveryEffects(ctx); err != nil {
+	if err := c.SyncDelivery(ctx); err != nil {
 		return c.State(), err
 	}
 
@@ -373,167 +390,10 @@ func (c *Coordinator) Run(ctx context.Context) (workflow.State, error) {
 	return c.State(), nil
 }
 
-// Release executes the transactional Phase-2 release pipeline:
-//  1. Publishes upstream modules into a local read-only GOMODCACHE at spec.ReleaseVersion.
-//  2. Bumps go.mod + go.sum for every downstream module (zero local replace directives).
-//  3. Verifies every AgentManaged node with GOWORK=off + GOPROXY=off + -mod=readonly.
-//  4. Runs generic mixed-version black-box ContractGate matrix for every declared edge.
-//  5. On ANY failure, appends EventReleaseFailed to roll back all releasing nodes cleanly.
-//  6. On full pass, appends EventReleaseCompleted (-> ready_to_merge) and delivers Ready PRs via Forge.
-func (c *Coordinator) Release(ctx context.Context) error {
-	if !workflow.AllReadyForRelease(c.State()) {
-		return errors.New("cannot start release: not all nodes are verified")
-	}
-	if err := c.appendEvent(ctx, workflow.EventReleaseStarted, workflow.ReleaseStartedPayload{
-		Version: c.spec.ReleaseVersion,
-	}); err != nil {
-		return err
-	}
-	relAttempt := c.State().Release.Attempt
-
-	failRelease := func(failedRepo, reason string) error {
-		_ = c.appendEvent(context.WithoutCancel(ctx), workflow.EventReleaseFailed, workflow.ReleaseFailedPayload{
-			ReleaseAttempt: relAttempt,
-			FailedRepoID:   failedRepo,
-			Reason:         reason,
-		})
-		return fmt.Errorf("release failed (%s): %s", failedRepo, reason)
-	}
-
-	relTmp, err := os.MkdirTemp(filepath.Join(c.spec.StateDir, "runs"), fmt.Sprintf("release-%d-*", relAttempt))
-	if err != nil {
-		return failRelease("", err.Error())
-	}
-	defer func() { _ = os.RemoveAll(relTmp) }()
-
-	modCacheDir := filepath.Join(relTmp, "gomodcache")
-	if err := os.MkdirAll(modCacheDir, 0o755); err != nil {
-		return failRelease("", err.Error())
-	}
-
-	// Publish baseline versions (v0.1.0) first so any unbumped indirect baseline
-	// dependency stays resolvable offline, then publish upgraded modules at ReleaseVersion.
-	for _, id := range c.dag.TopoOrder {
-		if _, err := gate.PublishModuleToCache(modCacheDir, c.repos[id].BaselineDir, "v0.1.0"); err != nil {
-			// Non-library repos might still be valid Go modules; publish if possible.
-			continue
-		}
-	}
-
-	published := make(map[string]gate.PublishedModule)
-	releasedDirs := make(map[string]string, len(c.dag.TopoOrder))
-	baselineDirs := make(map[string]string, len(c.dag.TopoOrder))
-
-	curState := c.State()
-	for _, id := range c.dag.TopoOrder {
-		baselineDirs[id] = c.repos[id].BaselineDir
-		n := curState.Nodes[id]
-		nodeDir := filepath.Join(relTmp, "repos", id)
-		if err := c.cas.RestoreToNewDir(ctx, n.ActiveArtifactID, nodeDir); err != nil {
-			return failRelease(id, fmt.Sprintf("restore artifact %s: %v", n.ActiveArtifactID, err))
-		}
-
-		// Collect published upstream modules needed by this repo's go.mod.
-		dagNode := c.dag.Nodes[id]
-		var toBump []gate.PublishedModule
-		for _, depID := range dagNode.CompileDeps {
-			if pm, ok := published[depID]; ok {
-				toBump = append(toBump, pm)
-			}
-		}
-		if len(toBump) > 0 {
-			if err := gate.BumpGoModRequires(nodeDir, toBump); err != nil {
-				return failRelease(id, fmt.Sprintf("bump go.mod requires: %v", err))
-			}
-		}
-
-		// Verify AgentManaged nodes strictly under GOWORK=off + GOPROXY=off!
-		if n.Kind == workflow.KindAgentManaged {
-			mr := c.repos[id]
-			rep, err := gate.RunPipeline(ctx, gate.Input{
-				Backend:               c.backend,
-				Blobs:                 c.cas,
-				TargetRepoID:          id,
-				BaselineDir:           mr.BaselineDir,
-				CandidateDir:          nodeDir,
-				ProtectedPaths:        mr.Source.ProtectedPaths,
-				FrozenTests:           mr.Source.FrozenTests,
-				FrozenFeedback:        c.spec.FrozenFeedback,
-				BaselinePassed:        parseTestKeys(n.BaselinePassed),
-				DisableGoWork:         true,
-				ReadOnlyGoModCacheDir: modCacheDir,
-				GoCacheSeedDir:        c.goCacheSeedDir,
-			}, nil)
-			if err != nil {
-				return failRelease(id, fmt.Sprintf("GOWORK=off gate error: %v", err))
-			}
-			if !rep.Passed {
-				return failRelease(id, fmt.Sprintf("GOWORK=off verification failed:\n%s", rep.Feedback))
-			}
-			relArtID, err := c.cas.PutWorkspace(ctx, nodeDir)
-			if err != nil {
-				return failRelease(id, fmt.Sprintf("snapshot released tree: %v", err))
-			}
-			if err := c.appendEvent(ctx, workflow.EventReleaseNodePassed, workflow.ReleaseNodePassedPayload{
-				RepoID:           id,
-				ReleaseAttempt:   relAttempt,
-				ArtifactID:       relArtID,
-				PublishedVersion: c.spec.ReleaseVersion,
-				EvidenceRef:      firstEvidenceRef(rep.EvidenceRefs),
-			}); err != nil {
-				return failRelease(id, err.Error())
-			}
-		}
-
-		// Publish module into local GOMODCACHE for downstream dependents.
-		pm, err := gate.PublishModuleToCache(modCacheDir, nodeDir, c.spec.ReleaseVersion)
-		if err != nil {
-			return failRelease(id, fmt.Sprintf("publish module %s@%s: %v", id, c.spec.ReleaseVersion, err))
-		}
-		published[id] = pm
-		releasedDirs[id] = nodeDir
-	}
-
-	// Run generic black-box mixed-version contract verification for every declared edge!
-	var contractSummary *workflow.ContractSummary
-	if len(c.spec.ContractEdges) > 0 {
-		details := make(map[string]string, len(c.spec.ContractEdges))
-		allPassed := true
-		for _, edge := range c.spec.ContractEdges {
-			if edge.ProbeDir == "" {
-				continue
-			}
-			callerCfg, ok1 := c.spec.Services[edge.From]
-			calleeCfg, ok2 := c.spec.Services[edge.To]
-			if !ok1 || !ok2 {
-				return failRelease(edge.From, fmt.Sprintf("missing service runtime config for edge %s->%s", edge.From, edge.To))
-			}
-			matrix := gate.RunMixedVersionMatrix(ctx, c.backend, edge, callerCfg, calleeCfg, baselineDirs, releasedDirs, c.goCacheSeedDir)
-			edgeKey := edge.From + "->" + edge.To
-			details[edgeKey] = fmt.Sprintf("new->new=%v new->old=%v old->new=%v", matrix.NewToNew.Passed, matrix.NewToOld.Passed, matrix.OldToNew.Passed)
-			if !matrix.NewToNew.Passed {
-				allPassed = false
-				return failRelease(edge.From, fmt.Sprintf("contract %s new->new failed: %s", edgeKey, matrix.NewToNew.Error))
-			}
-		}
-		contractSummary = &workflow.ContractSummary{
-			Passed:  allPassed,
-			Details: details,
-		}
-	}
-
-	if err := c.appendEvent(ctx, workflow.EventReleaseCompleted, workflow.ReleaseCompletedPayload{
-		ReleaseAttempt: relAttempt,
-		ContractMatrix: contractSummary,
-	}); err != nil {
-		return err
-	}
-	return c.drainDeliveryEffects(ctx)
-}
-
 // IngestUpstreamRevision snapshots a new revision of an External upstream repo
-// into CAS, computes static API/constant diff impacts for every direct downstream,
-// and appends EventUpstreamIngested.
+// into CAS, computes fail-closed static API/constant diff impacts for all
+// transitive AgentManaged downstreams, appends EventUpstreamIngested, and
+// reconciles any PR demotions queued in State.Outbox.
 func (c *Coordinator) IngestUpstreamRevision(ctx context.Context, repoID, newDir, migrationGuide string) error {
 	if _, ok := c.repos[repoID]; !ok {
 		return fmt.Errorf("%w: %s", workflow.ErrUnknownNode, repoID)
@@ -547,50 +407,66 @@ func (c *Coordinator) IngestUpstreamRevision(ctx context.Context, repoID, newDir
 		c.guides[repoID] = strings.TrimSpace(migrationGuide)
 		c.mu.Unlock()
 	}
-	impacts := c.computeDownstreamImpacts(ctx, repoID, artID, newDir)
-	return c.appendEvent(ctx, workflow.EventUpstreamIngested, workflow.UpstreamIngestedPayload{
+	var impacts map[string]*workflow.ImpactSummary
+	if c.hasVerifiedDownstreams(repoID) {
+		impacts = c.computeDownstreamImpacts(ctx, repoID, artID, newDir)
+	}
+	if err := c.appendEvent(ctx, workflow.EventUpstreamIngested, workflow.UpstreamIngestedPayload{
 		RepoID:            repoID,
 		ArtifactID:        artID,
 		DownstreamImpacts: impacts,
-	})
+	}); err != nil {
+		return err
+	}
+	return c.SyncDelivery(ctx)
 }
 
-// Approve promotes a needs_attention node to verified (human review exit).
+// Approve promotes a needs_attention node to verified and reconciles draft delivery.
 func (c *Coordinator) Approve(ctx context.Context, repoID, reviewer, note string) error {
 	if err := c.appendEvent(ctx, workflow.EventReviewApproved, workflow.ReviewApprovedPayload{
 		RepoID: repoID, Reviewer: reviewer, Note: note,
 	}); err != nil {
 		return err
 	}
-	return c.drainDeliveryEffects(ctx)
+	return c.SyncDelivery(ctx)
 }
 
-// Reject sends a node back to stale with human review feedback.
+// Reject sends a node back to stale with human review feedback and demotes any invalidated Ready PR.
 func (c *Coordinator) Reject(ctx context.Context, repoID, reviewer, feedback string) error {
-	return c.appendEvent(ctx, workflow.EventReviewRejected, workflow.ReviewRejectedPayload{
+	if err := c.appendEvent(ctx, workflow.EventReviewRejected, workflow.ReviewRejectedPayload{
 		RepoID: repoID, Reviewer: reviewer, Feedback: feedback,
-	})
+	}); err != nil {
+		return err
+	}
+	return c.SyncDelivery(ctx)
 }
 
-// ResolveGap unblocks a blocked node so it re-enters stale.
+// ResolveGap unblocks a blocked node so it re-enters stale (preserving its LastCheckpoint workspace).
 func (c *Coordinator) ResolveGap(ctx context.Context, repoID, note string) error {
 	return c.appendEvent(ctx, workflow.EventGapResolved, workflow.GapResolvedPayload{
 		RepoID: repoID, Note: note,
 	})
 }
 
-// NotifyMainAdvanced invalidates affected verified / ready_to_merge nodes when main advances.
+// NotifyMainAdvanced invalidates affected verified / ready_to_merge nodes to
+// reverify_required and demotes any invalidated Ready PRs back to draft.
 func (c *Coordinator) NotifyMainAdvanced(ctx context.Context, repoID, newBaseCommit string) error {
-	return c.appendEvent(ctx, workflow.EventMainAdvanced, workflow.MainAdvancedPayload{
+	if err := c.appendEvent(ctx, workflow.EventMainAdvanced, workflow.MainAdvancedPayload{
 		RepoID: repoID, NewBaseCommit: newBaseCommit,
-	})
+	}); err != nil {
+		return err
+	}
+	return c.SyncDelivery(ctx)
 }
 
-// Cancel cleanly cancels the ChangeSet.
+// Cancel cleanly cancels the ChangeSet and closes all open PRs / deletes harness branches via Outbox.
 func (c *Coordinator) Cancel(ctx context.Context, reason string) error {
-	return c.appendEvent(ctx, workflow.EventChangeSetCanceled, workflow.ChangeSetCanceledPayload{
+	if err := c.appendEvent(ctx, workflow.EventChangeSetCanceled, workflow.ChangeSetCanceledPayload{
 		Reason: reason,
-	})
+	}); err != nil {
+		return err
+	}
+	return c.SyncDelivery(ctx)
 }
 
 func (c *Coordinator) bootstrapNewChangeSet(ctx context.Context) error {
@@ -611,6 +487,7 @@ func (c *Coordinator) bootstrapNewChangeSet(ctx context.Context) error {
 			RepoID:           id,
 			Kind:             kind,
 			Deps:             dn.Deps,
+			TransitiveDeps:   c.dag.TransitiveDeps(id),
 			RuntimeDeps:      dn.RuntimeDeps,
 			InitialArtifact:  initArt,
 			BaselineCommit:   mr.BaseCommit,
@@ -626,8 +503,6 @@ func (c *Coordinator) bootstrapNewChangeSet(ctx context.Context) error {
 }
 
 func (c *Coordinator) warmGoCacheSeed(ctx context.Context, seedDir string) error {
-	// Warm the shared baseline GOCACHE seed once using the leaf-most node so stdlib
-	// and common packages are compiled once and mounted read-only for all runs.
 	leafID := c.dag.TopoOrder[len(c.dag.TopoOrder)-1]
 	upDirs := make(map[string]string)
 	for _, id := range c.dag.TopoOrder {
@@ -649,12 +524,14 @@ func (c *Coordinator) ensureBaselinesCaptured(ctx context.Context) error {
 		if n.Kind != workflow.KindAgentManaged {
 			continue
 		}
-		if n.BaselineArtifact != "" && len(n.BaselinePassed) > 0 {
+		// Use explicit BaselineCaptured boolean so 0-test repos are not re-captured on every Open!
+		if n.BaselineCaptured {
 			continue
 		}
 		mr := c.repos[id]
-		baseUp := make(map[string]string, len(n.Deps))
-		for _, depID := range n.Deps {
+		compileDeps := c.dag.TransitiveCompileDeps(id)
+		baseUp := make(map[string]string, len(compileDeps))
+		for _, depID := range compileDeps {
 			baseUp[depID] = c.repos[depID].BaselineDir
 		}
 		passed, err := gate.CaptureBaselinePassedTests(ctx, c.backend, gate.OverlaySpec{
@@ -700,31 +577,35 @@ func (c *Coordinator) buildNodeRunRequest(node *workflow.NodeState, resumeCP *wo
 	}
 	c.mu.Unlock()
 	return nodeRunRequest{
-		RepoID:          node.RepoID,
-		Attempt:         node.Attempt,
-		ReverifyOnly:    node.ReverifyOnly,
-		BaselineDir:     mr.BaselineDir,
-		InitialArtID:    node.ActiveArtifactID,
-		BaselinePassed:  parseTestKeys(node.BaselinePassed),
-		PinnedUpstreams: node.PinnedUpstreams,
-		PendingImpact:   node.PendingImpact,
-		ResumeCP:        resumeCP,
-		ReviewFeedback:  node.ReviewFeedback,
-		ProtectedPaths:  mr.Source.ProtectedPaths,
-		FrozenTests:     mr.Source.FrozenTests,
-		FrozenFeedback:  c.spec.FrozenFeedback,
-		MigrationGuides: guidesCopy,
-		ModelFactory:    c.opts.ModelFactory,
-		CompactionModel: c.opts.CompactionModel,
+		RepoID:             node.RepoID,
+		Attempt:            node.Attempt,
+		ReverifyOnly:       node.ReverifyOnly,
+		BaselineDir:        mr.BaselineDir,
+		InitialArtID:       node.ActiveArtifactID,
+		ResumeWorkspaceCAS: node.ResumeWorkspaceCAS,
+		BaselinePassed:     parseTestKeys(node.BaselinePassed),
+		PinnedUpstreams:    node.PinnedUpstreams,
+		PendingImpact:      node.PendingImpact,
+		ResumeCP:           resumeCP,
+		LastGate:           node.LastGate,
+		ReviewFeedback:     node.ReviewFeedback,
+		ProtectedPaths:     mr.Source.ProtectedPaths,
+		FrozenTests:        mr.Source.FrozenTests,
+		FrozenFeedback:     c.spec.FrozenFeedback,
+		MigrationGuides:    guidesCopy,
+		ModelFactory:       c.opts.ModelFactory,
+		CompactionModel:    c.opts.CompactionModel,
 	}
 }
 
 func (c *Coordinator) commitNodeOutcome(ctx context.Context, repoID string, attempt int, out NodeOutcome) error {
 	switch out.Status {
 	case workflow.StatusVerified:
+		// Only compute downstream impact when verified/needs_attention/ready_to_merge
+		// downstreams already exist (avoiding wasted go/packages load on initial pass).
 		var impacts map[string]*workflow.ImpactSummary
-		if dn, ok := c.dag.Nodes[repoID]; ok && len(dn.Dependents) > 0 {
-			tmpDir, err := os.MkdirTemp(filepath.Join(c.spec.StateDir, "runs"), "impact-*")
+		if c.hasVerifiedDownstreams(repoID) {
+			tmpDir, err := os.MkdirTemp(filepath.Join(c.spec.StateDir, "runs"), "impact-up-*")
 			if err == nil {
 				defer func() { _ = os.RemoveAll(tmpDir) }()
 				if c.cas.RestoreToNewDir(ctx, out.ArtifactID, tmpDir) == nil {
@@ -767,163 +648,6 @@ func (c *Coordinator) commitNodeOutcome(ctx context.Context, repoID string, atte
 	}
 }
 
-func (c *Coordinator) computeDownstreamImpacts(ctx context.Context, upstreamID, newArtID, newDir string) map[string]*workflow.ImpactSummary {
-	dn, ok := c.dag.Nodes[upstreamID]
-	if !ok || len(dn.Dependents) == 0 {
-		return nil
-	}
-	cur := c.State()
-	prevArt := cur.Nodes[upstreamID].ActiveArtifactID
-	prevDir := c.repos[upstreamID].BaselineDir
-	if prevArt != "" {
-		tmpPrev, err := os.MkdirTemp(filepath.Join(c.spec.StateDir, "runs"), "prev-up-*")
-		if err == nil {
-			defer func() { _ = os.RemoveAll(tmpPrev) }()
-			if c.cas.RestoreToNewDir(ctx, prevArt, tmpPrev) == nil {
-				prevDir = tmpPrev
-			}
-		}
-	}
-
-	var prevSpecs, newSpecs []graph.RepoSpec
-	for _, id := range c.dag.TopoOrder {
-		mr := c.repos[id]
-		pDir := mr.BaselineDir
-		nDir := mr.BaselineDir
-		if id == upstreamID {
-			pDir = prevDir
-			nDir = newDir
-		}
-		prevSpecs = append(prevSpecs, graph.RepoSpec{ID: id, Dir: pDir})
-		newSpecs = append(newSpecs, graph.RepoSpec{ID: id, Dir: nDir})
-	}
-
-	oldAPI, err1 := graph.ExtractModuleAPI(ctx, graph.RepoSpec{ID: upstreamID, Dir: prevDir}, prevSpecs)
-	newAPI, err2 := graph.ExtractModuleAPI(ctx, graph.RepoSpec{ID: upstreamID, Dir: newDir}, newSpecs)
-	if err1 != nil || err2 != nil {
-		return nil
-	}
-	diff := graph.DiffModuleAPI(oldAPI, newAPI)
-	breakingKeys := diff.BreakingKeys()
-	changedSyms := make([]string, 0, len(breakingKeys))
-	for k := range breakingKeys {
-		changedSyms = append(changedSyms, k)
-	}
-	slices.Sort(changedSyms)
-
-	impacts := make(map[string]*workflow.ImpactSummary, len(dn.Dependents))
-	refsByRepo := make(map[string]*graph.RepoReferences, len(dn.Dependents))
-	for _, depID := range dn.Dependents {
-		if len(changedSyms) == 0 {
-			impacts[depID] = &workflow.ImpactSummary{
-				UpstreamRepoID:     upstreamID,
-				UpstreamArtifactID: newArtID,
-				HasSemanticRisk:    false,
-				Summary:            "no exported API or constant changes",
-			}
-			continue
-		}
-		depDir := c.repos[depID].BaselineDir
-		if depNode := cur.Nodes[depID]; depNode != nil && depNode.ActiveArtifactID != "" {
-			tmpDep, err := os.MkdirTemp(filepath.Join(c.spec.StateDir, "runs"), "dep-ref-*")
-			if err == nil {
-				defer func() { _ = os.RemoveAll(tmpDep) }()
-				if c.cas.RestoreToNewDir(ctx, depNode.ActiveArtifactID, tmpDep) == nil {
-					depDir = tmpDep
-				}
-			}
-		}
-		depSpecs := make([]graph.RepoSpec, len(prevSpecs))
-		copy(depSpecs, prevSpecs)
-		for i := range depSpecs {
-			if depSpecs[i].ID == depID {
-				depSpecs[i].Dir = depDir
-			}
-		}
-		if depDAG, err := graph.BuildDAG(depSpecs); err == nil {
-			if refs, err := graph.AnalyzeReferences(ctx, depDAG, depID, true); err == nil && refs != nil {
-				refsByRepo[depID] = refs
-			}
-		}
-	}
-
-	if len(changedSyms) > 0 {
-		report := graph.ComputeImpact(c.dag, upstreamID, diff, refsByRepo)
-		for _, di := range report.Downstreams {
-			if !slices.Contains(dn.Dependents, di.RepoID) {
-				continue
-			}
-			impacts[di.RepoID] = &workflow.ImpactSummary{
-				UpstreamRepoID:     upstreamID,
-				UpstreamArtifactID: newArtID,
-				ChangedSymbols:     changedSyms,
-				ReferencedSymbols:  slices.Clone(di.ImpactedSymbols),
-				HasSemanticRisk:    di.Risk == graph.RiskSymbolOverlap,
-				Summary:            fmt.Sprintf("%d changed symbol(s), %d referenced by %s", len(changedSyms), len(di.ImpactedSymbols), di.RepoID),
-			}
-		}
-	}
-	return impacts
-}
-
-func (c *Coordinator) drainDeliveryEffects(ctx context.Context) error {
-	c.mu.Lock()
-	pending := slices.Clone(c.effectQueue)
-	c.effectQueue = nil
-	c.mu.Unlock()
-
-	if c.opts.Forge == nil || len(pending) == 0 {
-		return nil
-	}
-	for _, eff := range pending {
-		if eff.Kind != workflow.EffectDeliverDraft && eff.Kind != workflow.EffectDeliverReady {
-			continue
-		}
-		phase := "draft"
-		draft := true
-		if eff.Kind == workflow.EffectDeliverReady {
-			phase = "ready"
-			draft = false
-		}
-		n := c.State().Nodes[eff.RepoID]
-		if n == nil || eff.ArtifactID == "" {
-			continue
-		}
-		branch := fmt.Sprintf("harness/%s/%s", c.spec.ID, eff.RepoID)
-		expectedOldSHA := ""
-		if n.ReadyPR != nil && n.ReadyPR.Branch == branch {
-			expectedOldSHA = n.ReadyPR.HeadSHA
-		} else if n.DraftPR != nil && n.DraftPR.Branch == branch {
-			expectedOldSHA = n.DraftPR.HeadSHA
-		}
-
-		commitMsg := fmt.Sprintf("harness(%s): %s update for %s (attempt %d)", c.spec.ID, phase, eff.RepoID, eff.Attempt)
-		newSHA, err := c.opts.Forge.PushBranch(ctx, eff.RepoID, branch, expectedOldSHA, n.BaselineCommit, eff.ArtifactID, commitMsg)
-		if err != nil {
-			return fmt.Errorf("forge push %s (%s): %w", eff.RepoID, phase, err)
-		}
-		idemKey := fmt.Sprintf("%s:%s:%s:%s", c.spec.ID, eff.RepoID, phase, eff.ArtifactID)
-		pr, err := c.opts.Forge.EnsurePR(ctx, eff.RepoID, branch, idemKey, draft,
-			fmt.Sprintf("[%s] Adapt %s (%s)", c.spec.ID, eff.RepoID, phase),
-			fmt.Sprintf("Artifact: %s\nPhase: %s", eff.ArtifactID, phase),
-		)
-		if err != nil {
-			return fmt.Errorf("forge EnsurePR %s (%s): %w", eff.RepoID, phase, err)
-		}
-		if err := c.appendEvent(ctx, workflow.EventDeliveryRecorded, workflow.DeliveryRecordedPayload{
-			RepoID:     eff.RepoID,
-			Phase:      phase,
-			PRID:       pr.ID,
-			Branch:     branch,
-			HeadSHA:    newSHA,
-			ArtifactID: eff.ArtifactID,
-		}); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
 func (c *Coordinator) appendEvent(ctx context.Context, evType workflow.EventType, payload any) error {
 	ev, err := workflow.NewEvent(evType, payload)
 	if err != nil {
@@ -933,7 +657,7 @@ func (c *Coordinator) appendEvent(ctx context.Context, evType workflow.EventType
 	defer c.mu.Unlock()
 
 	ev.Seq = c.state.LastSeq + 1
-	next, effects, err := workflow.Apply(c.state, ev)
+	next, _, err := workflow.Apply(c.state, ev)
 	if err != nil {
 		return err
 	}
@@ -946,11 +670,6 @@ func (c *Coordinator) appendEvent(ctx context.Context, evType workflow.EventType
 	}
 	next.LastSeq = committed.Seq
 	c.state = next
-	for _, eff := range effects {
-		if eff.Kind == workflow.EffectDeliverDraft || eff.Kind == workflow.EffectDeliverReady {
-			c.effectQueue = append(c.effectQueue, eff)
-		}
-	}
 	return nil
 }
 
@@ -962,6 +681,26 @@ func (c *Coordinator) recordMetrics(repoID string, out NodeOutcome) {
 	m.ToolCalls += out.ToolCalls
 	m.Rounds += out.Rounds
 	c.metrics[repoID] = m
+}
+
+// ensureBudgetLedger lazily initializes or recovers the upper-bound budget ledger
+// only when an Agent model call is actually about to execute (never during
+// review, cancel, or read-only operations).
+func (c *Coordinator) ensureBudgetLedger() (*budget.Ledger, error) {
+	if c.spec.Budget == nil || c.opts.BudgetProfile == nil {
+		return nil, nil
+	}
+	c.budgetMu.Lock()
+	defer c.budgetMu.Unlock()
+	if c.budgetLedger != nil {
+		return c.budgetLedger, nil
+	}
+	ledger, err := openOrRecoverBudget(filepath.Join(c.spec.StateDir, "budget"), c.spec, *c.opts.BudgetProfile)
+	if err != nil {
+		return nil, err
+	}
+	c.budgetLedger = ledger
+	return c.budgetLedger, nil
 }
 
 func openOrRecoverBudget(budgetRoot string, spec ChangeSetSpec, profile budget.Profile) (*budget.Ledger, error) {
@@ -1015,8 +754,14 @@ func openOrRecoverBudget(budgetRoot string, spec ChangeSetSpec, profile budget.P
 	if err != nil {
 		return nil, err
 	}
+	deadlineDur := 4 * time.Hour
+	if spec.Budget != nil && strings.TrimSpace(spec.Budget.Deadline) != "" {
+		if parsed, err := time.ParseDuration(spec.Budget.Deadline); err == nil && parsed > 0 {
+			deadlineDur = parsed
+		}
+	}
 	nextDir := filepath.Join(budgetRoot, fmt.Sprintf("gen-%06d", len(gens)+1))
-	return budget.Activate(nextDir, recovered, time.Now().Add(24*time.Hour))
+	return budget.Activate(nextDir, recovered, time.Now().Add(deadlineDur))
 }
 
 func parseTestKeys(encoded []string) []gate.TestKey {

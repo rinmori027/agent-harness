@@ -69,6 +69,7 @@ type NodeInitSpec struct {
 	RepoID           string   `json:"repo_id"`
 	Kind             NodeKind `json:"kind"`
 	Deps             []string `json:"deps,omitempty"`
+	TransitiveDeps   []string `json:"transitive_deps,omitempty"`
 	RuntimeDeps      []string `json:"runtime_deps,omitempty"`
 	InitialArtifact  string   `json:"initial_artifact,omitempty"`
 	BaselineCommit   string   `json:"baseline_commit,omitempty"`
@@ -228,15 +229,16 @@ type ReleaseCompletedPayload struct {
 	ContractMatrix *ContractSummary `json:"contract_matrix,omitempty"`
 }
 
-// DeliveryRecordedPayload records a draft or ready PR push via the Forge interface.
+// DeliveryRecordedPayload records completion of an Outbox delivery action
+// (draft push, ready push, demote-to-draft invalidation, or PR close).
 type DeliveryRecordedPayload struct {
 	RepoID     string `json:"repo_id"`
-	Phase      string `json:"phase"` // "draft" or "ready"
-	PRID       string `json:"pr_id"`
+	Phase      string `json:"phase"` // "draft" | "ready" | "demoted" | "closed"
+	PRID       string `json:"pr_id,omitempty"`
 	PRURL      string `json:"pr_url,omitempty"`
-	Branch     string `json:"branch"`
-	HeadSHA    string `json:"head_sha"`
-	ArtifactID string `json:"artifact_id"`
+	Branch     string `json:"branch,omitempty"`
+	HeadSHA    string `json:"head_sha,omitempty"`
+	ArtifactID string `json:"artifact_id,omitempty"`
 }
 
 // ChangeSetCanceledPayload cancels the ChangeSet cleanly.

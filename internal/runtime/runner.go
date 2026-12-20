@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/secacy/agent-harness/internal/agent"
 	"github.com/secacy/agent-harness/internal/budget"
@@ -38,22 +39,24 @@ type NodeOutcome struct {
 
 // nodeRunRequest carries the pinned inputs for one node attempt.
 type nodeRunRequest struct {
-	RepoID          string
-	Attempt         int
-	ReverifyOnly    bool
-	BaselineDir     string
-	InitialArtID    string // current active artifact (for reverify or incremental edit)
-	BaselinePassed  []gate.TestKey
-	PinnedUpstreams map[string]string // depID -> CAS snapshot digest
-	PendingImpact   *workflow.ImpactSummary
-	ResumeCP        *workflow.CheckpointRef
-	ReviewFeedback  string
-	ProtectedPaths  []string
-	FrozenTests     map[string]string
-	FrozenFeedback  gate.FrozenFeedbackMode
-	MigrationGuides map[string]string // upstreamRepoID -> human guide
-	ModelFactory    func(repoID string, attempt int) (agent.Model, error)
-	CompactionModel agent.Model // optional; used for model-assisted compaction summaries
+	RepoID             string
+	Attempt            int
+	ReverifyOnly       bool
+	BaselineDir        string
+	InitialArtID       string // current active artifact (for reverify or incremental edit)
+	ResumeWorkspaceCAS string // preserved workspace from prior blocked/failed attempt
+	BaselinePassed     []gate.TestKey
+	PinnedUpstreams    map[string]string // full transitive depID -> CAS snapshot digest
+	PendingImpact      *workflow.ImpactSummary
+	ResumeCP           *workflow.CheckpointRef
+	LastGate           *workflow.GateSummary
+	ReviewFeedback     string
+	ProtectedPaths     []string
+	FrozenTests        map[string]string
+	FrozenFeedback     gate.FrozenFeedbackMode
+	MigrationGuides    map[string]string // upstreamRepoID -> human guide
+	ModelFactory       func(repoID string, attempt int) (agent.Model, error)
+	CompactionModel    agent.Model // optional; used for model-assisted compaction summaries
 }
 
 func (c *Coordinator) executeNodeAttempt(ctx context.Context, req nodeRunRequest) (NodeOutcome, error) {
@@ -64,9 +67,20 @@ func (c *Coordinator) executeNodeAttempt(ctx context.Context, req nodeRunRequest
 	}
 	defer func() { _ = os.RemoveAll(runRoot) }()
 
-	upDirs := make(map[string]string, len(req.PinnedUpstreams))
-	for _, upID := range sortedMapKeys(req.PinnedUpstreams) {
+	// 1. Materialize pinned read-only transitive compile-closure upstreams from CAS
+	// (so GOWORK overlay matches the full transitive release dependency view!).
+	compileClosure := c.dag.TransitiveCompileDeps(req.RepoID)
+	upDirs := make(map[string]string, len(compileClosure))
+	for _, upID := range compileClosure {
 		artID := req.PinnedUpstreams[upID]
+		if artID == "" {
+			if stNode := c.State().Nodes[upID]; stNode != nil {
+				artID = stNode.ActiveArtifactID
+			}
+		}
+		if artID == "" {
+			return NodeOutcome{}, fmt.Errorf("missing pinned artifact for transitive compile dep %s of %s", upID, req.RepoID)
+		}
 		dir := filepath.Join(runRoot, "upstreams", upID)
 		if err := c.cas.RestoreToNewDir(ctx, artID, dir); err != nil {
 			return NodeOutcome{}, fmt.Errorf("restore pinned upstream %s (%s): %w", upID, artID, err)
@@ -75,11 +89,13 @@ func (c *Coordinator) executeNodeAttempt(ctx context.Context, req nodeRunRequest
 	}
 
 	// Materialize target workspace: resume from checkpoint CAS if interrupted, else
-	// active artifact, else baseline snapshot.
+	// preserved blocked/failed workspace CAS, else active artifact, else baseline.
 	workDir := filepath.Join(runRoot, "work", req.RepoID)
 	restoreArt := req.InitialArtID
 	if req.ResumeCP != nil && req.ResumeCP.WorkspaceCAS != "" {
 		restoreArt = req.ResumeCP.WorkspaceCAS
+	} else if restoreArt == "" && req.ResumeWorkspaceCAS != "" {
+		restoreArt = req.ResumeWorkspaceCAS
 	}
 	if restoreArt != "" {
 		if err := c.cas.RestoreToNewDir(ctx, restoreArt, workDir); err != nil {
@@ -239,37 +255,6 @@ func (c *Coordinator) executeNodeAttempt(ctx context.Context, req nodeRunRequest
 	}
 	tools := append(repoExec.Specs(), contextmgr.ReadArtifactToolSpec(), reportUpstreamGapSpec())
 
-	// Prepare initial messages or resume from interrupted Continuation.
-	startRound := 1
-	var resumeCont *agent.Continuation
-	if req.ResumeCP != nil && req.ResumeCP.ContinuationCAS != "" {
-		rawCont, err := c.cas.GetBlob(ctx, req.ResumeCP.ContinuationCAS)
-		if err != nil {
-			return NodeOutcome{}, fmt.Errorf("load checkpoint continuation %s: %w", req.ResumeCP.ContinuationCAS, err)
-		}
-		var cont agent.Continuation
-		if err := json.Unmarshal(rawCont, &cont); err != nil {
-			return NodeOutcome{}, fmt.Errorf("unmarshal checkpoint continuation: %w", err)
-		}
-		switch cont.Phase {
-		case agent.PhaseModelInFlight:
-			cont, err = agent.ResolveModelInterruption(cont)
-			if err != nil {
-				return NodeOutcome{}, fmt.Errorf("resolve model interruption: %w", err)
-			}
-		case agent.PhaseToolInFlight:
-			// Workspace was restored to the exact pre-tool snapshot above, so replay is safe.
-			cont, err = agent.ResolveToolInterruption(cont)
-			if err != nil {
-				return NodeOutcome{}, fmt.Errorf("resolve tool interruption: %w", err)
-			}
-		}
-		startRound = max(1, req.ResumeCP.Round)
-		if cont.Phase != agent.PhaseDone {
-			resumeCont = &cont
-		}
-	}
-
 	baseSystem := `You are a Go microservice engineer updating a single repository as part of a coordinated multi-repo change.
 Rules:
 1. Inspect the Upstream Migration Contract and Known Affected Call Sites carefully.
@@ -288,6 +273,58 @@ Rules:
 		{Role: agent.RoleUser, Content: userPrompt},
 	}
 
+	// Prepare initial messages or resume from interrupted Continuation.
+	// Handles BOTH mid-round crashes (Phase != PhaseDone) AND between-round
+	// crashes (Phase == PhaseDone, either before Gate ran or right after Gate failed)!
+	startRound := 1
+	skipLLMFirstRound := false
+	var resumeCont *agent.Continuation
+	if req.ResumeCP != nil && req.ResumeCP.ContinuationCAS != "" {
+		rawCont, err := c.cas.GetBlob(ctx, req.ResumeCP.ContinuationCAS)
+		if err != nil {
+			return NodeOutcome{}, fmt.Errorf("load checkpoint continuation %s: %w", req.ResumeCP.ContinuationCAS, err)
+		}
+		var cont agent.Continuation
+		if err := json.Unmarshal(rawCont, &cont); err != nil {
+			return NodeOutcome{}, fmt.Errorf("unmarshal checkpoint continuation: %w", err)
+		}
+		switch cont.Phase {
+		case agent.PhaseModelInFlight:
+			cont, err = agent.ResolveModelInterruption(cont)
+			if err != nil {
+				return NodeOutcome{}, fmt.Errorf("resolve model interruption: %w", err)
+			}
+			startRound = max(1, req.ResumeCP.Round)
+			resumeCont = &cont
+		case agent.PhaseToolInFlight:
+			// Workspace was restored to the exact pre-tool snapshot above, so replay is safe.
+			cont, err = agent.ResolveToolInterruption(cont)
+			if err != nil {
+				return NodeOutcome{}, fmt.Errorf("resolve tool interruption: %w", err)
+			}
+			startRound = max(1, req.ResumeCP.Round)
+			resumeCont = &cont
+		case agent.PhaseDone:
+			cpRound := max(1, req.ResumeCP.Round)
+			if req.LastGate != nil && req.LastGate.Attempt == req.Attempt && req.LastGate.Round >= cpRound && !req.LastGate.Passed {
+				// Round cpRound finished LLM AND failed Gate before crash -> advance directly to cpRound+1 with LastGate.Feedback!
+				startRound = cpRound + 1
+				history = append(sanitizeHistoryForNextRound(cont.Result.Messages), agent.Message{
+					Role:    agent.RoleUser,
+					Content: fmt.Sprintf("Independent verification failed after round %d.\n%s\nPlease fix these issues and re-run go_check.", cpRound, req.LastGate.Feedback),
+				})
+			} else {
+				// Round cpRound finished LLM before Gate finished -> skip LLM and re-run ONLY Gate on WorkspaceCAS!
+				startRound = cpRound
+				skipLLMFirstRound = true
+				history = sanitizeHistoryForNextRound(cont.Result.Messages)
+			}
+		default:
+			startRound = max(1, req.ResumeCP.Round)
+			resumeCont = &cont
+		}
+	}
+
 	var (
 		totalLLMCalls  int
 		totalToolCalls int
@@ -300,103 +337,114 @@ Rules:
 			return NodeOutcome{}, err
 		}
 
-		// On round > 1, refresh call sites against the current workspace!
-		if round > startRound {
-			_, freshSites := c.buildMigrationContext(ctx, req.RepoID, workDir, upDirs, req.MigrationGuides)
-			if len(freshSites) > 0 && len(history) > 0 && history[0].Role == agent.RoleSystem {
-				history[0].Content = contextmgr.BuildSystemPrefix(baseSystem, req.RepoID, migrationContract, freshSites)
-			}
-		}
-
-		rawModel, err := req.ModelFactory(req.RepoID, req.Attempt)
-		if err != nil {
-			return NodeOutcome{}, fmt.Errorf("create model for %s: %w", req.RepoID, err)
-		}
-		var boundModel agent.Model = rawModel
-		if c.budgetLedger != nil {
-			gen := len(c.budgetLedger.Snapshot().RecoveryIDs) + 1
-			runID := fmt.Sprintf("%s-a%d-r%d-g%d", req.RepoID, req.Attempt, round, gen)
-			bm, err := budget.NewModel(c.budgetLedger, req.RepoID, runID, rawModel)
-			if err != nil {
-				return NodeOutcome{}, fmt.Errorf("bind budget model (%s): %w", runID, err)
-			}
-			boundModel = bm
-		}
-		managedModel := &contextmgr.ManagedModel{Manager: ctxMgr, Inner: boundModel}
-
-		curRound := round
-		loop := agent.Loop{
-			ModelName: req.RepoID,
-			Model:     managedModel,
-			Executor:  managedExec,
-			Tools:     tools,
-			Limits: agent.Limits{
-				MaxModelCalls: c.spec.MaxModelCallsPerRound,
-				MaxToolCalls:  c.spec.MaxToolCallsPerRound,
-			},
-			Checkpoint: func(cpCtx context.Context, cont agent.Continuation) error {
-				wsCAS, err := c.cas.PutWorkspace(cpCtx, workDir)
-				if err != nil {
-					return fmt.Errorf("checkpoint workspace CAS: %w", err)
-				}
-				contBytes, err := json.Marshal(cont)
-				if err != nil {
-					return err
-				}
-				contCAS, err := c.cas.PutBlob(cpCtx, contBytes)
-				if err != nil {
-					return fmt.Errorf("checkpoint continuation CAS: %w", err)
-				}
-				compCAS := ""
-				if activeCP := ctxMgr.ActiveCheckpoint(); activeCP != nil {
-					if rawCP, err := json.Marshal(activeCP); err == nil {
-						compCAS, _ = c.cas.PutBlob(cpCtx, rawCP)
-					}
-				}
-				return c.appendEvent(cpCtx, workflow.EventNodeCheckpointed, workflow.NodeCheckpointedPayload{
-					RepoID:          req.RepoID,
-					Attempt:         req.Attempt,
-					Round:           curRound,
-					Phase:           string(cont.Phase),
-					WorkspaceCAS:    wsCAS,
-					ContinuationCAS: contCAS,
-					CompactionCAS:   compCAS,
-				})
-			},
-		}
-
-		var res agent.Result
-		if resumeCont != nil {
-			res, err = loop.Resume(ctx, *resumeCont)
-			resumeCont = nil
+		var resMessages []agent.Message
+		if skipLLMFirstRound {
+			skipLLMFirstRound = false
+			resMessages = history
 		} else {
-			res, err = loop.Run(ctx, history)
-		}
-		totalLLMCalls += res.ModelCalls
-		totalToolCalls += res.ToolCalls
+			// On round > 1, refresh call sites against the current workspace!
+			if round > startRound {
+				_, freshSites := c.buildMigrationContext(ctx, req.RepoID, workDir, upDirs, req.MigrationGuides)
+				if len(freshSites) > 0 && len(history) > 0 && history[0].Role == agent.RoleSystem {
+					history[0].Content = contextmgr.BuildSystemPrefix(baseSystem, req.RepoID, migrationContract, freshSites)
+				}
+			}
 
-		if gap := getGap(); gap != "" {
-			return NodeOutcome{
-				Status:       workflow.StatusBlocked,
-				Reason:       gap,
-				LLMCalls:     totalLLMCalls,
-				ToolCalls:    totalToolCalls,
-				Rounds:       round,
-				ContextStats: ctxMgr.Stats(),
-			}, nil
-		}
-		if err != nil {
-			if errors.Is(err, agent.ErrModelBudget) {
+			rawModel, err := req.ModelFactory(req.RepoID, req.Attempt)
+			if err != nil {
+				return NodeOutcome{}, fmt.Errorf("create model for %s: %w", req.RepoID, err)
+			}
+			var boundModel agent.Model = rawModel
+			if ledger, err := c.ensureBudgetLedger(); err != nil {
+				return NodeOutcome{}, fmt.Errorf("init budget ledger: %w", err)
+			} else if ledger != nil {
+				gen := len(ledger.Snapshot().RecoveryIDs) + 1
+				runID := fmt.Sprintf("%s-a%d-r%d-g%d", req.RepoID, req.Attempt, round, gen)
+				bm, err := budget.NewModel(ledger, req.RepoID, runID, rawModel)
+				if err != nil {
+					return NodeOutcome{}, fmt.Errorf("bind budget model (%s): %w", runID, err)
+				}
+				boundModel = bm
+			}
+			// Bounded backoff retry on transient ErrModelTransport (always inside budget accounting).
+			retryingModel := &retryingTransportModel{inner: boundModel, maxRetries: 2}
+			managedModel := &contextmgr.ManagedModel{Manager: ctxMgr, Inner: retryingModel}
+
+			curRound := round
+			loop := agent.Loop{
+				ModelName: req.RepoID,
+				Model:     managedModel,
+				Executor:  managedExec,
+				Tools:     tools,
+				Limits: agent.Limits{
+					MaxModelCalls: c.spec.MaxModelCallsPerRound,
+					MaxToolCalls:  c.spec.MaxToolCallsPerRound,
+				},
+				Checkpoint: func(cpCtx context.Context, cont agent.Continuation) error {
+					wsCAS, err := c.cas.PutWorkspace(cpCtx, workDir)
+					if err != nil {
+						return fmt.Errorf("checkpoint workspace CAS: %w", err)
+					}
+					contBytes, err := json.Marshal(cont)
+					if err != nil {
+						return err
+					}
+					contCAS, err := c.cas.PutBlob(cpCtx, contBytes)
+					if err != nil {
+						return fmt.Errorf("checkpoint continuation CAS: %w", err)
+					}
+					compCAS := ""
+					if activeCP := ctxMgr.ActiveCheckpoint(); activeCP != nil {
+						if rawCP, err := json.Marshal(activeCP); err == nil {
+							compCAS, _ = c.cas.PutBlob(cpCtx, rawCP)
+						}
+					}
+					return c.appendEvent(cpCtx, workflow.EventNodeCheckpointed, workflow.NodeCheckpointedPayload{
+						RepoID:          req.RepoID,
+						Attempt:         req.Attempt,
+						Round:           curRound,
+						Phase:           string(cont.Phase),
+						WorkspaceCAS:    wsCAS,
+						ContinuationCAS: contCAS,
+						CompactionCAS:   compCAS,
+					})
+				},
+			}
+
+			var res agent.Result
+			if resumeCont != nil {
+				res, err = loop.Resume(ctx, *resumeCont)
+				resumeCont = nil
+			} else {
+				res, err = loop.Run(ctx, history)
+			}
+			totalLLMCalls += res.ModelCalls
+			totalToolCalls += res.ToolCalls
+			resMessages = res.Messages
+
+			if gap := getGap(); gap != "" {
 				return NodeOutcome{
-					Status:       workflow.StatusFailed,
-					Reason:       fmt.Sprintf("budget exhausted: %v", err),
+					Status:       workflow.StatusBlocked,
+					Reason:       gap,
 					LLMCalls:     totalLLMCalls,
 					ToolCalls:    totalToolCalls,
 					Rounds:       round,
 					ContextStats: ctxMgr.Stats(),
 				}, nil
 			}
-			return NodeOutcome{}, fmt.Errorf("agent loop round %d failed: %w", round, err)
+			if err != nil {
+				if errors.Is(err, agent.ErrModelBudget) {
+					return NodeOutcome{
+						Status:       workflow.StatusFailed,
+						Reason:       fmt.Sprintf("budget exhausted: %v", err),
+						LLMCalls:     totalLLMCalls,
+						ToolCalls:    totalToolCalls,
+						Rounds:       round,
+						ContextStats: ctxMgr.Stats(),
+					}, nil
+				}
+				return NodeOutcome{}, fmt.Errorf("agent loop round %d failed: %w", round, err)
+			}
 		}
 
 		// Run independent verification Gate pipeline (separate containers seeded
@@ -447,7 +495,7 @@ Rules:
 
 		// Carry forward sanitized conversation (trimming any trailing unanswered tool_calls
 		// from a limit-reached turn so validateHistory succeeds) + redacted acceptance diagnostics.
-		history = append(sanitizeHistoryForNextRound(res.Messages), agent.Message{
+		history = append(sanitizeHistoryForNextRound(resMessages), agent.Message{
 			Role:    agent.RoleUser,
 			Content: fmt.Sprintf("Independent verification failed after round %d.\n%s\nPlease fix these issues and re-run go_check.", round, rep.Feedback),
 		})
@@ -584,6 +632,38 @@ func reportUpstreamGapSpec() agent.ToolSpec {
 		Description: "Report an upstream API/contract gap that prevents adapting this repository without upstream changes.",
 		Parameters:  params,
 	}
+}
+
+// retryingTransportModel retries ONLY transient agent.ErrModelTransport errors
+// (never protocol/budget/cancellation errors) with bounded exponential backoff.
+// Because it wraps the budget-bound model, every retry attempt is strictly
+// accounted against the budget ledger.
+type retryingTransportModel struct {
+	inner      agent.Model
+	maxRetries int
+}
+
+func (r *retryingTransportModel) Complete(ctx context.Context, messages []agent.Message, tools []agent.ToolSpec) (agent.Reply, error) {
+	var lastErr error
+	for attempt := 0; attempt <= r.maxRetries; attempt++ {
+		reply, err := r.inner.Complete(ctx, messages, tools)
+		if err == nil {
+			return reply, nil
+		}
+		lastErr = err
+		if !errors.Is(err, agent.ErrModelTransport) || errors.Is(err, agent.ErrModelBudget) || errors.Is(err, agent.ErrModelRecoveryBlocked) || ctx.Err() != nil {
+			return reply, err
+		}
+		if attempt < r.maxRetries {
+			backoff := time.Duration(500*(1<<attempt)) * time.Millisecond
+			select {
+			case <-ctx.Done():
+				return reply, ctx.Err()
+			case <-time.After(backoff):
+			}
+		}
+	}
+	return agent.Reply{}, lastErr
 }
 
 func makeModelSummarizer(m agent.Model) contextmgr.Summarizer {

@@ -17,6 +17,7 @@ type UsageSummary struct {
 	CacheHitTokens  int64   `json:"cache_hit_tokens"`
 	CacheMissTokens int64   `json:"cache_miss_tokens"`
 	CacheHitRate    float64 `json:"cache_hit_rate"`
+	PeakInputTokens int64   `json:"peak_input_tokens,omitempty"`
 }
 
 // UsageCollector is a thread-safe accumulator wrapping any agent.Model.
@@ -52,6 +53,9 @@ func (t *trackingModel) Complete(ctx context.Context, messages []agent.Message, 
 	t.collector.summary.ModelCalls++
 	if reply.Usage != nil {
 		t.collector.summary.InputTokens += reply.Usage.InputTokens
+		if reply.Usage.InputTokens > t.collector.summary.PeakInputTokens {
+			t.collector.summary.PeakInputTokens = reply.Usage.InputTokens
+		}
 		t.collector.summary.OutputTokens += reply.Usage.OutputTokens
 		t.collector.summary.TotalTokens += reply.Usage.TotalTokens
 		if reply.Usage.CacheHitTokens != nil {

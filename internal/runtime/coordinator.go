@@ -39,9 +39,11 @@ type Options struct {
 
 // NodeMetrics aggregates execution counters recorded during this Coordinator session.
 type NodeMetrics struct {
-	LLMCalls  int
-	ToolCalls int
-	Rounds    int
+	LLMCalls         int
+	ToolCalls        int
+	Rounds           int
+	Compactions      int
+	OffloadedOutputs int
 }
 
 // Coordinator is the single-writer, event-sourced runtime for a multi-repo ChangeSet.
@@ -692,6 +694,8 @@ func (c *Coordinator) recordMetrics(repoID string, out NodeOutcome) {
 	m.LLMCalls += out.LLMCalls
 	m.ToolCalls += out.ToolCalls
 	m.Rounds += out.Rounds
+	m.Compactions += out.ContextStats.Compactions
+	m.OffloadedOutputs += out.ContextStats.OffloadedOutputs
 	c.metrics[repoID] = m
 }
 

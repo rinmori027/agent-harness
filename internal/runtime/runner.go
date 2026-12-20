@@ -203,8 +203,9 @@ func (c *Coordinator) executeNodeAttempt(ctx context.Context, req nodeRunRequest
 		summarizer = makeModelSummarizer(req.CompactionModel)
 	}
 	ctxMgr := contextmgr.New(contextmgr.Config{
-		Blobs:      c.cas,
-		Summarizer: summarizer,
+		Blobs:           c.cas,
+		MaxWindowTokens: c.spec.ContextWindowTokens,
+		Summarizer:      summarizer,
 	})
 	if req.ResumeCP != nil && req.ResumeCP.CompactionCAS != "" {
 		if rawCP, err := c.cas.GetBlob(ctx, req.ResumeCP.CompactionCAS); err == nil {

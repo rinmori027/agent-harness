@@ -348,8 +348,10 @@ func cmdAnalyze(args []string) error {
 
 func cmdEval(ctx context.Context, args []string) error {
 	fs := flag.NewFlagSet("eval", flag.ContinueOnError)
-	scalingMode := fs.Bool("scaling", false, "run N=4/8/16 repository scaling experiment instead of 10-task suite")
-	sizesFlag := fs.String("sizes", "4,8,16", "comma-separated repo counts for --scaling (e.g. 4,8,16)")
+	scalingMode := fs.Bool("scaling", false, "run cascading heterogeneous N-repository scaling experiment")
+	overflowMode := fs.Bool("overflow", false, "run large-repo context-window overflow experiment")
+	sizesFlag := fs.String("sizes", "4,8,12", "comma-separated repo counts for --scaling (e.g. 4,8,12)")
+	contextLimit := fs.Int("context-limit", 32000, "symmetric context window token limit for --overflow")
 	tasksFlag := fs.String("tasks", "all", "comma-separated task IDs/prefixes (e.g. T01,T02) or 'all'")
 	armsFlag := fs.String("arms", "baseline,runtime", "comma-separated arms: baseline,runtime")
 	repeats := fs.Int("repeats", 1, "repeats per (task, arm)")
@@ -384,6 +386,35 @@ func cmdEval(ctx context.Context, args []string) error {
 		return err
 	}
 
+	if *overflowMode {
+		overflowBudget := *budgetCalls
+		if overflowBudget == 24 {
+			overflowBudget = 98 // default 14 calls * 7 managed repos when --budget wasn't overridden
+		}
+		rep, err := eval.RunOverflowBenchmark(ctx, eval.OverflowConfig{
+			Backend:             backend,
+			ModelFactory:        modelFactory,
+			Arms:                arms,
+			Repeats:             max(1, *repeats),
+			CallBudget:          overflowBudget,
+			ContextWindowTokens: *contextLimit,
+			Concurrency:         max(2, *concurrency),
+			Progress: func(msg string) {
+				fmt.Fprintf(os.Stderr, "[%s] %s\n", time.Now().Format("15:04:05"), msg)
+			},
+		})
+		if err != nil {
+			return err
+		}
+		jsonPath, mdPath, err := eval.WriteOverflowReport(*outDir, rep)
+		if err != nil {
+			return err
+		}
+		fmt.Print(eval.FormatOverflowMarkdown(rep))
+		fmt.Fprintf(os.Stderr, "\nSaved overflow reports:\n  JSON: %s\n  MD:   %s\n", jsonPath, mdPath)
+		return nil
+	}
+
 	if *scalingMode {
 		var sizes []int
 		for _, tok := range strings.Split(*sizesFlag, ",") {
@@ -402,6 +433,7 @@ func cmdEval(ctx context.Context, args []string) error {
 			ModelFactory: modelFactory,
 			RepoCounts:   sizes,
 			Arms:         arms,
+			Repeats:      max(1, *repeats),
 			Concurrency:  max(2, *concurrency),
 			Progress: func(msg string) {
 				fmt.Fprintf(os.Stderr, "[%s] %s\n", time.Now().Format("15:04:05"), msg)

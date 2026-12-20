@@ -1,53 +1,60 @@
 # Coding Agent Harness
 
-面向多仓库 Go 微服务改造的 Coding Agent 运行时。
+面向多仓库 Go 微服务改造的确定性 Coding Agent 运行时。
 
-当公共契约、基础 SDK 或上游服务接口发生不兼容升级时，多个下游业务仓库需要同步修改、联调验证并一致交付。本项目围绕这一场景构建确定性的执行基础设施：
+当公共契约（IDL）、基础 SDK 或上游服务 HTTP/RPC 接口发生破坏性升级时，多个下游 Go 仓库需要同步改造、通过独立验收、脱离 `GOWORK` 完成真实发版态复验，并在跨服务混跑验证通过后一致交付。本项目围绕这一业务场景构建了精简、单写者、事件溯源的执行内核：
 
-- **依赖分析**：解析 `go.mod` 编译边、显式服务调用拓扑与 `go/types` 类型引用，算出受影响的下游仓库、导出签名/常量值变更与调用点。
-- **多仓编排**：按 DAG 推进多仓任务并支持无依赖并发；基于 MySQL 8.4 实现租约与 `epoch` 校验、领取期上游快照固定、两级硬预算预留、单机共享盘 CAS 步级恢复、统一 `DeliveryProxy` 防僵尸推送与两阶段发布流。
-- **沙箱执行**：在 `--network=none` 只读 Docker 容器中只读挂载上游快照，联调期通过宿主只读 `GOWORK` 离线编译测试，发布期切 `GOWORK=off` + 只读 `GOMODCACHE` 复验真实 CI 状态，严格隔离生成与验收 `GOCACHE`。
-- **独立验收**：区分隐藏冻结测试、可适配仓内测试与新增测试；解析基线 `go test -json` 通过集合并结合每轮随机 128-bit Nonce 验签拦截提前退出、跳过与伪造输出；在 `--network=none` 容器内经 `127.0.0.1` loopback 执行跨服务联调与新旧版本混跑检查。
-- **上下文管理**：单仓独立会话，超 4 KiB 工具输出卸载至 CAS 留结构化诊断与 `read_artifact` 句柄，超水位时在安全 Turn 边界生成检查点压缩历史。
+- **依赖分析 (`internal/graph`)**：合并 `go.mod` 编译边与 `topology.json` 声明的服务调用运行边构建 DAG；基于 `go/packages` 与 `go/types` 提取上游导出 API 签名与常量值 Diff，并在每轮修复前针对**当前工作区**刷新下游调用点。
+- **纯函数工作流状态机与日志 (`internal/workflow`)**：`State = Fold(Apply, FileJournal)` 消灭双路径分叉；以 `internal/writer` `flock` 单写者锁 + CRC32 帧校验 + `fsync` + torn-tail 自动截断恢复持久化全部事件（包括 `BaselinePassed`、`PendingImpact`、人工审核出口 `Approve/Reject/ResolveGap/Cancel` 与事务化发布回滚）。
+- **单写者事件驱动运行时 (`internal/runtime`)**：无波次屏障的连续就绪 DAG 并发调度；复用 `agent.Loop{Checkpoint}` + `Continuation` 协议原子绑定工作区 CAS、对话状态与压缩检查点实现真正步级恢复；接入 `internal/budget` 上界 Token 预留（`ContextTokens + MaxOutputTokens`）与崩溃代次恢复；支持声明式 `changeset.json` 规格文件（本地目录或 Git Ref + 人工迁移指南）。
+- **沙箱与插件化门禁 (`internal/execution` + `internal/gate`)**：在 `--network=none --read-only --cap-drop=ALL --user=65534:65534` Docker 容器中执行；基线一次性预热只读 `GoCacheSeedDir`，Agent 工具调用复用长寿 `Session`（`docker exec` 单次约 130ms），验收阶段采用独立容器复制只读种子缓存（单仓完整门禁约 4s，零缓存投毒）；合并 `go test -vet=all -json` + fail-closed 基线通过集合核对 + 脱敏回喂的隐藏冻结测试 + 由 `topology.json` 与外部黑盒探针驱动的通用跨服务混跑矩阵 + `GOWORK=off` 事务化发布复验。
+- **外部交付 (`internal/delivery`)**：窄 `Forge` 接口，在远端 Git Ref 上以 `--force-with-lease=refs/heads/<branch>:<expectedOldSHA>` 与 `baseCommit` 建分支做 CAS 防护，并附幂等 PR 抽象。
+- **上下文管理 (`internal/contextmgr` + `internal/cas`)**：单仓独立会话，超 4 KiB 工具输出卸载至统一 `internal/cas` 并保留结构化诊断与 `read_artifact` 句柄，支持模型生成摘要（含规则回退）的安全边界检查点压缩并持久化进工作流日志。
 
-> 历史单仓 `rpcx` 评测、分布式混沌压测与 LLM Gateway 实验均完整归档在 Git Tag `v1-legacy-snapshot`。
+> 历史 v1 单仓 `rpcx` 评测、MySQL 分布式混沌压测与 LLM Gateway 实验均完整归档在 Git Tag `v1-legacy-snapshot`。
 
 ## 文档与实测报告
 
 - 架构设计与不变量规格：[docs/multirepo/SPEC.md](docs/multirepo/SPEC.md)
-- 真实模型、MySQL 与 Docker 实测报告：[docs/multirepo/EVAL_REPORT.md](docs/multirepo/EVAL_REPORT.md)
-- 文档目录与历史归档说明：[docs/README.md](docs/README.md)
+- 公平对照 Docker 真模型评测报告：[docs/multirepo/EVAL_REPORT.md](docs/multirepo/EVAL_REPORT.md)
+- 文档索引：[docs/README.md](docs/README.md)
 
 ## 代码结构
 
 | 位置 | 职责 |
 | --- | --- |
-| `cmd/harness` | CLI 入口：`harness step`、`harness multirepo analyze`、`harness multirepo eval` |
-| `internal/multirepo/graph` | `go.mod` 编译边 + 服务拓扑运行边 DAG、`go/types` 导出签名/常量值 Diff 与下游调用点分析 |
-| `internal/orchestrator` | `ChangeSet` DAG 调度、MySQL 控制面持久化、在线两级预算、步级崩溃接管、`DeliveryProxy` 与两阶段 `GOWORK=off` 发布 |
-| `internal/verifier` | 跨仓 `GOWORK` / `GOWORK=off` 验收、`go test -json` 基线核对、Nonce 冻结测试验签、本地模块发布与容器内跨服务混跑联调 |
-| `internal/execution`、`repotools`、`quality` | `--network=none` Docker 隔离、具名只读挂载、`GOCACHE` 防投毒、受限仓库工具与证据绑定质量门禁 |
-| `internal/cas`、`contextmgr` | 单机共享盘内容寻址存储（含 `mtime/size` stat cache）、大输出卸载、`read_artifact` 与安全边界检查点压缩 |
-| `internal/dist/store`、`dist/worker`、`dist/verify` | MySQL 8.4 事务租约、静态 `effective_rank` 无 `filesort` 领取、两级预算与交付意图、`MockPRServer` |
-| `internal/eval`、`scenarios/multirepo` | 4 仓 Go 微服务靶场（含 `order-svc → billing-svc` 真实 HTTP 调用与仓外冻结测试）、10 任务基准集与强基线评测器 |
-| `internal/agent`、`deepseek`、`budget`、`stepresume` | Agent 循环、DeepSeek 客户端（含 `CacheHitTokens` 统计）、预算与单仓步级日志 |
+| `cmd/harness` | 产品化 CLI：`run`、`resume`、`status`、`review`、`release`、`cancel`、`analyze`、`eval` |
+| `internal/graph` | `go.mod` 编译边 + 服务拓扑运行边 DAG、`go/types` 导出签名/常量值 Diff 与实时调用点分析 |
+| `internal/workflow` | 纯函数状态机 `Apply`、不变量校验 `CheckInvariants`、无波次屏障就绪计算与 CRC32 帧 `FileJournal` |
+| `internal/runtime` | 单写者 `Coordinator`、`Continuation` 步级恢复 `NodeRunner`、`changeset.json` 规格加载与事务化发布 |
+| `internal/gate` | 插件化 `Gate` 管线：`PurityGate`、合并 `GoTestGate`、`FrozenTestGate`（脱敏回喂）、通用黑盒 `Contract` 混跑矩阵与 `GOWORK=off` 发布工具 |
+| `internal/execution`、`repotools` | Docker 硬隔离执行器、长寿 `Session`（`docker exec`）、只读 `GoCacheSeedDir` 预热与受限仓库工具 |
+| `internal/delivery` | `Forge` 交付接口、`LocalBareForge`（`--force-with-lease` 远端 Ref CAS）与 `deliverytest` 故障注入 Mock |
+| `internal/cas`、`contextmgr` | 唯一的内容寻址对象存储（单机本地 FS）、大输出卸载、`read_artifact` 与持久化检查点压缩 |
+| `internal/agent`、`budget`、`deepseek` | `Loop{Checkpoint}`/`Continuation` 协议、上界 Token 预留与恢复账本、DeepSeek 客户端 |
+| `internal/eval`、`scenarios/multirepo` | 10 任务多仓基准集、等预算公平 A/B 评测器、4 仓 Go 微服务靶场与外部黑盒探针 |
 
 ## 本地运行与验证
 
-需要 Go 1.26；Docker（用于容器隔离与跨服务联调）与本地 MySQL 8.4（用于分布式存储、预算与多进程接管测试）为可选依赖，不可用时对应测试自动跳过。
+仅依赖 Go 1.26（零外部数据库依赖，`go.mod` 仅引入 `golang.org/x/mod` 与 `golang.org/x/tools`）。Docker 用于默认容器隔离与跨服务联调测试，无 Docker 时相关测试自动跳过。
 
 ```sh
-# 全量测试（串行避免 MySQL 测试库竞争）
-go test -p 1 ./...
+# 运行全部单元测试与集成测试（无需 MySQL）
+go test ./...
 
-# 离线分析 4 仓编译依赖与服务拓扑
-go run ./cmd/harness multirepo analyze \
-  --repo platform-idl=scenarios/multirepo/fixtures/baseline/platform-idl \
-  --repo platform-sdk=scenarios/multirepo/fixtures/baseline/platform-sdk \
-  --repo billing-svc=scenarios/multirepo/fixtures/baseline/billing-svc \
-  --repo order-svc=scenarios/multirepo/fixtures/baseline/order-svc \
-  --topology scenarios/multirepo/fixtures/topology.json
+# 静态分析 ChangeSet 依赖拓扑
+go run ./cmd/harness analyze --spec <changeset.json>
 
-# 运行强基线 vs 多仓运行时真模型评测（需在环境变量或 .env 中配置 DEEPSEEK_API_KEY）
-go run ./cmd/harness multirepo eval --tasks T01,T02,T03,T07,T10 --repeats 1 --backend local --env-file .env
+# 运行 / 恢复多仓改造（默认 Docker 沙箱；.env 配置 DEEPSEEK_API_KEY）
+go run ./cmd/harness run --spec <changeset.json> --auto-release
+go run ./cmd/harness resume --spec <changeset.json>
+go run ./cmd/harness status --state <state_dir>
+
+# 人工审核出口（放行语义风险 / 打回返工 / 解除上游缺口阻塞）
+go run ./cmd/harness review --spec <changeset.json> --repo <repo_id> --approve
+go run ./cmd/harness review --spec <changeset.json> --repo <repo_id> --reject --feedback "说明原因"
+go run ./cmd/harness review --spec <changeset.json> --repo <repo_id> --resolve-gap
+
+# 运行等预算公平 Docker 真模型评测
+go run ./cmd/harness eval --tasks all --repeats 3 --budget 24 --rounds 3
 ```

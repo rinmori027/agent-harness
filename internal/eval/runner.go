@@ -238,17 +238,33 @@ func runBaselineTrial(ctx context.Context, cfg RunConfig, task TaskSpec, repeat 
 		return tr
 	}
 
-	// Provide writable go.work spanning all 4 repos so single Agent can run `go test ./...` across the workspace.
-	if err := multirepo.WriteGoWork(filepath.Join(workWS.Root, "go.work"), []string{
-		workWS.Repos[multirepo.RepoIDL],
-		workWS.Repos[multirepo.RepoSDK],
-		workWS.Repos[multirepo.RepoBilling],
-		workWS.Repos[multirepo.RepoOrder],
-	}); err != nil {
+	// Provide a valid go.work for Arm A's go_check tool (using /workspace/work/...
+	// paths when running in Docker, or host paths in Local) so Arm A can run
+	// cross-repo `go build`/`go test` cleanly inside the Docker sandbox!
+	goWorkPath := filepath.Join(tmpRoot, "baseline.work")
+	var workDirs []string
+	if cfg.Backend.Info().Kind == execution.KindDocker {
+		baseName := filepath.Base(workWS.Root)
+		for _, id := range multirepo.AllRepos {
+			workDirs = append(workDirs, "/workspace/"+baseName+"/"+id)
+		}
+	} else {
+		for _, id := range multirepo.AllRepos {
+			workDirs = append(workDirs, workWS.Repos[id])
+		}
+	}
+	if err := multirepo.WriteGoWork(goWorkPath, workDirs); err != nil {
 		tr.Error = err.Error()
 		tr.DurationSeconds = time.Since(start).Seconds()
 		return tr
 	}
+	// Also place a go.work inside workWS.Root only for readability (not inside any individual repo dir).
+	_ = multirepo.WriteGoWork(filepath.Join(workWS.Root, "go.work"), []string{
+		workWS.Repos[multirepo.RepoIDL],
+		workWS.Repos[multirepo.RepoSDK],
+		workWS.Repos[multirepo.RepoBilling],
+		workWS.Repos[multirepo.RepoOrder],
+	})
 
 	// Capture baseline passing test sets once for all AgentManaged repos.
 	baselinePassed := make(map[string][]gate.TestKey)
@@ -276,6 +292,7 @@ func runBaselineTrial(ctx context.Context, cfg RunConfig, task TaskSpec, repeat 
 		Workspace: workWS.Root,
 		GoCheck: &repotools.GoCheckConfig{
 			Backend:        cfg.Backend,
+			GoWorkFile:     goWorkPath,
 			GoCacheSeedDir: seedDir,
 			CacheDir:       localCache,
 		},
@@ -309,7 +326,7 @@ Rules:
 	}
 
 	remainingCalls := cfg.TotalModelCallBudget
-	callsPerRound := max(4, cfg.TotalModelCallBudget/cfg.MaxRounds)
+	callsPerRound := max(10, cfg.TotalModelCallBudget/max(1, cfg.MaxRounds-1))
 
 	for round := 1; round <= cfg.MaxRounds && remainingCalls > 0; round++ {
 		roundCap := min(remainingCalls, callsPerRound)
@@ -323,7 +340,7 @@ Rules:
 			Tools:     repoExec.Specs(),
 			Limits: agent.Limits{
 				MaxModelCalls: roundCap,
-				MaxToolCalls:  roundCap * 3,
+				MaxToolCalls:  roundCap * 4,
 			},
 		}
 		res, runErr := loop.Run(ctx, history)
@@ -339,7 +356,7 @@ Rules:
 			tr.OverlayPassed = true
 			break
 		}
-		history = append(res.Messages, agent.Message{
+		history = append(sanitizeEvalHistory(res.Messages), agent.Message{
 			Role:    agent.RoleUser,
 			Content: fmt.Sprintf("Independent verification failed after round %d:\n%s\nPlease fix all remaining failures.", round, fb),
 		})
@@ -413,13 +430,10 @@ func runRuntimeTrial(ctx context.Context, cfg RunConfig, task TaskSpec, repeat i
 	collector := &UsageCollector{}
 	cappedModel := &callCappedModel{inner: collector.Wrap(rawModel), maxCalls: cfg.TotalModelCallBudget}
 
-	numManaged := 0
-	for _, id := range multirepo.AllRepos {
-		if !task.IsExternal(id) {
-			numManaged++
-		}
-	}
-	perRoundCalls := max(4, cfg.TotalModelCallBudget/(max(1, numManaged)*cfg.MaxRounds)+2)
+	// Global callCappedModel enforces the exact TotalModelCallBudget across all
+	// nodes; allow up to 12 calls per round so individual nodes finish cleanly
+	// without artificial mid-edit truncation while still strictly sharing the cap.
+	perRoundCalls := min(12, max(8, cfg.TotalModelCallBudget/2))
 
 	var repos []runtime.RepoSource
 	for _, id := range multirepo.AllRepos {
@@ -472,7 +486,7 @@ func runRuntimeTrial(ctx context.Context, cfg RunConfig, task TaskSpec, repeat i
 		Concurrency:           cfg.Concurrency,
 		MaxRoundsPerNode:      cfg.MaxRounds,
 		MaxModelCallsPerRound: perRoundCalls,
-		MaxToolCallsPerRound:  perRoundCalls * 3,
+		MaxToolCallsPerRound:  perRoundCalls * 4,
 		FrozenFeedback:        gate.FrozenFeedbackNames,
 		Repos:                 repos,
 		Services:              services,
@@ -498,15 +512,32 @@ func runRuntimeTrial(ctx context.Context, cfg RunConfig, task TaskSpec, repeat i
 	if err != nil {
 		tr.Error = fmt.Sprintf("runtime.Run: %v", err)
 	}
+	if cfg.Progress != nil {
+		m := coord.Metrics()
+		var parts []string
+		for _, id := range st.TopoOrder {
+			n := st.Nodes[id]
+			nm := m[id]
+			parts = append(parts, fmt.Sprintf("%s:%s(calls=%d,rounds=%d)", id, n.Status, nm.LLMCalls, nm.Rounds))
+		}
+		cfg.Progress(fmt.Sprintf("  runtime nodes: %s", strings.Join(parts, " | ")))
+	}
 
 	allOverlayVerified := true
+	var failedNodes []string
 	for _, id := range multirepo.AllRepos {
 		n := st.Nodes[id]
 		if n == nil || (n.Status != workflow.StatusVerified && n.Status != workflow.StatusReadyToMerge) {
 			allOverlayVerified = false
+			if n != nil {
+				failedNodes = append(failedNodes, fmt.Sprintf("%s=%s(%s)", id, n.Status, firstReason(n.FailReason)))
+			}
 		}
 	}
 	tr.OverlayPassed = allOverlayVerified
+	if !allOverlayVerified && tr.Error == "" && len(failedNodes) > 0 {
+		tr.Error = strings.Join(failedNodes, "; ")
+	}
 
 	if allOverlayVerified {
 		if relErr := coord.Release(ctx); relErr != nil {
@@ -805,6 +836,58 @@ func WriteReport(outDir string, rep BenchmarkReport) (jsonPath, mdPath string, e
 		return "", "", err
 	}
 	return jsonPath, mdPath, nil
+}
+
+func sanitizeEvalHistory(in []agent.Message) []agent.Message {
+	msgs := make([]agent.Message, len(in))
+	for i, m := range in {
+		m.ToolCalls = slices.Clone(m.ToolCalls)
+		msgs[i] = m
+	}
+	for len(msgs) > 0 {
+		lastAssist := -1
+		for i := len(msgs) - 1; i >= 0; i-- {
+			if msgs[i].Role == agent.RoleAssistant {
+				lastAssist = i
+				break
+			}
+			if msgs[i].Role != agent.RoleTool {
+				break
+			}
+		}
+		if lastAssist < 0 || len(msgs[lastAssist].ToolCalls) == 0 {
+			break
+		}
+		answered := make(map[string]bool)
+		for j := lastAssist + 1; j < len(msgs); j++ {
+			if msgs[j].Role == agent.RoleTool {
+				answered[msgs[j].ToolCallID] = true
+			}
+		}
+		allAnswered := true
+		for _, tc := range msgs[lastAssist].ToolCalls {
+			if !answered[tc.ID] {
+				allAnswered = false
+				break
+			}
+		}
+		if allAnswered {
+			break
+		}
+		msgs = msgs[:lastAssist]
+	}
+	return msgs
+}
+
+func firstReason(s string) string {
+	s = strings.TrimSpace(s)
+	if i := strings.IndexByte(s, '\n'); i >= 0 {
+		s = s[:i]
+	}
+	if len(s) > 80 {
+		s = s[:80] + "..."
+	}
+	return s
 }
 
 func otherRepos(all map[string]string, exclude ...string) map[string]string {

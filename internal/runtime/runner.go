@@ -445,8 +445,9 @@ Rules:
 			}, nil
 		}
 
-		// Carry forward full conversation + redacted acceptance diagnostics for next repair round.
-		history = append(cloneMessages(res.Messages), agent.Message{
+		// Carry forward sanitized conversation (trimming any trailing unanswered tool_calls
+		// from a limit-reached turn so validateHistory succeeds) + redacted acceptance diagnostics.
+		history = append(sanitizeHistoryForNextRound(res.Messages), agent.Message{
 			Role:    agent.RoleUser,
 			Content: fmt.Sprintf("Independent verification failed after round %d.\n%s\nPlease fix these issues and re-run go_check.", round, rep.Feedback),
 		})
@@ -638,6 +639,48 @@ func cloneMessages(in []agent.Message) []agent.Message {
 		out[i] = m
 	}
 	return out
+}
+
+// sanitizeHistoryForNextRound ensures every assistant ToolCall in history has
+// its matching RoleTool result so a new agent.Loop.Run round never fails
+// validateHistory after a prior round stopped at ExitLimitReached mid-batch.
+func sanitizeHistoryForNextRound(in []agent.Message) []agent.Message {
+	msgs := cloneMessages(in)
+	// Walk backward and drop any incomplete trailing assistant+partial-tool turn.
+	for len(msgs) > 0 {
+		// Find the last assistant message with tool calls.
+		lastAssist := -1
+		for i := len(msgs) - 1; i >= 0; i-- {
+			if msgs[i].Role == agent.RoleAssistant {
+				lastAssist = i
+				break
+			}
+			if msgs[i].Role != agent.RoleTool {
+				break
+			}
+		}
+		if lastAssist < 0 || len(msgs[lastAssist].ToolCalls) == 0 {
+			break
+		}
+		answered := make(map[string]bool)
+		for j := lastAssist + 1; j < len(msgs); j++ {
+			if msgs[j].Role == agent.RoleTool {
+				answered[msgs[j].ToolCallID] = true
+			}
+		}
+		allAnswered := true
+		for _, tc := range msgs[lastAssist].ToolCalls {
+			if !answered[tc.ID] {
+				allAnswered = false
+				break
+			}
+		}
+		if allAnswered {
+			break
+		}
+		msgs = msgs[:lastAssist]
+	}
+	return msgs
 }
 
 func copyDirTree(src, dst string) error {

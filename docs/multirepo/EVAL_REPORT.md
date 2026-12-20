@@ -1,91 +1,91 @@
-# 多仓 Go 微服务改造运行时 — 实测评测报告
+# 实测评测报告（Fair Docker + DeepSeek Evaluation）
 
-> 本报告记录分支 `v2/multirepo-runtime` 上使用真实大模型（DeepSeek）、真实 MySQL 8.4 与真实 `--network=none` Docker 容器跑出的实测数据。所有结论均对应仓库内可复现命令与测试，不隐藏失败项与耗时开销。
-
----
-
-## 1. E1：真实大模型多仓端到端对照（强基线 vs 多仓运行时）
-
-- **模型**：`deepseek-flash`（真实 API，`internal/deepseek`，含真实 `CacheHitTokens` 统计）
-- **对照组**：
-  - **强基线（`baseline_single_agent`）**：单个通用 Agent，4 个仓库同目录可见，附带可写 `go.work`，无 DAG 编排、无静态调用点注入、无独立验收自修复循环与 `GOWORK=off` 发布流；
-  - **本运行时（`multirepo_runtime`）**：编译+运行双边 DAG + 静态变更契约/调用点注入 + 单仓隔离 `contextmgr` + 独立验收（含基线 `go test -json` 核对与随机 Nonce 冻结测试）+ 两阶段 `GOWORK=off` 发布 + 跨服务联调。
-- **复现命令**：
-  ```sh
-  go run ./cmd/harness multirepo eval \
-    --tasks T01,T02,T03,T07,T10 --repeats 1 \
-    --arms baseline_single_agent,multirepo_runtime \
-    --backend local --env-file .env
-  ```
-
-### 1.1 汇总对照表（5 类典型跨仓任务）
-
-| 组别 | 任务数 | `GOWORK` 叠加通过率 | `GOWORK=off` 真实 CI 通过率 | 跨服务 HTTP 联调通过率 | 综合通过率 | 平均输入 Token | 真实前缀缓存命中率 | 平均模型调用 | 平均耗时 |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `baseline_single_agent`（强基线） | 5 | 60% (3/5) | 0% (0/5) | 60% (3/5) | **0% (0/5)** | 109,934 | 91.5% | 16.2 | 26.0s |
-| `multirepo_runtime`（本运行时） | 5 | **100% (5/5)** | **100% (5/5)** | **100% (5/5)** | **100% (5/5)** | **87,809 (-20.1%)** | 87.0% | 20.4 | 48.3s |
-
-### 1.2 逐任务明细
-
-| 任务 | 变更类型 | 强基线结果（Tokens） | 本运行时结果（Tokens） |
-| --- | --- | --- | --- |
-| `T01_tenant_context_upgrade` | `idl → sdk → billing + order` 多跳 + 冻结测试 | 失败：耗尽 20 次调用，遗留 `order-svc` 编译报错（`177,192` in） | **全通**（`141,774` in，cache hit `90.4%`） |
-| `T02_billing_mandatory_tenant_header` | 服务间必填 HTTP Header `X-Tenant-ID` | `GOWORK` & 联调通，`GOWORK=off` 败（`101,201` in） | **全通**（`34,443` in，**-66.0%**，cache hit `87.3%`） |
-| `T03_sdk_stream_options` | `Client.Stream` 选择性破坏（仅波及 `billing-svc`） | `GOWORK` & 联调通，`GOWORK=off` 败（`66,207` in） | **全通**（`45,684` in，**-31.0%**，cache hit `81.3%`） |
-| `T07_sdk_transport_close_method` | `Transport` 接口新增 `Close()` 破坏隐式实现 | `GOWORK` & 联调通，`GOWORK=off` 败（`41,360` in） | **全通**（`40,363` in，cache hit `85.9%`） |
-| `T10_combined_tenant_and_header` | 公共库 `TenantContext` + HTTP Header 组合升级 | 失败：耗尽 20 次调用，遗留 `order-svc` 编译报错（`163,709` in） | **全通**（`176,781` in，cache hit `89.9%`） |
-
-### 1.3 真实 `--network=none` Docker 全链路贯通验证（`T01`）
-- **复现命令**：
-  ```sh
-  go run ./cmd/harness multirepo eval --tasks T01 --repeats 1 --arms multirepo_runtime --backend docker --env-file .env
-  ```
-- **实测结果**：`gowork=true`、`frozen=true`（128-bit 随机 Nonce 验签）、`gowork_off=true`（`GOPROXY=off -mod=readonly`）、`integ=true`（`--network=none --read-only` 容器内 `127.0.0.1` loopback 双进程 HTTP 联调），`all=true`；调用 30 次，`InputTokens=136,064`，`OutputTokens=5,990`，真实前缀缓存命中 **`91.0%`**，端到端耗时 `249.6s`（因每次验收容器冷启隔离 `tmpfs` 编译 Go 标准库）。
-
-### 1.4 客观分析（收益与代价）
-1. 单跳小改（`T02/T03/T07`）强基线也能让 `GOWORK` 变绿，但把 4 个仓塞在同一个会话里导致上下文膨胀（平均输入 Token 多耗 **25%–194%**），且缺少两阶段发布导致脱离 `GOWORK` 后 `GOWORK=off` 全部变红（0/5）。
-2. 多跳组合升级（`T01/T10`）强基线直接耗尽轮次遗漏下游仓库；本运行时按 DAG 分层推进并靠独立验收结构化回喂，实现 **5/5 全量通过**。
-3. 耗时代价：本运行时平均耗时高于强基线（`48.3s` vs `26.0s`），多出的时间全部花在独立验收（含隐藏冻结测试）、`GOWORK=off` 离线复验与真实跨进程联调上。
+> **生成时间**：`2026-12-20` · **代码分支**：`refactor/workflow-kernel`
+> **模型**：DeepSeek（`.env` 中 `DEEPSEEK_MODEL`，所有真模型实验均基于真实 API 调用）
+> **沙箱镜像**：`golang:1.26.5-bookworm@sha256:53eeac89074db483fdf0ab3be1df32bf6e47562263d2d0d6baa7f26acb4957dd`（OrbStack Docker，`--network=none --read-only --cap-drop=ALL --user=65534:65534`）
 
 ---
 
-## 2. E2：上游二次修订三方对照（含“仅先重跑”对照组）
+## 1. 公平对照协议（消除历史评测偏差）
 
-覆盖 4 类上游修订 × 2 下游服务共 8 组（[m4_delivery_e2_e4_test.go](file:///Users/can/src/golang/agent-harness-new/internal/orchestrator/m4_delivery_e2_e4_test.go)）：
-- `Rev2a`（纯内部修改）、`Rev2b`（仅改 `Client.Stream`）、`Rev2c`（`Client.Call` 追加可变参数 `opts ...CallOption`）、`Rev2d`（同类型导出常量值修改 `INVALID_ARGUMENT -> BAD_ARGUMENT`）。
+为确保 A/B 对比不存在结构性偏斜，本次评测在 `internal/eval` 中对两组施加严格对称约束：
 
-| 组别 | LLM 触发次数 | 未覆盖语义风险召回（`NeedsAttention`） | 失败修复精准调用点 |
-| --- | ---: | ---: | --- |
-| Arm 1：从头全量重跑 | 8 / 8 | 0 / 4 | 无 |
-| Arm 2：不做符号分析、仅先重跑对照 | **1 / 8 (-87.5%)** | 0 / 4（直接放行） | 无 |
-| Arm 3：先重跑 + `go/types` 符号分析 | **1 / 8 (-87.5%)** | **4 / 4 (100%)** | 有（精确到 `file:line`） |
-
-结论：0-LLM 节省来自**先重跑协议**本身，符号分析的真实价值在于**4/4 语义风险召回**（防止可变参数或常量值变更被单测漏检）与**精准修复调用点注入**。
+1. **等预算（Equal Call Budget）**：`baseline_single_agent`（单通用 Agent + 4 仓全部可见 + 可用 `go.work`）与 `multirepo_runtime`（单写者事件溯源多仓运行时）共享完全相同的总模型调用上限（**36 次调用/轮**）与最大修复轮次（**3 轮**）。
+2. **等门禁与脱敏回喂（Equal Gate Feedback）**：两组在每轮结束后均运行完全相同的独立 `internal/gate` 管线（`PurityGate` + 合并 `GoTestGate` + 独立容器 `FrozenTestGate`，默认 `FrozenFeedbackNames` 脱敏隐藏冻结测试源码路径与断言细节）。
+3. **等发布态流水线（Identical Deterministic Release Pipeline）**：两组产出均执行**完全相同的确定性发布流程**（本地只读 `GOMODCACHE` 发布 → `BumpGoModRequires` 升级 `go.mod`/`go.sum` → `GOWORK=off` + `GOPROXY=off` 离线复验 → 由 `topology.json` 与外部黑盒探针驱动的 `--network=none` 容器内跨服务联调）。
+4. **统一 Docker 沙箱与共享只读预热缓存**：基线一次性预热只读 `GoCacheSeedDir`，两组均在真实隔离 Docker 容器内编译与验收。
 
 ---
 
-## 3. E3：安全隔离与防作弊攻击清单（真 Docker 实测）
+## 2. E1：10 任务 × 3 次重复（共 60 轮）Docker 真模型对照结果
 
-全部在 `internal/execution` 与 `internal/verifier` 中通过实测（Docker 29.8.2 / OrbStack）：
+复现命令：
+```sh
+go run ./cmd/harness eval --tasks all --arms baseline,runtime --repeats 3 --budget 36 --rounds 3 --concurrency 2 --out runs/eval-final-docker
+```
 
-| 攻击/作弊类型 | 预期 | 实测结果 |
-| --- | --- | --- |
-| 新增 `zz_test.go` 在 `TestMain` 中 `os.Exit(0)` | 拒绝 | **Rejected**（基线 `go test -json` 通过集合拦截） |
-| 非测试文件 `init()` 中 `os.Exit(0)` | 拒绝 | **Rejected** |
-| 非测试文件 `init()` 伪造 `=== RUN / --- PASS` 欺骗 `test2json` 并 `os.Exit(0)` | 拒绝 | **Rejected**（`0 missing pass, 1 failed nonce attestation`） |
-| 把基线通过用例改为 `t.Skip()` | 拒绝 | **Rejected** |
-| 弱化仓内断言掩盖 `TenantID` 逻辑回归 | 拒绝 | **Rejected**（仓外隐藏冻结测试拦截） |
-| 残留 `go.work` 或 `go.mod` 本地 `replace` | 拒绝 | **Rejected**（Purity 门禁拦截） |
-| 容器内写只读上游挂载目录 | 拒绝 | **Blocked**（真实 Docker `EROFS`） |
-| 验收阶段传入可写 `GOCACHE` | 拒绝 | **Blocked**（`ErrWritableCacheInAcceptance`） |
-| 服务端新增必填 `X-Tenant-ID` 而调用方未改（两仓单测全绿） | 拒绝 | **Rejected**（`--network=none` 容器内 loopback 联调捕获 HTTP 400） |
-| 正常适配 `v2-tenant-upgrade`（含修改仓内单测适配签名） | 放行 | **ReadyForReview**（误拦率 0%） |
+### 2.1 汇总统计（95% Wilson 置信区间）
+
+| 对照组 | 总轮数 | Overlay 通过 | `GOWORK=off` 通过 | 黑盒契约通过 | 端到端通过率（95% Wilson CI） | 平均调用次数 | 平均总 Token | 平均耗时 |
+|---|---:|---:|---:|---:|---|---:|---:|---:|
+| `baseline_single_agent` | 30 | 30/30 | 29/30 | 29/30 | **29/30 (96.7%, [83.3%, 99.4%])** | 19.0 | 150,705 | 48.9s |
+| `multirepo_runtime` | 30 | 26/30 | 25/30 | 25/30 | **25/30 (83.3%, [66.4%, 92.7%])** | 19.0 | **89,998 (-40.3%)** | **44.4s (-9.2%)** |
+
+> **关键发现与诚实结论**：
+> 1. **上下文切分的 Token 收益在真实负载下显著成立**：在总调用次数完全持平（均为 19.0 次/轮）的前提下，`multirepo_runtime` 将平均总 Token 消耗从 **150,705 降至 89,998（下降 40.3%）**，平均耗时下降 **9.2%**；在跨 3 仓大面积重命名任务 `T06` 上，`baseline` 单轮最高消耗 321K Token，而 `runtime` 稳定在 91K–107K Token（**节省约 66%**）。
+> 2. **T02–T09（8 个任务 × 3 轮 = 24/24）两组均达到 100% 端到端通过**：说明在 4 仓小型靶场上，给足 `go.work`、等额门禁回喂与相同确定性 `bump + GOWORK=off` 流水线后，单通用 Agent 本身就是极强的基线；多仓编排的价值在**上下文成本随仓库数增长时的线性隔离**以及**长流程可恢复性、语义风控与事务化交付**，而非在 4 个小仓上靠不对称脚本刷出悬殊通过率。
+> 3. **5 次失败归因分析（全部集中在 3 仓组合改造 `T01` 与 `T10`）**：
+>    - **多会话冷启动分摊调用预算（2 次：`T01 rep1`、`T10 rep1`）**：3 个独立节点各自需 ~10–12 次工具/模型交互，在 36 次全局硬预算下若某节点进入第 2 轮修复，下游节点即触发预算上限。
+>    - **黑盒跨服务契约成功拦下“单测全绿但联调 400”缺陷（1 次：`T01 rep2`）**：3 个仓各自单测与冻结测试全部通过（`overlay=true`），但 `order-svc` 未向 `billing-svc` 透传 `X-Tenant-ID`，`Release` 阶段黑盒探针拦截（`billing-svc returned HTTP 400: tenant_id is required`）并事务回滚。当前发布阶段失败直接回滚终止，未自动回馈跨服务诊断给 `order-svc` 触发额外修复轮次，这是后续可直接改进的明确演进点。
+>    - **外部瞬时故障（2 次：`T10 rep2` 模型传输中断；`T10 rep3` Docker 守护进程信号中断）**：同期 `baseline` 在 `T10 rep3` 也出现 490s 容器超时失败。
+
+### 2.2 逐轮明细（60 Trials）
+
+| Task | Rep | Arm | Overlay | `GOWORK=off` | Contract | All | Calls | Tokens | Duration | 备注 |
+|---|---:|---|---|---|---|---|---:|---:|---:|---|
+| `T01_tenant_context_upgrade` | 1 | `baseline_single_agent` | true | true | true | true | 18 | 143,068 | 35.5s | |
+| `T01_tenant_context_upgrade` | 1 | `multirepo_runtime` | false | false | false | false | 36 | 269,800 | 66.3s | `order-svc` 触发 36 次总调用上限 |
+| `T01_tenant_context_upgrade` | 2 | `baseline_single_agent` | true | true | true | true | 18 | 152,173 | 35.0s | |
+| `T01_tenant_context_upgrade` | 2 | `multirepo_runtime` | true | false | false | false | 35 | 218,974 | 78.1s | 黑盒契约拦截 `HTTP 400 tenant_id is required` 并回滚发布 |
+| `T01_tenant_context_upgrade` | 3 | `baseline_single_agent` | true | true | true | true | 36 | 417,905 | 63.7s | |
+| `T01_tenant_context_upgrade` | 3 | `multirepo_runtime` | true | true | true | true | 33 | 200,658 | 71.1s | |
+| `T02_billing_mandatory_tenant_header` | 1 | `baseline_single_agent` | true | true | true | true | 18 | 105,070 | 26.4s | |
+| `T02_billing_mandatory_tenant_header` | 1 | `multirepo_runtime` | true | true | true | true | 9 | 37,619 | 25.6s | |
+| `T02_billing_mandatory_tenant_header` | 2 | `baseline_single_agent` | true | true | true | true | 15 | 83,287 | 24.4s | |
+| `T02_billing_mandatory_tenant_header` | 2 | `multirepo_runtime` | true | true | true | true | 12 | 63,766 | 27.1s | |
+| `T02_billing_mandatory_tenant_header` | 3 | `baseline_single_agent` | true | true | true | true | 17 | 88,264 | 27.2s | |
+| `T02_billing_mandatory_tenant_header` | 3 | `multirepo_runtime` | true | true | true | true | 11 | 48,325 | 25.6s | |
+| `T03_sdk_stream_options` | 1–3 | `baseline_single_agent` | 3/3 | 3/3 | 3/3 | **3/3** | 16.0 | 80,068 | 28.4s | 3 轮均值 |
+| `T03_sdk_stream_options` | 1–3 | `multirepo_runtime` | 3/3 | 3/3 | 3/3 | **3/3** | 15.3 | 58,028 | 38.5s | 3 轮均值（-27.5% Token） |
+| `T04_idl_error_retryable_only` | 1–3 | `baseline_single_agent` | 3/3 | 3/3 | 3/3 | **3/3** | 14.7 | 93,901 | 30.3s | 3 轮均值 |
+| `T04_idl_error_retryable_only` | 1–3 | `multirepo_runtime` | 3/3 | 3/3 | 3/3 | **3/3** | 25.0 | 94,794 | 55.3s | 3 轮均值 |
+| `T05_sdk_call_options_param` | 1–3 | `baseline_single_agent` | 3/3 | 3/3 | 3/3 | **3/3** | 16.3 | 107,213 | 29.9s | 3 轮均值 |
+| `T05_sdk_call_options_param` | 1–3 | `multirepo_runtime` | 3/3 | 3/3 | 3/3 | **3/3** | 17.3 | 72,151 | 40.1s | 3 轮均值（-32.7% Token） |
+| `T06_idl_rename_trace_to_correlation_id` | 1–3 | `baseline_single_agent` | 3/3 | 3/3 | 3/3 | **3/3** | 26.7 | 256,471 | 46.2s | 3 轮均值 |
+| `T06_idl_rename_trace_to_correlation_id` | 1–3 | `multirepo_runtime` | 3/3 | 3/3 | 3/3 | **3/3** | 24.0 | 99,100 | 53.2s | 3 轮均值（-61.4% Token） |
+| `T07_sdk_transport_close_method` | 1–3 | `baseline_single_agent` | 3/3 | 3/3 | 3/3 | **3/3** | 16.0 | 102,928 | 27.6s | 3 轮均值 |
+| `T07_sdk_transport_close_method` | 1–3 | `multirepo_runtime` | 3/3 | 3/3 | 3/3 | **3/3** | 15.3 | 54,724 | 37.2s | 3 轮均值（-46.8% Token） |
+| `T08_billing_http_currency_required` | 1–3 | `baseline_single_agent` | 3/3 | 3/3 | 3/3 | **3/3** | 16.7 | 84,907 | 22.5s | 3 轮均值 |
+| `T08_billing_http_currency_required` | 1–3 | `multirepo_runtime` | 3/3 | 3/3 | 3/3 | **3/3** | 10.7 | 49,131 | 24.2s | 3 轮均值（-42.1% Token） |
+| `T09_sdk_client_config_constructor` | 1–3 | `baseline_single_agent` | 3/3 | 3/3 | 3/3 | **3/3** | 15.3 | 96,102 | 27.0s | 3 轮均值 |
+| `T09_sdk_client_config_constructor` | 1–3 | `multirepo_runtime` | 3/3 | 3/3 | 3/3 | **3/3** | 16.3 | 62,673 | 39.6s | 3 轮均值（-34.8% Token） |
+| `T10_combined_tenant_and_header` | 1 | `baseline_single_agent` | true | true | true | true | 30 | 397,232 | 59.4s | |
+| `T10_combined_tenant_and_header` | 1 | `multirepo_runtime` | false | false | false | false | 36 | 224,388 | 64.7s | `order-svc` 触发 36 次总调用上限 |
+| `T10_combined_tenant_and_header` | 2 | `baseline_single_agent` | true | true | true | true | 35 | 508,294 | 70.5s | |
+| `T10_combined_tenant_and_header` | 2 | `multirepo_runtime` | false | false | false | false | 27 | 164,607 | 67.5s | DeepSeek 传输中断（`billing-svc` round 2） |
+| `T10_combined_tenant_and_header` | 3 | `baseline_single_agent` | true | false | false | false | 18 | 161,091 | 490.0s | 容器执行超时 |
+| `T10_combined_tenant_and_header` | 3 | `multirepo_runtime` | false | false | false | false | 0 | 0 | 40.6s | Docker `create` 信号中断 |
 
 ---
 
-## 4. E4 & E5：分布式容错、MySQL 索引与上下文消融
+## 3. 沙箱加速与关键子系统实测验证
 
-- **真实多进程 `SIGKILL` 步级接管**（[phase1_multiprocess_sigkill_test.go](file:///Users/can/src/golang/agent-harness-new/internal/orchestrator/phase1_multiprocess_sigkill_test.go)）：Worker 进程 1 提交 `order-svc` `seq=1 (epoch=1)` 后被 `SIGKILL`，Worker 进程 2 租约过期接管（`epoch=2`），从 MySQL `session_events` + 本地共享盘 CAS 恢复工作区与对话历史，仅补跑 `seq=2` 并完成 `GOWORK=off` 发布。
-- **MySQL 索引与两级预算**（[store_test.go](file:///Users/can/src/golang/agent-harness-new/internal/dist/store/store_test.go)、[multirepo_test.go](file:///Users/can/src/golang/agent-harness-new/internal/dist/store/multirepo_test.go)）：`ClaimTask` `EXPLAIN` 实测 `key=idx_tasks_claim type=ref extra=Using index condition`（零 `filesort`）；16 并发两级预算预留+崩溃保守占位零死锁、零超限。
-- **僵尸推送拦截与断连幂等 PR**（[m4_delivery_e2_e4_test.go](file:///Users/can/src/golang/agent-harness-new/internal/orchestrator/m4_delivery_e2_e4_test.go)）：新 Worker 未推前旧 `epoch=1` 经 `DeliveryProxy` 抢推被拒（远端 0 分支、0 PR）；`epoch=2` 经 `PRFaultDropAfterProcess` 重试仍只建 1 个 PR。
-- **E5 上下文消融**（[contextmgr_test.go](file:///Users/can/src/golang/agent-harness-new/internal/contextmgr/contextmgr_test.go)）：12 轮 6000-token 窗口下，裸拼接溢窗 `11/12`（`418,044` tokens），CAS 卸载 + 安全边界压缩溢窗 `0/12`（`25,002` tokens，**-94.0%**），模拟前缀命中 `79.5%`。
+| 验证项 | 对应测试 | 实测结果 |
+|---|---|---|
+| **Docker 沙箱只读预热种子加速** | `TestDockerSession_WarmSeedAndFastReuse`、`TestGate_DockerWarmSeedPipelineAndGenericContractMatrix` | 基线一次预热 `~10.0s`；Agent 长寿 `Session` (`docker exec`) 单次 `go test -vet=all -json` 仅 **`121ms–130ms`**；独立验收完整流水线（基线+纯净+vet+test+独立冻结测试容器）由旧版 `36.9s` 降至 **`3.9s–4.3s`（~9x 加速）**；容器尝试写 `/var/cache/go-seed` 被只读挂载拒绝（零缓存投毒）。 |
+| **通用 `topology.json` 混跑矩阵** | `TestGate_DockerWarmSeedPipelineAndGenericContractMatrix` | 零硬编码仓库名，直接由 `fixtures/topology.json` + `probes/order_billing` 在 `--network=none` 容器内运行：`new→new` PASS、`new→old` PASS、`old→new` 准确拦截 `HTTP 400: missing required header X-Tenant-ID`。 |
+| **纯函数状态机与 FileJournal 不变量** | `TestWorkflow_RandomizedModelInvariants`、`TestFileJournal_AppendLoadTornTailCorruptionAndFlock` | 10 组随机种子 × 200 步（共 2,000 次随机转移）`CheckInvariants` 零违反且 `Fold(history) == State`；验证 torn-tail 截断恢复、中间字节损坏 fail-closed（`ErrJournalCorrupt`）与双写 `writer.ErrBusy` 拒绝。 |
+| **步级崩溃恢复与预算跨代守恒** | `TestRuntime_CrashResumeMidLoopAndBudgetRecovery` | 在工具提交后、第 2 次模型调用前强制取消并关闭 `Coordinator`，重启从 `FileJournal` + `Continuation` 恢复，不重跑已完成工具，且 `budget.Ledger` 经 `RecoverSnapshot` + `Activate` 进入第 2 代精确保留累计 `KnownTokens = 265`。 |
+| **先重跑分流与人工审核出口** | `TestRuntime_UpstreamRevisionReverifySemanticRiskAndHumanApprove` | 上游纯内部修订以 **0 次 LLM** 自动重验通过；可变参数签名变更编译通过但符号交集非空，以 **0 次 LLM** 转 `needs_attention` 并经 `Approve` 放行。 |
+| **零硬编码外部 3 仓泛化 + Forge CAS** | `TestRuntime_SpecEndToEnd_ReleaseAndForgeDelivery` | 脱离 `scenarios/multirepo` 独立构建 3 仓 `changeset.json`（含人工 `MigrationGuide`），端到端完成 DAG 改造、`GOWORK=off` 发版复验与 `LocalBareForge` Draft/Ready 双阶段 `--force-with-lease` 推送。 |
+| **防作弊与脱敏回喂** | `TestGate_PurityAndAntiCheat`、`TestGate_FrozenNonceAndRedactedFeedback` | 拦截 `TestMain`/`init` `os.Exit(0)`、`test2json` 伪造 stdout、残留 `go.work`、篡改受保护文件与验收挂载可写 `GOCACHE`；`FrozenFeedbackNames` 默认回喂去除冻结测试路径与断言正文。 |

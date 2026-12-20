@@ -1,10 +1,11 @@
 # 文档入口
 
-当前分支 `v2/multirepo-runtime` 面向多仓库 Go 微服务改造场景。
+本仓库面向多仓库 Go 微服务改造场景。
 
-## 设计规格
+## 设计规格与实测报告
 
-- [多仓运行时 SPEC](multirepo/SPEC.md)：问题定义、范围、模块划分、数据模型、不变量、设计取舍、模块映射与 M1–M4 里程碑。
+- [多仓运行时 SPEC](multirepo/SPEC.md)：问题定义、范围与边界、模块划分、数据模型、不变量、关键设计取舍与验证方案。
+- [实测评测报告](multirepo/EVAL_REPORT.md)：DeepSeek 强基线对照、上游修订三方对照、安全与防作弊实测清单、MySQL 与多进程恢复结果。
 
 ## 架构决策记录（ADR）
 
@@ -13,4 +14,4 @@
 
 ## 历史归档
 
-v1 阶段的单仓 `rpcx` 迁移评测（P0–P4）、分布式混沌实验（M0–M6）、LLM Gateway 实验（G-M0–G-M6）及历史 ADR（ADR-001～011）完整保留在 Git Tag `v1-legacy-snapshot`（可用 `git show v1-legacy-snapshot:docs/README.md` 查阅）。
+v1 阶段的单仓 `rpcx` 迁移评测、分布式混沌实验、LLM Gateway 实验及历史 ADR 完整保留在 Git Tag `v1-legacy-snapshot`（可用 `git show v1-legacy-snapshot:docs/README.md` 查阅）。

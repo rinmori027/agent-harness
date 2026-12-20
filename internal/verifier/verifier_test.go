@@ -571,6 +571,16 @@ func TestM2_ThreeTierTests_AdaptableRepoTestsPlusFrozenHiddenTests(t *testing.T)
 		t.Fatalf("expected hidden frozen_tests to catch TenantID regression, got verdict=%s check=%+v",
 			repBug.Decision.Verdict, repBug.Checks[verifier.CheckFrozenTests])
 	}
+	// Default FrozenFeedbackNames mode MUST redact hidden test file paths and assertion text from Feedback.
+	if strings.Contains(repBug.Feedback, "zz_frozen_v2_acceptance_test.go") {
+		t.Fatalf("expected redacted frozen feedback to omit frozen file path, got:\n%s", repBug.Feedback)
+	}
+	if !strings.Contains(repBug.Feedback, "TestFrozen_OrderV2TenantContract: hidden acceptance test failed") {
+		t.Fatalf("expected redacted frozen feedback to summarize failing frozen test name, got:\n%s", repBug.Feedback)
+	}
+	if strings.Count(repBug.Feedback, "TestFrozen_OrderV2TenantContract") != 1 {
+		t.Fatalf("expected deduplicated frozen feedback line, got:\n%s", repBug.Feedback)
+	}
 }
 
 func TestM2_ReleasePhase_GoWorkOffVerification(t *testing.T) {

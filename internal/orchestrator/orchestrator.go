@@ -177,17 +177,21 @@ func New(ctx context.Context, cfg Config) (*Orchestrator, error) {
 			rec.State = NodeReady
 		}
 
-		// Extract baseline exported API for upstream diffing.
-		if api, err := graph.ExtractModuleAPI(ctx, graph.RepoSpec{ID: n.ID, Dir: n.Dir, Mode: n.Mode}, allSpecs); err == nil {
-			o.baselineAPIs[id] = api
+		// Extract baseline exported API for upstream diffing (fail-closed).
+		api, err := graph.ExtractModuleAPI(ctx, graph.RepoSpec{ID: n.ID, Dir: n.Dir, Mode: n.Mode}, allSpecs)
+		if err != nil {
+			return nil, fmt.Errorf("extract baseline API for %s: %w", id, err)
 		}
-		// Extract downstream cross-repo references for call-site injection & risk checks.
+		o.baselineAPIs[id] = api
+		// Extract downstream cross-repo references for call-site injection & risk checks (fail-closed).
 		if len(n.CompileDeps) > 0 {
-			if refs, err := graph.AnalyzeReferences(ctx, dag, id, true); err == nil {
-				o.baselineRefs[id] = refs
+			refs, err := graph.AnalyzeReferences(ctx, dag, id, true)
+			if err != nil {
+				return nil, fmt.Errorf("analyze baseline references for %s: %w", id, err)
 			}
+			o.baselineRefs[id] = refs
 		}
-		// Capture baseline passing tests for AgentManaged nodes (anti-cheat baseline).
+		// Capture baseline passing tests for AgentManaged nodes (fail-closed anti-cheat baseline).
 		if n.Mode == graph.ModeAgentManaged {
 			baseUps := make(map[string]string)
 			for _, depID := range dag.TransitiveCompileDeps(id) {
@@ -199,13 +203,15 @@ func New(ctx context.Context, cfg Config) (*Orchestrator, error) {
 				PersistentGoCacheReadOnly: cfg.AcceptanceReadOnlyGoCache != "",
 				ReadOnlyGoModCacheDir:     cfg.ReadOnlyGoModCacheDir,
 			}
-			if passed, err := verifier.CaptureBaselinePassedTests(ctx, cfg.Backend, verifier.OverlaySpec{
+			passed, err := verifier.CaptureBaselinePassedTests(ctx, cfg.Backend, verifier.OverlaySpec{
 				TargetRepoID: id,
 				TargetDir:    n.Dir,
 				UpstreamDirs: baseUps,
-			}, opts); err == nil {
-				rec.BaselinePassedTests = passed
+			}, opts)
+			if err != nil {
+				return nil, fmt.Errorf("capture baseline passing tests for %s: %w", id, err)
 			}
+			rec.BaselinePassedTests = passed
 		}
 		o.nodes[id] = rec
 	}

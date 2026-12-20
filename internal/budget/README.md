@@ -15,4 +15,4 @@
 
 `Activate` 在原 Campaign 锁内独占创建新代账本，继承原限额和全部占用。不能重开旧目录、清零预算或重复绑定旧 Run；新绑定前须已持久化恢复收据。`CanAdmit` 只是余额检查，实际调用仍须原子预留。
 
-API 约束见 [Model](model.go)、[Ledger](ledger.go)、[恢复转换](recovery.go)和[激活](activate.go)；跨包恢复顺序见 [recovery](../recovery/README.md)。设计依据见 [ADR-006](../../docs/adr/006-campaign-budget-reservations.md)。
+API 约束见 [Model](model.go)、[Ledger](ledger.go)、[恢复转换](recovery.go)和[激活](activate.go)。设计依据见 [ADR-006](../../docs/adr/006-campaign-budget-reservations.md)。

@@ -25,6 +25,16 @@ const (
 	CheckFrozenTests    = "frozen_tests"
 )
 
+// FrozenFeedbackMode controls how much information about hidden frozen test
+// failures may be exposed in VerifyReport.Feedback returned to the Agent.
+type FrozenFeedbackMode string
+
+const (
+	FrozenFeedbackNames FrozenFeedbackMode = "names" // default: test names only, no assertion/file leak
+	FrozenFeedbackNone  FrozenFeedbackMode = "none"  // generic failure notice only
+	FrozenFeedbackFull  FrozenFeedbackMode = "full"  // full diagnostics (debugging only)
+)
+
 // VerifyConfig configures an independent acceptance verification run for one
 // repository node in a multi-repo ChangeSet.
 type VerifyConfig struct {
@@ -55,6 +65,9 @@ type VerifyConfig struct {
 	// the workspace (invisible to the Agent). Injected into an ephemeral copy of
 	// CandidateDir during independent acceptance.
 	FrozenTests map[string]string
+	// FrozenFeedback controls redaction of hidden frozen test failures in
+	// VerifyReport.Feedback (defaults to FrozenFeedbackNames).
+	FrozenFeedback FrozenFeedbackMode
 	// DisableGoWork verifies the repository in release/CI mode (GOWORK=off,
 	// GOPROXY=off) against its own go.mod + ReadOnlyGoModCacheDir.
 	DisableGoWork bool
@@ -366,6 +379,41 @@ func VerifyRepo(ctx context.Context, cfg VerifyConfig) (VerifyReport, error) {
 		return VerifyReport{}, fmt.Errorf("quality.Decide: %w", err)
 	}
 
+	var agentDiags []Diagnostic
+	fbMode := cfg.FrozenFeedback
+	if fbMode == "" {
+		fbMode = FrozenFeedbackNames
+	}
+	seenFrozen := make(map[string]bool)
+	for _, d := range allDiags {
+		if d.Stage != CheckFrozenTests {
+			agentDiags = append(agentDiags, d)
+			continue
+		}
+		switch fbMode {
+		case FrozenFeedbackFull:
+			agentDiags = append(agentDiags, d)
+		case FrozenFeedbackNames:
+			key := d.TestName
+			if seenFrozen[key] {
+				continue
+			}
+			seenFrozen[key] = true
+			msg := "hidden acceptance test failed"
+			if d.TestName != "" {
+				agentDiags = append(agentDiags, Diagnostic{Stage: CheckFrozenTests, TestName: d.TestName, Message: msg})
+			} else {
+				agentDiags = append(agentDiags, Diagnostic{Stage: CheckFrozenTests, Message: msg})
+			}
+		case FrozenFeedbackNone:
+			if seenFrozen["*"] {
+				continue
+			}
+			seenFrozen["*"] = true
+			agentDiags = append(agentDiags, Diagnostic{Stage: CheckFrozenTests, Message: "hidden acceptance check failed"})
+		}
+	}
+
 	return VerifyReport{
 		Decision:            decision,
 		Binding:             binding,
@@ -373,7 +421,7 @@ func VerifyRepo(ctx context.Context, cfg VerifyConfig) (VerifyReport, error) {
 		Checks:              checks,
 		BaselinePassedTests: baselinePassed,
 		Diagnostics:         allDiags,
-		Feedback:            FormatFeedback(allDiags, 20),
+		Feedback:            FormatFeedback(agentDiags, 20),
 	}, nil
 }
 

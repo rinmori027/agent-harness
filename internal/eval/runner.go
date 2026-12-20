@@ -42,51 +42,87 @@ type RunConfig struct {
 	Progress              func(msg string)
 }
 
+// DeepSeek published token pricing (USD per 1M tokens) used to compute
+// cache-adjusted cost instead of raw token counts.
+const (
+	PriceInputCacheHitPer1M  = 0.028
+	PriceInputCacheMissPer1M = 0.28
+	PriceOutputPer1M         = 0.42
+)
+
+// EstimateCacheAdjustedCostUSD computes actual USD cost taking provider KV
+// prefix-cache hits into account (falling back to uncached input pricing when
+// cache hit/miss counts are unavailable).
+func EstimateCacheAdjustedCostUSD(inputTokens, outputTokens, cacheHitTokens, cacheMissTokens int64) float64 {
+	var inCost float64
+	if cacheHitTokens > 0 || cacheMissTokens > 0 {
+		hit := cacheHitTokens
+		miss := cacheMissTokens
+		if hit+miss < inputTokens {
+			miss += inputTokens - (hit + miss)
+		}
+		inCost = (float64(hit)*PriceInputCacheHitPer1M + float64(miss)*PriceInputCacheMissPer1M) / 1_000_000.0
+	} else {
+		inCost = (float64(inputTokens) * PriceInputCacheMissPer1M) / 1_000_000.0
+	}
+	outCost := (float64(outputTokens) * PriceOutputPer1M) / 1_000_000.0
+	return inCost + outCost
+}
+
 // TrialResult records exact end-to-end metrics for one (task, arm, repeat) run.
 type TrialResult struct {
-	TaskID            string  `json:"task_id"`
-	TaskTitle         string  `json:"task_title"`
-	Arm               string  `json:"arm"`
-	Repeat            int     `json:"repeat"`
-	OverlayPassed     bool    `json:"overlay_passed"`
-	GoWorkOffPassed   bool    `json:"gowork_off_passed"`
-	IntegrationPassed bool    `json:"integration_passed"`
-	AllPassed         bool    `json:"all_passed"`
-	LLMCalls          int     `json:"llm_calls"`
-	InputTokens       int64   `json:"input_tokens"`
-	OutputTokens      int64   `json:"output_tokens"`
-	TotalTokens       int64   `json:"total_tokens"`
-	DurationSeconds   float64 `json:"duration_seconds"`
-	Error             string  `json:"error,omitempty"`
+	TaskID              string  `json:"task_id"`
+	TaskTitle           string  `json:"task_title"`
+	Arm                 string  `json:"arm"`
+	Repeat              int     `json:"repeat"`
+	OverlayPassed       bool    `json:"overlay_passed"`
+	GoWorkOffPassed     bool    `json:"gowork_off_passed"`
+	IntegrationPassed   bool    `json:"integration_passed"`
+	AllPassed           bool    `json:"all_passed"`
+	LLMCalls            int     `json:"llm_calls"`
+	InputTokens         int64   `json:"input_tokens"`
+	OutputTokens        int64   `json:"output_tokens"`
+	TotalTokens         int64   `json:"total_tokens"`
+	CacheHitTokens      int64   `json:"cache_hit_tokens"`
+	CacheMissTokens     int64   `json:"cache_miss_tokens"`
+	CacheHitRate        float64 `json:"cache_hit_rate"`
+	EstimatedCostUSD    float64 `json:"estimated_cost_usd"`
+	InfraRetries        int     `json:"infra_retries,omitempty"`
+	DurationSeconds     float64 `json:"duration_seconds"`
+	Error               string  `json:"error,omitempty"`
 }
 
 // ArmAggregate summarizes statistics for one arm across all trials.
 type ArmAggregate struct {
-	Arm                string  `json:"arm"`
-	Trials             int     `json:"trials"`
-	OverlayPasses      int     `json:"overlay_passes"`
-	GoWorkOffPasses    int     `json:"gowork_off_passes"`
-	IntegrationPasses  int     `json:"integration_passes"`
-	AllPasses          int     `json:"all_passes"`
-	AllPassRate        float64 `json:"all_pass_rate"`
-	AllPassCILow       float64 `json:"all_pass_ci95_low"`
-	AllPassCIHigh      float64 `json:"all_pass_ci95_high"`
-	AvgLLMCalls        float64 `json:"avg_llm_calls"`
-	AvgTotalTokens     float64 `json:"avg_total_tokens"`
-	AvgDurationSeconds float64 `json:"avg_duration_seconds"`
+	Arm                 string  `json:"arm"`
+	Trials              int     `json:"trials"`
+	OverlayPasses       int     `json:"overlay_passes"`
+	GoWorkOffPasses     int     `json:"gowork_off_passes"`
+	IntegrationPasses   int     `json:"integration_passes"`
+	AllPasses           int     `json:"all_passes"`
+	AllPassRate         float64 `json:"all_pass_rate"`
+	AllPassCILow        float64 `json:"all_pass_ci95_low"`
+	AllPassCIHigh       float64 `json:"all_pass_ci95_high"`
+	AvgLLMCalls         float64 `json:"avg_llm_calls"`
+	AvgTotalTokens      float64 `json:"avg_total_tokens"`
+	AvgCacheHitRate     float64 `json:"avg_cache_hit_rate"`
+	AvgEstimatedCostUSD float64 `json:"avg_estimated_cost_usd"`
+	AvgDurationSeconds  float64 `json:"avg_duration_seconds"`
 }
 
 // BenchmarkReport aggregates all trials and per-arm statistical summaries.
 type BenchmarkReport struct {
-	GeneratedAt          time.Time               `json:"generated_at"`
-	BackendKind          string                  `json:"backend_kind"`
-	BackendImage         string                  `json:"backend_image,omitempty"`
-	TotalModelCallBudget int                     `json:"total_model_call_budget"`
-	MaxRounds            int                     `json:"max_rounds"`
-	Repeats              int                     `json:"repeats"`
-	TaskCount            int                     `json:"task_count"`
-	Trials               []TrialResult           `json:"trials"`
-	Summary              map[string]ArmAggregate `json:"summary"`
+	GeneratedAt            time.Time               `json:"generated_at"`
+	BackendKind            string                  `json:"backend_kind"`
+	BackendImage           string                  `json:"backend_image,omitempty"`
+	TotalModelCallBudget   int                     `json:"total_model_call_budget"`
+	BaselinePerRoundCap    int                     `json:"baseline_per_round_cap"`
+	RuntimePerNodeRoundCap int                     `json:"runtime_per_node_round_cap"`
+	MaxRounds              int                     `json:"max_rounds"`
+	Repeats                int                     `json:"repeats"`
+	TaskCount              int                     `json:"task_count"`
+	Trials                 []TrialResult           `json:"trials"`
+	Summary                map[string]ArmAggregate `json:"summary"`
 }
 
 // RunBenchmark executes the fair A/B benchmark across all configured tasks and repeats.
@@ -155,14 +191,16 @@ func RunBenchmark(ctx context.Context, cfg RunConfig) (BenchmarkReport, error) {
 	}
 
 	report := BenchmarkReport{
-		GeneratedAt:          time.Now().UTC(),
-		BackendKind:          cfg.Backend.Info().Kind,
-		BackendImage:         cfg.Backend.Info().Image,
-		TotalModelCallBudget: cfg.TotalModelCallBudget,
-		MaxRounds:            cfg.MaxRounds,
-		Repeats:              cfg.Repeats,
-		TaskCount:            len(tasks),
-		Summary:              make(map[string]ArmAggregate, len(arms)),
+		GeneratedAt:            time.Now().UTC(),
+		BackendKind:            cfg.Backend.Info().Kind,
+		BackendImage:           cfg.Backend.Info().Image,
+		TotalModelCallBudget:   cfg.TotalModelCallBudget,
+		BaselinePerRoundCap:    max(10, cfg.TotalModelCallBudget/max(1, cfg.MaxRounds-1)),
+		RuntimePerNodeRoundCap: min(12, max(8, cfg.TotalModelCallBudget/2)),
+		MaxRounds:              cfg.MaxRounds,
+		Repeats:                cfg.Repeats,
+		TaskCount:              len(tasks),
+		Summary:                make(map[string]ArmAggregate, len(arms)),
 	}
 
 	for _, task := range tasks {
@@ -171,23 +209,33 @@ func RunBenchmark(ctx context.Context, cfg RunConfig) (BenchmarkReport, error) {
 				if cfg.Progress != nil {
 					cfg.Progress(fmt.Sprintf("[%s rep %d/%d] starting arm=%s", task.ID, rep, cfg.Repeats, arm))
 				}
-				runCtx, cancel := context.WithTimeout(ctx, cfg.TimeoutPerRun)
 				var tr TrialResult
-				switch arm {
-				case ArmBaseline:
-					tr = runBaselineTrial(runCtx, cfg, task, rep, seedDir, topo)
-				case ArmRuntime:
-					tr = runRuntimeTrial(runCtx, cfg, task, rep, seedDir, topo)
-				default:
+				// Symmetric transient infrastructure retry (up to 1 retry on Docker/transport error for BOTH arms).
+				for infraAttempt := 0; infraAttempt <= 1; infraAttempt++ {
+					runCtx, cancel := context.WithTimeout(ctx, cfg.TimeoutPerRun)
+					switch arm {
+					case ArmBaseline:
+						tr = runBaselineTrial(runCtx, cfg, task, rep, seedDir, topo)
+					case ArmRuntime:
+						tr = runRuntimeTrial(runCtx, cfg, task, rep, seedDir, topo)
+					default:
+						cancel()
+						return BenchmarkReport{}, fmt.Errorf("unknown arm %q", arm)
+					}
 					cancel()
-					return BenchmarkReport{}, fmt.Errorf("unknown arm %q", arm)
+					if tr.AllPassed || !isInfraError(tr.Error) || infraAttempt == 1 || ctx.Err() != nil {
+						tr.InfraRetries = infraAttempt
+						break
+					}
+					if cfg.Progress != nil {
+						cfg.Progress(fmt.Sprintf("[%s rep %d/%d] arm=%s retrying once after symmetric infra error: %s", task.ID, rep, cfg.Repeats, arm, tr.Error))
+					}
 				}
-				cancel()
 				report.Trials = append(report.Trials, tr)
 				if cfg.Progress != nil {
-					cfg.Progress(fmt.Sprintf("[%s rep %d/%d] arm=%s all=%v (overlay=%v gowork_off=%v integ=%v calls=%d tokens=%d dur=%.1fs err=%s)",
+					cfg.Progress(fmt.Sprintf("[%s rep %d/%d] arm=%s all=%v (overlay=%v gowork_off=%v integ=%v calls=%d tokens=%d cacheHit=%.0f%% cost=$%.4f dur=%.1fs err=%s)",
 						task.ID, rep, cfg.Repeats, arm, tr.AllPassed, tr.OverlayPassed, tr.GoWorkOffPassed, tr.IntegrationPassed,
-						tr.LLMCalls, tr.TotalTokens, tr.DurationSeconds, tr.Error))
+						tr.LLMCalls, tr.TotalTokens, tr.CacheHitRate*100, tr.EstimatedCostUSD, tr.DurationSeconds, tr.Error))
 				}
 			}
 		}
@@ -379,6 +427,10 @@ Rules:
 	tr.InputTokens = u.InputTokens
 	tr.OutputTokens = u.OutputTokens
 	tr.TotalTokens = u.TotalTokens
+	tr.CacheHitTokens = u.CacheHitTokens
+	tr.CacheMissTokens = u.CacheMissTokens
+	tr.CacheHitRate = u.CacheHitRate
+	tr.EstimatedCostUSD = EstimateCacheAdjustedCostUSD(u.InputTokens, u.OutputTokens, u.CacheHitTokens, u.CacheMissTokens)
 	tr.DurationSeconds = time.Since(start).Seconds()
 	return tr
 }
@@ -540,7 +592,7 @@ func runRuntimeTrial(ctx context.Context, cfg RunConfig, task TaskSpec, repeat i
 	}
 
 	if allOverlayVerified {
-		if relErr := coord.Release(ctx); relErr != nil {
+		if relErr := coord.VerifyPredictiveRelease(ctx, runtime.ReleaseOptions{AllowRollingIncompatibility: true}); relErr != nil {
 			tr.Error = relErr.Error()
 		} else {
 			relState := coord.State()
@@ -555,6 +607,10 @@ func runRuntimeTrial(ctx context.Context, cfg RunConfig, task TaskSpec, repeat i
 	tr.InputTokens = u.InputTokens
 	tr.OutputTokens = u.OutputTokens
 	tr.TotalTokens = u.TotalTokens
+	tr.CacheHitTokens = u.CacheHitTokens
+	tr.CacheMissTokens = u.CacheMissTokens
+	tr.CacheHitRate = u.CacheHitRate
+	tr.EstimatedCostUSD = EstimateCacheAdjustedCostUSD(u.InputTokens, u.OutputTokens, u.CacheHitTokens, u.CacheMissTokens)
 	tr.DurationSeconds = time.Since(start).Seconds()
 	return tr
 }
@@ -723,6 +779,8 @@ func computeArmAggregate(arm string, trials []TrialResult) ArmAggregate {
 	agg := ArmAggregate{Arm: arm}
 	var sumCalls int
 	var sumTokens int64
+	var sumHitRate float64
+	var sumCost float64
 	var sumDur float64
 	for _, t := range trials {
 		if t.Arm != arm {
@@ -743,6 +801,8 @@ func computeArmAggregate(arm string, trials []TrialResult) ArmAggregate {
 		}
 		sumCalls += t.LLMCalls
 		sumTokens += t.TotalTokens
+		sumHitRate += t.CacheHitRate
+		sumCost += t.EstimatedCostUSD
 		sumDur += t.DurationSeconds
 	}
 	if agg.Trials > 0 {
@@ -751,9 +811,21 @@ func computeArmAggregate(arm string, trials []TrialResult) ArmAggregate {
 		agg.AllPassCILow, agg.AllPassCIHigh = wilsonCI95(agg.AllPasses, agg.Trials)
 		agg.AvgLLMCalls = float64(sumCalls) / n
 		agg.AvgTotalTokens = float64(sumTokens) / n
+		agg.AvgCacheHitRate = sumHitRate / n
+		agg.AvgEstimatedCostUSD = sumCost / n
 		agg.AvgDurationSeconds = sumDur / n
 	}
 	return agg
+}
+
+func isInfraError(errStr string) bool {
+	lower := strings.ToLower(errStr)
+	return strings.Contains(lower, "docker create") ||
+		strings.Contains(lower, "signal: killed") ||
+		strings.Contains(lower, "context deadline exceeded") ||
+		strings.Contains(lower, "model transport failed") ||
+		strings.Contains(lower, "connection reset") ||
+		strings.Contains(lower, "eof")
 }
 
 // wilsonCI95 computes the Wilson score 95% confidence interval for a binomial proportion.
@@ -780,13 +852,15 @@ func FormatMarkdownReport(rep BenchmarkReport) string {
 		fmt.Fprintf(&b, " (`%s`)", rep.BackendImage)
 	}
 	b.WriteString("\n")
-	fmt.Fprintf(&b, "- Protocol: **Equal total call budget (%d calls/trial)**, **equal max rounds (%d)**, **equal redacted Gate feedback**, and **identical deterministic Release (`bump + GOWORK=off + black-box contract`) applied to both arms**.\n",
-		rep.TotalModelCallBudget, rep.MaxRounds)
+	fmt.Fprintf(&b, "- Protocol: **Equal total call budget (%d calls/trial)**, **equal max rounds (%d)** (per-round cap: baseline=%d, runtime per-node=%d), **equal redacted Gate feedback**, **symmetric infra retry (max 1)**, and **identical deterministic predictive Release (`bump + GOWORK=off + black-box contract`) applied to both arms**.\n",
+		rep.TotalModelCallBudget, rep.MaxRounds, rep.BaselinePerRoundCap, rep.RuntimePerNodeRoundCap)
+	fmt.Fprintf(&b, "- Cost model: DeepSeek cache-adjusted USD (cache-hit input $%.3f/1M, cache-miss input $%.3f/1M, output $%.3f/1M).\n",
+		PriceInputCacheHitPer1M, PriceInputCacheMissPer1M, PriceOutputPer1M)
 	fmt.Fprintf(&b, "- Matrix: %d tasks × %d repeat(s) per arm\n\n", rep.TaskCount, rep.Repeats)
 
 	b.WriteString("## Summary by Arm (95% Wilson CI)\n\n")
-	b.WriteString("| Arm | Trials | Overlay Pass | GOWORK=off Pass | Contract Pass | End-to-End Pass (95% CI) | Avg Calls | Avg Tokens | Avg Latency |\n")
-	b.WriteString("|---|---:|---:|---:|---:|---|---:|---:|---:|\n")
+	b.WriteString("| Arm | Trials | Overlay Pass | GOWORK=off Pass | Contract Pass | End-to-End Pass (95% CI) | Avg Calls | Avg Tokens | Avg Cache Hit | Avg Cost (USD) | Avg Latency |\n")
+	b.WriteString("|---|---:|---:|---:|---:|---|---:|---:|---:|---:|---:|\n")
 	arms := make([]string, 0, len(rep.Summary))
 	for k := range rep.Summary {
 		arms = append(arms, k)
@@ -794,26 +868,26 @@ func FormatMarkdownReport(rep BenchmarkReport) string {
 	slices.Sort(arms)
 	for _, arm := range arms {
 		s := rep.Summary[arm]
-		fmt.Fprintf(&b, "| `%s` | %d | %d/%d | %d/%d | %d/%d | **%d/%d (%.1f%%, [%.1f%%, %.1f%%])** | %.1f | %.0f | %.1fs |\n",
+		fmt.Fprintf(&b, "| `%s` | %d | %d/%d | %d/%d | %d/%d | **%d/%d (%.1f%%, [%.1f%%, %.1f%%])** | %.1f | %.0f | %.1f%% | $%.4f | %.1fs |\n",
 			s.Arm, s.Trials,
 			s.OverlayPasses, s.Trials,
 			s.GoWorkOffPasses, s.Trials,
 			s.IntegrationPasses, s.Trials,
 			s.AllPasses, s.Trials, s.AllPassRate*100, s.AllPassCILow*100, s.AllPassCIHigh*100,
-			s.AvgLLMCalls, s.AvgTotalTokens, s.AvgDurationSeconds)
+			s.AvgLLMCalls, s.AvgTotalTokens, s.AvgCacheHitRate*100, s.AvgEstimatedCostUSD, s.AvgDurationSeconds)
 	}
 
 	b.WriteString("\n## Per-Trial Results\n\n")
-	b.WriteString("| Task | Rep | Arm | Overlay | GOWORK=off | Contract | All | Calls | Tokens | Duration | Error |\n")
-	b.WriteString("|---|---:|---|---|---|---|---|---:|---:|---:|---|\n")
+	b.WriteString("| Task | Rep | Arm | Overlay | GOWORK=off | Contract | All | Calls | Tokens | Cache Hit | Cost | Duration | Error |\n")
+	b.WriteString("|---|---:|---|---|---|---|---|---:|---:|---:|---:|---:|---|\n")
 	for _, t := range rep.Trials {
 		errCell := strings.ReplaceAll(strings.TrimSpace(t.Error), "\n", " ")
 		if len(errCell) > 80 {
 			errCell = errCell[:80] + "..."
 		}
-		fmt.Fprintf(&b, "| `%s` | %d | `%s` | %v | %v | %v | %v | %d | %d | %.1fs | %s |\n",
+		fmt.Fprintf(&b, "| `%s` | %d | `%s` | %v | %v | %v | %v | %d | %d | %.0f%% | $%.4f | %.1fs | %s |\n",
 			t.TaskID, t.Repeat, t.Arm, t.OverlayPassed, t.GoWorkOffPassed, t.IntegrationPassed, t.AllPassed,
-			t.LLMCalls, t.TotalTokens, t.DurationSeconds, errCell)
+			t.LLMCalls, t.TotalTokens, t.CacheHitRate*100, t.EstimatedCostUSD, t.DurationSeconds, errCell)
 	}
 	return b.String()
 }

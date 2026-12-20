@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -61,6 +62,7 @@ Usage:
   harness cancel  --spec <changeset.json> [--reason <msg>]
   harness analyze --spec <changeset.json>
   harness eval    [--tasks all|T01,T02] [--arms baseline,runtime] [--repeats 1] [--budget 24] [--rounds 3] [--out <dir>] [--unsafe-local]
+  harness eval    --scaling [--sizes 4,8,16] [--arms baseline,runtime] [--concurrency 3] [--out <dir>] [--unsafe-local]
 
 Environment (.env supported automatically):
   DEEPSEEK_API_KEY   DeepSeek API key (required for run/resume/eval)
@@ -325,33 +327,18 @@ func cmdAnalyze(args []string) error {
 
 func cmdEval(ctx context.Context, args []string) error {
 	fs := flag.NewFlagSet("eval", flag.ContinueOnError)
+	scalingMode := fs.Bool("scaling", false, "run N=4/8/16 repository scaling experiment instead of 10-task suite")
+	sizesFlag := fs.String("sizes", "4,8,16", "comma-separated repo counts for --scaling (e.g. 4,8,16)")
 	tasksFlag := fs.String("tasks", "all", "comma-separated task IDs/prefixes (e.g. T01,T02) or 'all'")
 	armsFlag := fs.String("arms", "baseline,runtime", "comma-separated arms: baseline,runtime")
 	repeats := fs.Int("repeats", 1, "repeats per (task, arm)")
 	budgetCalls := fs.Int("budget", 24, "equal total model call budget per trial for both arms")
 	maxRounds := fs.Int("rounds", 3, "equal max verification-repair rounds for both arms")
 	concurrency := fs.Int("concurrency", 2, "runtime DAG concurrency")
-	outDir := fs.String("out", filepath.Join("runs", "eval-"+time.Now().Format("20060102-150405")), "output directory for eval_report.{json,md}")
+	outDir := fs.String("out", filepath.Join("runs", "eval-"+time.Now().Format("20060102-150405")), "output directory for report files")
 	unsafeLocal := fs.Bool("unsafe-local", false, "run on host instead of Docker sandbox")
 	if err := fs.Parse(args); err != nil {
 		return err
-	}
-
-	var tasks []eval.TaskSpec
-	if strings.EqualFold(strings.TrimSpace(*tasksFlag), "all") {
-		tasks = eval.AllTasks()
-	} else {
-		for _, tok := range strings.Split(*tasksFlag, ",") {
-			tok = strings.TrimSpace(tok)
-			if tok == "" {
-				continue
-			}
-			t, ok := eval.FindTask(tok)
-			if !ok {
-				return fmt.Errorf("unknown eval task %q", tok)
-			}
-			tasks = append(tasks, t)
-		}
 	}
 
 	var arms []string
@@ -374,6 +361,58 @@ func cmdEval(ctx context.Context, args []string) error {
 	modelFactory, err := buildDeepSeekFactory()
 	if err != nil {
 		return err
+	}
+
+	if *scalingMode {
+		var sizes []int
+		for _, tok := range strings.Split(*sizesFlag, ",") {
+			tok = strings.TrimSpace(tok)
+			if tok == "" {
+				continue
+			}
+			v, err := strconv.Atoi(tok)
+			if err != nil || v < 2 {
+				return fmt.Errorf("invalid scaling size %q", tok)
+			}
+			sizes = append(sizes, v)
+		}
+		rep, err := eval.RunScalingBenchmark(ctx, eval.ScalingConfig{
+			Backend:      backend,
+			ModelFactory: modelFactory,
+			RepoCounts:   sizes,
+			Arms:         arms,
+			Concurrency:  max(2, *concurrency),
+			Progress: func(msg string) {
+				fmt.Fprintf(os.Stderr, "[%s] %s\n", time.Now().Format("15:04:05"), msg)
+			},
+		})
+		if err != nil {
+			return err
+		}
+		jsonPath, mdPath, err := eval.WriteScalingReport(*outDir, rep)
+		if err != nil {
+			return err
+		}
+		fmt.Print(eval.FormatScalingMarkdown(rep))
+		fmt.Fprintf(os.Stderr, "\nSaved scaling reports:\n  JSON: %s\n  MD:   %s\n", jsonPath, mdPath)
+		return nil
+	}
+
+	var tasks []eval.TaskSpec
+	if strings.EqualFold(strings.TrimSpace(*tasksFlag), "all") {
+		tasks = eval.AllTasks()
+	} else {
+		for _, tok := range strings.Split(*tasksFlag, ",") {
+			tok = strings.TrimSpace(tok)
+			if tok == "" {
+				continue
+			}
+			t, ok := eval.FindTask(tok)
+			if !ok {
+				return fmt.Errorf("unknown eval task %q", tok)
+			}
+			tasks = append(tasks, t)
+		}
 	}
 
 	rep, err := eval.RunBenchmark(ctx, eval.RunConfig{

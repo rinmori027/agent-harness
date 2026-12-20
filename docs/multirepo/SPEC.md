@@ -33,14 +33,19 @@
 │  Coordinator (internal/runtime) — 单写者事件循环，无波次屏障并发调度   │
 │  ├─ State = workflow.Fold(workflow.Apply, FileJournal)               │
 │  │    · 纯函数 Apply(State, Event) -> (State', []Effect, error)      │
-│  │    · FileJournal: flock 排他锁 + CRC32 帧 + fsync + torn-tail 截断 │
-│  ├─ 静态分析 (internal/graph): go.mod 编译边 + 运行边 DAG + 实时调用点 │
-│  ├─ 预算账本 (internal/budget): ContextTokens+MaxOutputTokens 上界预留│
-│  ├─ 统一对象存储 (internal/cas): 工作区快照 / Continuation / 日志证据 │
-│  └─ NodeRunner:                                                      │
-│       · 复用 agent.Loop{Checkpoint} + Continuation 实现步级恢复       │
-│       · 上下文管理 (internal/contextmgr): CAS 卸载 + 持久化检查点压缩 │
-│       · 长寿 Docker Session (docker exec) 加速 Agent 内 go_check      │
+│  │    · 持久化 Outbox (State.Outbox): deliver_draft/ready/demote/close│
+│  │    · FileJournal: flock 锁 + CRC32 + fsync 失败标废 + torn-tail   │
+│  ├─ 静态影响分析 (runtime/impact.go + internal/graph):               │
+│  │    · 用实际活跃 CAS 产物建图，提取失败 fail-closed 转 needs_attention│
+│  ├─ 预测性发版验证 (runtime/release.go):                             │
+│  │    · 读取各仓真实 go.mod 基线版本，按模块校验 SemVer，             │
+│  │      剥离合成 go.sum 后交付；强制执行混跑 CompatibilityPolicy      │
+│  ├─ 交付对账器 (runtime/delivery.go + internal/delivery):            │
+│  │    · 启动与事件提交后自动对账 Outbox；推送前比对远端 tree 保幂等   │
+│  ├─ 预算账本 (internal/budget): 懒加载激活，上界 Token 预留与跨代恢复 │
+│  └─ NodeRunner (runtime/runner.go):                                  │
+│       · 挂载完整传递编译闭包；agent.Loop{Checkpoint} + Continuation  │
+│       · 两轮间崩溃跳过 LLM 保留门禁反馈；ErrModelTransport 退避重试   │
 └──────────────────────────────┬───────────────────────────────────────┘
                                │ 独立验收与发布
                                ▼
@@ -66,18 +71,22 @@
 
 ## 3. 核心协议与关键设计
 
-### 3.1 单一真相源状态机（`internal/workflow`）
-- **唯一状态机**：所有节点转换（含 `External` 上游修订、`AgentManaged` 上游产出新产物后的下游失效、运行中上游漂移检测、人工 `Approve`/`Reject`/`ResolveGap`、`MainAdvanced` 主干推进回退、事务化发布回滚）全部经由纯函数 `Apply(State, Event) (State, []Effect, error)`，不存在内存路径与数据库路径分叉。
-- **持久化完整性**：`BaselinePassed`、`PendingImpact`、`LastCheckpoint`（原子绑定 `WorkspaceCAS` + `ContinuationCAS` + `CompactionCAS`）、`DraftPR`、`ReadyPR` 与 `ReleaseState` 全部事件化落盘，进程重启后由 `Fold` 精确重建。
-- **Attempt 围栏**：节点每次领取递增 `Attempt`；迟到的 checkpoint/gate/verify 事件携带旧 `Attempt` 时直接返回 `ErrStaleAttempt`。
-- **无波次屏障调度**：`ReadyNodes(state)` 在任意节点完成时立即释放直接依赖已满足的下游节点，不被同层慢节点阻塞。
+### 3.1 单一真相源状态机与持久化 Outbox（`internal/workflow` + `internal/runtime/delivery.go`）
+- **唯一状态机**：所有节点转换（含 `External` 穿透传播、`AgentManaged` 变更传播、运行中上游漂移检测、Attempt 围栏、人工 `Approve`/`Reject`/`ResolveGap`、`MainAdvanced` 先重验回退、事务化发布回滚）全部经由纯函数 `Apply(State, Event)`。
+- **传递闭包一致（I1）**：`NodeState.TransitiveDeps` 记录完整传递依赖闭包，`PinnedUpstreams`、漂移检测与 `NodeRunner` 的 `GOWORK` 叠加挂载均覆盖传递编译闭包；传播链穿透中间 `External` 节点。
+- **持久化 Outbox 与幂等交付**：所有外部副作用（`deliver_draft`、`deliver_ready`、`demote_draft`、`close_pr`）由 `Apply` 原子写入 `State.Outbox` 落盘，无内存队列丢任务窗口。`SyncDelivery` 在每次启动、节点完成、审核/主干推进/取消与发布后自动对账；`LocalBareForge.PushBranch` 推送前比对远端分支 tree 与父提交，实现崩溃后重试幂等；状态回退自动将已推 Ready PR 降级回 Draft，`Cancel` 自动关闭 PR 并删除分支。
+- **日志 `fsync` 故障防护**：`FileJournal.Append` 在写盘或 `fsync` 失败时截断回写前偏移并永久标废当前 writer（`ErrJournalPoisoned`），杜绝复用 `seq` 损坏日志。
 
-### 3.2 步级恢复与预算守恒（`internal/runtime` + `internal/agent` + `internal/budget`）
-- **Continuation 恢复**：`NodeRunner` 直接挂接 `agent.Loop{Checkpoint}`，在每个模型请求与工具调用边界原子持久化工作区 CAS 快照、`agent.Continuation` 及 `contextmgr.CompactionCheckpoint`。崩溃重启时：
-  - 若停在 `PhaseModelInFlight`，通过 `agent.ResolveModelInterruption` 计入已消耗尝试并重发；
-  - 若停在 `PhaseToolInFlight`，工作区已恢复至工具执行前 CAS 快照，通过 `agent.ResolveToolInterruption` 安全重放；
-  - 对话历史（含预算通知、验收回喂消息与压缩检查点）与恢复前一致。
-- **上界 Token 预算**：启用 `BudgetSpec` 时，每次模型调用前在 `budget.Ledger` 原子预留 `ContextTokens + MaxOutputTokens`，返回后按真实用量结算；崩溃重启通过 `budget.RecoverSnapshot` 将在途预留保守转为 `UnknownTokens` 并在新代次目录 `Activate`，保证 `Known + Reserved + Unknown <= Limit` 跨崩溃严格成立。
+### 3.2 步级恢复、退避重试与预算守恒（`internal/runtime/runner.go` + `internal/budget`）
+- **轮内与两轮间断点恢复**：`NodeRunner` 通过 `agent.Loop{Checkpoint}` 原子持久化工作区 CAS、`Continuation` 与压缩检查点。轮内崩溃通过 `ResolveModelInterruption` / `ResolveToolInterruption` 续跑；两轮之间崩溃（`PhaseDone`）若门禁未跑则只重跑门禁（不重跑 LLM），若门禁已失败则直接带 `LastGate.Feedback` 进入下一轮；`Blocked`/`Failed` 后重试保留上次 `LastCheckpoint` 工作区。
+- **受预算保护的传输重试**：`retryingTransportModel` 仅对瞬时 `agent.ErrModelTransport` 执行最多 2 次指数退避重试，且每次重试均受 `budget.Ledger` 上界预留约束；`budget.Ledger` 改为懒加载，仅在真正执行模型调用时激活代次。
+
+### 3.3 预测性发版验证与显式混跑兼容策略（`internal/runtime/release.go` + `internal/gate/contract.go`）
+- **如实区分“预测性编译验证”与“真实发版”**：`VerifyPredictiveRelease` 从各仓 `go.mod` 解析真实基线依赖版本（零 `"v0.1.0"` 硬编码），按每仓 `PublishedTag` / `TargetVersion` 校验 SemVer 单调性与主版本路径规则；在临时离线 `GOMODCACHE` 完成 `GOWORK=off` 复验后，交付产物会**剥离本地合成的 `go.sum` 哈希**，避免提交与未来真实上游 tag 不一致的伪造校验和。
+- **显式混跑兼容策略**：空 `ProbeDir` 直接配置校验报错（fail-closed）；每条运行边按 `CompatibilityPolicy`（`strict` / `forward_only` / `breaking_coordinated`）评估 `new→new`、`new→old`、`old→new` 矩阵，滚动升级不兼容时阻断发布或要求显式人工确认，绝不静默通过。
+
+### 3.4 Fail-Closed 静态影响分析（`internal/runtime/impact.go`）
+- 仅在存在已验证下游时执行影响分析，且使用各仓**实际活跃 CAS 产物**构造类型检查图；若 `ExtractModuleAPI` 或 `AnalyzeReferences` 失败，一律 fail-closed 标记 `HasSemanticRisk=true` 转 `needs_attention` 交人工审核，绝不静默放行。
 
 ### 3.3 上游修订“先重跑、再分流”与人工出口
 - 无论是 `External` 上游通过 `IngestUpstreamRevision` 推进，还是 `AgentManaged` 上游修改后产出新产物，受影响的已验证下游统一转入 `reverify_required` 并持久化 `PendingImpact`。

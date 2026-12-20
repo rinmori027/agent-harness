@@ -389,7 +389,7 @@ func cmdEval(ctx context.Context, args []string) error {
 	if *overflowMode {
 		overflowBudget := *budgetCalls
 		if overflowBudget == 24 {
-			overflowBudget = 98 // default 14 calls * 7 managed repos when --budget wasn't overridden
+			overflowBudget = 140 // default 20 calls * 7 managed repos when --budget wasn't overridden
 		}
 		rep, err := eval.RunOverflowBenchmark(ctx, eval.OverflowConfig{
 			Backend:             backend,

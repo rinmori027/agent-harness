@@ -130,7 +130,7 @@ func RunOverflowBenchmark(ctx context.Context, cfg OverflowConfig) (OverflowRepo
 		cfg.Repeats = 3
 	}
 	if cfg.CallBudget <= 0 {
-		cfg.CallBudget = 98 // 14 calls per managed repo (7 managed repos), equal for both arms
+		cfg.CallBudget = 140 // 20 calls per managed repo (7 managed repos), equal for both arms
 	}
 	if cfg.ContextWindowTokens <= 0 {
 		cfg.ContextWindowTokens = contextmgr.DefaultMaxWindowTokens
@@ -468,8 +468,8 @@ func runOverflowRuntime(ctx context.Context, cfg OverflowConfig, repeat int, sta
 		ReleaseVersion:        "v1.1.0",
 		Concurrency:           cfg.Concurrency,
 		MaxRoundsPerNode:      3,
-		MaxModelCallsPerRound: 15,
-		MaxToolCallsPerRound:  60,
+		MaxModelCallsPerRound: 20,
+		MaxToolCallsPerRound:  80,
 		ContextWindowTokens:   cfg.ContextWindowTokens,
 		Repos:                 repos,
 	}

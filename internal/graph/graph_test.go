@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/secacy/agent-harness/internal/multirepo/graph"
+	"github.com/secacy/agent-harness/internal/graph"
 	"github.com/secacy/agent-harness/scenarios/multirepo"
 )
 

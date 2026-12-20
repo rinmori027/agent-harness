@@ -2,19 +2,24 @@ package eval
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
+	"sync"
 	"time"
 
 	"github.com/secacy/agent-harness/internal/agent"
-	"github.com/secacy/agent-harness/internal/cas"
 	"github.com/secacy/agent-harness/internal/execution"
-	"github.com/secacy/agent-harness/internal/multirepo/graph"
-	"github.com/secacy/agent-harness/internal/orchestrator"
-	"github.com/secacy/agent-harness/internal/quality"
+	"github.com/secacy/agent-harness/internal/gate"
+	"github.com/secacy/agent-harness/internal/graph"
 	"github.com/secacy/agent-harness/internal/repotools"
-	"github.com/secacy/agent-harness/internal/verifier"
+	"github.com/secacy/agent-harness/internal/runtime"
+	"github.com/secacy/agent-harness/internal/workflow"
 	"github.com/secacy/agent-harness/scenarios/multirepo"
 )
 
@@ -23,409 +28,512 @@ const (
 	ArmRuntime  = "multirepo_runtime"
 )
 
-// RunConfig configures one benchmark execution across tasks, arms, and repeats.
+// RunConfig controls a fair multi-repo A/B evaluation run.
 type RunConfig struct {
-	Backend            execution.Executor
-	ModelFactory       func(arm, taskID, repoID string) (agent.Model, error)
-	Tasks              []TaskSpec
-	Arms               []string // subset of [ArmBaseline, ArmRuntime]
-	Repeats            int
-	MaxModelCalls      int
-	MaxToolCalls       int
-	MaxRepairRounds    int
-	TrialTimeout       time.Duration
-	SharedGoCacheDir   string // optional pre-warmed read-only GOCACHE for acceptance
-	OnTrialDone        func(TrialResult)
+	Backend               execution.Executor
+	ModelFactory          func() (agent.Model, error)
+	Tasks                 []TaskSpec
+	Arms                  []string // defaults to [ArmBaseline, ArmRuntime]
+	Repeats               int      // defaults to 1
+	TotalModelCallBudget  int      // equal call cap shared by both Arm A and Arm B (default 24)
+	MaxRounds             int      // equal max verification-repair rounds for both arms (default 3)
+	Concurrency           int      // runtime DAG concurrency (default 2)
+	TimeoutPerRun         time.Duration
+	Progress              func(msg string)
 }
 
-// TrialResult captures all comparable grading metrics for one (task, arm, repeat) run.
+// TrialResult records exact end-to-end metrics for one (task, arm, repeat) run.
 type TrialResult struct {
-	TaskID            string       `json:"task_id"`
-	Arm               string       `json:"arm"`
-	Repeat            int          `json:"repeat"`
-	GoWorkPassed      bool         `json:"gowork_passed"`
-	GoWorkOffPassed   bool         `json:"gowork_off_passed"`
-	FrozenPassed      bool         `json:"frozen_passed"`
-	IntegrationPassed bool         `json:"integration_passed"`
-	AllPassed         bool         `json:"all_passed"`
-	PurityViolations  int          `json:"purity_violations"`
-	Usage             UsageSummary `json:"usage"`
-	ToolCalls         int          `json:"tool_calls"`
-	ElapsedMS         int64        `json:"elapsed_ms"`
-	FailureReason     string       `json:"failure_reason,omitempty"`
+	TaskID            string  `json:"task_id"`
+	TaskTitle         string  `json:"task_title"`
+	Arm               string  `json:"arm"`
+	Repeat            int     `json:"repeat"`
+	OverlayPassed     bool    `json:"overlay_passed"`
+	GoWorkOffPassed   bool    `json:"gowork_off_passed"`
+	IntegrationPassed bool    `json:"integration_passed"`
+	AllPassed         bool    `json:"all_passed"`
+	LLMCalls          int     `json:"llm_calls"`
+	InputTokens       int64   `json:"input_tokens"`
+	OutputTokens      int64   `json:"output_tokens"`
+	TotalTokens       int64   `json:"total_tokens"`
+	DurationSeconds   float64 `json:"duration_seconds"`
+	Error             string  `json:"error,omitempty"`
 }
 
-// ArmAggregate summarizes pass rates, cache hits, tokens, and latency per arm.
+// ArmAggregate summarizes statistics for one arm across all trials.
 type ArmAggregate struct {
 	Arm                string  `json:"arm"`
 	Trials             int     `json:"trials"`
-	GoWorkPassRate     float64 `json:"gowork_pass_rate"`
-	GoWorkOffPassRate  float64 `json:"gowork_off_pass_rate"`
-	IntegrationRate    float64 `json:"integration_pass_rate"`
-	OverallPassRate    float64 `json:"overall_pass_rate"`
-	AvgInputTokens     float64 `json:"avg_input_tokens"`
-	AvgOutputTokens    float64 `json:"avg_output_tokens"`
-	AvgCacheHitRate    float64 `json:"avg_cache_hit_rate"`
-	AvgModelCalls      float64 `json:"avg_model_calls"`
-	AvgElapsedMS       float64 `json:"avg_elapsed_ms"`
+	OverlayPasses      int     `json:"overlay_passes"`
+	GoWorkOffPasses    int     `json:"gowork_off_passes"`
+	IntegrationPasses  int     `json:"integration_passes"`
+	AllPasses          int     `json:"all_passes"`
+	AllPassRate        float64 `json:"all_pass_rate"`
+	AllPassCILow       float64 `json:"all_pass_ci95_low"`
+	AllPassCIHigh      float64 `json:"all_pass_ci95_high"`
+	AvgLLMCalls        float64 `json:"avg_llm_calls"`
+	AvgTotalTokens     float64 `json:"avg_total_tokens"`
+	AvgDurationSeconds float64 `json:"avg_duration_seconds"`
 }
 
-// Report is the full JSON-serializable benchmark report.
-type Report struct {
-	GeneratedAt string                  `json:"generated_at"`
-	BackendKind string                  `json:"backend_kind"`
-	Trials      []TrialResult           `json:"trials"`
-	Summary     map[string]ArmAggregate `json:"summary"`
+// BenchmarkReport aggregates all trials and per-arm statistical summaries.
+type BenchmarkReport struct {
+	GeneratedAt          time.Time               `json:"generated_at"`
+	BackendKind          string                  `json:"backend_kind"`
+	BackendImage         string                  `json:"backend_image,omitempty"`
+	TotalModelCallBudget int                     `json:"total_model_call_budget"`
+	MaxRounds            int                     `json:"max_rounds"`
+	Repeats              int                     `json:"repeats"`
+	TaskCount            int                     `json:"task_count"`
+	Trials               []TrialResult           `json:"trials"`
+	Summary              map[string]ArmAggregate `json:"summary"`
 }
 
-// RunBenchmark executes the requested tasks × arms × repeats matrix and grades
-// every trial with the exact same independent verification rubric.
-func RunBenchmark(ctx context.Context, cfg RunConfig) (Report, error) {
+// RunBenchmark executes the fair A/B benchmark across all configured tasks and repeats.
+func RunBenchmark(ctx context.Context, cfg RunConfig) (BenchmarkReport, error) {
 	if cfg.Backend == nil {
-		cfg.Backend = execution.Local{}
+		return BenchmarkReport{}, errors.New("execution backend is required")
 	}
-	if len(cfg.Tasks) == 0 {
-		cfg.Tasks = AllTasks()
+	if cfg.ModelFactory == nil {
+		return BenchmarkReport{}, errors.New("ModelFactory is required")
 	}
-	if len(cfg.Arms) == 0 {
-		cfg.Arms = []string{ArmBaseline, ArmRuntime}
+	tasks := cfg.Tasks
+	if len(tasks) == 0 {
+		tasks = AllTasks()
+	}
+	arms := cfg.Arms
+	if len(arms) == 0 {
+		arms = []string{ArmBaseline, ArmRuntime}
 	}
 	if cfg.Repeats <= 0 {
 		cfg.Repeats = 1
 	}
-	if cfg.MaxModelCalls <= 0 {
-		cfg.MaxModelCalls = 20
+	if cfg.TotalModelCallBudget <= 0 {
+		cfg.TotalModelCallBudget = 24
 	}
-	if cfg.MaxToolCalls <= 0 {
-		cfg.MaxToolCalls = 60
+	if cfg.MaxRounds <= 0 {
+		cfg.MaxRounds = 3
 	}
-	if cfg.MaxRepairRounds <= 0 {
-		cfg.MaxRepairRounds = 3
+	if cfg.Concurrency <= 0 {
+		cfg.Concurrency = 2
 	}
-	if cfg.TrialTimeout <= 0 {
-		if cfg.Backend.Info().Kind == execution.KindDocker {
-			cfg.TrialTimeout = 8 * time.Minute
-		} else {
-			cfg.TrialTimeout = 3 * time.Minute
-		}
+	if cfg.TimeoutPerRun <= 0 {
+		cfg.TimeoutPerRun = 8 * time.Minute
 	}
 
-	rep := Report{
-		GeneratedAt: time.Now().UTC().Format(time.RFC3339),
-		BackendKind: cfg.Backend.Info().Kind,
-		Summary:     make(map[string]ArmAggregate),
-	}
-
-	for _, task := range cfg.Tasks {
-		for repeat := 1; repeat <= cfg.Repeats; repeat++ {
-			for _, arm := range cfg.Arms {
-				trialCtx, cancel := context.WithTimeout(ctx, cfg.TrialTimeout)
-				var tr TrialResult
-				switch arm {
-				case ArmBaseline:
-					tr = runBaselineTrial(trialCtx, cfg, task, repeat)
-				case ArmRuntime:
-					tr = runRuntimeTrial(trialCtx, cfg, task, repeat)
-				default:
-					tr = TrialResult{TaskID: task.ID, Arm: arm, Repeat: repeat, FailureReason: "unknown arm"}
-				}
-				cancel()
-				rep.Trials = append(rep.Trials, tr)
-				if cfg.OnTrialDone != nil {
-					cfg.OnTrialDone(tr)
-				}
-			}
-		}
-	}
-
-	rep.Summary = aggregateReport(rep.Trials)
-	return rep, nil
-}
-
-// runBaselineTrial implements the STRONG BASELINE (SPEC Section 7.2):
-// a single general Agent with all 4 repos visible in one workspace AND a
-// writable go.work file, with NO DAG orchestration, NO static call-site/contract
-// injection, and NO independent verifier self-repair loop.
-func runBaselineTrial(ctx context.Context, cfg RunConfig, task TaskSpec, repeat int) TrialResult {
-	start := time.Now()
-	tr := TrialResult{TaskID: task.ID, Arm: ArmBaseline, Repeat: repeat}
-
-	root, err := os.MkdirTemp("", "harness-eval-base-*")
+	// Pre-warm ONE shared trusted read-only GoCacheSeedDir from baseline so both
+	// arms get identical warm stdlib compilation inside isolated Docker containers.
+	seedRoot, err := os.MkdirTemp("", "harness-eval-seed-*")
 	if err != nil {
-		tr.FailureReason = err.Error()
-		return tr
+		return BenchmarkReport{}, err
 	}
-	defer os.RemoveAll(root)
+	defer func() { _ = os.RemoveAll(seedRoot) }()
 
-	baseWS, err := multirepo.MaterializeBaseline(filepath.Join(root, "baseline"))
+	seedDir := filepath.Join(seedRoot, "gocache-seed")
+	baseWS, err := multirepo.MaterializeBaseline(filepath.Join(seedRoot, "baseline"))
 	if err != nil {
-		tr.FailureReason = err.Error()
-		return tr
+		return BenchmarkReport{}, fmt.Errorf("materialize baseline for seed: %w", err)
 	}
-	workWS, err := multirepo.MaterializeBaseline(filepath.Join(root, "workspace"))
-	if err != nil {
-		tr.FailureReason = err.Error()
-		return tr
+	if cfg.Progress != nil {
+		cfg.Progress("Pre-warming trusted read-only GoCacheSeedDir from baseline...")
 	}
-	if err := task.ApplyExternalChanges(workWS); err != nil {
-		tr.FailureReason = fmt.Sprintf("apply external: %v", err)
-		return tr
-	}
-
-	// Provide writable go.work at parent workspace root so the single general
-	// Agent can inspect/edit it, plus a non-overlapping go.work for GoCheck.
-	var repoDirs []string
-	for _, id := range multirepo.AllRepos {
-		repoDirs = append(repoDirs, workWS.Repos[id])
-	}
-	if err := multirepo.WriteGoWork(filepath.Join(workWS.Root, "go.work"), repoDirs); err != nil {
-		tr.FailureReason = err.Error()
-		return tr
-	}
-	goCheckWorkFile := filepath.Join(root, "baseline-check.work")
-	if cfg.Backend.Info().Kind == execution.KindDocker {
-		var containerDirs []string
-		for _, id := range multirepo.AllRepos {
-			containerDirs = append(containerDirs, "/workspace/workspace/"+id)
-		}
-		if err := os.WriteFile(goCheckWorkFile, []byte(formatGoWork(containerDirs)), 0o444); err != nil {
-			tr.FailureReason = err.Error()
-			return tr
-		}
-	} else {
-		if err := multirepo.WriteGoWork(goCheckWorkFile, repoDirs); err != nil {
-			tr.FailureReason = err.Error()
-			return tr
-		}
-	}
-
-	// Protect external upstream repos from being reverted by the baseline Agent.
-	var protected []string
-	for _, ext := range task.ExternalRepos {
-		protected = append(protected, ext)
-	}
-
-	genCache := filepath.Join(root, "gen-cache")
-	_ = os.MkdirAll(genCache, 0o700)
-
-	repoExec, err := repotools.New(repotools.Config{
-		Workspace:      workWS.Root,
-		ProtectedPaths: protected,
-		GoCheck: &repotools.GoCheckConfig{
-			Backend:    cfg.Backend,
-			GoWorkFile: goCheckWorkFile,
-			CacheDir:   genCache,
+	if err := gate.WarmBaselineGoCache(ctx, cfg.Backend, gate.OverlaySpec{
+		TargetRepoID: multirepo.RepoOrder,
+		TargetDir:    baseWS.Repos[multirepo.RepoOrder],
+		UpstreamDirs: map[string]string{
+			multirepo.RepoIDL:     baseWS.Repos[multirepo.RepoIDL],
+			multirepo.RepoSDK:     baseWS.Repos[multirepo.RepoSDK],
+			multirepo.RepoBilling: baseWS.Repos[multirepo.RepoBilling],
 		},
-	})
-	if err != nil {
-		tr.FailureReason = err.Error()
-		return tr
-	}
-
-	collector := &UsageCollector{}
-	rawModel, err := cfg.ModelFactory(ArmBaseline, task.ID, "all")
-	if err != nil {
-		tr.FailureReason = err.Error()
-		return tr
-	}
-
-	sysPrompt := "You are a Go software engineer working in a multi-repo workspace containing 4 repositories: platform-idl/, platform-sdk/, billing-svc/, and order-svc/ with a workspace go.work file. Do NOT modify external upstream repos. Do NOT leave go.work or local replace directives inside individual repo directories."
-	loop := agent.Loop{
-		ModelName: "baseline-single-agent",
-		Model:     collector.Wrap(rawModel),
-		Executor:  repoExec,
-		Tools:     repoExec.Specs(),
-		Limits: agent.Limits{
-			MaxModelCalls: cfg.MaxModelCalls,
-			MaxToolCalls:  cfg.MaxToolCalls,
-		},
-	}
-	res, loopErr := loop.Run(ctx, []agent.Message{
-		{Role: agent.RoleSystem, Content: sysPrompt},
-		{Role: agent.RoleUser, Content: task.GoalPrompt},
-	})
-	tr.Usage = collector.Snapshot()
-	tr.ToolCalls = res.ToolCalls
-	if loopErr != nil {
-		tr.FailureReason = fmt.Sprintf("agent loop error: %v", loopErr)
-		tr.ElapsedMS = time.Since(start).Milliseconds()
-		return tr
-	}
-
-	// Grade Arm A with the EXACT SAME independent verifier rubric!
-	gradeRepos(ctx, cfg, task, baseWS.Repos, workWS.Repos, &tr)
-	tr.ElapsedMS = time.Since(start).Milliseconds()
-	return tr
-}
-
-// runRuntimeTrial executes Arm B (Full Multi-Repo Runtime): DAG + static
-// contracts/call-sites + contextmgr + independent verifier with nonce-attested
-// frozen tests + two-phase GOWORK=off release + containerized cross-service check.
-func runRuntimeTrial(ctx context.Context, cfg RunConfig, task TaskSpec, repeat int) TrialResult {
-	start := time.Now()
-	tr := TrialResult{TaskID: task.ID, Arm: ArmRuntime, Repeat: repeat}
-
-	root, err := os.MkdirTemp("", "harness-eval-rt-*")
-	if err != nil {
-		tr.FailureReason = err.Error()
-		return tr
-	}
-	defer os.RemoveAll(root)
-
-	baseWS, err := multirepo.MaterializeBaseline(filepath.Join(root, "baseline"))
-	if err != nil {
-		tr.FailureReason = err.Error()
-		return tr
-	}
-	extWS, err := multirepo.MaterializeBaseline(filepath.Join(root, "external"))
-	if err != nil {
-		tr.FailureReason = err.Error()
-		return tr
-	}
-	if err := task.ApplyExternalChanges(extWS); err != nil {
-		tr.FailureReason = fmt.Sprintf("apply external: %v", err)
-		return tr
+	}, seedDir, ""); err != nil {
+		return BenchmarkReport{}, fmt.Errorf("warm eval gocache seed: %w", err)
 	}
 
 	topo, err := multirepo.LoadTopology()
 	if err != nil {
-		tr.FailureReason = err.Error()
-		return tr
-	}
-	var edges []graph.ServiceEdge
-	for _, e := range topo.ServiceEdges {
-		edges = append(edges, graph.ServiceEdge{FromRepo: e.From, ToRepo: e.To, Protocol: e.Protocol, Contract: e.Contract})
+		return BenchmarkReport{}, fmt.Errorf("load fixture topology: %w", err)
 	}
 
-	nodeSpecs := make(map[string]orchestrator.NodeTaskSpec)
-	if task.OrderFrozenTestFile != "" {
-		if fp, err := multirepo.FrozenTestPath(multirepo.RepoOrder, task.OrderFrozenTestFile); err == nil {
-			nodeSpecs[multirepo.RepoOrder] = orchestrator.NodeTaskSpec{
-				FrozenTests: map[string]string{
-					"internal/order/zz_frozen_eval_acceptance_test.go": fp,
-				},
+	report := BenchmarkReport{
+		GeneratedAt:          time.Now().UTC(),
+		BackendKind:          cfg.Backend.Info().Kind,
+		BackendImage:         cfg.Backend.Info().Image,
+		TotalModelCallBudget: cfg.TotalModelCallBudget,
+		MaxRounds:            cfg.MaxRounds,
+		Repeats:              cfg.Repeats,
+		TaskCount:            len(tasks),
+		Summary:              make(map[string]ArmAggregate, len(arms)),
+	}
+
+	for _, task := range tasks {
+		for rep := 1; rep <= cfg.Repeats; rep++ {
+			for _, arm := range arms {
+				if cfg.Progress != nil {
+					cfg.Progress(fmt.Sprintf("[%s rep %d/%d] starting arm=%s", task.ID, rep, cfg.Repeats, arm))
+				}
+				runCtx, cancel := context.WithTimeout(ctx, cfg.TimeoutPerRun)
+				var tr TrialResult
+				switch arm {
+				case ArmBaseline:
+					tr = runBaselineTrial(runCtx, cfg, task, rep, seedDir, topo)
+				case ArmRuntime:
+					tr = runRuntimeTrial(runCtx, cfg, task, rep, seedDir, topo)
+				default:
+					cancel()
+					return BenchmarkReport{}, fmt.Errorf("unknown arm %q", arm)
+				}
+				cancel()
+				report.Trials = append(report.Trials, tr)
+				if cfg.Progress != nil {
+					cfg.Progress(fmt.Sprintf("[%s rep %d/%d] arm=%s all=%v (overlay=%v gowork_off=%v integ=%v calls=%d tokens=%d dur=%.1fs err=%s)",
+						task.ID, rep, cfg.Repeats, arm, tr.AllPassed, tr.OverlayPassed, tr.GoWorkOffPassed, tr.IntegrationPassed,
+						tr.LLMCalls, tr.TotalTokens, tr.DurationSeconds, tr.Error))
+				}
 			}
 		}
 	}
 
-	casStore, err := cas.NewLocalFSStore(filepath.Join(root, "cas"))
-	if err != nil {
-		tr.FailureReason = err.Error()
-		return tr
+	for _, arm := range arms {
+		report.Summary[arm] = computeArmAggregate(arm, report.Trials)
 	}
-
-	collector := &UsageCollector{}
-	orch, err := orchestrator.New(ctx, orchestrator.Config{
-		ChangeSetID:               fmt.Sprintf("eval-%s-r%d", task.ID, repeat),
-		Title:                     task.Title,
-		GoalPrompt:                task.GoalPrompt,
-		Repos:                     task.RepoSpecs(baseWS),
-		ServiceEdges:              edges,
-		NodeSpecs:                 nodeSpecs,
-		CAS:                       casStore,
-		WorkRoot:                  filepath.Join(root, "work"),
-		Backend:                   cfg.Backend,
-		AcceptanceReadOnlyGoCache: cfg.SharedGoCacheDir,
-		MaxConcurrency:            2,
-		MaxRepairRounds:           cfg.MaxRepairRounds,
-		MaxModelCallsPerRound:     max(8, cfg.MaxModelCalls/2),
-		MaxToolCallsPerRound:      max(20, cfg.MaxToolCalls/2),
-		ModelFactory: func(repoID string, _ int64) (agent.Model, error) {
-			m, err := cfg.ModelFactory(ArmRuntime, task.ID, repoID)
-			if err != nil {
-				return nil, err
-			}
-			return collector.Wrap(m), nil
-		},
-	})
-	if err != nil {
-		tr.FailureReason = err.Error()
-		return tr
-	}
-
-	// Ingest external upstream repos in topological order.
-	for _, id := range orch.DAG().TopoOrder {
-		if !task.IsExternal(id) {
-			continue
-		}
-		if _, err := orch.IngestExternalSnapshot(ctx, id, extWS.Repos[id], "ext-sha"); err != nil {
-			tr.FailureReason = fmt.Sprintf("ingest external %s: %v", id, err)
-			tr.ElapsedMS = time.Since(start).Milliseconds()
-			return tr
-		}
-	}
-
-	runErr := orch.RunToCompletion(ctx)
-	tr.Usage = collector.Snapshot()
-	for _, id := range multirepo.AllRepos {
-		if n, ok := orch.NodeSnapshot(id); ok {
-			tr.ToolCalls += n.ToolCalls
-		}
-	}
-	if runErr != nil {
-		tr.FailureReason = fmt.Sprintf("orchestrator run error: %v", runErr)
-		tr.ElapsedMS = time.Since(start).Milliseconds()
-		return tr
-	}
-	if orch.Status() != orchestrator.ChangeSetAwaitingReview {
-		var failedNotes []string
-		for _, id := range multirepo.AllRepos {
-			n, _ := orch.NodeSnapshot(id)
-			if n.State != orchestrator.NodeVerified {
-				failedNotes = append(failedNotes, fmt.Sprintf("%s=%s(%s)", id, n.State, n.LastFeedback))
-			}
-		}
-		tr.FailureReason = fmt.Sprintf("changeset status=%s: %v", orch.Status(), failedNotes)
-		tr.ElapsedMS = time.Since(start).Milliseconds()
-		return tr
-	}
-
-	tr.GoWorkPassed = true
-	tr.FrozenPassed = true
-
-	// Phase 2: Two-Phase Publish with GOWORK=off + containerized cross-service integration!
-	pubRep, pubErr := orch.PublishChangeSet(ctx, orchestrator.PublishConfig{
-		ReleaseVersions:    task.ReleaseVersions,
-		GoModCacheDir:      filepath.Join(root, "gomodcache"),
-		VerifyCrossService: task.RequireIntegration,
-	})
-	if pubErr != nil {
-		tr.FailureReason = fmt.Sprintf("release GOWORK=off / integration failed: %v", pubErr)
-		tr.ElapsedMS = time.Since(start).Milliseconds()
-		return tr
-	}
-	tr.GoWorkOffPassed = orch.Status() == orchestrator.ChangeSetReadyToMerge
-	if !task.RequireIntegration || (pubRep.CrossService != nil && pubRep.CrossService.Passed) {
-		tr.IntegrationPassed = true
-	}
-	tr.AllPassed = tr.GoWorkPassed && tr.GoWorkOffPassed && tr.FrozenPassed && tr.IntegrationPassed
-	tr.ElapsedMS = time.Since(start).Milliseconds()
-	return tr
+	return report, nil
 }
 
-// gradeRepos applies the exact same authoritative independent grading rubric
-// (GOWORK overlay, frozen tests, GOWORK=off check, and cross-service integration)
-// to Arm A's produced repositories.
-func gradeRepos(ctx context.Context, cfg RunConfig, task TaskSpec, baseRepos, candRepos map[string]string, tr *TrialResult) {
-	allGoWorkOK := true
-	allFrozenOK := true
-	var failures []string
+// runBaselineTrial executes Arm A (Strong Single-Agent Baseline) with EQUAL
+// total call budget, EQUAL Gate feedback loop (with redacted frozen tests),
+// and the IDENTICAL deterministic release (bump + GOWORK=off + generic contract)
+// pipeline applied to its workspace!
+func runBaselineTrial(ctx context.Context, cfg RunConfig, task TaskSpec, repeat int, seedDir string, topo multirepo.TopologyManifest) TrialResult {
+	start := time.Now()
+	tr := TrialResult{
+		TaskID:    task.ID,
+		TaskTitle: task.Title,
+		Arm:       ArmBaseline,
+		Repeat:    repeat,
+	}
 
+	tmpRoot, err := os.MkdirTemp("", fmt.Sprintf("eval-base-%s-*", task.ID))
+	if err != nil {
+		tr.Error = err.Error()
+		tr.DurationSeconds = time.Since(start).Seconds()
+		return tr
+	}
+	defer func() { _ = os.RemoveAll(tmpRoot) }()
+
+	baseWS, err := multirepo.MaterializeBaseline(filepath.Join(tmpRoot, "baseline"))
+	if err != nil {
+		tr.Error = err.Error()
+		tr.DurationSeconds = time.Since(start).Seconds()
+		return tr
+	}
+	workWS, err := multirepo.MaterializeBaseline(filepath.Join(tmpRoot, "work"))
+	if err != nil {
+		tr.Error = err.Error()
+		tr.DurationSeconds = time.Since(start).Seconds()
+		return tr
+	}
+	if err := task.ApplyExternalChanges(workWS); err != nil {
+		tr.Error = fmt.Sprintf("apply external changes: %v", err)
+		tr.DurationSeconds = time.Since(start).Seconds()
+		return tr
+	}
+
+	// Provide writable go.work spanning all 4 repos so single Agent can run `go test ./...` across the workspace.
+	if err := multirepo.WriteGoWork(filepath.Join(workWS.Root, "go.work"), []string{
+		workWS.Repos[multirepo.RepoIDL],
+		workWS.Repos[multirepo.RepoSDK],
+		workWS.Repos[multirepo.RepoBilling],
+		workWS.Repos[multirepo.RepoOrder],
+	}); err != nil {
+		tr.Error = err.Error()
+		tr.DurationSeconds = time.Since(start).Seconds()
+		return tr
+	}
+
+	// Capture baseline passing test sets once for all AgentManaged repos.
+	baselinePassed := make(map[string][]gate.TestKey)
 	for _, id := range multirepo.AllRepos {
 		if task.IsExternal(id) {
 			continue
 		}
-		ups := make(map[string]string)
-		baseUps := make(map[string]string)
-		switch id {
-		case multirepo.RepoSDK:
-			ups[multirepo.RepoIDL] = candRepos[multirepo.RepoIDL]
-			baseUps[multirepo.RepoIDL] = baseRepos[multirepo.RepoIDL]
-		case multirepo.RepoBilling, multirepo.RepoOrder:
-			ups[multirepo.RepoIDL] = candRepos[multirepo.RepoIDL]
-			ups[multirepo.RepoSDK] = candRepos[multirepo.RepoSDK]
-			baseUps[multirepo.RepoIDL] = baseRepos[multirepo.RepoIDL]
-			baseUps[multirepo.RepoSDK] = baseRepos[multirepo.RepoSDK]
+		ups := otherRepos(baseWS.Repos, id)
+		passed, err := gate.CaptureBaselinePassedTests(ctx, cfg.Backend, gate.OverlaySpec{
+			TargetRepoID: id,
+			TargetDir:    baseWS.Repos[id],
+			UpstreamDirs: ups,
+		}, gate.OverlayOptions{AcceptanceMode: true, GoCacheSeedDir: seedDir})
+		if err != nil {
+			tr.Error = fmt.Sprintf("capture baseline %s: %v", id, err)
+			tr.DurationSeconds = time.Since(start).Seconds()
+			return tr
+		}
+		baselinePassed[id] = passed
+	}
+
+	localCache := filepath.Join(tmpRoot, "local-cache")
+	_ = os.MkdirAll(localCache, 0o755)
+	repoExec, err := repotools.New(repotools.Config{
+		Workspace: workWS.Root,
+		GoCheck: &repotools.GoCheckConfig{
+			Backend:        cfg.Backend,
+			GoCacheSeedDir: seedDir,
+			CacheDir:       localCache,
+		},
+	})
+	if err != nil {
+		tr.Error = err.Error()
+		tr.DurationSeconds = time.Since(start).Seconds()
+		return tr
+	}
+
+	rawModel, err := cfg.ModelFactory()
+	if err != nil {
+		tr.Error = err.Error()
+		tr.DurationSeconds = time.Since(start).Seconds()
+		return tr
+	}
+	collector := &UsageCollector{}
+	trackedModel := collector.Wrap(rawModel)
+
+	sysPrompt := `You are a Go microservice engineer updating a 4-repository workspace (platform-idl, platform-sdk, billing-svc, order-svc).
+All 4 repositories are subdirectories under your workspace root, linked by a workspace go.work file.
+Rules:
+1. Only edit the repositories that need adaptation (do not revert external upstream changes).
+2. Never add local replace directives to any go.mod or create go.work files inside individual repository subdirectories.
+3. Keep all existing test names passing; update test fakes/call sites as needed without deleting or skipping tests.
+4. Verify your changes before finishing.`
+
+	history := []agent.Message{
+		{Role: agent.RoleSystem, Content: sysPrompt},
+		{Role: agent.RoleUser, Content: task.GoalPrompt},
+	}
+
+	remainingCalls := cfg.TotalModelCallBudget
+	callsPerRound := max(4, cfg.TotalModelCallBudget/cfg.MaxRounds)
+
+	for round := 1; round <= cfg.MaxRounds && remainingCalls > 0; round++ {
+		roundCap := min(remainingCalls, callsPerRound)
+		if round == cfg.MaxRounds {
+			roundCap = remainingCalls
+		}
+		loop := agent.Loop{
+			ModelName: ArmBaseline,
+			Model:     trackedModel,
+			Executor:  repoExec,
+			Tools:     repoExec.Specs(),
+			Limits: agent.Limits{
+				MaxModelCalls: roundCap,
+				MaxToolCalls:  roundCap * 3,
+			},
+		}
+		res, runErr := loop.Run(ctx, history)
+		remainingCalls -= res.ModelCalls
+		if runErr != nil {
+			tr.Error = fmt.Sprintf("baseline loop round %d: %v", round, runErr)
+			break
+		}
+
+		// Run the EXACT SAME independent Gate verification across every AgentManaged repo!
+		overlayOK, fb := verifyAllManagedOverlay(ctx, cfg.Backend, task, baseWS.Repos, workWS.Repos, baselinePassed, seedDir)
+		if overlayOK {
+			tr.OverlayPassed = true
+			break
+		}
+		history = append(res.Messages, agent.Message{
+			Role:    agent.RoleUser,
+			Content: fmt.Sprintf("Independent verification failed after round %d:\n%s\nPlease fix all remaining failures.", round, fb),
+		})
+	}
+
+	// Re-check overlay if not yet marked true.
+	if !tr.OverlayPassed {
+		tr.OverlayPassed, _ = verifyAllManagedOverlay(ctx, cfg.Backend, task, baseWS.Repos, workWS.Repos, baselinePassed, seedDir)
+	}
+
+	// Apply the EXACT SAME deterministic Release (PublishModuleToCache + BumpGoModRequires + GOWORK=off)
+	// AND generic black-box cross-service contract verification to Arm A's output!
+	tr.GoWorkOffPassed, tr.IntegrationPassed = evaluateDeterministicReleaseAndContracts(
+		ctx, cfg.Backend, task, baseWS.Repos, workWS.Repos, baselinePassed, seedDir, topo,
+	)
+	tr.AllPassed = tr.OverlayPassed && tr.GoWorkOffPassed && (!task.RequireIntegration || tr.IntegrationPassed)
+
+	u := collector.Snapshot()
+	tr.LLMCalls = u.ModelCalls
+	tr.InputTokens = u.InputTokens
+	tr.OutputTokens = u.OutputTokens
+	tr.TotalTokens = u.TotalTokens
+	tr.DurationSeconds = time.Since(start).Seconds()
+	return tr
+}
+
+// runRuntimeTrial executes Arm B (Multi-Repo Runtime Coordinator) under the
+// EXACT SAME TotalModelCallBudget, MaxRounds, Gate pipeline, and Docker backend.
+func runRuntimeTrial(ctx context.Context, cfg RunConfig, task TaskSpec, repeat int, seedDir string, topo multirepo.TopologyManifest) TrialResult {
+	start := time.Now()
+	tr := TrialResult{
+		TaskID:    task.ID,
+		TaskTitle: task.Title,
+		Arm:       ArmRuntime,
+		Repeat:    repeat,
+	}
+
+	tmpRoot, err := os.MkdirTemp("", fmt.Sprintf("eval-rt-%s-*", task.ID))
+	if err != nil {
+		tr.Error = err.Error()
+		tr.DurationSeconds = time.Since(start).Seconds()
+		return tr
+	}
+	defer func() { _ = os.RemoveAll(tmpRoot) }()
+
+	baseWS, err := multirepo.MaterializeBaseline(filepath.Join(tmpRoot, "baseline"))
+	if err != nil {
+		tr.Error = err.Error()
+		tr.DurationSeconds = time.Since(start).Seconds()
+		return tr
+	}
+	extWS, err := multirepo.MaterializeBaseline(filepath.Join(tmpRoot, "external"))
+	if err != nil {
+		tr.Error = err.Error()
+		tr.DurationSeconds = time.Since(start).Seconds()
+		return tr
+	}
+	if err := task.ApplyExternalChanges(extWS); err != nil {
+		tr.Error = fmt.Sprintf("apply external changes: %v", err)
+		tr.DurationSeconds = time.Since(start).Seconds()
+		return tr
+	}
+
+	// Shared atomic call budget tracker across ALL nodes so Arm B NEVER exceeds TotalModelCallBudget!
+	rawModel, err := cfg.ModelFactory()
+	if err != nil {
+		tr.Error = err.Error()
+		tr.DurationSeconds = time.Since(start).Seconds()
+		return tr
+	}
+	collector := &UsageCollector{}
+	cappedModel := &callCappedModel{inner: collector.Wrap(rawModel), maxCalls: cfg.TotalModelCallBudget}
+
+	numManaged := 0
+	for _, id := range multirepo.AllRepos {
+		if !task.IsExternal(id) {
+			numManaged++
+		}
+	}
+	perRoundCalls := max(4, cfg.TotalModelCallBudget/(max(1, numManaged)*cfg.MaxRounds)+2)
+
+	var repos []runtime.RepoSource
+	for _, id := range multirepo.AllRepos {
+		rs := runtime.RepoSource{
+			ID:  id,
+			Dir: baseWS.Repos[id],
+		}
+		if task.IsExternal(id) {
+			rs.Kind = workflow.KindExternal
+			rs.TargetDir = extWS.Repos[id]
+			rs.MigrationGuide = task.GoalPrompt
+		} else {
+			rs.Kind = workflow.KindAgentManaged
+		}
+		if id == multirepo.RepoOrder && task.OrderFrozenTestFile != "" {
+			if fp, err := multirepo.FrozenTestPath(multirepo.RepoOrder, task.OrderFrozenTestFile); err == nil {
+				rs.FrozenTests = map[string]string{
+					"internal/order/zz_frozen_eval_acceptance_test.go": fp,
+				}
+			}
+		}
+		repos = append(repos, rs)
+	}
+
+	services := make(map[string]gate.ServiceRuntimeConfig, len(topo.Services))
+	for k, v := range topo.Services {
+		services[k] = gate.ServiceRuntimeConfig{
+			MainPkg:   v.MainPkg,
+			Args:      v.Args,
+			Env:       v.Env,
+			Port:      v.Port,
+			ReadyHTTP: v.ReadyHTTP,
+		}
+	}
+	var edges []gate.ContractEdgeConfig
+	for _, e := range topo.ServiceEdges {
+		edges = append(edges, gate.ContractEdgeConfig{
+			From:     e.From,
+			To:       e.To,
+			Protocol: e.Protocol,
+			Contract: e.Contract,
+			ProbeDir: e.ProbeDir,
+		})
+	}
+
+	spec := runtime.ChangeSetSpec{
+		ID:                    fmt.Sprintf("eval-%s-r%d", task.ID, repeat),
+		StateDir:              filepath.Join(tmpRoot, "state"),
+		ReleaseVersion:        "v0.2.0",
+		Concurrency:           cfg.Concurrency,
+		MaxRoundsPerNode:      cfg.MaxRounds,
+		MaxModelCallsPerRound: perRoundCalls,
+		MaxToolCallsPerRound:  perRoundCalls * 3,
+		FrozenFeedback:        gate.FrozenFeedbackNames,
+		Repos:                 repos,
+		Services:              services,
+		ContractEdges:         edges,
+		AutoRelease:           false,
+	}
+
+	coord, err := runtime.Open(ctx, spec, runtime.Options{
+		Backend:        cfg.Backend,
+		GoCacheSeedDir: seedDir,
+		ModelFactory: func(_ string, _ int) (agent.Model, error) {
+			return cappedModel, nil
+		},
+	})
+	if err != nil {
+		tr.Error = fmt.Sprintf("runtime.Open: %v", err)
+		tr.DurationSeconds = time.Since(start).Seconds()
+		return tr
+	}
+	defer func() { _ = coord.Close() }()
+
+	st, err := coord.Run(ctx)
+	if err != nil {
+		tr.Error = fmt.Sprintf("runtime.Run: %v", err)
+	}
+
+	allOverlayVerified := true
+	for _, id := range multirepo.AllRepos {
+		n := st.Nodes[id]
+		if n == nil || (n.Status != workflow.StatusVerified && n.Status != workflow.StatusReadyToMerge) {
+			allOverlayVerified = false
+		}
+	}
+	tr.OverlayPassed = allOverlayVerified
+
+	if allOverlayVerified {
+		if relErr := coord.Release(ctx); relErr != nil {
+			tr.Error = relErr.Error()
+		} else {
+			relState := coord.State()
+			tr.GoWorkOffPassed = relState.Status == workflow.ChangeSetCompleted
+			tr.IntegrationPassed = relState.ContractMatrix == nil || relState.ContractMatrix.Passed
+		}
+	}
+	tr.AllPassed = tr.OverlayPassed && tr.GoWorkOffPassed && (!task.RequireIntegration || tr.IntegrationPassed)
+
+	u := collector.Snapshot()
+	tr.LLMCalls = u.ModelCalls
+	tr.InputTokens = u.InputTokens
+	tr.OutputTokens = u.OutputTokens
+	tr.TotalTokens = u.TotalTokens
+	tr.DurationSeconds = time.Since(start).Seconds()
+	return tr
+}
+
+func verifyAllManagedOverlay(ctx context.Context, backend execution.Executor, task TaskSpec, baseDirs, workDirs map[string]string, baselinePassed map[string][]gate.TestKey, seedDir string) (bool, string) {
+	allOK := true
+	var fb strings.Builder
+	for _, id := range multirepo.AllRepos {
+		if task.IsExternal(id) {
+			continue
 		}
 		var frozen map[string]string
 		if id == multirepo.RepoOrder && task.OrderFrozenTestFile != "" {
@@ -433,145 +541,312 @@ func gradeRepos(ctx context.Context, cfg RunConfig, task TaskSpec, baseRepos, ca
 				frozen = map[string]string{"internal/order/zz_frozen_eval_acceptance_test.go": fp}
 			}
 		}
-
-		rep, err := verifier.VerifyRepo(ctx, verifier.VerifyConfig{
-			Backend:                   cfg.Backend,
-			TargetRepoID:              id,
-			BaselineDir:               baseRepos[id],
-			CandidateDir:              candRepos[id],
-			BaselineUpstreamDirs:      baseUps,
-			UpstreamDirs:              ups,
-			FrozenTests:               frozen,
-			PersistentGoCacheDir:      cfg.SharedGoCacheDir,
-			PersistentGoCacheReadOnly: cfg.SharedGoCacheDir != "",
-		})
+		rep, err := gate.RunPipeline(ctx, gate.Input{
+			Backend:        backend,
+			TargetRepoID:   id,
+			BaselineDir:    baseDirs[id],
+			CandidateDir:   workDirs[id],
+			UpstreamDirs:   otherRepos(workDirs, id),
+			FrozenTests:    frozen,
+			FrozenFeedback: gate.FrozenFeedbackNames,
+			BaselinePassed: baselinePassed[id],
+			GoCacheSeedDir: seedDir,
+		}, nil)
 		if err != nil {
-			allGoWorkOK = false
-			allFrozenOK = false
-			failures = append(failures, fmt.Sprintf("%s verify error: %v", id, err))
+			allOK = false
+			fmt.Fprintf(&fb, "[%s] verification error: %v\n", id, err)
 			continue
 		}
-		tr.PurityViolations += len(rep.Purity.PurityViolations)
-		if rep.Decision.Verdict != quality.ReadyForReview {
-			allGoWorkOK = false
-			failures = append(failures, fmt.Sprintf("%s GOWORK rejected: %s", id, rep.Feedback))
-		}
-		if len(frozen) > 0 && rep.Checks[verifier.CheckFrozenTests].Status != quality.StatusPass {
-			allFrozenOK = false
+		if !rep.Passed {
+			allOK = false
+			fmt.Fprintf(&fb, "[%s]\n%s\n", id, rep.Feedback)
 		}
 	}
-	tr.GoWorkPassed = allGoWorkOK
-	tr.FrozenPassed = allFrozenOK
+	return allOK, fb.String()
+}
 
-	// Check whether Arm A's delivered repos pass GOWORK=off against published baseline/v2 modules
-	// WITHOUT an automated release publish pipeline (checking real CI readiness!).
-	modCache := filepath.Join(filepath.Dir(candRepos[multirepo.RepoIDL]), "eval-modcache")
-	_ = os.MkdirAll(modCache, 0o755)
-	_, _ = verifier.PublishModuleToCache(modCache, baseRepos[multirepo.RepoIDL], "v0.1.0")
-	_, _ = verifier.PublishModuleToCache(modCache, baseRepos[multirepo.RepoSDK], "v0.1.0")
-	for id, ver := range task.ReleaseVersions {
-		_, _ = verifier.PublishModuleToCache(modCache, candRepos[id], ver)
+func evaluateDeterministicReleaseAndContracts(ctx context.Context, backend execution.Executor, task TaskSpec, baseDirs, workDirs map[string]string, baselinePassed map[string][]gate.TestKey, seedDir string, topo multirepo.TopologyManifest) (goWorkOffOK bool, integOK bool) {
+	relTmp, err := os.MkdirTemp("", "eval-rel-*")
+	if err != nil {
+		return false, false
 	}
-	allOffOK := true
+	defer func() { _ = os.RemoveAll(relTmp) }()
+
+	modCacheDir := filepath.Join(relTmp, "gomodcache")
+	_ = os.MkdirAll(modCacheDir, 0o755)
 	for _, id := range multirepo.AllRepos {
-		if task.IsExternal(id) {
+		_, _ = gate.PublishModuleToCache(modCacheDir, baseDirs[id], "v0.1.0")
+	}
+
+	dag, err := graph.BuildDAG(task.RepoSpecs(&multirepo.Workspace{Repos: workDirs}))
+	if err != nil {
+		return false, false
+	}
+
+	published := make(map[string]gate.PublishedModule)
+	relDirs := make(map[string]string, len(multirepo.AllRepos))
+	goWorkOffOK = true
+
+	for _, id := range dag.TopoOrder {
+		dst := filepath.Join(relTmp, "repos", id)
+		if err := copyEvalTree(workDirs[id], dst); err != nil {
+			return false, false
+		}
+		var toBump []gate.PublishedModule
+		for _, depID := range dag.Nodes[id].CompileDeps {
+			if pm, ok := published[depID]; ok {
+				toBump = append(toBump, pm)
+			}
+		}
+		if len(toBump) > 0 {
+			if err := gate.BumpGoModRequires(dst, toBump); err != nil {
+				return false, false
+			}
+		}
+		if !task.IsExternal(id) {
+			var frozen map[string]string
+			if id == multirepo.RepoOrder && task.OrderFrozenTestFile != "" {
+				if fp, err := multirepo.FrozenTestPath(multirepo.RepoOrder, task.OrderFrozenTestFile); err == nil {
+					frozen = map[string]string{"internal/order/zz_frozen_eval_acceptance_test.go": fp}
+				}
+			}
+			rep, err := gate.RunPipeline(ctx, gate.Input{
+				Backend:               backend,
+				TargetRepoID:          id,
+				BaselineDir:           baseDirs[id],
+				CandidateDir:          dst,
+				FrozenTests:           frozen,
+				FrozenFeedback:        gate.FrozenFeedbackNames,
+				BaselinePassed:        baselinePassed[id],
+				DisableGoWork:         true,
+				ReadOnlyGoModCacheDir: modCacheDir,
+				GoCacheSeedDir:        seedDir,
+			}, nil)
+			if err != nil || !rep.Passed {
+				goWorkOffOK = false
+			}
+		}
+		ver := "v0.2.0"
+		if v, ok := task.ReleaseVersions[id]; ok && v != "" {
+			ver = v
+		}
+		pm, err := gate.PublishModuleToCache(modCacheDir, dst, ver)
+		if err != nil {
+			goWorkOffOK = false
 			continue
 		}
-		repOff, err := verifier.VerifyRepo(ctx, verifier.VerifyConfig{
-			Backend:                   cfg.Backend,
-			TargetRepoID:              id,
-			BaselineDir:               baseRepos[id],
-			CandidateDir:              candRepos[id],
-			SkipBaselineCapture:       true,
-			DisableGoWork:             true,
-			ReadOnlyGoModCacheDir:     modCache,
-			PersistentGoCacheDir:      cfg.SharedGoCacheDir,
-			PersistentGoCacheReadOnly: cfg.SharedGoCacheDir != "",
-		})
-		if err != nil || repOff.Decision.Verdict != quality.ReadyForReview {
-			allOffOK = false
-			if repOff.Feedback != "" {
-				failures = append(failures, fmt.Sprintf("%s GOWORK=off failed", id))
+		published[id] = pm
+		relDirs[id] = dst
+	}
+
+	// Generic topology-driven cross-service contract verification.
+	integOK = true
+	if task.RequireIntegration && len(topo.ServiceEdges) > 0 {
+		for _, e := range topo.ServiceEdges {
+			if e.ProbeDir == "" {
+				continue
+			}
+			cSvc := topo.Services[e.From]
+			sSvc := topo.Services[e.To]
+			res := gate.RunContractProbe(ctx, gate.ContractRunSpec{
+				Backend: backend,
+				Name:    fmt.Sprintf("eval_%s->%s", e.From, e.To),
+				Edge: gate.ContractEdgeConfig{
+					From: e.From, To: e.To, Protocol: e.Protocol, Contract: e.Contract, ProbeDir: e.ProbeDir,
+				},
+				CallerService:   gate.ServiceRuntimeConfig{MainPkg: cSvc.MainPkg, Args: cSvc.Args, Env: cSvc.Env, Port: cSvc.Port},
+				CalleeService:   gate.ServiceRuntimeConfig{MainPkg: sSvc.MainPkg, Args: sSvc.Args, Env: sSvc.Env, Port: sSvc.Port},
+				CallerDir:       relDirs[e.From],
+				CalleeDir:       relDirs[e.To],
+				CallerUpstreams: otherRepos(relDirs, e.From, e.To),
+				CalleeUpstreams: otherRepos(relDirs, e.To, e.From),
+				GoCacheSeedDir:  seedDir,
+			})
+			if !res.Passed {
+				integOK = false
 			}
 		}
 	}
-	tr.GoWorkOffPassed = allOffOK
-
-	// Cross-service HTTP integration check!
-	if task.RequireIntegration {
-		integ := verifier.VerifyOrderBillingIntegration(ctx, "eval_baseline_order->billing", verifier.ServiceIntegrationSpec{
-			Backend:    cfg.Backend,
-			OrderDir:   candRepos[multirepo.RepoOrder],
-			BillingDir: candRepos[multirepo.RepoBilling],
-			UpstreamDirs: map[string]string{
-				multirepo.RepoIDL: candRepos[multirepo.RepoIDL],
-				multirepo.RepoSDK: candRepos[multirepo.RepoSDK],
-			},
-			GoCacheDir: cfg.SharedGoCacheDir,
-		})
-		tr.IntegrationPassed = integ.Passed
-		if !integ.Passed {
-			failures = append(failures, fmt.Sprintf("integration failed: %s", integ.Error))
-		}
-	} else {
-		tr.IntegrationPassed = true
-	}
-
-	tr.AllPassed = tr.GoWorkPassed && tr.GoWorkOffPassed && tr.FrozenPassed && tr.IntegrationPassed
-	if len(failures) > 0 {
-		tr.FailureReason = fmt.Sprintf("%v", failures)
-	}
+	return goWorkOffOK, integOK
 }
 
-func formatGoWork(dirs []string) string {
-	out := "go 1.25.0\n\nuse (\n"
-	for _, d := range dirs {
-		out += "\t" + d + "\n"
-	}
-	return out + ")\n"
+type callCappedModel struct {
+	mu       sync.Mutex
+	inner    agent.Model
+	calls    int
+	maxCalls int
 }
 
-func aggregateReport(trials []TrialResult) map[string]ArmAggregate {
-	byArm := make(map[string][]TrialResult)
-	for _, tr := range trials {
-		byArm[tr.Arm] = append(byArm[tr.Arm], tr)
+func (c *callCappedModel) Complete(ctx context.Context, messages []agent.Message, tools []agent.ToolSpec) (agent.Reply, error) {
+	c.mu.Lock()
+	if c.calls >= c.maxCalls {
+		c.mu.Unlock()
+		return agent.Reply{}, fmt.Errorf("%w: total benchmark model call budget (%d) exhausted", agent.ErrModelBudget, c.maxCalls)
 	}
-	out := make(map[string]ArmAggregate, len(byArm))
-	for arm, list := range byArm {
-		agg := ArmAggregate{Arm: arm, Trials: len(list)}
-		var gowork, goworkOff, integ, all int
-		var inTok, outTok, calls, elapsed float64
-		var cacheRate float64
-		for _, tr := range list {
-			if tr.GoWorkPassed {
-				gowork++
-			}
-			if tr.GoWorkOffPassed {
-				goworkOff++
-			}
-			if tr.IntegrationPassed {
-				integ++
-			}
-			if tr.AllPassed {
-				all++
-			}
-			inTok += float64(tr.Usage.InputTokens)
-			outTok += float64(tr.Usage.OutputTokens)
-			cacheRate += tr.Usage.CacheHitRate
-			calls += float64(tr.Usage.ModelCalls)
-			elapsed += float64(tr.ElapsedMS)
+	c.calls++
+	c.mu.Unlock()
+	return c.inner.Complete(ctx, messages, tools)
+}
+
+func computeArmAggregate(arm string, trials []TrialResult) ArmAggregate {
+	agg := ArmAggregate{Arm: arm}
+	var sumCalls int
+	var sumTokens int64
+	var sumDur float64
+	for _, t := range trials {
+		if t.Arm != arm {
+			continue
 		}
-		n := float64(len(list))
-		agg.GoWorkPassRate = float64(gowork) / n
-		agg.GoWorkOffPassRate = float64(goworkOff) / n
-		agg.IntegrationRate = float64(integ) / n
-		agg.OverallPassRate = float64(all) / n
-		agg.AvgInputTokens = inTok / n
-		agg.AvgOutputTokens = outTok / n
-		agg.AvgCacheHitRate = cacheRate / n
-		agg.AvgModelCalls = calls / n
-		agg.AvgElapsedMS = elapsed / n
-		out[arm] = agg
+		agg.Trials++
+		if t.OverlayPassed {
+			agg.OverlayPasses++
+		}
+		if t.GoWorkOffPassed {
+			agg.GoWorkOffPasses++
+		}
+		if t.IntegrationPassed {
+			agg.IntegrationPasses++
+		}
+		if t.AllPassed {
+			agg.AllPasses++
+		}
+		sumCalls += t.LLMCalls
+		sumTokens += t.TotalTokens
+		sumDur += t.DurationSeconds
+	}
+	if agg.Trials > 0 {
+		n := float64(agg.Trials)
+		agg.AllPassRate = float64(agg.AllPasses) / n
+		agg.AllPassCILow, agg.AllPassCIHigh = wilsonCI95(agg.AllPasses, agg.Trials)
+		agg.AvgLLMCalls = float64(sumCalls) / n
+		agg.AvgTotalTokens = float64(sumTokens) / n
+		agg.AvgDurationSeconds = sumDur / n
+	}
+	return agg
+}
+
+// wilsonCI95 computes the Wilson score 95% confidence interval for a binomial proportion.
+func wilsonCI95(successes, total int) (low, high float64) {
+	if total <= 0 {
+		return 0, 0
+	}
+	z := 1.959964
+	p := float64(successes) / float64(total)
+	n := float64(total)
+	denom := 1 + z*z/n
+	center := (p + z*z/(2*n)) / denom
+	half := (z * math.Sqrt((p*(1-p)+z*z/(4*n))/n)) / denom
+	return math.Max(0, center-half), math.Min(1, center+half)
+}
+
+// FormatMarkdownReport renders a reproducible Markdown evaluation report.
+func FormatMarkdownReport(rep BenchmarkReport) string {
+	var b strings.Builder
+	b.WriteString("# Multi-Repo Change Runtime Evaluation Report\n\n")
+	fmt.Fprintf(&b, "- Generated: `%s`\n", rep.GeneratedAt.Format(time.RFC3339))
+	fmt.Fprintf(&b, "- Backend: `%s`", rep.BackendKind)
+	if rep.BackendImage != "" {
+		fmt.Fprintf(&b, " (`%s`)", rep.BackendImage)
+	}
+	b.WriteString("\n")
+	fmt.Fprintf(&b, "- Protocol: **Equal total call budget (%d calls/trial)**, **equal max rounds (%d)**, **equal redacted Gate feedback**, and **identical deterministic Release (`bump + GOWORK=off + black-box contract`) applied to both arms**.\n",
+		rep.TotalModelCallBudget, rep.MaxRounds)
+	fmt.Fprintf(&b, "- Matrix: %d tasks × %d repeat(s) per arm\n\n", rep.TaskCount, rep.Repeats)
+
+	b.WriteString("## Summary by Arm (95% Wilson CI)\n\n")
+	b.WriteString("| Arm | Trials | Overlay Pass | GOWORK=off Pass | Contract Pass | End-to-End Pass (95% CI) | Avg Calls | Avg Tokens | Avg Latency |\n")
+	b.WriteString("|---|---:|---:|---:|---:|---|---:|---:|---:|\n")
+	arms := make([]string, 0, len(rep.Summary))
+	for k := range rep.Summary {
+		arms = append(arms, k)
+	}
+	slices.Sort(arms)
+	for _, arm := range arms {
+		s := rep.Summary[arm]
+		fmt.Fprintf(&b, "| `%s` | %d | %d/%d | %d/%d | %d/%d | **%d/%d (%.1f%%, [%.1f%%, %.1f%%])** | %.1f | %.0f | %.1fs |\n",
+			s.Arm, s.Trials,
+			s.OverlayPasses, s.Trials,
+			s.GoWorkOffPasses, s.Trials,
+			s.IntegrationPasses, s.Trials,
+			s.AllPasses, s.Trials, s.AllPassRate*100, s.AllPassCILow*100, s.AllPassCIHigh*100,
+			s.AvgLLMCalls, s.AvgTotalTokens, s.AvgDurationSeconds)
+	}
+
+	b.WriteString("\n## Per-Trial Results\n\n")
+	b.WriteString("| Task | Rep | Arm | Overlay | GOWORK=off | Contract | All | Calls | Tokens | Duration | Error |\n")
+	b.WriteString("|---|---:|---|---|---|---|---|---:|---:|---:|---|\n")
+	for _, t := range rep.Trials {
+		errCell := strings.ReplaceAll(strings.TrimSpace(t.Error), "\n", " ")
+		if len(errCell) > 80 {
+			errCell = errCell[:80] + "..."
+		}
+		fmt.Fprintf(&b, "| `%s` | %d | `%s` | %v | %v | %v | %v | %d | %d | %.1fs | %s |\n",
+			t.TaskID, t.Repeat, t.Arm, t.OverlayPassed, t.GoWorkOffPassed, t.IntegrationPassed, t.AllPassed,
+			t.LLMCalls, t.TotalTokens, t.DurationSeconds, errCell)
+	}
+	return b.String()
+}
+
+// WriteReport writes both JSON and Markdown artifacts to outDir.
+func WriteReport(outDir string, rep BenchmarkReport) (jsonPath, mdPath string, err error) {
+	if err := os.MkdirAll(outDir, 0o755); err != nil {
+		return "", "", err
+	}
+	jsonPath = filepath.Join(outDir, "eval_report.json")
+	mdPath = filepath.Join(outDir, "eval_report.md")
+	raw, err := json.MarshalIndent(rep, "", "  ")
+	if err != nil {
+		return "", "", err
+	}
+	if err := os.WriteFile(jsonPath, raw, 0o644); err != nil {
+		return "", "", err
+	}
+	if err := os.WriteFile(mdPath, []byte(FormatMarkdownReport(rep)), 0o644); err != nil {
+		return "", "", err
+	}
+	return jsonPath, mdPath, nil
+}
+
+func otherRepos(all map[string]string, exclude ...string) map[string]string {
+	out := make(map[string]string, len(all))
+	for k, v := range all {
+		if !slices.Contains(exclude, k) {
+			out[k] = v
+		}
 	}
 	return out
+}
+
+func copyEvalTree(src, dst string) error {
+	return filepath.WalkDir(src, func(p string, d os.DirEntry, walkErr error) error {
+		if walkErr != nil {
+			return walkErr
+		}
+		rel, err := filepath.Rel(src, p)
+		if err != nil {
+			return err
+		}
+		if rel == "." {
+			return os.MkdirAll(dst, 0o755)
+		}
+		if d.IsDir() && d.Name() == ".git" {
+			return filepath.SkipDir
+		}
+		target := filepath.Join(dst, rel)
+		if d.IsDir() {
+			return os.MkdirAll(target, 0o755)
+		}
+		info, err := d.Info()
+		if err != nil || !info.Mode().IsRegular() {
+			return nil
+		}
+		raw, err := os.ReadFile(p)
+		if err != nil {
+			return err
+		}
+		if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
+			return err
+		}
+		return os.WriteFile(target, raw, info.Mode().Perm())
+	})
 }

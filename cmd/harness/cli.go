@@ -1,0 +1,484 @@
+package main
+
+import (
+	"bufio"
+	"context"
+	"encoding/json"
+	"errors"
+	"flag"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"github.com/secacy/agent-harness/internal/agent"
+	"github.com/secacy/agent-harness/internal/deepseek"
+	"github.com/secacy/agent-harness/internal/eval"
+	"github.com/secacy/agent-harness/internal/execution"
+	"github.com/secacy/agent-harness/internal/graph"
+	"github.com/secacy/agent-harness/internal/runtime"
+	"github.com/secacy/agent-harness/internal/workflow"
+)
+
+func runCLI(ctx context.Context, args []string) error {
+	if len(args) == 0 || args[0] == "-h" || args[0] == "--help" || args[0] == "help" {
+		printUsage()
+		return nil
+	}
+	sub := args[0]
+	rest := args[1:]
+	switch sub {
+	case "run", "resume":
+		return cmdRun(ctx, sub == "resume", rest)
+	case "status":
+		return cmdStatus(ctx, rest)
+	case "review":
+		return cmdReview(ctx, rest)
+	case "release":
+		return cmdRelease(ctx, rest)
+	case "cancel":
+		return cmdCancel(ctx, rest)
+	case "analyze":
+		return cmdAnalyze(rest)
+	case "eval":
+		return cmdEval(ctx, rest)
+	default:
+		printUsage()
+		return fmt.Errorf("unknown subcommand %q", sub)
+	}
+}
+
+func printUsage() {
+	fmt.Print(`agent-harness — Multi-Repo Go Microservice Change Runtime
+
+Usage:
+  harness run     --spec <changeset.json> [--unsafe-local] [--auto-release]
+  harness resume  --spec <changeset.json> [--unsafe-local] [--auto-release]
+  harness status  --state <state_dir> [--json]
+  harness review  --spec <changeset.json> --repo <id> (--approve | --reject --feedback <msg> | --resolve-gap) [--reviewer <name>] [--note <msg>]
+  harness release --spec <changeset.json> [--unsafe-local]
+  harness cancel  --spec <changeset.json> [--reason <msg>]
+  harness analyze --spec <changeset.json>
+  harness eval    [--tasks all|T01,T02] [--arms baseline,runtime] [--repeats 1] [--budget 24] [--rounds 3] [--out <dir>] [--unsafe-local]
+
+Environment (.env supported automatically):
+  DEEPSEEK_API_KEY   DeepSeek API key (required for run/resume/eval)
+  DEEPSEEK_MODEL     Model name (default: deepseek-chat)
+  DEEPSEEK_BASE_URL  Optional custom endpoint
+`)
+}
+
+func cmdRun(ctx context.Context, isResume bool, args []string) error {
+	fs := flag.NewFlagSet("run", flag.ContinueOnError)
+	specPath := fs.String("spec", "", "path to ChangeSet JSON spec")
+	unsafeLocal := fs.Bool("unsafe-local", false, "run commands on host instead of Docker sandbox (UNSAFE for untrusted code)")
+	autoRelease := fs.Bool("auto-release", false, "automatically run GOWORK=off release + contract matrix after all nodes verify")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if strings.TrimSpace(*specPath) == "" {
+		return errors.New("--spec is required")
+	}
+	spec, err := runtime.LoadChangeSetSpec(*specPath)
+	if err != nil {
+		return err
+	}
+	if *autoRelease {
+		spec.AutoRelease = true
+	}
+	if isResume {
+		if _, err := os.Stat(filepath.Join(spec.StateDir, "events.journal")); err != nil {
+			return fmt.Errorf("cannot resume: no existing events.journal in %s", spec.StateDir)
+		}
+	}
+
+	backend, err := resolveBackend(ctx, *unsafeLocal)
+	if err != nil {
+		return err
+	}
+	modelFactory, err := buildDeepSeekFactory()
+	if err != nil {
+		return err
+	}
+	compModel, _ := modelFactory()
+
+	coord, err := runtime.Open(ctx, spec, runtime.Options{
+		Backend: backend,
+		ModelFactory: func(_ string, _ int) (agent.Model, error) {
+			return modelFactory()
+		},
+		CompactionModel: compModel,
+	})
+	if err != nil {
+		return err
+	}
+	defer func() { _ = coord.Close() }()
+
+	st, err := coord.Run(ctx)
+	printStateTable(st)
+	return err
+}
+
+func cmdStatus(ctx context.Context, args []string) error {
+	fs := flag.NewFlagSet("status", flag.ContinueOnError)
+	stateDir := fs.String("state", "", "ChangeSet state directory containing events.journal")
+	asJSON := fs.Bool("json", false, "output folded state as JSON")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if strings.TrimSpace(*stateDir) == "" {
+		return errors.New("--state is required")
+	}
+	j, err := workflow.OpenFileJournal(*stateDir)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = j.Close() }()
+
+	events, err := j.Load(ctx)
+	if err != nil {
+		return err
+	}
+	if len(events) == 0 {
+		fmt.Println("No workflow events recorded yet.")
+		return nil
+	}
+	st, err := workflow.Fold(events)
+	if err != nil {
+		return err
+	}
+	if *asJSON {
+		enc := json.NewEncoder(os.Stdout)
+		enc.SetIndent("", "  ")
+		return enc.Encode(st)
+	}
+	printStateTable(st)
+	return nil
+}
+
+func cmdReview(ctx context.Context, args []string) error {
+	fs := flag.NewFlagSet("review", flag.ContinueOnError)
+	specPath := fs.String("spec", "", "path to ChangeSet JSON spec")
+	repoID := fs.String("repo", "", "target repository ID")
+	approve := fs.Bool("approve", false, "approve a needs_attention node")
+	reject := fs.Bool("reject", false, "reject a node back to stale")
+	resolveGap := fs.Bool("resolve-gap", false, "mark an upstream gap resolved on a blocked node")
+	reviewer := fs.String("reviewer", "operator", "reviewer identity")
+	feedback := fs.String("feedback", "", "rejection feedback")
+	note := fs.String("note", "", "optional approval/resolution note")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if *specPath == "" || *repoID == "" {
+		return errors.New("--spec and --repo are required")
+	}
+	actions := 0
+	if *approve {
+		actions++
+	}
+	if *reject {
+		actions++
+	}
+	if *resolveGap {
+		actions++
+	}
+	if actions != 1 {
+		return errors.New("specify exactly one of --approve, --reject, or --resolve-gap")
+	}
+
+	spec, err := runtime.LoadChangeSetSpec(*specPath)
+	if err != nil {
+		return err
+	}
+	coord, err := runtime.Open(ctx, spec, runtime.Options{
+		Backend:       execution.Local{},
+		SkipCacheWarm: true,
+	})
+	if err != nil {
+		return err
+	}
+	defer func() { _ = coord.Close() }()
+
+	switch {
+	case *approve:
+		err = coord.Approve(ctx, *repoID, *reviewer, *note)
+	case *reject:
+		if strings.TrimSpace(*feedback) == "" {
+			return errors.New("--feedback is required with --reject")
+		}
+		err = coord.Reject(ctx, *repoID, *reviewer, *feedback)
+	case *resolveGap:
+		err = coord.ResolveGap(ctx, *repoID, *note)
+	}
+	if err != nil {
+		return err
+	}
+	printStateTable(coord.State())
+	return nil
+}
+
+func cmdRelease(ctx context.Context, args []string) error {
+	fs := flag.NewFlagSet("release", flag.ContinueOnError)
+	specPath := fs.String("spec", "", "path to ChangeSet JSON spec")
+	unsafeLocal := fs.Bool("unsafe-local", false, "run release checks on host instead of Docker")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if *specPath == "" {
+		return errors.New("--spec is required")
+	}
+	spec, err := runtime.LoadChangeSetSpec(*specPath)
+	if err != nil {
+		return err
+	}
+	backend, err := resolveBackend(ctx, *unsafeLocal)
+	if err != nil {
+		return err
+	}
+	coord, err := runtime.Open(ctx, spec, runtime.Options{Backend: backend})
+	if err != nil {
+		return err
+	}
+	defer func() { _ = coord.Close() }()
+
+	if err := coord.Release(ctx); err != nil {
+		printStateTable(coord.State())
+		return err
+	}
+	printStateTable(coord.State())
+	return nil
+}
+
+func cmdCancel(ctx context.Context, args []string) error {
+	fs := flag.NewFlagSet("cancel", flag.ContinueOnError)
+	specPath := fs.String("spec", "", "path to ChangeSet JSON spec")
+	reason := fs.String("reason", "canceled by operator", "cancellation reason")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if *specPath == "" {
+		return errors.New("--spec is required")
+	}
+	spec, err := runtime.LoadChangeSetSpec(*specPath)
+	if err != nil {
+		return err
+	}
+	coord, err := runtime.Open(ctx, spec, runtime.Options{
+		Backend:       execution.Local{},
+		SkipCacheWarm: true,
+	})
+	if err != nil {
+		return err
+	}
+	defer func() { _ = coord.Close() }()
+
+	if err := coord.Cancel(ctx, *reason); err != nil {
+		return err
+	}
+	printStateTable(coord.State())
+	return nil
+}
+
+func cmdAnalyze(args []string) error {
+	fs := flag.NewFlagSet("analyze", flag.ContinueOnError)
+	specPath := fs.String("spec", "", "path to ChangeSet JSON spec")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if *specPath == "" {
+		return errors.New("--spec is required")
+	}
+	spec, err := runtime.LoadChangeSetSpec(*specPath)
+	if err != nil {
+		return err
+	}
+	var repoSpecs []graph.RepoSpec
+	for _, r := range spec.Repos {
+		if r.Dir == "" {
+			return fmt.Errorf("analyze currently requires local dir for repo %s", r.ID)
+		}
+		mode := graph.ModeAgentManaged
+		if r.Kind == workflow.KindExternal {
+			mode = graph.ModeExternal
+		}
+		repoSpecs = append(repoSpecs, graph.RepoSpec{ID: r.ID, Dir: r.Dir, Mode: mode})
+	}
+	var edges []graph.ServiceEdge
+	for _, e := range spec.ContractEdges {
+		edges = append(edges, graph.ServiceEdge{FromRepo: e.From, ToRepo: e.To, Protocol: e.Protocol, Contract: e.Contract})
+	}
+	dag, err := graph.BuildDAGWithTopology(repoSpecs, edges)
+	if err != nil {
+		return err
+	}
+	fmt.Printf("ChangeSet %s — Topological Order: %s\n", spec.ID, strings.Join(dag.TopoOrder, " -> "))
+	for _, id := range dag.TopoOrder {
+		n := dag.Nodes[id]
+		fmt.Printf("  %-18s mode=%-13s compile_deps=%v runtime_deps=%v\n", id, n.Mode, n.CompileDeps, n.RuntimeDeps)
+	}
+	return nil
+}
+
+func cmdEval(ctx context.Context, args []string) error {
+	fs := flag.NewFlagSet("eval", flag.ContinueOnError)
+	tasksFlag := fs.String("tasks", "all", "comma-separated task IDs/prefixes (e.g. T01,T02) or 'all'")
+	armsFlag := fs.String("arms", "baseline,runtime", "comma-separated arms: baseline,runtime")
+	repeats := fs.Int("repeats", 1, "repeats per (task, arm)")
+	budgetCalls := fs.Int("budget", 24, "equal total model call budget per trial for both arms")
+	maxRounds := fs.Int("rounds", 3, "equal max verification-repair rounds for both arms")
+	concurrency := fs.Int("concurrency", 2, "runtime DAG concurrency")
+	outDir := fs.String("out", filepath.Join("runs", "eval-"+time.Now().Format("20060102-150405")), "output directory for eval_report.{json,md}")
+	unsafeLocal := fs.Bool("unsafe-local", false, "run on host instead of Docker sandbox")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+
+	var tasks []eval.TaskSpec
+	if strings.EqualFold(strings.TrimSpace(*tasksFlag), "all") {
+		tasks = eval.AllTasks()
+	} else {
+		for _, tok := range strings.Split(*tasksFlag, ",") {
+			tok = strings.TrimSpace(tok)
+			if tok == "" {
+				continue
+			}
+			t, ok := eval.FindTask(tok)
+			if !ok {
+				return fmt.Errorf("unknown eval task %q", tok)
+			}
+			tasks = append(tasks, t)
+		}
+	}
+
+	var arms []string
+	for _, tok := range strings.Split(*armsFlag, ",") {
+		switch strings.ToLower(strings.TrimSpace(tok)) {
+		case "baseline", eval.ArmBaseline:
+			arms = append(arms, eval.ArmBaseline)
+		case "runtime", eval.ArmRuntime:
+			arms = append(arms, eval.ArmRuntime)
+		case "":
+		default:
+			return fmt.Errorf("unknown arm %q (want baseline or runtime)", tok)
+		}
+	}
+
+	backend, err := resolveBackend(ctx, *unsafeLocal)
+	if err != nil {
+		return err
+	}
+	modelFactory, err := buildDeepSeekFactory()
+	if err != nil {
+		return err
+	}
+
+	rep, err := eval.RunBenchmark(ctx, eval.RunConfig{
+		Backend:              backend,
+		ModelFactory:         modelFactory,
+		Tasks:                tasks,
+		Arms:                 arms,
+		Repeats:              *repeats,
+		TotalModelCallBudget: *budgetCalls,
+		MaxRounds:            *maxRounds,
+		Concurrency:          *concurrency,
+		Progress: func(msg string) {
+			fmt.Fprintf(os.Stderr, "[%s] %s\n", time.Now().Format("15:04:05"), msg)
+		},
+	})
+	if err != nil {
+		return err
+	}
+	jsonPath, mdPath, err := eval.WriteReport(*outDir, rep)
+	if err != nil {
+		return err
+	}
+	fmt.Print(eval.FormatMarkdownReport(rep))
+	fmt.Fprintf(os.Stderr, "\nSaved evaluation reports:\n  JSON: %s\n  MD:   %s\n", jsonPath, mdPath)
+	return nil
+}
+
+func resolveBackend(ctx context.Context, unsafeLocal bool) (execution.Executor, error) {
+	if unsafeLocal {
+		fmt.Fprintln(os.Stderr, "WARNING: --unsafe-local enabled; untrusted code will execute directly on host.")
+		return execution.Local{}, nil
+	}
+	return execution.NewDocker(ctx, execution.DockerConfig{})
+}
+
+func buildDeepSeekFactory() (func() (agent.Model, error), error) {
+	loadDotEnv(".env")
+	apiKey := strings.TrimSpace(os.Getenv("DEEPSEEK_API_KEY"))
+	if apiKey == "" {
+		return nil, errors.New("DEEPSEEK_API_KEY environment variable (or .env entry) is required")
+	}
+	modelName := strings.TrimSpace(os.Getenv("DEEPSEEK_MODEL"))
+	if modelName == "" {
+		modelName = "deepseek-chat"
+	}
+	baseURL := strings.TrimSpace(os.Getenv("DEEPSEEK_BASE_URL"))
+	return func() (agent.Model, error) {
+		return deepseek.New(deepseek.Config{
+			APIKey:   apiKey,
+			Model:    modelName,
+			Endpoint: baseURL,
+		})
+	}, nil
+}
+
+func loadDotEnv(path string) {
+	f, err := os.Open(path)
+	if err != nil {
+		return
+	}
+	defer func() { _ = f.Close() }()
+	sc := bufio.NewScanner(f)
+	for sc.Scan() {
+		line := strings.TrimSpace(sc.Text())
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		k, v, ok := strings.Cut(line, "=")
+		if !ok {
+			continue
+		}
+		k = strings.TrimSpace(k)
+		v = strings.Trim(strings.TrimSpace(v), `"'`)
+		if k != "" && os.Getenv(k) == "" {
+			_ = os.Setenv(k, v)
+		}
+	}
+}
+
+func printStateTable(st workflow.State) {
+	fmt.Printf("ChangeSet %s | status=%s | seq=%d\n", st.ChangeSetID, st.Status, st.LastSeq)
+	fmt.Printf("%-18s %-14s %-18s %-8s %s\n", "REPO", "KIND", "STATUS", "ATTEMPT", "NOTE")
+	for _, id := range st.TopoOrder {
+		n := st.Nodes[id]
+		note := ""
+		switch {
+		case n.FailReason != "":
+			note = firstLine(n.FailReason)
+		case n.AttentionReason != "":
+			note = firstLine(n.AttentionReason)
+		case n.GapReason != "":
+			note = firstLine(n.GapReason)
+		case n.ReadyPR != nil:
+			note = fmt.Sprintf("ready PR %s (%s)", n.ReadyPR.ID, n.ReadyPR.Branch)
+		case n.DraftPR != nil:
+			note = fmt.Sprintf("draft PR %s (%s)", n.DraftPR.ID, n.DraftPR.Branch)
+		}
+		fmt.Printf("%-18s %-14s %-18s %-8d %s\n", id, n.Kind, n.Status, n.Attempt, note)
+	}
+}
+
+func firstLine(s string) string {
+	s = strings.TrimSpace(s)
+	if i := strings.IndexByte(s, '\n'); i >= 0 {
+		s = s[:i]
+	}
+	if len(s) > 80 {
+		return s[:80] + "..."
+	}
+	return s
+}

@@ -1,10 +1,23 @@
 {
+  "services": {
+    "billing-svc": {
+      "main": "./cmd/billing-svc",
+      "args": ["-addr", "${CALLEE_ADDR}"],
+      "port": 18081
+    },
+    "order-svc": {
+      "main": "./cmd/order-svc",
+      "args": ["-addr", "${CALLER_ADDR}", "-billing-url", "${CALLEE_URL}"],
+      "port": 18082
+    }
+  },
   "service_edges": [
     {
       "from": "order-svc",
       "to": "billing-svc",
       "protocol": "http",
-      "contract": "POST /v1/charge"
+      "contract": "POST /v1/charge",
+      "probe_dir": "../probes/order_billing"
     }
   ]
 }

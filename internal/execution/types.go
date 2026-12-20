@@ -39,6 +39,9 @@ type Request struct {
 	PersistentGoCacheDir string
 	// PersistentGoCacheReadOnly 为 true 时以只读方式挂载由可信构建预热的 GOCACHE（适用于验收阶段）。
 	PersistentGoCacheReadOnly bool
+	// GoCacheSeedDir 为只读预热缓存目录：挂载到容器只读路径并在执行命令前复制到容器私有 tmpfs /tmp/go-cache，
+	// 既保留不可污染的只读语义，又允许 Go 在容器内编译新候选包。
+	GoCacheSeedDir string
 	// PersistentGoCacheMaxBytes 限制可写持久化 GOCACHE 目录容量，仅在容器创建前检查并在超限时清空重建；默认 512 MiB。
 	PersistentGoCacheMaxBytes int64
 	MaxBytes                  int            // stdout 和 stderr 各自的上限，默认 4 MiB。

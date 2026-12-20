@@ -260,6 +260,9 @@ func (d *Docker) createArgs(req Request) ([]string, error) {
 
 	goCacheEnv := "GOCACHE=/tmp/go-cache"
 	var cacheSource string
+	if req.PersistentGoCacheDir != "" && req.GoCacheSeedDir != "" {
+		return nil, errors.New("PersistentGoCacheDir and GoCacheSeedDir are mutually exclusive")
+	}
 	if req.PersistentGoCacheDir != "" {
 		cacheSource, err = preparePersistentGoCache(req.PersistentGoCacheDir, req.PersistentGoCacheMaxBytes, req.PersistentGoCacheReadOnly, allMountedDirs, workingDir)
 		if err != nil {
@@ -271,6 +274,16 @@ func (d *Docker) createArgs(req Request) ([]string, error) {
 		}
 		args = append(args, "--mount", mountSpec)
 		goCacheEnv = "GOCACHE=" + PersistentGoCacheMountTarget
+	}
+	hasSeedCache := false
+	if req.GoCacheSeedDir != "" {
+		seedSource, err := prepareReadOnlyDirMount(req.GoCacheSeedDir, allMountedDirs, workingDir)
+		if err != nil {
+			return nil, fmt.Errorf("go cache seed dir: %w", err)
+		}
+		args = append(args, "--mount", "type=bind,source="+seedSource+",target="+GoCacheSeedMountTarget+",readonly")
+		cacheSource = seedSource
+		hasSeedCache = true
 	}
 
 	goModCacheEnv := "GOMODCACHE=/tmp/modules"
@@ -298,11 +311,20 @@ func (d *Docker) createArgs(req Request) ([]string, error) {
 		goModCacheEnv, "GOPATH=/tmp/gopath", "GOPROXY=off", "GOSUMDB=off", goWorkEnv,
 		"GOENV=off", "GOTOOLCHAIN=local", "GOFLAGS=-mod=readonly", "GOTELEMETRY=off", "CGO_ENABLED=0",
 		"GOMAXPROCS="+strconv.Itoa(d.info.CPUs))
+	if hasSeedCache {
+		// Copy the trusted read-only seed cache into the container's private tmpfs
+		// /tmp/go-cache before exec'ing the requested command so candidate builds
+		// get warm stdlib compilation while never being able to poison the host seed.
+		args = append(args, "/bin/sh", "-c",
+			`mkdir -p /tmp/go-cache && cp -r `+GoCacheSeedMountTarget+`/. /tmp/go-cache/ 2>/dev/null || true; exec "$@"`,
+			"--")
+	}
 	return append(args, req.Args...), nil
 }
 
 const (
 	PersistentGoCacheMountTarget     = "/var/cache/go-build"
+	GoCacheSeedMountTarget           = "/var/cache/go-seed"
 	ReadOnlyGoModCacheMountTarget    = "/var/cache/go-mod"
 	GoWorkMountTarget                = "/var/run/harness/go.work"
 	DefaultPersistentGoCacheMaxBytes = 512 << 20 // 512 MiB

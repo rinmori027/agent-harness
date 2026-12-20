@@ -8,7 +8,6 @@ import (
 
 	"github.com/secacy/agent-harness/internal/agent"
 	"github.com/secacy/agent-harness/internal/execution"
-	"github.com/secacy/agent-harness/internal/task"
 )
 
 type matrixBackend struct {
@@ -30,7 +29,7 @@ func (b *matrixBackend) Run(_ context.Context, r execution.Request) (execution.R
 }
 func TestGoCheckUsesHostMatrix(t *testing.T) {
 	backend := &matrixBackend{}
-	configs := []task.BuildConfiguration{{ID: "default"}, {ID: "alternate", Tags: []string{"rpcx_alternate"}}}
+	configs := []BuildConfiguration{{ID: "default"}, {ID: "alternate", Tags: []string{"rpcx_alternate"}}}
 	e, err := New(Config{Workspace: t.TempDir(), GoCheck: &GoCheckConfig{CacheDir: t.TempDir(), Backend: backend, BuildConfigurations: configs}})
 	if err != nil {
 		t.Fatal(err)

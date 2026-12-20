@@ -19,7 +19,7 @@ import (
 
 	"github.com/secacy/agent-harness/internal/agent"
 	"github.com/secacy/agent-harness/internal/cas"
-	"github.com/secacy/agent-harness/internal/verifier"
+	"github.com/secacy/agent-harness/internal/gate"
 )
 
 const (
@@ -34,6 +34,11 @@ const (
 	MaxReadArtifactLimit         = 16384
 )
 
+// Summarizer optionally produces a structured model-generated checkpoint
+// summary over older compacted turns. When nil or on error, Manager falls back
+// cleanly to deterministic rule-based summarization.
+type Summarizer func(ctx context.Context, compacted []agent.Message, modifiedFiles, artifactSHAs []string) (string, error)
+
 // Config controls CAS offloading and safe-boundary checkpoint compaction.
 type Config struct {
 	Blobs                 cas.BlobStore
@@ -43,6 +48,7 @@ type Config struct {
 	MaxWindowTokens       int
 	WatermarkRatio        float64
 	KeepRecentTurns       int
+	Summarizer            Summarizer
 }
 
 // EventKind categorizes entries in the append-only session event stream.
@@ -265,9 +271,9 @@ func (m *Manager) OffloadToolOutput(ctx context.Context, toolName, rawOutput str
 	fmt.Fprintf(&b, "[Tool %s output offloaded to CAS: %d bytes, artifact_sha=%s]\n", toolName, len(rawOutput), sha)
 
 	// Include extracted Go diagnostics when present so the Agent often needs 0 extra reads.
-	diags := verifier.ParseGoDiagnostics("go_check", []byte(rawOutput), nil, "")
+	diags := gate.ParseGoDiagnostics("go_check", []byte(rawOutput), nil, "")
 	if len(diags) > 0 {
-		b.WriteString(verifier.FormatFeedback(diags, 8))
+		b.WriteString(gate.FormatFeedback(diags, 8))
 		b.WriteByte('\n')
 	}
 
@@ -354,12 +360,52 @@ func EstimateTokens(messages []agent.Message) int {
 	return total
 }
 
+// ActiveCheckpoint returns a copy of the latest compaction checkpoint so the
+// workflow journal can persist it atomically with NodeCheckpointed.
+func (m *Manager) ActiveCheckpoint() *CompactionCheckpoint {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.activeCheckpoint == nil {
+		return nil
+	}
+	cp := *m.activeCheckpoint
+	cp.ModifiedFiles = slices.Clone(cp.ModifiedFiles)
+	cp.ArtifactSHAs = slices.Clone(cp.ArtifactSHAs)
+	return &cp
+}
+
+// RestoreCheckpoint restores a previously persisted CompactionCheckpoint from
+// the workflow journal so post-crash model projection is byte-identical.
+func (m *Manager) RestoreCheckpoint(cp *CompactionCheckpoint) {
+	if cp == nil {
+		return
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	cpCopy := *cp
+	cpCopy.ModifiedFiles = slices.Clone(cp.ModifiedFiles)
+	cpCopy.ArtifactSHAs = slices.Clone(cp.ArtifactSHAs)
+	m.activeCheckpoint = &cpCopy
+	for _, f := range cpCopy.ModifiedFiles {
+		m.modifiedFiles[f] = true
+	}
+	for _, sha := range cpCopy.ArtifactSHAs {
+		m.artifactSet[sha] = true
+	}
+}
+
 // ProjectForModel projects the full message history into the bounded context
 // window sent to the LLM. Between compactions, the projected prefix is strictly
 // unchanged (maximizing KV Prefix-Cache hits). When projected tokens reach
 // MaxWindowTokens * WatermarkRatio, a new CompactionCheckpoint is created at a
 // safe turn boundary that never splits assistant tool_calls from tool results.
 func (m *Manager) ProjectForModel(fullHistory []agent.Message) ([]agent.Message, bool) {
+	return m.ProjectForModelContext(context.Background(), fullHistory)
+}
+
+// ProjectForModelContext behaves like ProjectForModel while forwarding ctx to
+// Config.Summarizer when model-assisted compaction is enabled.
+func (m *Manager) ProjectForModelContext(ctx context.Context, fullHistory []agent.Message) ([]agent.Message, bool) {
 	m.mu.Lock()
 	cp := m.activeCheckpoint
 	m.mu.Unlock()
@@ -388,7 +434,7 @@ func (m *Manager) ProjectForModel(fullHistory []agent.Message) ([]agent.Message,
 		return projected, false
 	}
 
-	newCP := m.buildCheckpoint(fullHistory, prefixEnd, compactEnd)
+	newCP := m.buildCheckpoint(ctx, fullHistory, prefixEnd, compactEnd)
 	m.AppendEvent(KindCompaction, checkpointMessage(newCP), newCP.ArtifactSHAs, &newCP)
 	m.mu.Lock()
 	m.stats.Compactions++
@@ -442,7 +488,7 @@ func groupSafeTurns(msgs []agent.Message, start int) []turnSpan {
 	return turns
 }
 
-func (m *Manager) buildCheckpoint(fullHistory []agent.Message, prefixEnd, compactEnd int) CompactionCheckpoint {
+func (m *Manager) buildCheckpoint(ctx context.Context, fullHistory []agent.Message, prefixEnd, compactEnd int) CompactionCheckpoint {
 	m.mu.Lock()
 	files := make([]string, 0, len(m.modifiedFiles))
 	for f := range m.modifiedFiles {
@@ -455,6 +501,17 @@ func (m *Manager) buildCheckpoint(fullHistory []agent.Message, prefixEnd, compac
 	m.mu.Unlock()
 	slices.Sort(files)
 	slices.Sort(artifacts)
+
+	if m.cfg.Summarizer != nil && prefixEnd <= compactEnd && compactEnd < len(fullHistory) {
+		if modelSummary, err := m.cfg.Summarizer(ctx, fullHistory[prefixEnd:compactEnd+1], files, artifacts); err == nil && strings.TrimSpace(modelSummary) != "" {
+			return CompactionCheckpoint{
+				CompactedThroughIndex: compactEnd,
+				Summary:               fmt.Sprintf("Compaction Checkpoint (messages %d..%d):\n%s", prefixEnd, compactEnd, strings.TrimSpace(modelSummary)),
+				ModifiedFiles:         files,
+				ArtifactSHAs:          artifacts,
+			}
+		}
+	}
 
 	var b strings.Builder
 	fmt.Fprintf(&b, "Compaction Checkpoint (summarizing messages %d..%d):\n", prefixEnd, compactEnd)
@@ -628,7 +685,7 @@ type ManagedModel struct {
 var _ agent.Model = (*ManagedModel)(nil)
 
 func (m *ManagedModel) Complete(ctx context.Context, messages []agent.Message, tools []agent.ToolSpec) (agent.Reply, error) {
-	projected, _ := m.Manager.ProjectForModel(messages)
+	projected, _ := m.Manager.ProjectForModelContext(ctx, messages)
 	return m.Inner.Complete(ctx, projected, tools)
 }
 

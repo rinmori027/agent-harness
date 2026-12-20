@@ -27,6 +27,16 @@ const (
 	RevHeaderFixed    = "v2-header-fixed"
 )
 
+// ServiceManifest describes how to build and launch a runnable service for
+// black-box cross-service contract verification.
+type ServiceManifest struct {
+	MainPkg   string            `json:"main"`
+	Args      []string          `json:"args,omitempty"`
+	Env       map[string]string `json:"env,omitempty"`
+	Port      int               `json:"port,omitempty"`
+	ReadyHTTP string            `json:"ready_http,omitempty"`
+}
+
 // ServiceEdgeManifest describes one runtime service-to-service dependency declared
 // in fixtures/topology.json.
 type ServiceEdgeManifest struct {
@@ -34,11 +44,13 @@ type ServiceEdgeManifest struct {
 	To       string `json:"to"`
 	Protocol string `json:"protocol"`
 	Contract string `json:"contract"`
+	ProbeDir string `json:"probe_dir,omitempty"`
 }
 
 // TopologyManifest is the JSON schema of fixtures/topology.json.
 type TopologyManifest struct {
-	ServiceEdges []ServiceEdgeManifest `json:"service_edges"`
+	Services     map[string]ServiceManifest `json:"services,omitempty"`
+	ServiceEdges []ServiceEdgeManifest      `json:"service_edges"`
 }
 
 // AllRepos lists the 4 repositories in the multi-repo microservice fixture.
@@ -93,6 +105,12 @@ func LoadTopology() (TopologyManifest, error) {
 	var m TopologyManifest
 	if err := json.Unmarshal(raw, &m); err != nil {
 		return TopologyManifest{}, err
+	}
+	baseDir := filepath.Dir(p)
+	for i := range m.ServiceEdges {
+		if m.ServiceEdges[i].ProbeDir != "" && !filepath.IsAbs(m.ServiceEdges[i].ProbeDir) {
+			m.ServiceEdges[i].ProbeDir = filepath.Clean(filepath.Join(baseDir, m.ServiceEdges[i].ProbeDir))
+		}
 	}
 	return m, nil
 }

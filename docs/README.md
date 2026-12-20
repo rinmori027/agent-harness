@@ -6,6 +6,7 @@
 
 - [多仓运行时 SPEC](multirepo/SPEC.md)：问题定义、范围与边界、模块划分、数据模型、不变量、关键设计取舍与验证方案。
 - [实测评测报告](multirepo/EVAL_REPORT.md)：DeepSeek 强基线对照、上游修订三方对照、安全与防作弊实测清单、MySQL 与多进程恢复结果。
+- [重构计划](multirepo/REFACTOR_PLAN.md)：现状问题、目标架构（纯状态机 + journal + 单写者 Coordinator）、分阶段任务与验收标准、删除清单与待决策项。
 
 ## 架构决策记录（ADR）
 

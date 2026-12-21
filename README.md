@@ -2,28 +2,32 @@
 
 面向多仓库 Go 微服务改造的确定性 Coding Agent 运行时。
 
-当公共契约（IDL）、基础 SDK 或上游服务 HTTP/RPC 接口发生破坏性升级时，多个下游 Go 仓库需要同步改造、通过独立验收、脱离 `GOWORK` 完成预测性发版态复验，并在跨服务混跑验证通过后一致交付。本项目围绕这一业务场景构建了精简、单写者、事件溯源的执行内核：
+当公共契约（IDL）、基础 SDK 或上游服务 HTTP/RPC 接口发生破坏性升级时，多个下游 Go 仓库需要同步改造、通过独立验收、脱离 `GOWORK` 完成预测性发版态复验，并在跨服务混跑验证通过后交付评审。本项目采用**纯本地单写者事件溯源内核 + 内核之外的无状态 `export` / `publish` 交付适配器**：
 
-- **依赖分析 (`internal/graph`)**：合并 `go.mod` 编译边与 `topology.json` 声明的服务调用运行边构建 DAG；基于 `go/packages` 与 `go/types` 提取上游导出 API 签名与常量值 Diff，并在每轮修复前针对**当前工作区**刷新下游调用点。
-- **纯函数工作流状态机与期望状态交付对账 (`internal/workflow`)**：`State = Fold(Apply, FileJournal)` 消灭双路径分叉；以水平触发的 `DesiredDelivery(State)` vs `ObservedDelivery` 对账（`PlanDeliveryReconciliation`）替代易脱节的命令队列，并由不变量 **I6** 与状态门卫杜绝失效/取消后推送过期 PR；以 `flock` 锁 + CRC32 帧校验 + `fsync` 失败标废（`ErrJournalPoisoned`）+ torn-tail 截断恢复持久化全部事件，保证传递闭包一致（`I1`）与 `External` 节点穿透传播。
-- **单写者事件驱动运行时 (`internal/runtime`)**：按职责拆分为结构化并发调度（`coordinator.go`，退出前 `WaitGroup` 汇合全部子协程且拒绝重入）、步级执行（`runner.go`）、解耦交付对账（`delivery.go`，瞬时 Forge 失败写退避不中止 DAG 调度）、fail-closed 影响分析（`impact.go`）与预测性 `GOWORK=off` 发布验证（`release.go`，真实 `git tag` 解析、修改模块强制严格升版、可审计 `RollingOverrideApproval` 与 PR 合入顺序说明）。
-- **沙箱与插件化门禁 (`internal/execution` + `internal/gate`)**：在 `--network=none --read-only --cap-drop=ALL --user=65534:65534` Docker 容器中执行；基线一次性预热只读 `GoCacheSeedDir`，Agent 工具调用复用长寿 `Session`（`docker exec` 单次约 130ms），验收阶段采用独立容器复制只读种子缓存（单仓完整门禁约 4s，零缓存投毒）；合并 `go test -vet=all -json` + fail-closed 基线通过集合核对 + 脱敏回喂的隐藏冻结测试 + 由 `topology.json` 与外部黑盒探针驱动的通用跨服务混跑矩阵（显式 `CompatibilityPolicy`）+ 预测性 `GOWORK=off` 复验。
-- **外部交付 (`internal/delivery`)**：窄 `Forge` 接口直接接入 CLI 主路径，提供纯标准库实现的真实 **GitHub REST + GraphQL Forge**（`github.go`，支持 `APIBaseURL`、Token 脱敏、GraphQL draft/ready 状态切换）与 `LocalBareForge`（生产路径零 mock 依赖）；推送前比对远端分支 tree 与 `baseCommit` 实现崩溃重试幂等，并以 `--force-with-lease=refs/heads/<branch>:<expectedOldSHA>` 做远端 Ref CAS。
-- **上下文管理 (`internal/contextmgr` + `internal/cas`)**：单仓独立会话，超 4 KiB 工具输出卸载至统一 `internal/cas` 并保留结构化诊断与 `read_artifact` 句柄，支持模型生成摘要（含规则回退）的安全边界检查点压缩并持久化进工作流日志。
+- **依赖与影响分析 (`internal/graph`)**：合并 `go.mod` 编译边与 `topology.json` 运行边构建 DAG；通过严格白名单环境 `SanitizedGoEnv`（剥离全部宿主机密钥、`CGO_ENABLED=0`、`GOTOOLCHAIN=local`、`GOPROXY=off`、`-mod=readonly`）提取上游导出 API 签名与常量值 Diff，并在每轮修复前刷新调用点（解析失败 fail-closed 转人工，文档显式声明启发式盲区）。
+- **纯本地事件溯源工作流内核 (`internal/workflow`)**：`State = Fold(Apply, FileJournal)` 消灭双路径分叉；内核终态收口在 `Verified` + `PredictiveReleasePassed`，**不镜像任何外部 PR 状态**，从结构上杜绝本地与远端 GitHub PR 双脑漂移；以 `flock` 锁 + CRC32 帧校验 + `fsync` 失败标废（`ErrJournalPoisoned`）+ torn-tail 截断恢复持久化全部事件，保证传递闭包一致（`I1`）与 `External` 节点穿透传播。
+- **单写者结构化并发运行时 (`internal/runtime`)**：
+  - `coordinator.go`：结构化并发（退出前 `WaitGroup` 汇合全部子协程且拒绝重入）与连续 DAG 调度；
+  - `fair_pool.go` & `runner.go`：全局调用上限内按未完成节点预留保底额度（`FairCallPool`）、`Continuation` 轮内/两轮间断点恢复、受预算约束的 `ErrModelTransport` 退避重试与懒加载上界预算账本；
+  - `release.go`：真实 `git tag` 解析（支持子目录模块 `refs/tags/<subdir>/<ver>` 与 `--strict-baseline-tags`）、传递闭包 `go.mod` 升级后强制严格升版（含 `go.mod`-only 变更）、部署顺序拓扑排序 + 检环（双向不兼容记为 `SimultaneousGroups`）、剥离本地合成 `go.sum`、以及发布期跨服务黑盒契约失败自动回馈修复（`RunReleaseWithFeedback`）；
+  - `export.go` & `delivery.go`：内核之外的离线 `harness export`（导出 `.patch`、快照、`manifest.json` 与 `MANIFEST.md`）和无状态 `harness publish`（每次先调 `Forge.InspectRemote` 读取远端真实状态，再幂等推送/降级/清理）。
+- **沙箱与插件化门禁 (`internal/execution` + `internal/gate`)**：在 `--network=none --read-only --cap-drop=ALL --user=65534:65534` Docker 容器中执行；基线一次性预热只读 `GoCacheSeedDir`，Agent 工具调用复用长寿 `Session`（`docker exec` 单次约 130ms），验收阶段采用独立容器复制只读种子缓存（单仓完整门禁约 4s，零缓存投毒）；合并 `go test -vet=all -json` + fail-closed 基线通过集核对 + 脱敏回喂的隐藏冻结测试 + 由 `topology.json` 与外部黑盒探针驱动的通用跨服务混跑矩阵。
+- **外部交付适配器 (`internal/delivery`)**：窄 `Forge` 接口提供纯标准库实现的 **GitHub REST + GraphQL Forge**（`github.go`，经 `GIT_CONFIG_*` 环境变量传 Basic `x-access-token`、blobless 克隆、尊重 `Retry-After`、私有仓 422 draft 降级）与 `LocalBareForge`；`deliverytest` 仅用于单元测试。
+- **上下文管理 (`internal/contextmgr` + `internal/cas`)**：单仓独立会话，超 4 KiB 工具输出卸载至统一 `internal/cas` 并保留结构化诊断与 `read_artifact` 句柄，支持安全边界检查点压缩并持久化进工作流日志。
 
 > 历史 v1 单仓 `rpcx` 评测、MySQL 分布式混沌压测与 LLM Gateway 实验均完整归档在 Git Tag `v1-legacy-snapshot`。
 
-## 实测亮点速览（Docker + DeepSeek，84 次真模型试次，原始 JSON 已入库）
+## 实测结论速览（Docker + DeepSeek，84 次真模型试次，原始 JSON 已入库）
 
-详细数据与失败归因见 [docs/multirepo/EVAL_REPORT.md](docs/multirepo/EVAL_REPORT.md)：
+完整统计、失败归因与预实验调参披露见 [docs/multirepo/EVAL_REPORT.md](docs/multirepo/EVAL_REPORT.md)：
 
-- **大仓上下文溢窗对照（8 仓 85 文件 135.9 KiB，双组对称 32K 窗口 × 3 次）**：单 Agent 触发 2.3 次压缩后退化至 **1/3 (33%)** 通过；`multirepo_runtime` 将单会话峰值压低 **44.1%**（`14.7K` vs `26.4K` tokens，**0 次压缩**），实现 **3/3 (100%) 通过**、墙钟耗时 **−46.3%**、真实缓存折后成本 **−19.7%**（`$0.0570` vs `$0.0710`）。
-- **4 层级联异构扩展（`N = 4 / 8 / 12 × 3`）**：受管仓从 3 增至 11（3.67×）时，`multirepo_runtime` 保持严格线性扩展（Token `3.53×`、真实成本 `3.24×`），与单 Agent 在 `N ≈ 8` 交叉；到 `N = 12` 时同时节省 **31.0% 真实成本**（`$0.0227` vs `$0.0329`）、**61.0% 总 Token** 与 **26.2% 墙钟耗时**。
-- **4 仓小靶场（E1，10 任务 × 3 次 = 60 Trials）**：小规模单会话可装下时单 Agent 通过率更高（`29/30` vs `26/30`），`multirepo_runtime` 平均节省 **16.9% 真实成本**（`$0.0069` vs `$0.0083`）并在最复杂组合任务 `T10` 上达成 **3/3 (100%)**。
+- **4 层级联异构扩展（`N = 4 / 8 / 12 × 3`）**：受管仓从 3 增至 11（3.67×）时，`multirepo_runtime` 保持严格线性扩展（Token `3.53×`、真实缓存折后成本 `3.24×`），与单 Agent 在 `N ≈ 8` 交叉；到 `N = 12` 时即使单 Agent 前缀缓存命中 97%，运行时仍在**真实成本（−31.0%，`$0.0227` vs `$0.0329`）**、**总 Token（−61.0%）** 与 **墙钟耗时（−26.2%）** 上全部占优。
+- **4 仓小靶场（E1，10 任务 × 3 次 = 60 Trials）**：小仓单会话可装下时单 Agent 通过率略高（`29/30 = 96.7%` vs `27/30 = 90.0%`，95% CI 重叠）；`multirepo_runtime` 在 `T02–T10` 共 9 个任务上全部 **27/27 (100%)** 通过（含最复杂组合任务 `T10` 3/3），平均节省 **14.1% 真实成本**（`$0.0067` vs `$0.0078`）。
+- **模拟 32K 受限窗口溢窗对照（8 仓 85 文件 135.9 KiB × 3 次）**：在人为对称压低的 32K 窗口下，单 Agent 触发 2.3 次压缩后通过 `1/3 (33%)`，按仓隔离保持 `0` 次压缩（峰值 −44.1%）通过 `3/3 (100%)`、耗时 −46.3%、折后费用 −19.7%（注：`n=3`，Fisher `p≈0.4`，不具统计显著性，仅验证溢窗压缩退化机制；报告同时披露调参前 98 预算结果）。
 
 ## 文档与实测报告
 
-- 架构设计、启发式边界与不变量规格：[docs/multirepo/SPEC.md](docs/multirepo/SPEC.md)
+- 架构设计、安全边界、启发式盲区与不变量规格：[docs/multirepo/SPEC.md](docs/multirepo/SPEC.md)
 - 公平对照 Docker 真模型评测报告：[docs/multirepo/EVAL_REPORT.md](docs/multirepo/EVAL_REPORT.md)
 - 文档索引：[docs/README.md](docs/README.md)
 
@@ -31,16 +35,16 @@
 
 | 位置 | 职责 |
 | --- | --- |
-| `cmd/harness` | 产品化 CLI：`run`、`resume`、`status`、`review`、`release`、`cancel`、`analyze`、`eval` |
-| `internal/graph` | `go.mod` 编译边 + 服务拓扑运行边 DAG、`go/types` 导出签名/常量值 Diff 与实时调用点分析 |
-| `internal/workflow` | 纯函数状态机 `Apply`、期望状态交付对账 `PlanDeliveryReconciliation`、不变量 `I1–I6` 与 CRC32 帧 `FileJournal` |
-| `internal/runtime` | 单写者结构化并发 `Coordinator`、`Continuation` 步级恢复 `NodeRunner`、`changeset.json` 加载、解耦交付与事务化预测发布 |
-| `internal/gate` | 插件化 `Gate` 管线：`PurityGate`、合并 `GoTestGate`、`FrozenTestGate`（脱敏回喂）、通用黑盒 `Contract` 混跑矩阵与 `GOWORK=off` 发布工具 |
+| `cmd/harness` | 产品化 CLI：`run`、`resume`、`status`、`review`、`release`、`export`、`publish`、`cancel`、`analyze`、`eval` |
+| `internal/graph` | `go.mod` 编译边 + 运行边 DAG、`SanitizedGoEnv` 白名单隔离、`go/types` 导出签名/常量值 Diff 与实时调用点 |
+| `internal/workflow` | 纯本地状态机 `Apply`、不变量 `I1–I5`、无波次屏障就绪计算与 CRC32 帧 `FileJournal` |
+| `internal/runtime` | 单写者结构化并发 `Coordinator`、`FairCallPool`、`Continuation` `NodeRunner`、预测性 `release.go`、离线 `export.go` 与无状态 `delivery.go` (`Publish`) |
+| `internal/gate` | 插件化 `Gate` 管线：`PurityGate`、合并 `GoTestGate`、`FrozenTestGate`（脱敏回喂）、通用黑盒 `Contract` 混跑矩阵与 `GOWORK=off` 工具 |
 | `internal/execution`、`repotools` | Docker 硬隔离执行器、长寿 `Session`（`docker exec`）、只读 `GoCacheSeedDir` 预热与受限仓库工具 |
-| `internal/delivery` | `Forge` 接口、`GitHubForge`（REST + GraphQL）、`LocalBareForge`（`--force-with-lease` CAS）；`deliverytest` 仅用于单元测试 |
+| `internal/delivery` | 窄 `Forge` 接口（含 `InspectRemote`）、`GitHubForge`（REST + GraphQL）、`LocalBareForge`；`deliverytest` 仅用于单测 |
 | `internal/cas`、`contextmgr` | 唯一的内容寻址对象存储（单机本地 FS）、大输出卸载、`read_artifact` 与持久化检查点压缩 |
 | `internal/agent`、`budget`、`deepseek` | `Loop{Checkpoint}`/`Continuation` 协议、上界 Token 预留与恢复账本、DeepSeek 客户端 |
-| `internal/eval`、`scenarios/multirepo` | 10 任务多仓基准集、4 层级联异构扩展基准、大仓溢窗基准、4 仓 Go 微服务靶场与外部黑盒探针 |
+| `internal/eval`、`scenarios/multirepo` | 10 任务多仓基准集、4 层级联异构扩展基准、模拟 32K 溢窗基准、4 仓 Go 微服务靶场与外部黑盒探针 |
 
 ## 本地运行与验证
 
@@ -53,13 +57,17 @@ go test ./...
 # 静态分析 ChangeSet 依赖拓扑
 go run ./cmd/harness analyze --spec <changeset.json>
 
-# 运行 / 恢复多仓改造（默认 Docker 沙箱；.env 配置 DEEPSEEK_API_KEY）
+# 运行 / 恢复多仓改造（纯本地内核，默认 Docker 沙箱；.env 配置 DEEPSEEK_API_KEY）
 go run ./cmd/harness run --spec <changeset.json> --auto-release
 go run ./cmd/harness resume --spec <changeset.json>
 go run ./cmd/harness status --state <state_dir>
 
-# 预测性发版验证（可选严格基线 tag 校验与可审计滚动兼容覆盖）
+# 预测性发版验证（支持严格基线 git tag 校验与可审计滚动兼容覆盖）
 go run ./cmd/harness release --spec <changeset.json> --strict-baseline-tags
+
+# 离线导出评审补丁与清单 / 无状态先读远端推送 PR（可选）
+go run ./cmd/harness export  --spec <changeset.json> --out ./export-out
+go run ./cmd/harness publish --spec <changeset.json>
 
 # 人工审核出口（放行语义风险 / 打回返工 / 解除上游缺口阻塞）
 go run ./cmd/harness review --spec <changeset.json> --repo <repo_id> --approve

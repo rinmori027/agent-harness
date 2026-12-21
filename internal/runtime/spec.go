@@ -126,6 +126,13 @@ type ChangeSetSpec struct {
 	// interface early; downstreams start speculatively against it). See
 	// speculation.go.
 	Speculation string `json:"speculation,omitempty"`
+	// Invalidation selects how an upstream revision invalidates verified (or
+	// speculative) downstreams: "conservative" (default: every downstream is
+	// re-verified; exported-API overlap needs review) or "graded" (symbol-level
+	// behavior reachability grades each downstream none/api/behavior/unknown;
+	// none is cut off without gates, behavior needs coverage evidence). See
+	// graded.go.
+	Invalidation string `json:"invalidation,omitempty"`
 }
 
 // LoadChangeSetSpec loads and validates a JSON ChangeSetSpec file, resolving
@@ -221,6 +228,11 @@ func (s *ChangeSetSpec) Validate() error {
 	case "", SpeculationOff, SpeculationInterfaceFirst:
 	default:
 		return fmt.Errorf("spec.speculation %q must be %s or %s", s.Speculation, SpeculationOff, SpeculationInterfaceFirst)
+	}
+	switch s.Invalidation {
+	case "", InvalidationConservative, InvalidationGraded:
+	default:
+		return fmt.Errorf("spec.invalidation %q must be %s or %s", s.Invalidation, InvalidationConservative, InvalidationGraded)
 	}
 	seen := make(map[string]bool, len(s.Repos))
 	for i := range s.Repos {

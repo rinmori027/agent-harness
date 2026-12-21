@@ -60,6 +60,51 @@ type ImpactSummary struct {
 	ReferencedSymbols  []string `json:"referenced_symbols,omitempty"`
 	HasSemanticRisk    bool     `json:"has_semantic_risk"`
 	Summary            string   `json:"summary,omitempty"`
+
+	// Graded invalidation (spec.invalidation = graded); empty Grade means the
+	// conservative legacy summary above.
+	Grade ImpactGrade `json:"grade,omitempty"`
+	// BehaviorReached lists upstream symbols whose DEFINITION changed and that
+	// the downstream's non-test code can reach (across repos).
+	BehaviorReached []string `json:"behavior_reached,omitempty"`
+	// EvidenceTargets are the functions the downstream's tests must execute for
+	// a green re-verification to count as evidence about the changed behavior.
+	EvidenceTargets []string `json:"evidence_targets,omitempty"`
+	// Paths explain the reach (downstream symbol -> ... -> changed symbol).
+	Paths []string `json:"paths,omitempty"`
+	// Cutoff asks the kernel to re-pin a verified downstream WITHOUT
+	// re-verification (grade none: nothing the downstream can reach changed).
+	Cutoff bool `json:"cutoff,omitempty"`
+}
+
+// ImpactGrade classifies what an upstream change means for one downstream.
+type ImpactGrade string
+
+const (
+	// GradeNone: no changed upstream symbol is reachable from the downstream.
+	GradeNone ImpactGrade = "none"
+	// GradeAPI: only exported signatures the downstream uses changed (the
+	// compiler and the gates are sufficient evidence).
+	GradeAPI ImpactGrade = "api"
+	// GradeBehavior: a changed definition (body / value) is reachable; a green
+	// re-verification only counts if the tests executed the changed code.
+	GradeBehavior ImpactGrade = "behavior"
+	// GradeUnknown: the analysis failed (fail-closed: human review on green).
+	GradeUnknown ImpactGrade = "unknown"
+)
+
+func gradeRank(g ImpactGrade) int {
+	switch g {
+	case GradeNone:
+		return 1
+	case GradeAPI:
+		return 2
+	case GradeBehavior:
+		return 3
+	case GradeUnknown:
+		return 4
+	}
+	return 0
 }
 
 func cloneImpact(in *ImpactSummary) *ImpactSummary {
@@ -69,7 +114,63 @@ func cloneImpact(in *ImpactSummary) *ImpactSummary {
 	cp := *in
 	cp.ChangedSymbols = slices.Clone(in.ChangedSymbols)
 	cp.ReferencedSymbols = slices.Clone(in.ReferencedSymbols)
+	cp.BehaviorReached = slices.Clone(in.BehaviorReached)
+	cp.EvidenceTargets = slices.Clone(in.EvidenceTargets)
+	cp.Paths = slices.Clone(in.Paths)
 	return &cp
+}
+
+func unionSorted(a, b []string) []string {
+	out := append(slices.Clone(a), b...)
+	slices.Sort(out)
+	return slices.Compact(out)
+}
+
+// mergeImpact accumulates several upstream changes that land before the
+// downstream is re-verified (the most severe grade wins; evidence obligations
+// add up). It never drops an earlier obligation.
+func mergeImpact(prev, next *ImpactSummary) *ImpactSummary {
+	if prev == nil {
+		return cloneImpact(next)
+	}
+	if next == nil {
+		return cloneImpact(prev)
+	}
+	m := cloneImpact(next)
+	m.ChangedSymbols = unionSorted(prev.ChangedSymbols, next.ChangedSymbols)
+	m.ReferencedSymbols = unionSorted(prev.ReferencedSymbols, next.ReferencedSymbols)
+	m.BehaviorReached = unionSorted(prev.BehaviorReached, next.BehaviorReached)
+	m.EvidenceTargets = unionSorted(prev.EvidenceTargets, next.EvidenceTargets)
+	m.Paths = unionSorted(prev.Paths, next.Paths)
+	m.HasSemanticRisk = prev.HasSemanticRisk || next.HasSemanticRisk
+	if gradeRank(prev.Grade) > gradeRank(next.Grade) {
+		m.Grade = prev.Grade
+	}
+	m.Cutoff = false
+	if prev.Summary != "" && prev.Summary != next.Summary {
+		m.Summary = prev.Summary + "; " + next.Summary
+	}
+	return m
+}
+
+// CutoffRecord documents an early cutoff: a verified node re-pinned from one
+// upstream artifact to another without re-verification, because nothing it
+// can reach changed.
+type CutoffRecord struct {
+	Upstream string `json:"upstream"`
+	From     string `json:"from"`
+	To       string `json:"to"`
+}
+
+// InvalidationStats counts graded-invalidation outcomes.
+type InvalidationStats struct {
+	GradeNone       int `json:"grade_none"`
+	GradeAPI        int `json:"grade_api"`
+	GradeBehavior   int `json:"grade_behavior"`
+	GradeUnknown    int `json:"grade_unknown"`
+	EarlyCutoffs    int `json:"early_cutoffs"`
+	EvidenceCovered int `json:"evidence_covered"`
+	EvidenceMissing int `json:"evidence_missing"`
 }
 
 // CheckpointRef binds a node's workspace CAS snapshot, agent Continuation CAS
@@ -151,6 +252,14 @@ type NodeState struct {
 	// SpecMisses records the speculative pins whose upstream finalized with a
 	// different exported API (set at settlement, cleared on verification).
 	SpecMisses map[string]SpecPin `json:"spec_misses,omitempty"`
+	// VerifiedPins are the upstream pins the node's last verification was
+	// gated against; Cutoffs record every later re-pin without gates (I9).
+	VerifiedPins map[string]string `json:"verified_pins,omitempty"`
+	Cutoffs      []CutoffRecord    `json:"cutoffs,omitempty"`
+	// CutoffPending marks a reverify_required node whose every pin change since
+	// its last verification was graded none and cut off; it returns to verified
+	// without gates once its upstreams are final again (deferred early cutoff).
+	CutoffPending bool `json:"cutoff_pending,omitempty"`
 }
 
 // InterfaceRef is an upstream attempt's published exported interface: a
@@ -209,6 +318,11 @@ func (n *NodeState) clone() *NodeState {
 	}
 	cp.SpecBasis = cloneSpecPins(n.SpecBasis)
 	cp.SpecMisses = cloneSpecPins(n.SpecMisses)
+	if n.VerifiedPins != nil {
+		cp.VerifiedPins = make(map[string]string, len(n.VerifiedPins))
+		maps.Copy(cp.VerifiedPins, n.VerifiedPins)
+	}
+	cp.Cutoffs = slices.Clone(n.Cutoffs)
 	return &cp
 }
 
@@ -336,6 +450,8 @@ type State struct {
 	ModelCalls map[string]int `json:"model_calls,omitempty"`
 	// Speculation counts interface-first speculation outcomes.
 	Speculation *SpeculationStats `json:"speculation,omitempty"`
+	// Invalidation counts graded-invalidation outcomes.
+	Invalidation *InvalidationStats `json:"invalidation,omitempty"`
 }
 
 // TotalModelCalls returns the number of admitted model requests across all nodes.
@@ -366,6 +482,10 @@ func (s State) Clone() State {
 	if s.Speculation != nil {
 		st := *s.Speculation
 		cp.Speculation = &st
+	}
+	if s.Invalidation != nil {
+		inv := *s.Invalidation
+		cp.Invalidation = &inv
 	}
 	return cp
 }

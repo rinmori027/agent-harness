@@ -36,10 +36,10 @@
 | 位置 | 职责 |
 | --- | --- |
 | `cmd/harness` | 产品化 CLI：`run`、`resume`、`status`、`review`、`release`、`export`、`publish`、`cancel`、`analyze`、`eval` |
-| `internal/graph` | `go.mod` 编译边 + 运行边 DAG、`SanitizedGoEnv` 白名单隔离、`go/types` 导出签名/常量值 Diff 与实时调用点 |
-| `internal/workflow` | 纯本地状态机 `Apply`、不变量 `I1–I8`（含工作单元原子性 I7 与推测不外泄 I8）、无波次屏障就绪计算、接口发布/推测启动/provisional 结算（`speculation.go`）与 CRC32 帧 `FileJournal` |
-| `internal/runtime` | 单写者结构化并发 `Coordinator`（`ControlOnly` 控制面打开模式）、工作单元规划与执行（`units.go` / `unit_runner.go`，`granularity` = `per_module` / `single` / `adaptive`）、接口先行推测并行（`speculation.go`，`speculation` = `off` / `interface_first`）、持久化公平调用准入、`Continuation` `NodeRunner`、预测性 `release.go`、离线 `export.go` 与无状态 `delivery.go` (`Publish`) |
-| `internal/gate` | 插件化 `Gate` 管线：`PurityGate`、合并 `GoTestGate`、`FrozenTestGate`（脱敏回喂）、通用黑盒 `Contract` 混跑矩阵与 `GOWORK=off` 工具 |
+| `internal/graph` | `go.mod` 编译边 + 运行边 DAG、`SanitizedGoEnv` 白名单隔离、`go/types` 导出签名/常量值 Diff 与实时调用点、符号级行为变更图（定义哈希 + 跨仓可达路径，`behavior.go`） |
+| `internal/workflow` | 纯本地状态机 `Apply`、不变量 `I1–I9`（含工作单元原子性 I7、推测不外泄 I8 与不静默改钉 I9）、无波次屏障就绪计算、接口发布/推测启动/provisional 结算（`speculation.go`）与 CRC32 帧 `FileJournal` |
+| `internal/runtime` | 单写者结构化并发 `Coordinator`（`ControlOnly` 控制面打开模式）、工作单元规划与执行（`units.go` / `unit_runner.go`，`granularity` = `per_module` / `single` / `adaptive`）、接口先行推测并行（`speculation.go`，`speculation` = `off` / `interface_first`）、行为变更分级失效（`graded.go`，`invalidation` = `conservative` / `graded`：提前截断 / 门禁 / 门禁 + 覆盖证据）、持久化公平调用准入、`Continuation` `NodeRunner`、预测性 `release.go`、离线 `export.go` 与无状态 `delivery.go` (`Publish`) |
+| `internal/gate` | 插件化 `Gate` 管线：`PurityGate`、合并 `GoTestGate`、`FrozenTestGate`（脱敏回喂）、通用黑盒 `Contract` 混跑矩阵、跨模块覆盖证据 `CoverageEvidence` 与 `GOWORK=off` 工具 |
 | `internal/execution`、`repotools` | Docker 硬隔离执行器、长寿 `Session`（`docker exec`）、只读 `GoCacheSeedDir` 预热与受限仓库工具 |
 | `internal/delivery` | 窄 `Forge` 接口（含 `InspectRemote`）、`GitHubForge`（REST + GraphQL）、`LocalBareForge`；`deliverytest` 仅用于单测 |
 | `internal/cas`、`contextmgr` | 唯一的内容寻址对象存储（单机本地 FS）、大输出卸载、`read_artifact` 与持久化检查点压缩 |
@@ -80,6 +80,7 @@ go run ./cmd/harness eval --tasks all --repeats 3 --budget 36 --rounds 3
 # 分解粒度对照（同一运行时，仅工作单元划分不同）
 go run ./cmd/harness eval --tasks all --arms runtime,single,adaptive --repeats 3 --budget 36 --rounds 3
 go run ./cmd/harness eval --tasks all --arms runtime,spec,adaptive,adaptive_spec --repeats 3 --budget 36 --rounds 3 --concurrency 3
+go run ./cmd/harness eval --tasks all --arms spec,spec_graded --repeats 3 --budget 36 --rounds 3 --concurrency 3
 go run ./cmd/harness eval --scaling --sizes 4,8,12 --repeats 3 --concurrency 3
 go run ./cmd/harness eval --overflow --repeats 3 --budget 140 --context-limit 32000 --concurrency 3
 ```

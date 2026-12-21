@@ -1,6 +1,9 @@
 package workflow
 
-import "fmt"
+import (
+	"fmt"
+	"maps"
+)
 
 // Work units.
 //
@@ -248,6 +251,7 @@ func applyUnitStarted(next *State, p UnitStartedPayload) error {
 		node.ReverifyOnly = p.ReverifyOnly
 		node.Attempt = p.Attempt
 		node.Status = StatusRunning
+		node.CutoffPending = false
 		node.PinnedUpstreams = planned[m]
 		node.Interface = nil
 		node.SpecBasis = nil
@@ -315,8 +319,14 @@ func applyUnitCompleted(next *State, p UnitCompletedPayload) error {
 			if err := applyVerified(next, node, o.ArtifactID, o.APIDigest, o.DownstreamImpacts); err != nil {
 				return err
 			}
+			if o.EvidenceCovered {
+				invalidationStats(next).EvidenceCovered++
+			}
 		case StatusNeedsAttention:
 			applyNeedsAttention(node, o.ArtifactID, o.Reason)
+			if o.EvidenceMissing {
+				invalidationStats(next).EvidenceMissing++
+			}
 		case StatusStale:
 			applyReverifyFailed(node, o.Feedback)
 		case StatusBlocked:
@@ -407,9 +417,13 @@ func applyVerified(next *State, node *NodeState, artifactID, apiDigest string, i
 	node.GapReason = ""
 	node.FailReason = ""
 	node.SpecMisses = nil
+	node.VerifiedPins = maps.Clone(node.PinnedUpstreams)
+	node.Cutoffs = nil
 	if prevArt != "" && prevArt != artifactID {
 		abortInFlightRelease(next, fmt.Sprintf("node %s produced new artifact %s", node.RepoID, artifactID))
-		propagateUpstreamChange(next, node.RepoID, artifactID, impacts)
+		propagateUpstreamChange(next, node.RepoID, prevArt, artifactID, impacts)
+	} else if prevArt != artifactID {
+		applySpeculativeImpacts(next, node.RepoID, impacts)
 	}
 	return nil
 }

@@ -531,7 +531,12 @@ func (c *Coordinator) IngestUpstreamRevision(ctx context.Context, repoID, newDir
 		c.mu.Unlock()
 	}
 	var impacts map[string]*workflow.ImpactSummary
-	if c.hasVerifiedDownstreams(repoID) {
+	switch {
+	case c.gradedEnabled():
+		if c.needsGradedImpacts(repoID) {
+			impacts = c.computeGradedImpacts(ctx, repoID, artID, newDir)
+		}
+	case c.hasVerifiedDownstreams(repoID):
 		impacts = c.computeDownstreamImpacts(ctx, repoID, artID, newDir)
 	}
 	return c.appendEvent(ctx, workflow.EventUpstreamIngested, workflow.UpstreamIngestedPayload{
@@ -735,7 +740,8 @@ func (c *Coordinator) buildNodeRunRequest(node *workflow.NodeState, resumeCP *wo
 // verified artifact, only when verified/needs_attention/ready_to_merge
 // downstreams already exist (avoiding a wasted go/packages load on first pass).
 func (c *Coordinator) downstreamImpactsFor(ctx context.Context, repoID, artifactID string) map[string]*workflow.ImpactSummary {
-	if !c.hasVerifiedDownstreams(repoID) {
+	graded := c.gradedEnabled()
+	if (graded && !c.needsGradedImpacts(repoID)) || (!graded && !c.hasVerifiedDownstreams(repoID)) {
 		return nil
 	}
 	tmpDir, err := os.MkdirTemp(filepath.Join(c.spec.StateDir, "runs"), "impact-up-*")
@@ -745,6 +751,9 @@ func (c *Coordinator) downstreamImpactsFor(ctx context.Context, repoID, artifact
 	defer func() { _ = os.RemoveAll(tmpDir) }()
 	if c.cas.RestoreToNewDir(ctx, artifactID, tmpDir) != nil {
 		return nil
+	}
+	if graded {
+		return c.computeGradedImpacts(ctx, repoID, artifactID, tmpDir)
 	}
 	return c.computeDownstreamImpacts(ctx, repoID, artifactID, tmpDir)
 }
@@ -815,6 +824,7 @@ func (c *Coordinator) commitUnitOutcome(ctx context.Context, unitID string, atte
 		mo := workflow.UnitMemberOutcome{
 			RepoID: id, Status: o.Status, ArtifactID: o.ArtifactID, EvidenceRef: o.EvidenceRef,
 			Reason: o.Reason, Feedback: o.Feedback, APIDigest: o.APIDigest,
+			EvidenceCovered: o.EvidenceCovered, EvidenceMissing: o.EvidenceMissing,
 		}
 		if o.Status == workflow.StatusVerified {
 			mo.DownstreamImpacts = c.downstreamImpactsFor(ctx, id, o.ArtifactID)
@@ -834,13 +844,15 @@ func (c *Coordinator) commitNodeOutcome(ctx context.Context, repoID string, atte
 			EvidenceRef:       out.EvidenceRef,
 			DownstreamImpacts: c.downstreamImpactsFor(ctx, repoID, out.ArtifactID),
 			APIDigest:         out.APIDigest,
+			EvidenceCovered:   out.EvidenceCovered,
 		})
 	case workflow.StatusNeedsAttention:
 		return c.appendEvent(ctx, workflow.EventNodeNeedsAttention, workflow.NodeNeedsAttentionPayload{
-			RepoID:     repoID,
-			Attempt:    attempt,
-			ArtifactID: out.ArtifactID,
-			Reason:     out.Reason,
+			RepoID:          repoID,
+			Attempt:         attempt,
+			ArtifactID:      out.ArtifactID,
+			Reason:          out.Reason,
+			EvidenceMissing: out.EvidenceMissing,
 		})
 	case workflow.StatusStale:
 		return c.appendEvent(ctx, workflow.EventNodeReverifyFailed, workflow.NodeReverifyFailedPayload{

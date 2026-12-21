@@ -155,6 +155,9 @@ type NodeVerifiedPayload struct {
 	DownstreamImpacts map[string]*ImpactSummary `json:"downstream_impacts,omitempty"`
 	// APIDigest is the exported-API digest of ArtifactID (optional).
 	APIDigest string `json:"api_digest,omitempty"`
+	// EvidenceCovered: a behavior-graded impact was confirmed by tests that
+	// executed every changed function the node reaches.
+	EvidenceCovered bool `json:"evidence_covered,omitempty"`
 }
 
 // InterfacePublishedPayload publishes a running attempt's exported interface:
@@ -173,6 +176,9 @@ type NodeNeedsAttentionPayload struct {
 	Attempt    int    `json:"attempt"`
 	ArtifactID string `json:"artifact_id"`
 	Reason     string `json:"reason"`
+	// EvidenceMissing: green, but the tests never executed changed upstream
+	// behavior the node reaches.
+	EvidenceMissing bool `json:"evidence_missing,omitempty"`
 }
 
 // NodeReverifyFailedPayload marks a reverify_required attempt as stale so an
@@ -296,6 +302,8 @@ type UnitMemberOutcome struct {
 	Feedback          string                    `json:"feedback,omitempty"`
 	DownstreamImpacts map[string]*ImpactSummary `json:"downstream_impacts,omitempty"`
 	APIDigest         string                    `json:"api_digest,omitempty"`
+	EvidenceCovered   bool                      `json:"evidence_covered,omitempty"`
+	EvidenceMissing   bool                      `json:"evidence_missing,omitempty"`
 }
 
 // UnitCompletedPayload atomically records the terminal outcome of every member

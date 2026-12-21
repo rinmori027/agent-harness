@@ -67,7 +67,7 @@ Usage:
   harness publish --spec <changeset.json>
   harness cancel  --spec <changeset.json> [--reason <msg>]
   harness analyze --spec <changeset.json>
-  harness eval    [--tasks all|T01,T02] [--arms baseline,runtime,single,adaptive,spec,adaptive_spec] [--repeats 1] [--budget 24] [--rounds 3] [--out <dir>] [--unsafe-local]
+  harness eval    [--tasks all|T01,T02] [--arms baseline,runtime,single,adaptive,spec,adaptive_spec,spec_graded] [--repeats 1] [--budget 24] [--rounds 3] [--out <dir>] [--unsafe-local]
   harness eval    --scaling [--sizes 4,8,16] [--arms baseline,runtime] [--concurrency 3] [--out <dir>] [--unsafe-local]
 
 Environment (.env supported automatically):
@@ -416,7 +416,7 @@ func cmdEval(ctx context.Context, args []string) error {
 	sizesFlag := fs.String("sizes", "4,8,12", "comma-separated repo counts for --scaling (e.g. 4,8,12)")
 	contextLimit := fs.Int("context-limit", 32000, "symmetric context window token limit for --overflow")
 	tasksFlag := fs.String("tasks", "all", "comma-separated task IDs/prefixes (e.g. T01,T02) or 'all'")
-	armsFlag := fs.String("arms", "baseline,runtime", "comma-separated arms: baseline,runtime (per_module),single,adaptive,spec (per_module + interface-first speculation),adaptive_spec")
+	armsFlag := fs.String("arms", "baseline,runtime", "comma-separated arms: baseline,runtime (per_module),single,adaptive,spec (per_module + interface-first speculation),adaptive_spec,spec_graded (spec + graded invalidation)")
 	repeats := fs.Int("repeats", 1, "repeats per (task, arm)")
 	budgetCalls := fs.Int("budget", 24, "equal total model call budget per trial for both arms")
 	maxRounds := fs.Int("rounds", 3, "equal max verification-repair rounds for both arms")
@@ -442,9 +442,11 @@ func cmdEval(ctx context.Context, args []string) error {
 			arms = append(arms, eval.ArmRuntimeSpec)
 		case "adaptive_spec", eval.ArmRuntimeAdaptiveSpec:
 			arms = append(arms, eval.ArmRuntimeAdaptiveSpec)
+		case "spec_graded", eval.ArmRuntimeSpecGraded:
+			arms = append(arms, eval.ArmRuntimeSpecGraded)
 		case "":
 		default:
-			return fmt.Errorf("unknown arm %q (want baseline, runtime|per_module, single, adaptive, spec or adaptive_spec)", tok)
+			return fmt.Errorf("unknown arm %q (want baseline, runtime|per_module, single, adaptive, spec, adaptive_spec or spec_graded)", tok)
 		}
 	}
 
@@ -635,6 +637,16 @@ func printStateTable(st workflow.State) {
 			note = fmt.Sprintf("interface published (rev %d)", n.Interface.Revision)
 		case len(n.SpecMisses) > 0:
 			note = fmt.Sprintf("speculation miss on %s: confirming", strings.Join(sortedStringKeys(n.SpecMisses), ","))
+		case n.CutoffPending:
+			note = "graded none: waiting for upstreams (cutoff, no gates)"
+		case n.Status == workflow.StatusReverifyRequired && n.PendingImpact != nil && n.PendingImpact.Grade != "":
+			note = fmt.Sprintf("graded %s from %s", n.PendingImpact.Grade, n.PendingImpact.UpstreamRepoID)
+			if k := len(n.PendingImpact.EvidenceTargets); k > 0 {
+				note += fmt.Sprintf(" (%d evidence target(s))", k)
+			}
+		case n.Status == workflow.StatusVerified && len(n.Cutoffs) > 0:
+			last := n.Cutoffs[len(n.Cutoffs)-1]
+			note = fmt.Sprintf("early cutoff x%d (last: %s)", len(n.Cutoffs), last.Upstream)
 		case n.ActiveArtifactID != "":
 			art := n.ActiveArtifactID
 			if len(art) > 12 {
@@ -647,6 +659,10 @@ func printStateTable(st workflow.State) {
 	if sp := st.Speculation; sp != nil {
 		fmt.Printf("speculation: interfaces=%d speculative_starts=%d provisional=%d confirmed=%d mismatched=%d\n",
 			sp.InterfacesPublished, sp.SpeculativeStarts, sp.Provisional, sp.Confirmed, sp.Mismatched)
+	}
+	if iv := st.Invalidation; iv != nil {
+		fmt.Printf("invalidation: none=%d api=%d behavior=%d unknown=%d early_cutoffs=%d evidence_covered=%d evidence_missing=%d\n",
+			iv.GradeNone, iv.GradeAPI, iv.GradeBehavior, iv.GradeUnknown, iv.EarlyCutoffs, iv.EvidenceCovered, iv.EvidenceMissing)
 	}
 }
 

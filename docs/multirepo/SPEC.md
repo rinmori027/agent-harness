@@ -99,7 +99,7 @@
 
 ### 3.4 静态分析环境隔离与启发式盲区（`internal/graph/api.go` + `internal/runtime/impact.go`）
 - **最小白名单环境（`SanitizedGoEnv`）**：调用 `packages.Load` 分析候选代码时，绝不继承宿主机 `os.Environ()`，严格剥离 `DEEPSEEK_API_KEY` / `GITHUB_TOKEN` 等全部环境变量，强制 `CGO_ENABLED=0`（禁止调用 C 编译器/cgo）、`GOTOOLCHAIN=local`、`GOPROXY=off`、`GOSUMDB=off`、`GOFLAGS=-mod=readonly`，并将 `HOME`/`GOPATH`/`GOCACHE`/`GOMODCACHE` 重定向至临时隔离目录。
-- **Fail-Closed 与启发式盲区声明**：若 `ExtractModuleAPI` 或 `AnalyzeReferences` 失败，一律 fail-closed 标记 `HasSemanticRisk=true` 转 `needs_attention`。静态导出符号/常量值交集分析仅作风险提示，存在两类固有盲区：（1）中间层透传/封装且下游未直接引用上游变更符号；（2）导出签名与常量值不变的纯函数体行为变更（需依赖单元测试、冻结测试与进程外黑盒契约测试兜底）。
+- **Fail-Closed 与启发式盲区声明**：若 `ExtractModuleAPI` 或 `AnalyzeReferences` 失败，一律 fail-closed 标记 `HasSemanticRisk=true` 转 `needs_attention`。静态导出符号/常量值交集分析仅作风险提示，存在两类固有盲区：（1）中间层透传/封装且下游未直接引用上游变更符号；（2）导出签名与常量值不变的纯函数体行为变更（需依赖单元测试、冻结测试与进程外黑盒契约测试兜底）。`spec.invalidation = graded` 时两类盲区由符号级行为可达性分析覆盖（见 3.9）；默认 `conservative` 模式保持本节行为不变。
 
 ### 3.5 无状态 `Export` / `Publish` 与加固 `GitHubForge`（`internal/runtime/export.go` + `delivery.go` + `internal/delivery/github.go`）
 - **`harness export`**：离线生成 `patches/<repo>.patch`、`snapshots/<repo>/`、`manifest.json` 与 `MANIFEST.md`。
@@ -128,6 +128,19 @@
 - **与工作单元的关系**：合并（3.7）与推测是同一类耦合的两种解法——合并用"同一会话"消除交接，代价是丢失并行与上下文膨胀；推测保留并行，代价是接口变化时的返工。`adaptive` 粒度下预测器漏判的"参数穿透"边，正由推测启动 + 结算吸收。
 - **评测**：`multirepo_runtime_spec`（per_module + interface_first）、`multirepo_runtime_adaptive_spec`（adaptive + interface_first）与各自的基础臂仅调度方式不同；试验结果记录 `spec_stats`（发布/推测启动/确认/失配）。
 
+### 3.9 行为变更分级失效：上游改了，谁真的受影响（`internal/graph/behavior.go` + `internal/runtime/graded.go` + `internal/gate/coverage.go`）
+- **问题**：上游出新版本后，保守做法是"所有下游重新验证"，并用导出 API 交集提示风险。它在两个方向上都不对：（1）浪费——上游改了一个没人能到达的函数体，所有下游仍要重跑门禁；（2）不充分——**测试通过不等于没受影响**：函数体、常量值、未导出 helper、经中间仓透传的调用都可能改变下游行为，而下游测试若从未执行到变更处，"绿"不提供任何证据。
+- **变更集**（`spec.invalidation = graded`）：对上游模块的每个包级符号（函数/方法体、var/const 定义及常量精确值、类型声明、`init`、包内非 Go 资源文件）计算定义哈希（去注释的 `go/printer` 输出）；新旧产物逐符号比较得到*变更集*（含新增符号）。旧产物 = 下游被验证时钉住的版本；推测下游则为其推测所基于的接口产物，因此"接口桩 → 最终实现"的变化同样被分级。
+- **可达性**：在整个工作区（各仓当前产物 + 上游新版本）上构建符号引用图（`TypesInfo.Uses`），保守建模动态分派（引用一个具名类型即依赖其全部方法）与包级依赖（每个符号依赖本包 `init` 与资源文件）；从下游模块的全部非测试符号出发 BFS，得到下游*能到达*的变更符号及一条解释路径（如 `helper.Leave → core.Bye`），可穿越中间仓。盲区（反射、`unsafe`/`linkname`、非工作区依赖的行为）显式声明。
+- **分级与处置**：
+  - `none`（无可达变更）：**提前截断**——不跑门禁，直接把下游钉住改到新产物，并在节点上记录 `CutoffRecord{上游, from, to}`；若下游的其他上游仍在变化，则进入 `reverify_required + CutoffPending`，待这些上游终态后由内核后置步骤（或其新产物同样分级为 `none` 时）恢复 `verified`，全程零门禁；
+  - `api`（仅可达类型声明变化）：完整门禁复验；
+  - `behavior`（可达可执行行为变化）：完整门禁 + **覆盖证据**：以 `-coverpkg=<目标包>` 运行下游测试，要求每个变更函数被执行（变更的是常量/变量时，任一直接使用它的函数被执行即可）。全部覆盖 → `verified`（记 `evidence_covered`）；否则即使测试全绿也转 `needs_attention`，原因中列出未执行的目标与可达路径（"补一个测试，或审阅后批准"），同单元内依赖它的成员一并挂起；
+  - `unknown`（分析失败或可达变更没有任何可执行证据目标）：fail-closed，门禁通过后仍需人工审阅。
+- **合并而非覆盖**：同一节点在复验前累积的多次影响取最高等级、证据目标取并集；后到的较轻变化不能抹掉先前的证据义务。
+- **为什么安全**：截断只在"该影响针对的正是当前新产物、节点钉住正是旧产物、节点无未决影响、其余上游均终态且未变"时发生；所有不经门禁的改钉都必须留下记录，由 I9 校验。
+- **评测**：`multirepo_runtime_spec_graded` 与 `multirepo_runtime_spec` 仅失效模式不同；试验结果记录 `invalidation_stats`（各等级次数、提前截断、证据覆盖/缺失）。
+
 ---
 
 ## 4. 可检验不变量（纯本地封闭内核）
@@ -141,3 +154,4 @@
 - **I6（预算与隔离）**：启用 `budget.Ledger` 时 `Known + Reserved + Unknown <= Limit` 跨崩溃守恒；启用 `MaxTotalModelCalls` 时全局（已落盘准入的）调用不超过上限且未完成节点保底不被抢占；验收禁止直接挂载可写 `GOCACHE`。
 - **I7（工作单元原子性）**：多仓工作单元的全部成员始终共享同一 attempt，且要么全部 `running`、要么全部不在 `running`。
 - **I8（推测不外泄）**：接口只由发布它的、仍在运行的 attempt 持有；`provisional` 节点必有产物与非空推测基，且一旦其单元的上游全部终态就必已结算；`verified` / `ready_to_merge` / `needs_attention` 节点不携带推测基；运行中推测节点的推测基与其钉住一致。
+- **I9（不静默改钉）**：任何 `verified` 节点的每个钉住，必须等于其上次经门禁验证时的钉住（`VerifiedPins`）沿截断记录（`Cutoffs`）链式推进的结果；即每一次未经门禁的改钉都有一条 `none` 分级的截断记录作为依据。

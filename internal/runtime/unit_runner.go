@@ -215,25 +215,15 @@ func (c *Coordinator) executeUnitAttempt(ctx context.Context, u unitRunRequest) 
 				o.Status = workflow.StatusNeedsAttention
 				o.Reason = fmt.Sprintf("reverify passed but static analysis flagged semantic risk from %s (symbols: %s)",
 					m.PendingImpact.UpstreamRepoID, strings.Join(m.PendingImpact.ReferencedSymbols, ", "))
+				if m.PendingImpact.Grade == workflow.GradeUnknown {
+					o.Reason = fmt.Sprintf("reverify passed but the impact of %s could not be graded: %s", m.PendingImpact.UpstreamRepoID, m.PendingImpact.Summary)
+				}
 			}
 			out.Members[m.RepoID] = o
 		}
-		// A member cannot be verified on top of an in-unit dependency that awaits
-		// human review: hold it for review as well.
-		for _, m := range u.Members {
-			o := out.Members[m.RepoID]
-			if o.Status != workflow.StatusVerified {
-				continue
-			}
-			for _, dep := range c.dag.TransitiveDeps(m.RepoID) {
-				if d, ok := out.Members[dep]; ok && inUnit[dep] && d.Status != workflow.StatusVerified {
-					o.Status = workflow.StatusNeedsAttention
-					o.Reason = fmt.Sprintf("in-unit dependency %s awaits review", dep)
-					out.Members[m.RepoID] = o
-					break
-				}
-			}
-		}
+		// Evidence obligations, then: a member cannot be verified on top of an
+		// in-unit dependency that awaits human review.
+		c.applyEvidence(ctx, u, out, ws.dirs, memberUp)
 		return out, nil
 	}
 
@@ -459,6 +449,7 @@ func (c *Coordinator) executeUnitAttempt(ctx context.Context, u unitRunRequest) 
 				}
 				out.Members[id] = NodeOutcome{Status: workflow.StatusVerified, ArtifactID: artID, EvidenceRef: evRefs[id], APIDigest: digestOf(id)}
 			}
+			c.applyEvidence(ctx, u, out, ws.dirs, memberUp)
 			out.ContextStats = ctxMgr.Stats()
 			return out, nil
 		}

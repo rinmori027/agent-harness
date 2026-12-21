@@ -38,12 +38,26 @@ const (
 	// downstream units differ).
 	ArmRuntimeSpec         = "multirepo_runtime_spec"
 	ArmRuntimeAdaptiveSpec = "multirepo_runtime_adaptive_spec"
+
+	// ArmRuntimeSpecGraded is ArmRuntimeSpec with graded invalidation: each
+	// speculative downstream's confirmation is graded by the behavior change
+	// from the interface stub to the final upstream (cutoff / gates / gates +
+	// coverage evidence) instead of a plain re-verification.
+	ArmRuntimeSpecGraded = "multirepo_runtime_spec_graded"
 )
+
+// ArmInvalidation returns the runtime invalidation mode of a runtime arm.
+func ArmInvalidation(arm string) string {
+	if arm == ArmRuntimeSpecGraded {
+		return runtime.InvalidationGraded
+	}
+	return runtime.InvalidationConservative
+}
 
 // ArmSpeculation returns the runtime speculation mode of a runtime arm.
 func ArmSpeculation(arm string) string {
 	switch arm {
-	case ArmRuntimeSpec, ArmRuntimeAdaptiveSpec:
+	case ArmRuntimeSpec, ArmRuntimeAdaptiveSpec, ArmRuntimeSpecGraded:
 		return runtime.SpeculationInterfaceFirst
 	}
 	return runtime.SpeculationOff
@@ -58,7 +72,7 @@ func ArmGranularity(arm string) (string, bool) {
 		return runtime.GranularitySingle, true
 	case ArmRuntimeAdaptive, ArmRuntimeAdaptiveSpec:
 		return runtime.GranularityAdaptive, true
-	case ArmRuntimeSpec:
+	case ArmRuntimeSpec, ArmRuntimeSpecGraded:
 		return runtime.GranularityPerModule, true
 	}
 	return "", false
@@ -133,6 +147,9 @@ type TrialResult struct {
 	// Speculation arms: scheduling mode and its outcome counters.
 	Speculation string                     `json:"speculation,omitempty"`
 	SpecStats   *workflow.SpeculationStats `json:"spec_stats,omitempty"`
+	// Invalidation mode and its outcome counters (graded arms).
+	Invalidation      string                      `json:"invalidation,omitempty"`
+	InvalidationStats *workflow.InvalidationStats `json:"invalidation_stats,omitempty"`
 }
 
 // ArmAggregate summarizes statistics for one arm across all trials.
@@ -259,7 +276,7 @@ func RunBenchmark(ctx context.Context, cfg RunConfig) (BenchmarkReport, error) {
 					switch arm {
 					case ArmBaseline:
 						tr = runBaselineTrial(runCtx, cfg, task, rep, seedDir, topo)
-					case ArmRuntime, ArmRuntimeSingle, ArmRuntimeAdaptive, ArmRuntimeSpec, ArmRuntimeAdaptiveSpec:
+					case ArmRuntime, ArmRuntimeSingle, ArmRuntimeAdaptive, ArmRuntimeSpec, ArmRuntimeAdaptiveSpec, ArmRuntimeSpecGraded:
 						tr = runRuntimeTrial(runCtx, cfg, task, rep, seedDir, topo, arm)
 					default:
 						cancel()
@@ -488,8 +505,9 @@ func runRuntimeTrial(ctx context.Context, cfg RunConfig, task TaskSpec, repeat i
 		TaskTitle:   task.Title,
 		Arm:         arm,
 		Repeat:      repeat,
-		Granularity: granularity,
-		Speculation: ArmSpeculation(arm),
+		Granularity:  granularity,
+		Speculation:  ArmSpeculation(arm),
+		Invalidation: ArmInvalidation(arm),
 	}
 
 	tmpRoot, err := os.MkdirTemp("", fmt.Sprintf("eval-rt-%s-*", task.ID))
@@ -592,6 +610,7 @@ func runRuntimeTrial(ctx context.Context, cfg RunConfig, task TaskSpec, repeat i
 		AutoRelease:           false,
 		Granularity:           granularity,
 		Speculation:           ArmSpeculation(arm),
+		Invalidation:          ArmInvalidation(arm),
 	}
 
 	coord, err := runtime.Open(ctx, spec, runtime.Options{
@@ -614,6 +633,7 @@ func runRuntimeTrial(ctx context.Context, cfg RunConfig, task TaskSpec, repeat i
 		tr.Error = fmt.Sprintf("runtime.Run: %v", err)
 	}
 	tr.SpecStats = st.Speculation
+	tr.InvalidationStats = st.Invalidation
 	if cfg.Progress != nil {
 		m := coord.Metrics()
 		var parts []string
@@ -958,8 +978,8 @@ func FormatMarkdownReport(rep BenchmarkReport) string {
 	}
 
 	b.WriteString("\n## Per-Trial Results\n\n")
-	b.WriteString("| Task | Rep | Arm | Units | Spec (pub/start/ok/miss) | Overlay | GOWORK=off | Contract | All | Calls | Tokens | Cache Hit | Cost | Duration | Error |\n")
-	b.WriteString("|---|---:|---|---:|---|---|---|---|---|---:|---:|---:|---:|---:|---|\n")
+	b.WriteString("| Task | Rep | Arm | Units | Spec (pub/start/ok/miss) | Inval (none/api/beh/unk, cut, ev+/ev-) | Overlay | GOWORK=off | Contract | All | Calls | Tokens | Cache Hit | Cost | Duration | Error |\n")
+	b.WriteString("|---|---:|---|---:|---|---|---|---|---|---|---:|---:|---:|---:|---:|---|\n")
 	for _, t := range rep.Trials {
 		errCell := strings.ReplaceAll(strings.TrimSpace(t.Error), "\n", " ")
 		if len(errCell) > 80 {
@@ -973,8 +993,12 @@ func FormatMarkdownReport(rep BenchmarkReport) string {
 		if ss := t.SpecStats; ss != nil {
 			spec = fmt.Sprintf("%d/%d/%d/%d", ss.InterfacesPublished, ss.SpeculativeStarts, ss.Confirmed, ss.Mismatched)
 		}
-		fmt.Fprintf(&b, "| `%s` | %d | `%s` | %s | %s | %v | %v | %v | %v | %d | %d | %.0f%% | $%.4f | %.1fs | %s |\n",
-			t.TaskID, t.Repeat, t.Arm, units, spec, t.OverlayPassed, t.GoWorkOffPassed, t.IntegrationPassed, t.AllPassed,
+		inval := "-"
+		if is := t.InvalidationStats; is != nil {
+			inval = fmt.Sprintf("%d/%d/%d/%d, %d, %d/%d", is.GradeNone, is.GradeAPI, is.GradeBehavior, is.GradeUnknown, is.EarlyCutoffs, is.EvidenceCovered, is.EvidenceMissing)
+		}
+		fmt.Fprintf(&b, "| `%s` | %d | `%s` | %s | %s | %s | %v | %v | %v | %v | %d | %d | %.0f%% | $%.4f | %.1fs | %s |\n",
+			t.TaskID, t.Repeat, t.Arm, units, spec, inval, t.OverlayPassed, t.GoWorkOffPassed, t.IntegrationPassed, t.AllPassed,
 			t.LLMCalls, t.TotalTokens, t.CacheHitRate*100, t.EstimatedCostUSD, t.DurationSeconds, errCell)
 	}
 	return b.String()

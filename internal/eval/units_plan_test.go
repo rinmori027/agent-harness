@@ -90,6 +90,7 @@ func TestGranularityArmsMapToRuntimeGranularities(t *testing.T) {
 		ArmRuntimeAdaptive:     runtime.GranularityAdaptive,
 		ArmRuntimeSpec:         runtime.GranularityPerModule,
 		ArmRuntimeAdaptiveSpec: runtime.GranularityAdaptive,
+		ArmRuntimeSpecGraded:   runtime.GranularityPerModule,
 	} {
 		if got, ok := ArmGranularity(arm); !ok || got != want {
 			t.Errorf("ArmGranularity(%s) = %q,%v want %q", arm, got, ok, want)
@@ -101,10 +102,15 @@ func TestGranularityArmsMapToRuntimeGranularities(t *testing.T) {
 		ArmRuntimeAdaptive:     runtime.SpeculationOff,
 		ArmRuntimeSpec:         runtime.SpeculationInterfaceFirst,
 		ArmRuntimeAdaptiveSpec: runtime.SpeculationInterfaceFirst,
+		ArmRuntimeSpecGraded:   runtime.SpeculationInterfaceFirst,
 	} {
 		if got := ArmSpeculation(arm); got != want {
 			t.Errorf("ArmSpeculation(%s) = %q want %q", arm, got, want)
 		}
+	}
+	// The graded arm differs from the spec arm ONLY in the invalidation mode.
+	if ArmInvalidation(ArmRuntimeSpecGraded) != runtime.InvalidationGraded || ArmInvalidation(ArmRuntimeSpec) != runtime.InvalidationConservative {
+		t.Error("only the graded arm uses graded invalidation")
 	}
 	if _, ok := ArmGranularity(ArmBaseline); ok {
 		t.Error("baseline arm is not a runtime granularity arm")

@@ -29,6 +29,7 @@
 
 - 架构设计、安全边界、启发式盲区与不变量规格：[docs/multirepo/SPEC.md](docs/multirepo/SPEC.md)
 - 公平对照 Docker 真模型评测报告：[docs/multirepo/EVAL_REPORT.md](docs/multirepo/EVAL_REPORT.md)
+- 工作单元 / 推测并行 / 分级失效的实验计划：[docs/multirepo/EXPERIMENT_PLAN.md](docs/multirepo/EXPERIMENT_PLAN.md)
 - 文档索引：[docs/README.md](docs/README.md)
 
 ## 代码结构

@@ -208,6 +208,20 @@ func (c *MockPRClient) client() *http.Client {
 	return &http.Client{Timeout: 5 * time.Second}
 }
 
+func (c *MockPRClient) FindOpenPR(ctx context.Context, repo, branch string) (*delivery.PRRef, error) {
+	records, err := c.queryByBranch(ctx, repo, branch)
+	if err != nil {
+		return nil, err
+	}
+	for _, r := range records {
+		if !r.Closed {
+			ref := delivery.PRRef{ID: r.ID, Branch: r.Branch, Draft: r.Draft, Closed: false}
+			return &ref, nil
+		}
+	}
+	return nil, nil
+}
+
 func (c *MockPRClient) EnsurePR(ctx context.Context, repo, branch, idempotencyKey string, draft bool, title, body string) (delivery.PRRef, error) {
 	raw, _ := json.Marshal(prEnsureReq{
 		Repo: repo, Branch: branch, IdempotencyKey: idempotencyKey,

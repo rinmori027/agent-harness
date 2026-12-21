@@ -335,21 +335,43 @@ func TestRuntime_SpecEndToEnd_ReleaseAndForgeDelivery(t *testing.T) {
 		if n.Status != workflow.StatusReadyToMerge {
 			t.Fatalf("expected %s ready_to_merge, got %s", id, n.Status)
 		}
-		if n.ObservedDelivery == nil || n.ObservedDelivery.Phase != workflow.DeliveryReady {
-			t.Fatalf("expected ObservedDelivery phase=ready for %s, got %+v", id, n.ObservedDelivery)
-		}
-		if n.ObservedDelivery.ArtifactID != n.ActiveArtifactID {
-			t.Fatalf("expected ObservedDelivery artifact=%s to match ActiveArtifactID=%s for %s",
-				n.ObservedDelivery.ArtifactID, n.ActiveArtifactID, id)
+	}
+	// Pure local kernel: Run() NEVER mutates remote Forge automatically!
+	if prs := prSrv.PRs(); len(prs) != 0 {
+		t.Fatalf("expected 0 PRs before explicit Publish(), got %d", len(prs))
+	}
+
+	// Verify offline Export() produces patches, snapshots, manifest.json, and MANIFEST.md!
+	exportDir := filepath.Join(t.TempDir(), "export")
+	man, err := coord.Export(ctx, exportDir)
+	if err != nil {
+		t.Fatalf("Export: %v", err)
+	}
+	if len(man.Repos) != 3 {
+		t.Fatalf("expected 3 repos in export manifest, got %d", len(man.Repos))
+	}
+	rawMD, err := os.ReadFile(man.MarkdownPath)
+	if err != nil || !strings.Contains(string(rawMD), "Topological Merge & Tag Order") {
+		t.Fatalf("expected MANIFEST.md with merge order, err=%v", err)
+	}
+	for _, id := range []string{"helper-lib", "app-svc"} {
+		patchBytes, pErr := os.ReadFile(filepath.Join(exportDir, "patches", id+".patch"))
+		if pErr != nil || len(patchBytes) == 0 {
+			t.Fatalf("expected non-empty patch for %s, err=%v", id, pErr)
 		}
 	}
-	if actions := workflow.PlanDeliveryReconciliation(st); len(actions) != 0 {
-		t.Fatalf("expected 0 pending delivery reconciliation actions after completion, got %+v", actions)
+
+	// Verify stateless Publish() reads remote truth and pushes Ready PRs with prerequisites!
+	pubResults, err := coord.Publish(ctx)
+	if err != nil {
+		t.Fatalf("Publish: %v", err)
 	}
-	// Verify PR bodies include explicit upstream merge & tag prerequisite order!
+	if len(pubResults) != 2 || pubResults[0].Action != runtime.PublishPushedReady || pubResults[1].Action != runtime.PublishPushedReady {
+		t.Fatalf("unexpected Publish results: %+v", pubResults)
+	}
 	prs := prSrv.PRs()
 	if len(prs) != 2 {
-		t.Fatalf("expected 2 PRs, got %d", len(prs))
+		t.Fatalf("expected 2 PRs after Publish, got %d", len(prs))
 	}
 	for _, pr := range prs {
 		if !strings.Contains(pr.Body, "### Merge & Tag Prerequisites") {
@@ -688,11 +710,13 @@ func TestRuntime_DesiredStateReconcileDemoteCloseAndNonV010PredictiveRelease(t *
 	if !transportErrInjected {
 		t.Fatal("expected ErrModelTransport to be injected and retried cleanly")
 	}
-	if st.Nodes["my-svc"].Status != workflow.StatusVerified ||
-		st.Nodes["my-svc"].ObservedDelivery == nil ||
-		st.Nodes["my-svc"].ObservedDelivery.Phase != workflow.DeliveryDraft {
-		t.Fatalf("expected my-svc verified with draft ObservedDelivery, got status=%s obs=%+v",
-			st.Nodes["my-svc"].Status, st.Nodes["my-svc"].ObservedDelivery)
+	if st.Nodes["my-svc"].Status != workflow.StatusVerified {
+		t.Fatalf("expected my-svc verified, got status=%s", st.Nodes["my-svc"].Status)
+	}
+	// Stateless Publish pushes Draft PR by inspecting remote truth!
+	pubDraft, err := coord1.Publish(ctx)
+	if err != nil || len(pubDraft) != 1 || pubDraft[0].Action != runtime.PublishPushedDraft {
+		t.Fatalf("Publish(draft): %+v err=%v", pubDraft, err)
 	}
 
 	// Step 2: Run predictive GOWORK=off release with StrictBaselineTags=true on real git tag v1.4.2 -> v1.5.0!
@@ -700,14 +724,15 @@ func TestRuntime_DesiredStateReconcileDemoteCloseAndNonV010PredictiveRelease(t *
 		t.Fatalf("Release (v1.4.2 tag -> v1.5.0): %v", err)
 	}
 	st = coord1.State()
-	if st.Nodes["my-svc"].Status != workflow.StatusReadyToMerge ||
-		st.Nodes["my-svc"].ObservedDelivery == nil ||
-		st.Nodes["my-svc"].ObservedDelivery.Phase != workflow.DeliveryReady {
-		t.Fatalf("expected ready_to_merge + ready ObservedDelivery, got status=%s obs=%+v",
-			st.Nodes["my-svc"].Status, st.Nodes["my-svc"].ObservedDelivery)
+	if st.Nodes["my-svc"].Status != workflow.StatusReadyToMerge {
+		t.Fatalf("expected ready_to_merge, got status=%s", st.Nodes["my-svc"].Status)
 	}
 	if got := st.Release.BaselineResolution["my-svc"]; got != "git_tag" {
 		t.Fatalf("expected BaselineResolution[my-svc]=git_tag, got %+v", st.Release.BaselineResolution)
+	}
+	pubReady, err := coord1.Publish(ctx)
+	if err != nil || len(pubReady) != 1 || pubReady[0].Action != runtime.PublishPushedReady {
+		t.Fatalf("Publish(ready): %+v err=%v", pubReady, err)
 	}
 	checkDir := filepath.Join(t.TempDir(), "delivered-tree")
 	if err := coord1.CAS().RestoreToNewDir(ctx, st.Nodes["my-svc"].ActiveArtifactID, checkDir); err != nil {
@@ -717,36 +742,32 @@ func TestRuntime_DesiredStateReconcileDemoteCloseAndNonV010PredictiveRelease(t *
 		t.Fatalf("expected synthetic local go.sum hash for v1.5.0 to be stripped from delivered artifact, got:\n%s", string(rawSum))
 	}
 
-	// Step 3: Reject my-svc -> MUST demote Ready PR back to draft on Forge!
+	// Step 3: Reject my-svc -> stateless Publish inspects live remote Ready PR and demotes it to draft
+	// WITHOUT needing any local PR state (eliminates post-crash stale Ready PR window!).
 	if err := coord1.Reject(ctx, "my-svc", "alice", "needs rework"); err != nil {
 		t.Fatalf("Reject: %v", err)
 	}
-	st = coord1.State()
-	if st.Nodes["my-svc"].ObservedDelivery == nil || st.Nodes["my-svc"].ObservedDelivery.Phase != workflow.DeliveryDraft {
-		t.Fatalf("expected ObservedDelivery demoted to draft after Reject, got %+v", st.Nodes["my-svc"].ObservedDelivery)
-	}
-	if actions := workflow.PlanDeliveryReconciliation(st); len(actions) != 0 {
-		t.Fatalf("expected 0 pending reconciliation actions after Reject, got %+v", actions)
+	pubDemote, err := coord1.Publish(ctx)
+	if err != nil || len(pubDemote) != 1 || pubDemote[0].Action != runtime.PublishDemoted {
+		t.Fatalf("Publish(demote): %+v err=%v", pubDemote, err)
 	}
 	prs := prSrv.PRs()
 	if len(prs) != 1 || !prs[0].Draft {
 		t.Fatalf("expected remote PR to be demoted back to Draft=true, got %+v", prs)
 	}
 
-	// Step 4: Cancel ChangeSet -> MUST close PR and delete remote branch!
+	// Step 4: Cancel ChangeSet -> stateless Publish inspects live remote branch+PR and
+	// unconditionally closes PR and deletes remote branch (eliminates post-crash orphan PRs!).
 	if err := coord1.Cancel(ctx, "no longer needed"); err != nil {
 		t.Fatalf("Cancel: %v", err)
 	}
-	st = coord1.State()
-	if st.Nodes["my-svc"].ObservedDelivery == nil || st.Nodes["my-svc"].ObservedDelivery.Phase != workflow.DeliveryClosed {
-		t.Fatalf("expected ObservedDelivery phase=closed after Cancel, got %+v", st.Nodes["my-svc"].ObservedDelivery)
-	}
-	if actions := workflow.PlanDeliveryReconciliation(st); len(actions) != 0 {
-		t.Fatalf("expected 0 pending reconciliation actions after Cancel, got %+v", actions)
+	pubClose, err := coord1.Publish(ctx)
+	if err != nil || len(pubClose) != 1 || pubClose[0].Action != runtime.PublishClosed {
+		t.Fatalf("Publish(cancel): %+v err=%v", pubClose, err)
 	}
 	prs = prSrv.PRs()
 	if len(prs) != 1 || !prs[0].Closed {
-		t.Fatalf("expected remote PR Closed=true after Cancel, got %+v", prs)
+		t.Fatalf("expected remote PR Closed=true after Cancel+Publish, got %+v", prs)
 	}
 	branches, err := delivery.ListBareRemoteBranches(ctx, svcBare)
 	if err != nil {
@@ -755,7 +776,7 @@ func TestRuntime_DesiredStateReconcileDemoteCloseAndNonV010PredictiveRelease(t *
 	wantBranch := delivery.DeterministicBranch(spec.ID, "my-svc")
 	for _, b := range branches {
 		if b == wantBranch {
-			t.Fatalf("expected remote branch %q to be deleted on Cancel", wantBranch)
+			t.Fatalf("expected remote branch %q to be deleted on Cancel+Publish", wantBranch)
 		}
 	}
 	_ = coord1.Close()
@@ -914,6 +935,10 @@ func (f *flakyForge) SetFailing(repo string, fail bool) {
 	}
 }
 
+func (f *flakyForge) InspectRemote(ctx context.Context, repo, branch string) (delivery.RemoteBranchState, error) {
+	return f.inner.InspectRemote(ctx, repo, branch)
+}
+
 func (f *flakyForge) PushBranch(ctx context.Context, repo, branch, expectedOldSHA, baseCommit, snapshotSHA, commitMsg string) (string, error) {
 	f.mu.Lock()
 	shouldFail := f.failing[repo]
@@ -1015,33 +1040,34 @@ func TestRuntime_DecoupledDeliveryFailureDoesNotAbortSchedulingAndConvergesOnRet
 	}
 	defer func() { _ = coord.Close() }()
 
-	// Run MUST NOT abort when helper-lib's draft push transiently fails; app-svc must still be scheduled and verified!
+	// Run() is pure local kernel: succeeds cleanly even when remote Forge is experiencing outages!
 	st, err := coord.Run(ctx)
 	if err != nil {
-		t.Fatalf("Run aborted on transient delivery failure: %v", err)
+		t.Fatalf("Run failed: %v", err)
 	}
 	if st.Nodes["helper-lib"].Status != workflow.StatusVerified || st.Nodes["app-svc"].Status != workflow.StatusVerified {
-		t.Fatalf("expected both helper-lib and app-svc verified despite transient push error, got helper=%s app=%s",
+		t.Fatalf("expected both helper-lib and app-svc verified, got helper=%s app=%s",
 			st.Nodes["helper-lib"].Status, st.Nodes["app-svc"].Status)
 	}
-	if obs := st.Nodes["helper-lib"].ObservedDelivery; obs == nil || obs.ConsecutiveFailures < 1 || obs.LastError == "" {
-		t.Fatalf("expected helper-lib ObservedDelivery to record transient failure + backoff, got %+v", obs)
+
+	// Publish() MUST return a non-nil error when helper-lib fails (so CLI exits non-zero),
+	// while still publishing healthy app-svc!
+	res1, pubErr := coord.Publish(ctx)
+	if pubErr == nil {
+		t.Fatal("expected Publish() to return non-nil error when helper-lib Forge push fails")
 	}
-	if obs := st.Nodes["app-svc"].ObservedDelivery; obs == nil || obs.Phase != workflow.DeliveryDraft {
-		t.Fatalf("expected app-svc draft delivery to succeed independently, got %+v", obs)
+	if len(res1) != 1 || res1[0].RepoID != "app-svc" || res1[0].Action != runtime.PublishPushedDraft {
+		t.Fatalf("expected app-svc published despite helper-lib failure, got %+v", res1)
 	}
 
-	// Restore Forge health; explicit SyncDelivery converges helper-lib!
+	// Restore Forge health; stateless Publish() converges both repos cleanly!
 	flaky.SetFailing("helper-lib", false)
-	if err := coord.SyncDelivery(ctx); err != nil {
-		t.Fatalf("SyncDelivery recovery: %v", err)
+	res2, err := coord.Publish(ctx)
+	if err != nil {
+		t.Fatalf("Publish recovery failed: %v", err)
 	}
-	st = coord.State()
-	if obs := st.Nodes["helper-lib"].ObservedDelivery; obs == nil || obs.Phase != workflow.DeliveryDraft || obs.ConsecutiveFailures != 0 {
-		t.Fatalf("expected helper-lib delivery converged after SyncDelivery, got %+v", obs)
-	}
-	if actions := workflow.PlanDeliveryReconciliation(st); len(actions) != 0 {
-		t.Fatalf("expected 0 pending reconciliation actions after convergence, got %+v", actions)
+	if len(res2) != 2 {
+		t.Fatalf("expected 2 published repos after recovery, got %+v", res2)
 	}
 }
 

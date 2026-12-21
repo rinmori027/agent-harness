@@ -3,6 +3,7 @@ package delivery
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -87,6 +88,44 @@ func (g *GitHubForge) repoCfg(repoID string) (GitHubRepoConfig, error) {
 	return cfg, nil
 }
 
+// InspectRemote queries live remote ground truth: checks refs/heads/<branch>
+// via git ls-remote and queries GitHub REST for any open PR matching branch.
+func (g *GitHubForge) InspectRemote(ctx context.Context, repo, branch string) (RemoteBranchState, error) {
+	cfg, err := g.repoCfg(repo)
+	if err != nil {
+		return RemoteBranchState{}, err
+	}
+	var st RemoteBranchState
+	tmpDir, err := os.MkdirTemp("", "harness-gh-ls-*")
+	if err != nil {
+		return RemoteBranchState{}, err
+	}
+	defer func() { _ = os.RemoveAll(tmpDir) }()
+
+	if out, err := g.runGit(ctx, tmpDir, "ls-remote", "--heads", cfg.CloneURL, "refs/heads/"+branch); err != nil {
+		return RemoteBranchState{}, fmt.Errorf("git ls-remote %s: %w", repo, err)
+	} else if fields := strings.Fields(strings.TrimSpace(out)); len(fields) >= 1 {
+		st.BranchExists = true
+		st.HeadSHA = fields[0]
+	}
+
+	existing, err := g.listOpenPRs(ctx, cfg, branch)
+	if err != nil {
+		return RemoteBranchState{}, err
+	}
+	if len(existing) > 0 {
+		pr := existing[0]
+		st.OpenPR = &PRRef{
+			ID:     strconv.Itoa(pr.Number),
+			URL:    pr.HTMLURL,
+			Branch: branch,
+			Draft:  pr.Draft,
+			Closed: pr.State == "closed",
+		}
+	}
+	return st, nil
+}
+
 // PushBranch commits CAS snapshotSHA rooted at baseCommit and pushes to
 // refs/heads/<branch> with --force-with-lease=<ref>:<expectedOldSHA>.
 // If the remote branch already matches the exact target tree (and baseCommit),
@@ -110,8 +149,14 @@ func (g *GitHubForge) PushBranch(ctx context.Context, repo, branch, expectedOldS
 	defer func() { _ = os.RemoveAll(tmpRoot) }()
 
 	cloneDir := filepath.Join(tmpRoot, "repo")
-	if _, err := g.runGit(ctx, tmpRoot, "clone", "-q", cfg.CloneURL, cloneDir); err != nil {
-		return "", fmt.Errorf("git clone %s: %w", repo, err)
+	// Prefer blobless partial clone (--filter=blob:none --no-checkout) to avoid
+	// downloading full repository history/blobs; fall back to --no-checkout if
+	// the remote server does not advertise partial-clone filtering.
+	if _, err := g.runGit(ctx, tmpRoot, "clone", "--filter=blob:none", "--no-checkout", "-q", cfg.CloneURL, cloneDir); err != nil {
+		_ = os.RemoveAll(cloneDir)
+		if _, err2 := g.runGit(ctx, tmpRoot, "clone", "--no-checkout", "-q", cfg.CloneURL, cloneDir); err2 != nil {
+			return "", fmt.Errorf("git clone %s: %w", repo, err2)
+		}
 	}
 	if _, err := g.runGit(ctx, cloneDir, "config", "user.name", "agent-harness"); err != nil {
 		return "", err
@@ -230,26 +275,35 @@ type ghPullRequest struct {
 	State   string `json:"state"`
 }
 
-// EnsurePR creates or updates the open Pull Request for branch and synchronizes
-// its draft/ready status (using GitHub GraphQL mutations when toggling draft↔ready).
-func (g *GitHubForge) EnsurePR(ctx context.Context, repo, branch, _ string, draft bool, title, body string) (PRRef, error) {
-	cfg, err := g.repoCfg(repo)
-	if err != nil {
-		return PRRef{}, err
-	}
+func (g *GitHubForge) listOpenPRs(ctx context.Context, cfg GitHubRepoConfig, branch string) ([]ghPullRequest, error) {
 	listURL := fmt.Sprintf("%s/repos/%s/%s/pulls?head=%s&state=open",
 		g.apiBase(), url.PathEscape(cfg.Owner), url.PathEscape(cfg.Repo),
 		url.QueryEscape(cfg.Owner+":"+branch))
 	status, raw, err := g.doJSON(ctx, http.MethodGet, listURL, nil)
 	if err != nil {
-		return PRRef{}, err
+		return nil, err
 	}
 	if status != http.StatusOK {
-		return PRRef{}, fmt.Errorf("github list PRs: HTTP %d: %s", status, truncateBody(raw))
+		return nil, fmt.Errorf("github list PRs: HTTP %d: %s", status, truncateBody(raw))
 	}
 	var existing []ghPullRequest
 	if err := json.Unmarshal(raw, &existing); err != nil {
-		return PRRef{}, fmt.Errorf("decode github PR list: %w", err)
+		return nil, fmt.Errorf("decode github PR list: %w", err)
+	}
+	return existing, nil
+}
+
+// EnsurePR creates or updates the open Pull Request for branch and synchronizes
+// its draft/ready status (using GitHub GraphQL mutations when toggling draft↔ready,
+// with graceful fallback to a [DRAFT]-prefixed PR if a private repo plan rejects draft=true with HTTP 422).
+func (g *GitHubForge) EnsurePR(ctx context.Context, repo, branch, _ string, draft bool, title, body string) (PRRef, error) {
+	cfg, err := g.repoCfg(repo)
+	if err != nil {
+		return PRRef{}, err
+	}
+	existing, err := g.listOpenPRs(ctx, cfg, branch)
+	if err != nil {
+		return PRRef{}, err
 	}
 
 	var pr ghPullRequest
@@ -265,6 +319,19 @@ func (g *GitHubForge) EnsurePR(ctx context.Context, repo, branch, _ string, draf
 		st, respBody, err := g.doJSON(ctx, http.MethodPost, createURL, payload)
 		if err != nil {
 			return PRRef{}, err
+		}
+		// Private repos on restricted GitHub plans may return HTTP 422 when draft=true.
+		if st == http.StatusUnprocessableEntity && draft && strings.Contains(strings.ToLower(string(respBody)), "draft") {
+			fallbackTitle := title
+			if !strings.HasPrefix(strings.ToUpper(fallbackTitle), "[DRAFT]") {
+				fallbackTitle = "[DRAFT] " + fallbackTitle
+			}
+			payload["draft"] = false
+			payload["title"] = fallbackTitle
+			st, respBody, err = g.doJSON(ctx, http.MethodPost, createURL, payload)
+			if err != nil {
+				return PRRef{}, err
+			}
 		}
 		if st != http.StatusCreated && st != http.StatusOK {
 			return PRRef{}, fmt.Errorf("github create PR: HTTP %d: %s", st, truncateBody(respBody))
@@ -357,52 +424,82 @@ func (g *GitHubForge) setPRDraftState(ctx context.Context, nodeID string, draft 
 }
 
 func (g *GitHubForge) doJSON(ctx context.Context, method, endpoint string, body any) (int, []byte, error) {
-	var r io.Reader
+	var rawBody []byte
 	if body != nil {
-		raw, err := json.Marshal(body)
+		var err error
+		rawBody, err = json.Marshal(body)
 		if err != nil {
 			return 0, nil, err
 		}
-		r = bytes.NewReader(raw)
 	}
-	req, err := http.NewRequestWithContext(ctx, method, endpoint, r)
-	if err != nil {
-		return 0, nil, err
+	for attempt := 0; attempt < 2; attempt++ {
+		var r io.Reader
+		if rawBody != nil {
+			r = bytes.NewReader(rawBody)
+		}
+		req, err := http.NewRequestWithContext(ctx, method, endpoint, r)
+		if err != nil {
+			return 0, nil, err
+		}
+		req.Header.Set("Accept", "application/vnd.github+json")
+		req.Header.Set("X-GitHub-Api-Version", "2022-11-28")
+		if rawBody != nil {
+			req.Header.Set("Content-Type", "application/json")
+		}
+		if tok := strings.TrimSpace(g.Token); tok != "" {
+			req.Header.Set("Authorization", "Bearer "+tok)
+		}
+		resp, err := g.client().Do(req)
+		if err != nil {
+			return 0, nil, err
+		}
+		data, readErr := io.ReadAll(io.LimitReader(resp.Body, 2<<20))
+		retryAfter := resp.Header.Get("Retry-After")
+		_ = resp.Body.Close()
+		if readErr != nil {
+			return resp.StatusCode, nil, readErr
+		}
+		// Respect GitHub HTTP 429 / secondary rate-limit Retry-After (bounded wait).
+		if attempt == 0 && (resp.StatusCode == http.StatusTooManyRequests || (resp.StatusCode == http.StatusForbidden && retryAfter != "")) {
+			wait := 2 * time.Second
+			if secs, pErr := strconv.Atoi(strings.TrimSpace(retryAfter)); pErr == nil && secs > 0 {
+				wait = min(15*time.Second, time.Duration(secs)*time.Second)
+			}
+			select {
+			case <-ctx.Done():
+				return resp.StatusCode, data, ctx.Err()
+			case <-time.After(wait):
+				continue
+			}
+		}
+		return resp.StatusCode, data, nil
 	}
-	req.Header.Set("Accept", "application/vnd.github+json")
-	req.Header.Set("X-GitHub-Api-Version", "2022-11-28")
-	if body != nil {
-		req.Header.Set("Content-Type", "application/json")
-	}
-	if tok := strings.TrimSpace(g.Token); tok != "" {
-		req.Header.Set("Authorization", "Bearer "+tok)
-	}
-	resp, err := g.client().Do(req)
-	if err != nil {
-		return 0, nil, err
-	}
-	defer resp.Body.Close()
-	data, err := io.ReadAll(io.LimitReader(resp.Body, 2<<20))
-	if err != nil {
-		return resp.StatusCode, nil, err
-	}
-	return resp.StatusCode, data, nil
+	return 0, nil, errors.New("unreachable")
 }
 
 func (g *GitHubForge) runGit(ctx context.Context, dir string, args ...string) (string, error) {
-	fullArgs := make([]string, 0, len(args)+2)
-	if tok := strings.TrimSpace(g.Token); tok != "" {
-		fullArgs = append(fullArgs, "-c", "http.extraHeader=Authorization: Bearer "+tok)
-	}
-	fullArgs = append(fullArgs, args...)
-	cmd := exec.CommandContext(ctx, "git", fullArgs...)
+	cmd := exec.CommandContext(ctx, "git", args...)
 	cmd.Dir = dir
-	cmd.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0")
+	env := append(os.Environ(), "GIT_TERMINAL_PROMPT=0")
+	tok := strings.TrimSpace(g.Token)
+	basicAuth := ""
+	if tok != "" {
+		// Pass Git-over-HTTPS Basic auth (x-access-token:<tok>) strictly via
+		// GIT_CONFIG_* environment variables — NEVER via command-line args
+		// (which are visible to other local processes via ps / /proc/cmdline).
+		basicAuth = base64.StdEncoding.EncodeToString([]byte("x-access-token:" + tok))
+		env = append(env,
+			"GIT_CONFIG_COUNT=1",
+			"GIT_CONFIG_KEY_0=http.extraHeader",
+			"GIT_CONFIG_VALUE_0=Authorization: Basic "+basicAuth,
+		)
+	}
+	cmd.Env = env
 	out, err := cmd.CombinedOutput()
 	text := string(out)
-	// Redact token from any error output.
-	if tok := strings.TrimSpace(g.Token); tok != "" {
+	if tok != "" {
 		text = strings.ReplaceAll(text, tok, "[REDACTED]")
+		text = strings.ReplaceAll(text, basicAuth, "[REDACTED]")
 	}
 	if err != nil {
 		return text, fmt.Errorf("git %v: %w (%s)", args, err, strings.TrimSpace(text))

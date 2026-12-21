@@ -14,8 +14,6 @@ var (
 )
 
 // EffectKind identifies an in-process scheduling hint returned by Apply.
-// External delivery side effects are NOT queued as effects; they are computed
-// purely via PlanDeliveryReconciliation(State).
 type EffectKind string
 
 const (
@@ -35,7 +33,7 @@ func Apply(prev State, ev Event) (State, []Effect, error) {
 	if ev.Seq != 0 && prev.LastSeq != 0 && ev.Seq != prev.LastSeq+1 {
 		return prev, nil, fmt.Errorf("%w: event seq %d expected %d", ErrInvalidTransition, ev.Seq, prev.LastSeq+1)
 	}
-	if prev.Status == ChangeSetCanceled && ev.Type != EventChangeSetCanceled && ev.Type != EventDeliveryRecorded && ev.Type != EventDeliveryFailed {
+	if prev.Status == ChangeSetCanceled && ev.Type != EventChangeSetCanceled {
 		return prev, nil, fmt.Errorf("%w: changeset is canceled", ErrInvalidTransition)
 	}
 
@@ -557,8 +555,8 @@ func Apply(prev State, ev Event) (State, []Effect, error) {
 		}
 		next.Status = ChangeSetCompleted
 
-	case EventDeliveryRecorded:
-		var p DeliveryRecordedPayload
+	case EventContractFeedback:
+		var p ContractFeedbackPayload
 		if err := ev.DecodePayload(&p); err != nil {
 			return prev, nil, err
 		}
@@ -566,46 +564,24 @@ func Apply(prev State, ev Event) (State, []Effect, error) {
 		if !ok {
 			return prev, nil, fmt.Errorf("%w: %s", ErrUnknownNode, p.RepoID)
 		}
-		// Enforce state-coupled delivery safety:
-		//   - After ChangeSetCanceled, ONLY DeliveryClosed may be recorded!
-		//   - DeliveryReady may ONLY be recorded while node is StatusReadyToMerge!
-		if prev.Status == ChangeSetCanceled && p.Phase != DeliveryClosed {
-			return prev, nil, fmt.Errorf("%w: cannot record %s delivery on canceled changeset", ErrInvalidTransition, p.Phase)
+		if node.Kind != KindAgentManaged {
+			return prev, nil, fmt.Errorf("%w: cannot feed contract failure to non-agent node %s", ErrInvalidTransition, p.RepoID)
 		}
-		if p.Phase == DeliveryReady && node.Status != StatusReadyToMerge {
-			return prev, nil, fmt.Errorf("%w: cannot record ready delivery for node %s in status %s", ErrInvalidTransition, p.RepoID, node.Status)
+		if node.Status != StatusVerified && node.Status != StatusReadyToMerge {
+			return prev, nil, fmt.Errorf("%w: contract feedback requires verified/ready node %s (got %s)", ErrInvalidTransition, p.RepoID, node.Status)
 		}
-		switch p.Phase {
-		case DeliveryDraft, DeliveryReady, DeliveryClosed:
-			node.ObservedDelivery = &DeliveryObserved{
-				Phase:      p.Phase,
-				PRID:       p.PRID,
-				PRURL:      p.PRURL,
-				Branch:     p.Branch,
-				HeadSHA:    p.HeadSHA,
-				ArtifactID: p.ArtifactID,
-				UpdatedAt:  ev.Timestamp,
-			}
-		default:
-			return prev, nil, fmt.Errorf("%w: invalid delivery phase %q", ErrInvalidTransition, p.Phase)
+		abortInFlightRelease(&next, fmt.Sprintf("contract feedback on %s (%s)", p.RepoID, p.Edge))
+		node.Status = StatusStale
+		node.ReviewFeedback = p.Feedback
+		node.FailReason = ""
+		node.LastCheckpoint = nil
+		if node.ActiveArtifactID != "" {
+			node.ResumeWorkspaceCAS = node.ActiveArtifactID
 		}
-
-	case EventDeliveryFailed:
-		var p DeliveryFailedPayload
-		if err := ev.DecodePayload(&p); err != nil {
-			return prev, nil, err
+		invalidateTransitiveReady(&next, p.RepoID)
+		if next.Status == ChangeSetCompleted {
+			next.Status = ChangeSetActive
 		}
-		node, ok := next.Nodes[p.RepoID]
-		if !ok {
-			return prev, nil, fmt.Errorf("%w: %s", ErrUnknownNode, p.RepoID)
-		}
-		if node.ObservedDelivery == nil {
-			node.ObservedDelivery = &DeliveryObserved{Phase: DeliveryNone}
-		}
-		node.ObservedDelivery.LastError = p.Error
-		node.ObservedDelivery.ConsecutiveFailures++
-		node.ObservedDelivery.NextRetryAt = p.NextRetryAt
-		node.ObservedDelivery.UpdatedAt = ev.Timestamp
 
 	case EventChangeSetCanceled:
 		var p ChangeSetCanceledPayload
@@ -746,18 +722,6 @@ func CheckInvariants(s State) []string {
 			if n.Kind == KindAgentManaged && n.Status != StatusReadyToMerge {
 				violations = append(violations, fmt.Sprintf("I5: changeset completed but node %s has status %s", id, n.Status))
 			}
-		}
-	}
-
-	// I6: Desired-state delivery safety — never plan a ready push for a non-ready
-	// node, and never plan any push when the ChangeSet is canceled!
-	for _, act := range PlanDeliveryReconciliation(s) {
-		n := s.Nodes[act.RepoID]
-		if act.Kind == ReconcilePushReady && (n == nil || n.Status != StatusReadyToMerge) {
-			violations = append(violations, fmt.Sprintf("I6: planned push_ready for node %s in non-ready status %v", act.RepoID, n.Status))
-		}
-		if s.Status == ChangeSetCanceled && (act.Kind == ReconcilePushDraft || act.Kind == ReconcilePushReady) {
-			violations = append(violations, fmt.Sprintf("I6: planned %s for node %s on canceled changeset", act.Kind, act.RepoID))
 		}
 	}
 

@@ -29,16 +29,26 @@ type PRRef struct {
 	Closed bool   `json:"closed,omitempty"`
 }
 
+// RemoteBranchState captures the live ground-truth state of a deterministic
+// branch and its open Pull Request directly from the remote Forge.
+type RemoteBranchState struct {
+	BranchExists bool   `json:"branch_exists"`
+	HeadSHA      string `json:"head_sha,omitempty"`
+	OpenPR       *PRRef `json:"open_pr,omitempty"`
+}
+
 // PRBackend is an optional PR API adapter used by LocalBareForge or real forges.
 type PRBackend interface {
+	FindOpenPR(ctx context.Context, repo, branch string) (*PRRef, error)
 	EnsurePR(ctx context.Context, repo, branch, idempotencyKey string, draft bool, title, body string) (PRRef, error)
 	ClosePR(ctx context.Context, repo string, pr PRRef) error
 }
 
-// Forge is the narrow external delivery interface. External side-effect safety
-// is enforced at the remote ref via expectedOldSHA (empty means the branch must
-// not yet exist on the remote).
+// Forge is the narrow external delivery interface. Callers inspect live remote
+// ground truth via InspectRemote before pushing or cleaning up, and external
+// side-effect safety is enforced at the remote ref via expectedOldSHA.
 type Forge interface {
+	InspectRemote(ctx context.Context, repo, branch string) (RemoteBranchState, error)
 	PushBranch(ctx context.Context, repo, branch, expectedOldSHA, baseCommit, snapshotSHA, commitMsg string) (newSHA string, err error)
 	DeleteBranch(ctx context.Context, repo, branch string) error
 	EnsurePR(ctx context.Context, repo, branch, idempotencyKey string, draft bool, title, body string) (PRRef, error)
@@ -59,6 +69,30 @@ type LocalBareForge struct {
 }
 
 var _ Forge = (*LocalBareForge)(nil)
+
+// InspectRemote queries the bare Git remote via git ls-remote and the optional
+// PRBackend for the live ground-truth state of branch.
+func (f *LocalBareForge) InspectRemote(ctx context.Context, repo, branch string) (RemoteBranchState, error) {
+	bareRemote := f.Remotes[repo]
+	if bareRemote == "" {
+		return RemoteBranchState{}, fmt.Errorf("no bare remote configured for repo %q", repo)
+	}
+	var st RemoteBranchState
+	if out, err := runGitOutput(ctx, bareRemote, "ls-remote", "--heads", bareRemote, "refs/heads/"+branch); err != nil {
+		return RemoteBranchState{}, fmt.Errorf("ls-remote %s: %w", repo, err)
+	} else if fields := strings.Fields(strings.TrimSpace(out)); len(fields) >= 1 {
+		st.BranchExists = true
+		st.HeadSHA = fields[0]
+	}
+	if f.PRs != nil {
+		pr, err := f.PRs.FindOpenPR(ctx, repo, branch)
+		if err != nil {
+			return RemoteBranchState{}, err
+		}
+		st.OpenPR = pr
+	}
+	return st, nil
+}
 
 // PushBranch materializes snapshotSHA on top of baseCommit (falling back to
 // HEAD only if baseCommit is empty), commits it to branch, and pushes with

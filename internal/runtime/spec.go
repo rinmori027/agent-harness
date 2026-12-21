@@ -105,6 +105,8 @@ type ChangeSetSpec struct {
 	MaxRoundsPerNode      int                                  `json:"max_rounds_per_node,omitempty"`
 	MaxModelCallsPerRound int                                  `json:"max_model_calls_per_round,omitempty"`
 	MaxToolCallsPerRound  int                                  `json:"max_tool_calls_per_round,omitempty"`
+	MaxTotalModelCalls    int                                  `json:"max_total_model_calls,omitempty"`
+	MinNodeModelCalls     int                                  `json:"min_node_model_calls,omitempty"`
 	ContextWindowTokens   int                                  `json:"context_window_tokens,omitempty"`
 	FrozenFeedback        gate.FrozenFeedbackMode              `json:"frozen_feedback,omitempty"`
 	Repos                 []RepoSource                         `json:"repos"`

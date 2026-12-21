@@ -8,6 +8,7 @@ import (
 	"os"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/secacy/agent-harness/internal/workflow"
@@ -71,9 +72,6 @@ func TestWorkflow_ContinuousSchedulingAndAgentUpstreamPropagation(t *testing.T) 
 	s, _ = mustApply(t, s, workflow.EventNodeVerified, workflow.NodeVerifiedPayload{
 		RepoID: "sdk", Attempt: 1, ArtifactID: "art-sdk-v1",
 	})
-	if plan := workflow.PlanDeliveryReconciliation(s); len(plan) != 1 || plan[0].Kind != workflow.ReconcilePushDraft || plan[0].RepoID != "sdk" {
-		t.Fatalf("expected ReconcilePushDraft for sdk, got %+v", plan)
-	}
 
 	// Both billing and worker are now ready immediately.
 	if got := workflow.ReadyNodes(s); !slices.Equal(got, []string{"billing", "worker"}) {
@@ -217,9 +215,8 @@ func TestWorkflow_HumanReviewExitsAndTransactionalReleaseRollback(t *testing.T) 
 	if s.Status != workflow.ChangeSetCompleted {
 		t.Fatalf("expected completed, got %s", s.Status)
 	}
-	plan := workflow.PlanDeliveryReconciliation(s)
-	if len(plan) != 2 || plan[0].Kind != workflow.ReconcilePushReady || plan[1].Kind != workflow.ReconcilePushReady {
-		t.Fatalf("expected 2 ReconcilePushReady actions, got %+v", plan)
+	if s.Nodes["sdk"].Status != workflow.StatusReadyToMerge || s.Nodes["order"].Status != workflow.StatusReadyToMerge {
+		t.Fatalf("expected sdk and order ready_to_merge, got sdk=%s order=%s", s.Nodes["sdk"].Status, s.Nodes["order"].Status)
 	}
 
 	// MainAdvanced on sdk MUST pull BOTH sdk and order out of ready_to_merge
@@ -236,129 +233,53 @@ func TestWorkflow_HumanReviewExitsAndTransactionalReleaseRollback(t *testing.T) 
 	}
 }
 
-func TestWorkflow_DesiredStateReconciliation_ScenariosA_B_C_AndExternalTransitive(t *testing.T) {
-	// Scenario A (regression): ReleaseCompleted (NOT yet pushed) followed by
-	// UpstreamIngested -> node becomes reverify_required -> MUST plan ZERO pushes!
-	t.Run("ScenarioA_UpstreamChangeCancelsUnpushedReadyDelivery", func(t *testing.T) {
-		var s workflow.State
-		s, _ = mustApply(t, s, workflow.EventChangeSetCreated, workflow.ChangeSetCreatedPayload{
-			ChangeSetID: "cs-scen-a",
-			TopoOrder:   []string{"idl", "sdk"},
-			Nodes: []workflow.NodeInitSpec{
-				{RepoID: "idl", Kind: workflow.KindExternal, InitialArtifact: "art-idl-1"},
-				{RepoID: "sdk", Kind: workflow.KindAgentManaged, Deps: []string{"idl"}},
-			},
-		})
-		s, _ = mustApply(t, s, workflow.EventNodeStarted, workflow.NodeStartedPayload{RepoID: "sdk", Attempt: 1})
-		s, _ = mustApply(t, s, workflow.EventNodeVerified, workflow.NodeVerifiedPayload{RepoID: "sdk", Attempt: 1, ArtifactID: "art-sdk-1"})
-		s, _ = mustApply(t, s, workflow.EventReleaseStarted, workflow.ReleaseStartedPayload{Version: "v0.2.0"})
-		s, _ = mustApply(t, s, workflow.EventReleaseNodePassed, workflow.ReleaseNodePassedPayload{RepoID: "sdk", ReleaseAttempt: 1, ArtifactID: "art-sdk-rel"})
-		s, _ = mustApply(t, s, workflow.EventReleaseCompleted, workflow.ReleaseCompletedPayload{ReleaseAttempt: 1})
-		// Before SyncDelivery pushes Ready, upstream idl updates!
-		s, _ = mustApply(t, s, workflow.EventUpstreamIngested, workflow.UpstreamIngestedPayload{RepoID: "idl", ArtifactID: "art-idl-2"})
-		if s.Nodes["sdk"].Status != workflow.StatusReverifyRequired {
-			t.Fatalf("expected reverify_required, got %s", s.Nodes["sdk"].Status)
-		}
-		if plan := workflow.PlanDeliveryReconciliation(s); len(plan) != 0 {
-			t.Fatalf("Scenario A FAILED: expected 0 delivery actions for unpushed invalidated node, got %+v", plan)
-		}
-		// Even direct DeliveryRecorded(ready) MUST be rejected by Apply!
-		if _, _, err := workflow.Apply(s, mustEvent(t, workflow.EventDeliveryRecorded, workflow.DeliveryRecordedPayload{
-			RepoID: "sdk", Phase: workflow.DeliveryReady, PRID: "pr-1", ArtifactID: "art-sdk-rel",
-		})); !errors.Is(err, workflow.ErrInvalidTransition) {
-			t.Fatalf("expected ErrInvalidTransition recording ready delivery on reverify_required node, got %v", err)
-		}
+func TestWorkflow_ExternalTransitivePropagationAndContractFeedback(t *testing.T) {
+	// 1. External A -> External B -> Agent C transitive chain propagation.
+	var s workflow.State
+	s, _ = mustApply(t, s, workflow.EventChangeSetCreated, workflow.ChangeSetCreatedPayload{
+		ChangeSetID: "cs-trans-fb",
+		TopoOrder:   []string{"extA", "extB", "agentC"},
+		Nodes: []workflow.NodeInitSpec{
+			{RepoID: "extA", Kind: workflow.KindExternal, InitialArtifact: "art-a1"},
+			{RepoID: "extB", Kind: workflow.KindExternal, Deps: []string{"extA"}, InitialArtifact: "art-b1"},
+			{RepoID: "agentC", Kind: workflow.KindAgentManaged, Deps: []string{"extB"}},
+		},
 	})
+	if !slices.Equal(s.Nodes["agentC"].TransitiveDeps, []string{"extA", "extB"}) {
+		t.Fatalf("expected agentC transitive deps [extA extB], got %v", s.Nodes["agentC"].TransitiveDeps)
+	}
+	s, _ = mustApply(t, s, workflow.EventNodeStarted, workflow.NodeStartedPayload{RepoID: "agentC", Attempt: 1})
+	s, _ = mustApply(t, s, workflow.EventNodeVerified, workflow.NodeVerifiedPayload{RepoID: "agentC", Attempt: 1, ArtifactID: "art-c1"})
 
-	// Scenario B (regression): NodeVerified (NOT yet pushed) followed by
-	// ChangeSetCanceled -> MUST plan ZERO pushes AND reject DeliveryRecorded(draft)!
-	t.Run("ScenarioB_CancelPreventsUnpushedDraftDelivery", func(t *testing.T) {
-		var s workflow.State
-		s, _ = mustApply(t, s, workflow.EventChangeSetCreated, workflow.ChangeSetCreatedPayload{
-			ChangeSetID: "cs-scen-b",
-			TopoOrder:   []string{"sdk"},
-			Nodes:       []workflow.NodeInitSpec{{RepoID: "sdk", Kind: workflow.KindAgentManaged}},
-		})
-		s, _ = mustApply(t, s, workflow.EventNodeStarted, workflow.NodeStartedPayload{RepoID: "sdk", Attempt: 1})
-		s, _ = mustApply(t, s, workflow.EventNodeVerified, workflow.NodeVerifiedPayload{RepoID: "sdk", Attempt: 1, ArtifactID: "art-sdk-1"})
-		// Before SyncDelivery pushes Draft, user cancels the ChangeSet!
-		s, _ = mustApply(t, s, workflow.EventChangeSetCanceled, workflow.ChangeSetCanceledPayload{Reason: "aborted"})
-		if plan := workflow.PlanDeliveryReconciliation(s); len(plan) != 0 {
-			t.Fatalf("Scenario B FAILED: expected 0 delivery actions after canceling unpushed node, got %+v", plan)
-		}
-		if _, _, err := workflow.Apply(s, mustEvent(t, workflow.EventDeliveryRecorded, workflow.DeliveryRecordedPayload{
-			RepoID: "sdk", Phase: workflow.DeliveryDraft, PRID: "pr-1", ArtifactID: "art-sdk-1",
-		})); !errors.Is(err, workflow.ErrInvalidTransition) {
-			t.Fatalf("expected ErrInvalidTransition recording draft delivery on canceled changeset, got %v", err)
-		}
+	// Update extA (through External extB) -> agentC MUST become reverify_required!
+	s, _ = mustApply(t, s, workflow.EventUpstreamIngested, workflow.UpstreamIngestedPayload{RepoID: "extA", ArtifactID: "art-a2"})
+	if s.Nodes["agentC"].Status != workflow.StatusReverifyRequired {
+		t.Fatalf("expected reverify_required after extA update through extB, got %s", s.Nodes["agentC"].Status)
+	}
+
+	// Re-verify agentC, then send EventContractFeedback -> transitions to stale preserving ResumeWorkspaceCAS!
+	s, _ = mustApply(t, s, workflow.EventNodeStarted, workflow.NodeStartedPayload{RepoID: "agentC", Attempt: 2, ReverifyOnly: true})
+	s, _ = mustApply(t, s, workflow.EventNodeVerified, workflow.NodeVerifiedPayload{RepoID: "agentC", Attempt: 2, ArtifactID: "art-c2"})
+	s, _ = mustApply(t, s, workflow.EventContractFeedback, workflow.ContractFeedbackPayload{
+		RepoID:   "agentC",
+		Edge:     "agentC->billing",
+		Feedback: "HTTP 400: missing X-Tenant-ID header",
 	})
+	if s.Nodes["agentC"].Status != workflow.StatusStale {
+		t.Fatalf("expected stale after EventContractFeedback, got %s", s.Nodes["agentC"].Status)
+	}
+	if s.Nodes["agentC"].ResumeWorkspaceCAS != "art-c2" || !strings.Contains(s.Nodes["agentC"].ReviewFeedback, "X-Tenant-ID") {
+		t.Fatalf("expected preserved workspace & feedback, got ws=%q fb=%q",
+			s.Nodes["agentC"].ResumeWorkspaceCAS, s.Nodes["agentC"].ReviewFeedback)
+	}
 
-	// Scenario C: External A -> External B -> Agent C transitive chain + full
-	// draft -> ready -> demote -> close desired-state convergence!
-	t.Run("ScenarioC_ExternalTransitiveAndFullReconcileLifecycle", func(t *testing.T) {
-		var s workflow.State
-		s, _ = mustApply(t, s, workflow.EventChangeSetCreated, workflow.ChangeSetCreatedPayload{
-			ChangeSetID: "cs-scen-c",
-			TopoOrder:   []string{"extA", "extB", "agentC"},
-			Nodes: []workflow.NodeInitSpec{
-				{RepoID: "extA", Kind: workflow.KindExternal, InitialArtifact: "art-a1"},
-				{RepoID: "extB", Kind: workflow.KindExternal, Deps: []string{"extA"}, InitialArtifact: "art-b1"},
-				{RepoID: "agentC", Kind: workflow.KindAgentManaged, Deps: []string{"extB"}},
-			},
-		})
-		if !slices.Equal(s.Nodes["agentC"].TransitiveDeps, []string{"extA", "extB"}) {
-			t.Fatalf("expected agentC transitive deps [extA extB], got %v", s.Nodes["agentC"].TransitiveDeps)
-		}
-		s, _ = mustApply(t, s, workflow.EventNodeStarted, workflow.NodeStartedPayload{RepoID: "agentC", Attempt: 1})
-		s, _ = mustApply(t, s, workflow.EventNodeVerified, workflow.NodeVerifiedPayload{RepoID: "agentC", Attempt: 1, ArtifactID: "art-c1"})
-		if plan := workflow.PlanDeliveryReconciliation(s); len(plan) != 1 || plan[0].Kind != workflow.ReconcilePushDraft {
-			t.Fatalf("expected ReconcilePushDraft, got %+v", plan)
-		}
-		s, _ = mustApply(t, s, workflow.EventDeliveryRecorded, workflow.DeliveryRecordedPayload{
-			RepoID: "agentC", Phase: workflow.DeliveryDraft, PRID: "pr-1", Branch: "harness/cs-scen-c/agentC", HeadSHA: "sha1", ArtifactID: "art-c1",
-		})
-		if plan := workflow.PlanDeliveryReconciliation(s); len(plan) != 0 {
-			t.Fatalf("expected converged (0 actions) after draft recorded, got %+v", plan)
-		}
-
-		// Release -> Ready -> observed ready.
-		s, _ = mustApply(t, s, workflow.EventReleaseStarted, workflow.ReleaseStartedPayload{Version: "v0.2.0"})
-		s, _ = mustApply(t, s, workflow.EventReleaseNodePassed, workflow.ReleaseNodePassedPayload{RepoID: "agentC", ReleaseAttempt: 1, ArtifactID: "art-c-rel"})
-		s, _ = mustApply(t, s, workflow.EventReleaseCompleted, workflow.ReleaseCompletedPayload{ReleaseAttempt: 1})
-		if plan := workflow.PlanDeliveryReconciliation(s); len(plan) != 1 || plan[0].Kind != workflow.ReconcilePushReady {
-			t.Fatalf("expected ReconcilePushReady, got %+v", plan)
-		}
-		s, _ = mustApply(t, s, workflow.EventDeliveryRecorded, workflow.DeliveryRecordedPayload{
-			RepoID: "agentC", Phase: workflow.DeliveryReady, PRID: "pr-1", Branch: "harness/cs-scen-c/agentC", HeadSHA: "sha2", ArtifactID: "art-c-rel",
-		})
-
-		// Update extA (through External extB) -> agentC invalidated -> ReconcileDemoteDraft!
-		s, _ = mustApply(t, s, workflow.EventUpstreamIngested, workflow.UpstreamIngestedPayload{RepoID: "extA", ArtifactID: "art-a2"})
-		if s.Nodes["agentC"].Status != workflow.StatusReverifyRequired {
-			t.Fatalf("expected reverify_required, got %s", s.Nodes["agentC"].Status)
-		}
-		if plan := workflow.PlanDeliveryReconciliation(s); len(plan) != 1 || plan[0].Kind != workflow.ReconcileDemoteDraft {
-			t.Fatalf("expected ReconcileDemoteDraft for already-pushed ready PR, got %+v", plan)
-		}
-		s, _ = mustApply(t, s, workflow.EventDeliveryRecorded, workflow.DeliveryRecordedPayload{
-			RepoID: "agentC", Phase: workflow.DeliveryDraft, PRID: "pr-1", Branch: "harness/cs-scen-c/agentC", HeadSHA: "sha2", ArtifactID: "art-c-rel",
-		})
-		if plan := workflow.PlanDeliveryReconciliation(s); len(plan) != 0 {
-			t.Fatalf("expected converged after demote, got %+v", plan)
-		}
-
-		// Cancel -> ReconcileClosePR -> DeliveryClosed -> converged!
-		s, _ = mustApply(t, s, workflow.EventChangeSetCanceled, workflow.ChangeSetCanceledPayload{Reason: "aborted"})
-		if plan := workflow.PlanDeliveryReconciliation(s); len(plan) != 1 || plan[0].Kind != workflow.ReconcileClosePR {
-			t.Fatalf("expected ReconcileClosePR after cancel on open PR, got %+v", plan)
-		}
-		s, _ = mustApply(t, s, workflow.EventDeliveryRecorded, workflow.DeliveryRecordedPayload{
-			RepoID: "agentC", Phase: workflow.DeliveryClosed, PRID: "pr-1", Branch: "harness/cs-scen-c/agentC",
-		})
-		if plan := workflow.PlanDeliveryReconciliation(s); len(plan) != 0 {
-			t.Fatalf("expected converged after close, got %+v", plan)
-		}
-	})
+	// Cancel rejects all further transitions!
+	s, _ = mustApply(t, s, workflow.EventChangeSetCanceled, workflow.ChangeSetCanceledPayload{Reason: "aborted"})
+	if _, _, err := workflow.Apply(s, mustEvent(t, workflow.EventNodeStarted, workflow.NodeStartedPayload{
+		RepoID: "agentC", Attempt: 3,
+	})); !errors.Is(err, workflow.ErrInvalidTransition) {
+		t.Fatalf("expected ErrInvalidTransition after cancel, got %v", err)
+	}
 }
 
 func TestWorkflow_RandomizedModelInvariants(t *testing.T) {
@@ -388,7 +309,7 @@ func TestWorkflow_RandomizedModelInvariants(t *testing.T) {
 			id := agentNodes[rng.Intn(len(agentNodes))]
 			n := s.Nodes[id]
 			var ev workflow.Event
-			switch rng.Intn(14) {
+			switch rng.Intn(15) {
 			case 0:
 				ev = mustEvent(t, workflow.EventUpstreamIngested, workflow.UpstreamIngestedPayload{
 					RepoID: "idl", ArtifactID: nextArt("idl"),
@@ -440,6 +361,10 @@ func TestWorkflow_RandomizedModelInvariants(t *testing.T) {
 						RepoID: id, ReleaseAttempt: s.Release.Attempt, ArtifactID: nextArt("rel-" + id),
 					})
 				}
+			case 14:
+				ev = mustEvent(t, workflow.EventContractFeedback, workflow.ContractFeedbackPayload{
+					RepoID: id, Edge: id + "->billing", Feedback: "HTTP 400",
+				})
 			}
 
 			ev.Seq = s.LastSeq + 1

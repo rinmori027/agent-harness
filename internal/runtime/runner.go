@@ -369,7 +369,8 @@ Rules:
 			}
 			// Bounded backoff retry on transient ErrModelTransport (always inside budget accounting).
 			retryingModel := &retryingTransportModel{inner: boundModel, maxRetries: 2}
-			managedModel := &contextmgr.ManagedModel{Manager: ctxMgr, Inner: retryingModel}
+			pooledModel := c.fairPool.Wrap(req.RepoID, retryingModel)
+			managedModel := &contextmgr.ManagedModel{Manager: ctxMgr, Inner: pooledModel}
 
 			curRound := round
 			loop := agent.Loop{

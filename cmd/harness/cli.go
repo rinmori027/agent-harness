@@ -38,6 +38,10 @@ func runCLI(ctx context.Context, args []string) error {
 		return cmdReview(ctx, rest)
 	case "release":
 		return cmdRelease(ctx, rest)
+	case "export":
+		return cmdExport(ctx, rest)
+	case "publish":
+		return cmdPublish(ctx, rest)
 	case "cancel":
 		return cmdCancel(ctx, rest)
 	case "analyze":
@@ -59,6 +63,8 @@ Usage:
   harness status  --state <state_dir> [--json]
   harness review  --spec <changeset.json> --repo <id> (--approve | --reject --feedback <msg> | --resolve-gap) [--reviewer <name>] [--note <msg>]
   harness release --spec <changeset.json> [--unsafe-local] [--strict-baseline-tags] [--override-rolling-edges <from->to,...> --approved-by <name> --override-reason <msg>]
+  harness export  --spec <changeset.json> --out <dir>
+  harness publish --spec <changeset.json>
   harness cancel  --spec <changeset.json> [--reason <msg>]
   harness analyze --spec <changeset.json>
   harness eval    [--tasks all|T01,T02] [--arms baseline,runtime] [--repeats 1] [--budget 24] [--rounds 3] [--out <dir>] [--unsafe-local]
@@ -274,6 +280,67 @@ func cmdRelease(ctx context.Context, args []string) error {
 	}
 	printStateTable(coord.State())
 	return nil
+}
+
+func cmdExport(ctx context.Context, args []string) error {
+	fs := flag.NewFlagSet("export", flag.ContinueOnError)
+	specPath := fs.String("spec", "", "path to ChangeSet JSON spec")
+	outDir := fs.String("out", "", "output directory for patches, snapshots, and MANIFEST.md")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if strings.TrimSpace(*specPath) == "" || strings.TrimSpace(*outDir) == "" {
+		return errors.New("--spec and --out are required")
+	}
+	spec, err := runtime.LoadChangeSetSpec(*specPath)
+	if err != nil {
+		return err
+	}
+	coord, err := runtime.Open(ctx, spec, runtime.Options{
+		Backend:       execution.Local{},
+		SkipCacheWarm: true,
+	})
+	if err != nil {
+		return err
+	}
+	defer func() { _ = coord.Close() }()
+
+	man, err := coord.Export(ctx, *outDir)
+	if err != nil {
+		return err
+	}
+	fmt.Printf("Exported ChangeSet %s (%s) to %s\n  Manifest JSON: %s\n  Manifest MD:   %s\n",
+		man.ChangeSetID, man.ChangeSetStatus, *outDir, man.ManifestPath, man.MarkdownPath)
+	return nil
+}
+
+func cmdPublish(ctx context.Context, args []string) error {
+	fs := flag.NewFlagSet("publish", flag.ContinueOnError)
+	specPath := fs.String("spec", "", "path to ChangeSet JSON spec")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if strings.TrimSpace(*specPath) == "" {
+		return errors.New("--spec is required")
+	}
+	spec, err := runtime.LoadChangeSetSpec(*specPath)
+	if err != nil {
+		return err
+	}
+	coord, err := runtime.Open(ctx, spec, runtime.Options{
+		Backend:       execution.Local{},
+		SkipCacheWarm: true,
+	})
+	if err != nil {
+		return err
+	}
+	defer func() { _ = coord.Close() }()
+
+	results, err := coord.Publish(ctx)
+	for _, r := range results {
+		fmt.Printf("%-18s %-20s branch=%s pr=%s %s\n", r.RepoID, r.Action, r.Branch, r.PRID, r.PRURL)
+	}
+	return err
 }
 
 func cmdCancel(ctx context.Context, args []string) error {
@@ -558,11 +625,12 @@ func printStateTable(st workflow.State) {
 			note = firstLine(n.AttentionReason)
 		case n.GapReason != "":
 			note = firstLine(n.GapReason)
-		case n.ObservedDelivery != nil && n.ObservedDelivery.Phase != workflow.DeliveryNone:
-			note = fmt.Sprintf("%s PR %s (%s)", n.ObservedDelivery.Phase, n.ObservedDelivery.PRID, n.ObservedDelivery.Branch)
-			if n.ObservedDelivery.LastError != "" {
-				note += " [delivery err: " + firstLine(n.ObservedDelivery.LastError) + "]"
+		case n.ActiveArtifactID != "":
+			art := n.ActiveArtifactID
+			if len(art) > 12 {
+				art = art[:12]
 			}
+			note = "cas:" + art
 		}
 		fmt.Printf("%-18s %-14s %-18s %-8d %s\n", id, n.Kind, n.Status, n.Attempt, note)
 	}

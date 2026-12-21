@@ -160,10 +160,20 @@ func TestGitHubForge_EndToEndRESTGraphQLAndIdempotentPush(t *testing.T) {
 	}
 	branch := delivery.DeterministicBranch("cs-gh", multirepo.RepoOrder)
 
+	// 0. InspectRemote before push -> BranchExists=false, OpenPR=nil.
+	rem0, err := forge.InspectRemote(ctx, multirepo.RepoOrder, branch)
+	if err != nil || rem0.BranchExists || rem0.OpenPR != nil {
+		t.Fatalf("InspectRemote before push: %+v err=%v", rem0, err)
+	}
+
 	// 1. Initial push + idempotent retry with stale expectedOldSHA=""!
 	sha1, err := forge.PushBranch(ctx, multirepo.RepoOrder, branch, "", baseSHA, snap1, "draft 1")
 	if err != nil || sha1 == "" {
 		t.Fatalf("PushBranch 1: sha=%q err=%v", sha1, err)
+	}
+	rem1, err := forge.InspectRemote(ctx, multirepo.RepoOrder, branch)
+	if err != nil || !rem1.BranchExists || rem1.HeadSHA != sha1 || rem1.OpenPR != nil {
+		t.Fatalf("InspectRemote after push: %+v err=%v", rem1, err)
 	}
 	idemSHA, err := forge.PushBranch(ctx, multirepo.RepoOrder, branch, "", baseSHA, snap1, "draft 1 retry")
 	if err != nil || idemSHA != sha1 {

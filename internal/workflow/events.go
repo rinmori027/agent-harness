@@ -29,8 +29,7 @@ const (
 	EventReleaseNodePassed  EventType = "release_node_passed"
 	EventReleaseFailed      EventType = "release_failed"
 	EventReleaseCompleted   EventType = "release_completed"
-	EventDeliveryRecorded   EventType = "delivery_recorded"
-	EventDeliveryFailed     EventType = "delivery_failed"
+	EventContractFeedback   EventType = "contract_feedback"
 	EventChangeSetCanceled  EventType = "changeset_canceled"
 )
 
@@ -231,25 +230,13 @@ type ReleaseCompletedPayload struct {
 	ContractMatrix *ContractSummary `json:"contract_matrix,omitempty"`
 }
 
-// DeliveryRecordedPayload records an observed external delivery state change
-// on the Forge (draft push, ready push, demote-to-draft, or close).
-type DeliveryRecordedPayload struct {
-	RepoID     string        `json:"repo_id"`
-	Phase      DeliveryPhase `json:"phase"` // "draft" | "ready" | "closed"
-	PRID       string        `json:"pr_id,omitempty"`
-	PRURL      string        `json:"pr_url,omitempty"`
-	Branch     string        `json:"branch,omitempty"`
-	HeadSHA    string        `json:"head_sha,omitempty"`
-	ArtifactID string        `json:"artifact_id,omitempty"`
-}
-
-// DeliveryFailedPayload durably records a transient external delivery failure
-// and backoff schedule so delivery errors stay decoupled from DAG scheduling.
-type DeliveryFailedPayload struct {
-	RepoID      string    `json:"repo_id"`
-	Action      string    `json:"action"`
-	Error       string    `json:"error"`
-	NextRetryAt time.Time `json:"next_retry_at"`
+// ContractFeedbackPayload returns a verified node to stale with sanitized
+// cross-service black-box contract failure diagnostics so the coordinator can
+// run an incremental repair round automatically.
+type ContractFeedbackPayload struct {
+	RepoID   string `json:"repo_id"`
+	Edge     string `json:"edge"`
+	Feedback string `json:"feedback"`
 }
 
 // ChangeSetCanceledPayload cancels the ChangeSet cleanly.

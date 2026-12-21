@@ -62,6 +62,7 @@ type Coordinator struct {
 
 	budgetMu     sync.Mutex
 	budgetLedger *budget.Ledger
+	fairPool     *FairCallPool
 	running      atomic.Bool
 
 	mu      sync.Mutex
@@ -187,6 +188,10 @@ func Open(ctx context.Context, spec ChangeSetSpec, opts Options) (*Coordinator, 
 		}
 	}
 
+	if spec.MaxTotalModelCalls > 0 {
+		c.fairPool = NewFairCallPool(spec.MaxTotalModelCalls, spec.MinNodeModelCalls, c.State)
+	}
+
 	// Pre-warm trusted read-only GoCacheSeedDir once from baseline (or reuse caller's seed).
 	if opts.GoCacheSeedDir != "" {
 		c.goCacheSeedDir = opts.GoCacheSeedDir
@@ -265,22 +270,18 @@ func (c *Coordinator) BudgetSnapshot() *budget.Snapshot {
 	return &snap
 }
 
-// Run executes the ChangeSet to quiescence using structured concurrency and
-// continuous dependency-ready scheduling (no wave barrier):
+// Run executes the ChangeSet purely within the local workflow kernel to
+// quiescence using structured concurrency and continuous dependency-ready
+// scheduling (no wave barrier, zero external Forge side effects):
 //  1. Rejects concurrent Run() calls on the same Coordinator instance.
 //  2. Derives a cancellable runCtx and WaitGroup so any early exit cancels and
 //     joins ALL in-flight node goroutines (zero orphan LLM/checkpoint workers).
-//  3. Reconciles pending delivery diffs via desired-state reconciliation;
-//     transient Forge errors are recorded with backoff and NEVER abort active
-//     DAG scheduling.
+//  3. External delivery is completely decoupled into stateless Export / Publish.
 func (c *Coordinator) Run(ctx context.Context) (workflow.State, error) {
 	if !c.running.CompareAndSwap(false, true) {
 		return c.State(), errors.New("coordinator Run is already active in this process")
 	}
 	defer c.running.Store(false)
-
-	// Step 0: Best-effort desired-state delivery reconciliation before starting.
-	c.reconcileDeliveryBestEffort(ctx)
 
 	// If a prior process crashed mid-release, roll it back transactionally first.
 	if st := c.State(); st.Release != nil && st.Release.InFlight {
@@ -387,27 +388,60 @@ func (c *Coordinator) Run(ctx context.Context) (workflow.State, error) {
 			if err := c.commitNodeOutcome(runCtx, res.repoID, res.attempt, res.outcome); err != nil {
 				return c.State(), err
 			}
-			// Decoupled delivery: transient Forge errors record backoff and NEVER abort scheduling!
-			c.reconcileDeliveryBestEffort(runCtx)
 		}
 	}
 
-	// All worker goroutines have completed; run final best-effort delivery reconciliation & optional auto-release.
-	// Transient Forge failures are durably recorded with backoff via EventDeliveryFailed and can be converged via SyncDelivery.
-	c.reconcileDeliveryBestEffort(ctx)
+	// All worker goroutines have completed; run optional auto-release (pure local kernel).
 	if c.spec.AutoRelease && workflow.AllReadyForRelease(c.State()) {
 		if err := c.Release(ctx); err != nil {
 			return c.State(), err
 		}
-		c.reconcileDeliveryBestEffort(ctx)
 	}
 	return c.State(), nil
 }
 
+// RunReleaseWithFeedback executes VerifyPredictiveRelease and, if a new->new
+// cross-service black-box contract check fails on an AgentManaged caller node,
+// feeds the sanitized contract diagnostics back into that caller node via
+// EventContractFeedback, runs an incremental DAG repair pass, and retries
+// predictive release (up to maxContractRepairRounds times).
+func (c *Coordinator) RunReleaseWithFeedback(ctx context.Context, opts ReleaseOptions, maxContractRepairRounds int) error {
+	for attempt := 0; attempt <= maxContractRepairRounds; attempt++ {
+		err := c.VerifyPredictiveRelease(ctx, opts)
+		if err == nil {
+			return nil
+		}
+		var cfErr *ContractFailureError
+		if !errors.As(err, &cfErr) || attempt == maxContractRepairRounds {
+			return err
+		}
+		st := c.State()
+		target := st.Nodes[cfErr.FromRepo]
+		if target == nil || target.Kind != workflow.KindAgentManaged || target.Status != workflow.StatusVerified {
+			return err
+		}
+		fb := fmt.Sprintf("Cross-service black-box contract check (%s) failed during predictive release:\n%s\n\nInspect upstream %s HTTP/RPC contract requirements (including required headers, fields, or status codes) and update %s so both services interoperate cleanly.",
+			cfErr.Edge, cfErr.Reason, cfErr.ToRepo, cfErr.FromRepo)
+		if fbErr := c.appendEvent(ctx, workflow.EventContractFeedback, workflow.ContractFeedbackPayload{
+			RepoID:   cfErr.FromRepo,
+			Edge:     cfErr.Edge,
+			Feedback: fb,
+		}); fbErr != nil {
+			return err
+		}
+		if _, runErr := c.Run(ctx); runErr != nil {
+			return runErr
+		}
+		if !workflow.AllReadyForRelease(c.State()) {
+			return err
+		}
+	}
+	return errors.New("unreachable")
+}
+
 // IngestUpstreamRevision snapshots a new revision of an External upstream repo
 // into CAS, computes fail-closed static API/constant diff impacts for all
-// transitive AgentManaged downstreams, appends EventUpstreamIngested, and
-// reconciles any PR demotions needed to match desired delivery state.
+// transitive AgentManaged downstreams, and appends EventUpstreamIngested.
 func (c *Coordinator) IngestUpstreamRevision(ctx context.Context, repoID, newDir, migrationGuide string) error {
 	if _, ok := c.repos[repoID]; !ok {
 		return fmt.Errorf("%w: %s", workflow.ErrUnknownNode, repoID)
@@ -425,34 +459,25 @@ func (c *Coordinator) IngestUpstreamRevision(ctx context.Context, repoID, newDir
 	if c.hasVerifiedDownstreams(repoID) {
 		impacts = c.computeDownstreamImpacts(ctx, repoID, artID, newDir)
 	}
-	if err := c.appendEvent(ctx, workflow.EventUpstreamIngested, workflow.UpstreamIngestedPayload{
+	return c.appendEvent(ctx, workflow.EventUpstreamIngested, workflow.UpstreamIngestedPayload{
 		RepoID:            repoID,
 		ArtifactID:        artID,
 		DownstreamImpacts: impacts,
-	}); err != nil {
-		return err
-	}
-	return c.SyncDelivery(ctx)
+	})
 }
 
-// Approve promotes a needs_attention node to verified and reconciles draft delivery.
+// Approve promotes a needs_attention node to verified.
 func (c *Coordinator) Approve(ctx context.Context, repoID, reviewer, note string) error {
-	if err := c.appendEvent(ctx, workflow.EventReviewApproved, workflow.ReviewApprovedPayload{
+	return c.appendEvent(ctx, workflow.EventReviewApproved, workflow.ReviewApprovedPayload{
 		RepoID: repoID, Reviewer: reviewer, Note: note,
-	}); err != nil {
-		return err
-	}
-	return c.SyncDelivery(ctx)
+	})
 }
 
-// Reject sends a node back to stale with human review feedback and demotes any invalidated Ready PR.
+// Reject sends a node back to stale with human review feedback.
 func (c *Coordinator) Reject(ctx context.Context, repoID, reviewer, feedback string) error {
-	if err := c.appendEvent(ctx, workflow.EventReviewRejected, workflow.ReviewRejectedPayload{
+	return c.appendEvent(ctx, workflow.EventReviewRejected, workflow.ReviewRejectedPayload{
 		RepoID: repoID, Reviewer: reviewer, Feedback: feedback,
-	}); err != nil {
-		return err
-	}
-	return c.SyncDelivery(ctx)
+	})
 }
 
 // ResolveGap unblocks a blocked node so it re-enters stale (preserving its LastCheckpoint workspace).
@@ -462,25 +487,19 @@ func (c *Coordinator) ResolveGap(ctx context.Context, repoID, note string) error
 	})
 }
 
-// NotifyMainAdvanced invalidates affected verified / ready_to_merge nodes to
-// reverify_required and demotes any invalidated Ready PRs back to draft.
+// NotifyMainAdvanced invalidates affected verified / ready_to_merge nodes to reverify_required.
 func (c *Coordinator) NotifyMainAdvanced(ctx context.Context, repoID, newBaseCommit string) error {
-	if err := c.appendEvent(ctx, workflow.EventMainAdvanced, workflow.MainAdvancedPayload{
+	return c.appendEvent(ctx, workflow.EventMainAdvanced, workflow.MainAdvancedPayload{
 		RepoID: repoID, NewBaseCommit: newBaseCommit,
-	}); err != nil {
-		return err
-	}
-	return c.SyncDelivery(ctx)
+	})
 }
 
-// Cancel cleanly cancels the ChangeSet and reconciles Forge state (closing open PRs and deleting harness branches).
+// Cancel cleanly cancels the ChangeSet in the local journal. Run `harness publish`
+// afterward if remote PRs/branches need to be closed and deleted.
 func (c *Coordinator) Cancel(ctx context.Context, reason string) error {
-	if err := c.appendEvent(ctx, workflow.EventChangeSetCanceled, workflow.ChangeSetCanceledPayload{
+	return c.appendEvent(ctx, workflow.EventChangeSetCanceled, workflow.ChangeSetCanceledPayload{
 		Reason: reason,
-	}); err != nil {
-		return err
-	}
-	return c.SyncDelivery(ctx)
+	})
 }
 
 func (c *Coordinator) bootstrapNewChangeSet(ctx context.Context) error {

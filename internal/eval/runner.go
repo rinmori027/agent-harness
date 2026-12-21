@@ -480,11 +480,10 @@ func runRuntimeTrial(ctx context.Context, cfg RunConfig, task TaskSpec, repeat i
 		return tr
 	}
 	collector := &UsageCollector{}
-	cappedModel := &callCappedModel{inner: collector.Wrap(rawModel), maxCalls: cfg.TotalModelCallBudget}
 
-	// Global callCappedModel enforces the exact TotalModelCallBudget across all
-	// nodes; allow up to 12 calls per round so individual nodes finish cleanly
-	// without artificial mid-edit truncation while still strictly sharing the cap.
+	// Kernel FairCallPool (spec.MaxTotalModelCalls) enforces the exact
+	// TotalModelCallBudget across all nodes while reserving a fair per-node
+	// floor so early/retrying nodes cannot starve downstream repositories.
 	perRoundCalls := min(12, max(8, cfg.TotalModelCallBudget/2))
 
 	var repos []runtime.RepoSource
@@ -539,6 +538,7 @@ func runRuntimeTrial(ctx context.Context, cfg RunConfig, task TaskSpec, repeat i
 		MaxRoundsPerNode:      cfg.MaxRounds,
 		MaxModelCallsPerRound: perRoundCalls,
 		MaxToolCallsPerRound:  perRoundCalls * 4,
+		MaxTotalModelCalls:    cfg.TotalModelCallBudget,
 		FrozenFeedback:        gate.FrozenFeedbackNames,
 		Repos:                 repos,
 		Services:              services,
@@ -550,7 +550,7 @@ func runRuntimeTrial(ctx context.Context, cfg RunConfig, task TaskSpec, repeat i
 		Backend:        cfg.Backend,
 		GoCacheSeedDir: seedDir,
 		ModelFactory: func(_ string, _ int) (agent.Model, error) {
-			return cappedModel, nil
+			return collector.Wrap(rawModel), nil
 		},
 	})
 	if err != nil {
@@ -592,13 +592,13 @@ func runRuntimeTrial(ctx context.Context, cfg RunConfig, task TaskSpec, repeat i
 	}
 
 	if allOverlayVerified {
-		if relErr := coord.VerifyPredictiveRelease(ctx, runtime.ReleaseOptions{
+		if relErr := coord.RunReleaseWithFeedback(ctx, runtime.ReleaseOptions{
 			RollingOverride: &runtime.RollingOverrideApproval{
 				ApprovedBy:   "eval-harness",
 				Reason:       "coordinated breaking benchmark task",
 				AllowedEdges: []string{"*"},
 			},
-		}); relErr != nil {
+		}, 1); relErr != nil {
 			tr.Error = relErr.Error()
 		} else {
 			relState := coord.State()

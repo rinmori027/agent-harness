@@ -2,192 +2,175 @@ package runtime
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
-	"time"
 
 	"github.com/secacy/agent-harness/internal/delivery"
 	"github.com/secacy/agent-harness/internal/workflow"
 )
 
-// DeliveryError records one repository's failed reconciliation attempt.
-type DeliveryError struct {
-	RepoID string
-	Action workflow.ReconcileActionKind
-	Err    error
+// PublishAction summarizes the stateless action taken on one repository during Publish.
+type PublishAction string
+
+const (
+	PublishSkipped     PublishAction = "skipped"
+	PublishPushedDraft PublishAction = "pushed_draft"
+	PublishPushedReady PublishAction = "pushed_ready"
+	PublishDemoted     PublishAction = "demoted_to_draft"
+	PublishClosed      PublishAction = "closed_and_deleted"
+)
+
+// PublishResult reports the live outcome of statelessly publishing one repository.
+type PublishResult struct {
+	RepoID  string        `json:"repo_id"`
+	Branch  string        `json:"branch"`
+	Action  PublishAction `json:"action"`
+	HeadSHA string        `json:"head_sha,omitempty"`
+	PRID    string        `json:"pr_id,omitempty"`
+	PRURL   string        `json:"pr_url,omitempty"`
 }
 
-// SyncDelivery reconciles every repository's ObservedDelivery against its
-// pure DesiredDelivery (derived from current workflow.State via
-// workflow.PlanDeliveryReconciliation).
+// Publish is a thin, completely stateless adapter outside the workflow kernel.
+// On every invocation it FIRST inspects live remote ground truth via
+// Forge.InspectRemote (git ls-remote + open PR lookup for the deterministic
+// branch), then converges one-way toward the current local workflow.State:
 //
-// Because desired state is computed on demand from current workflow state
-// (level-triggered), invalidated or canceled nodes NEVER have stale queued
-// commands pushed to the Forge.
-func (c *Coordinator) SyncDelivery(ctx context.Context) error {
-	errs := c.reconcileDelivery(ctx, true)
-	if len(errs) == 0 {
-		return nil
-	}
-	var msgs []string
-	for _, de := range errs {
-		msgs = append(msgs, fmt.Sprintf("%s(%s): %v", de.RepoID, de.Action, de.Err))
-	}
-	return fmt.Errorf("delivery reconciliation had %d failure(s): %s", len(errs), strings.Join(msgs, "; "))
-}
-
-// reconcileDeliveryBestEffort runs decoupled delivery reconciliation during
-// active DAG scheduling: transient Forge failures are recorded durably with
-// exponential backoff (EventDeliveryFailed) without aborting unrelated nodes!
-func (c *Coordinator) reconcileDeliveryBestEffort(ctx context.Context) []DeliveryError {
-	return c.reconcileDelivery(ctx, false)
-}
-
-func (c *Coordinator) reconcileDelivery(ctx context.Context, ignoreBackoff bool) []DeliveryError {
+//   - ChangeSetCanceled: unconditionally closes any open PR and deletes the
+//     deterministic remote branch (eliminating post-crash orphan PRs).
+//   - StatusReadyToMerge: pushes the released CAS artifact with remote CAS
+//     (--force-with-lease against live remote HeadSHA) and upserts a ready PR
+//     whose body embeds the full merge/tag/rollout manifest.
+//   - StatusVerified: pushes the verified CAS artifact and upserts a Draft PR.
+//   - Any invalidated/non-ready state (stale/reverify_required/needs_attention/
+//     blocked/failed): if the remote currently has an open non-draft PR,
+//     demotes it back to draft immediately (eliminating post-crash stale ready PRs).
+//
+// Because no PR state is mirrored inside the workflow kernel, local-vs-remote
+// split-brain drift cannot occur. Any remote error is returned explicitly so
+// CLI callers receive a non-zero exit code.
+func (c *Coordinator) Publish(ctx context.Context) ([]PublishResult, error) {
 	if c.forge == nil {
-		return nil
+		return nil, errors.New("no forge configured (set forge in changeset.json or pass runtime.Options.Forge)")
 	}
 	st := c.State()
-	actions := workflow.PlanDeliveryReconciliation(st)
-	if len(actions) == 0 {
-		return nil
-	}
+	var results []PublishResult
+	var errs []string
 
-	now := time.Now().UTC()
-	var failures []DeliveryError
-
-	for _, act := range actions {
-		if ctx.Err() != nil {
-			failures = append(failures, DeliveryError{RepoID: act.RepoID, Action: act.Kind, Err: ctx.Err()})
-			break
-		}
-		n := st.Nodes[act.RepoID]
-		if n == nil {
+	for _, id := range st.TopoOrder {
+		n := st.Nodes[id]
+		if n == nil || n.Kind != workflow.KindAgentManaged {
 			continue
 		}
-		if !ignoreBackoff && n.ObservedDelivery != nil && !n.ObservedDelivery.NextRetryAt.IsZero() && now.Before(n.ObservedDelivery.NextRetryAt) {
+		res, err := c.publishRepo(ctx, st, n)
+		if err != nil {
+			errs = append(errs, fmt.Sprintf("%s: %v", id, err))
 			continue
 		}
-
-		if err := c.executeReconcileAction(ctx, st, n, act); err != nil {
-			failures = append(failures, DeliveryError{RepoID: act.RepoID, Action: act.Kind, Err: err})
-			consec := 1
-			if n.ObservedDelivery != nil {
-				consec = n.ObservedDelivery.ConsecutiveFailures + 1
-			}
-			backoff := min(60*time.Second, time.Duration(1<<min(consec, 5))*time.Second)
-			_ = c.appendEvent(context.WithoutCancel(ctx), workflow.EventDeliveryFailed, workflow.DeliveryFailedPayload{
-				RepoID:      act.RepoID,
-				Action:      string(act.Kind),
-				Error:       err.Error(),
-				NextRetryAt: now.Add(backoff),
-			})
-		}
+		results = append(results, res)
 	}
-	return failures
+
+	if len(errs) > 0 {
+		return results, fmt.Errorf("publish failed for %d repo(s): %s", len(errs), strings.Join(errs, "; "))
+	}
+	return results, nil
 }
 
-func (c *Coordinator) executeReconcileAction(ctx context.Context, st workflow.State, n *workflow.NodeState, act workflow.ReconcileAction) error {
-	branch := delivery.DeterministicBranch(c.spec.ID, act.RepoID)
+func (c *Coordinator) publishRepo(ctx context.Context, st workflow.State, n *workflow.NodeState) (PublishResult, error) {
+	branch := delivery.DeterministicBranch(c.spec.ID, n.RepoID)
+	res := PublishResult{RepoID: n.RepoID, Branch: branch, Action: PublishSkipped}
 
-	switch act.Kind {
-	case workflow.ReconcilePushDraft, workflow.ReconcilePushReady:
-		if act.ArtifactID == "" {
-			return nil
+	// Step 1: Always read live remote ground truth first!
+	remote, err := c.forge.InspectRemote(ctx, n.RepoID, branch)
+	if err != nil {
+		return res, fmt.Errorf("inspect remote: %w", err)
+	}
+
+	// Step 2: Converge one-way from current kernel state.
+	if st.Status == workflow.ChangeSetCanceled {
+		if remote.OpenPR != nil {
+			if err := c.forge.ClosePR(ctx, n.RepoID, *remote.OpenPR); err != nil {
+				return res, fmt.Errorf("close PR: %w", err)
+			}
+			res.PRID = remote.OpenPR.ID
+			res.PRURL = remote.OpenPR.URL
 		}
-		phase := workflow.DeliveryDraft
-		draft := true
-		if act.Kind == workflow.ReconcilePushReady {
-			phase = workflow.DeliveryReady
-			draft = false
+		if remote.BranchExists {
+			if err := c.forge.DeleteBranch(ctx, n.RepoID, branch); err != nil {
+				return res, fmt.Errorf("delete branch: %w", err)
+			}
 		}
-		expectedOldSHA := observedHeadSHA(n, branch)
-		commitMsg := fmt.Sprintf("harness(%s): %s update for %s (attempt %d)", c.spec.ID, phase, act.RepoID, act.Attempt)
-		newSHA, err := c.forge.PushBranch(ctx, act.RepoID, branch, expectedOldSHA, n.BaselineCommit, act.ArtifactID, commitMsg)
+		if remote.OpenPR != nil || remote.BranchExists {
+			res.Action = PublishClosed
+		}
+		return res, nil
+	}
+
+	switch n.Status {
+	case workflow.StatusReadyToMerge, workflow.StatusVerified:
+		if n.ActiveArtifactID == "" {
+			return res, nil
+		}
+		draft := n.Status != workflow.StatusReadyToMerge
+		phaseLabel := "draft"
+		action := PublishPushedDraft
+		if !draft {
+			phaseLabel = "ready"
+			action = PublishPushedReady
+		}
+		commitMsg := fmt.Sprintf("harness(%s): %s update for %s (attempt %d)", c.spec.ID, phaseLabel, n.RepoID, n.Attempt)
+		newSHA, err := c.forge.PushBranch(ctx, n.RepoID, branch, remote.HeadSHA, n.BaselineCommit, n.ActiveArtifactID, commitMsg)
 		if err != nil {
-			return fmt.Errorf("push branch: %w", err)
+			return res, fmt.Errorf("push branch: %w", err)
 		}
-		idemKey := fmt.Sprintf("%s:%s:%s:%s", c.spec.ID, act.RepoID, phase, act.ArtifactID)
-		body := c.buildPRBody(st, n, phase, act.ArtifactID)
-		pr, err := c.forge.EnsurePR(ctx, act.RepoID, branch, idemKey, draft,
-			fmt.Sprintf("[%s] Adapt %s (%s)", c.spec.ID, act.RepoID, phase),
+		idemKey := fmt.Sprintf("%s:%s:%s:%s", c.spec.ID, n.RepoID, phaseLabel, n.ActiveArtifactID)
+		body := c.buildPublishPRBody(st, n, phaseLabel, n.ActiveArtifactID)
+		pr, err := c.forge.EnsurePR(ctx, n.RepoID, branch, idemKey, draft,
+			fmt.Sprintf("[%s] Adapt %s (%s)", c.spec.ID, n.RepoID, phaseLabel),
 			body,
 		)
 		if err != nil {
-			return fmt.Errorf("ensure PR: %w", err)
+			return res, fmt.Errorf("ensure PR: %w", err)
 		}
-		return c.appendEvent(ctx, workflow.EventDeliveryRecorded, workflow.DeliveryRecordedPayload{
-			RepoID:     act.RepoID,
-			Phase:      phase,
-			PRID:       pr.ID,
-			PRURL:      pr.URL,
-			Branch:     branch,
-			HeadSHA:    newSHA,
-			ArtifactID: act.ArtifactID,
-		})
+		res.Action = action
+		res.HeadSHA = newSHA
+		res.PRID = pr.ID
+		res.PRURL = pr.URL
+		return res, nil
 
-	case workflow.ReconcileDemoteDraft:
-		curHead := observedHeadSHA(n, branch)
-		curArt := act.ArtifactID
-		if curArt == "" && n.ObservedDelivery != nil {
-			curArt = n.ObservedDelivery.ArtifactID
-		}
-		idemKey := fmt.Sprintf("%s:%s:demote:%d", c.spec.ID, act.RepoID, st.LastSeq)
-		pr, err := c.forge.EnsurePR(ctx, act.RepoID, branch, idemKey, true,
-			fmt.Sprintf("[%s] [INVALIDATED - DRAFT] Adapt %s", c.spec.ID, act.RepoID),
-			fmt.Sprintf("Demoted back to draft because node is now %s (%s).", n.Status, act.Reason),
-		)
-		if err != nil {
-			return fmt.Errorf("demote PR to draft: %w", err)
-		}
-		return c.appendEvent(ctx, workflow.EventDeliveryRecorded, workflow.DeliveryRecordedPayload{
-			RepoID:     act.RepoID,
-			Phase:      workflow.DeliveryDraft,
-			PRID:       pr.ID,
-			PRURL:      pr.URL,
-			Branch:     branch,
-			HeadSHA:    curHead,
-			ArtifactID: curArt,
-		})
-
-	case workflow.ReconcileClosePR:
-		var prRef delivery.PRRef
-		if n.ObservedDelivery != nil && n.ObservedDelivery.PRID != "" {
-			prRef = delivery.PRRef{
-				ID:     n.ObservedDelivery.PRID,
-				URL:    n.ObservedDelivery.PRURL,
-				Branch: n.ObservedDelivery.Branch,
-				Draft:  n.ObservedDelivery.Phase == workflow.DeliveryDraft,
+	default:
+		// Node is invalidated / non-ready: if remote currently has an open non-draft PR,
+		// demote it back to draft unconditionally based on live remote state!
+		if remote.OpenPR != nil && !remote.OpenPR.Draft {
+			reason := string(n.Status)
+			if n.ReviewFeedback != "" {
+				reason = n.ReviewFeedback
 			}
-		}
-		if prRef.ID != "" {
-			if err := c.forge.ClosePR(ctx, act.RepoID, prRef); err != nil {
-				return fmt.Errorf("close PR: %w", err)
+			idemKey := fmt.Sprintf("%s:%s:demote:%d", c.spec.ID, n.RepoID, st.LastSeq)
+			pr, err := c.forge.EnsurePR(ctx, n.RepoID, branch, idemKey, true,
+				fmt.Sprintf("[%s] [INVALIDATED - DRAFT] Adapt %s", c.spec.ID, n.RepoID),
+				fmt.Sprintf("Demoted back to draft because node is currently `%s` (%s).", n.Status, reason),
+			)
+			if err != nil {
+				return res, fmt.Errorf("demote PR to draft: %w", err)
 			}
+			res.Action = PublishDemoted
+			res.HeadSHA = remote.HeadSHA
+			res.PRID = pr.ID
+			res.PRURL = pr.URL
 		}
-		if err := c.forge.DeleteBranch(ctx, act.RepoID, branch); err != nil {
-			return fmt.Errorf("delete branch: %w", err)
-		}
-		return c.appendEvent(ctx, workflow.EventDeliveryRecorded, workflow.DeliveryRecordedPayload{
-			RepoID: act.RepoID,
-			Phase:  workflow.DeliveryClosed,
-			PRID:   prRef.ID,
-			PRURL:  prRef.URL,
-			Branch: branch,
-		})
+		return res, nil
 	}
-	return nil
 }
 
-// buildPRBody includes explicit upstream merge/tag prerequisite order, baseline
-// verification resolution mode, and any required rolling deployment order or
-// human override audit so reviewers have complete operational context.
-func (c *Coordinator) buildPRBody(st workflow.State, n *workflow.NodeState, phase workflow.DeliveryPhase, artifactID string) string {
+// buildPublishPRBody embeds the exact merge/tag prerequisite order, baseline
+// verification resolution mode, topologically sorted rollout order, simultaneous
+// cutover groups, and self-asserted override audit into the PR description.
+func (c *Coordinator) buildPublishPRBody(st workflow.State, n *workflow.NodeState, phaseLabel, artifactID string) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "ChangeSet: `%s`\nRepository: `%s`\nPhase: `%s`\nArtifact CAS: `%s`\n",
-		st.ChangeSetID, n.RepoID, phase, artifactID)
+		st.ChangeSetID, n.RepoID, phaseLabel, artifactID)
 
-	// Explicit merge & tag prerequisites in topological order!
 	compileDeps := c.dag.TransitiveCompileDeps(n.RepoID)
 	if len(compileDeps) > 0 {
 		b.WriteString("\n### Merge & Tag Prerequisites\n")
@@ -213,18 +196,14 @@ func (c *Coordinator) buildPRBody(st workflow.State, n *workflow.NodeState, phas
 			fmt.Fprintf(&b, "- Compatibility status: `%s`\n", st.ContractMatrix.CompatibilityStatus)
 		}
 		if len(st.ContractMatrix.RolloutOrder) > 0 {
-			fmt.Fprintf(&b, "- Required deployment order: `%s`\n", strings.Join(st.ContractMatrix.RolloutOrder, " -> "))
+			fmt.Fprintf(&b, "- Required deployment order (topologically sorted): `%s`\n", strings.Join(st.ContractMatrix.RolloutOrder, " -> "))
+		}
+		for _, grp := range st.ContractMatrix.SimultaneousGroups {
+			fmt.Fprintf(&b, "- **Simultaneous cutover required** (both mixed directions incompatible): `[%s]`\n", strings.Join(grp, ", "))
 		}
 		for _, ov := range st.ContractMatrix.Overrides {
-			fmt.Fprintf(&b, "- Override approved by `%s` on edge `%s`: %s\n", ov.ApprovedBy, ov.Edge, ov.Reason)
+			fmt.Fprintf(&b, "- Override (self-asserted CLI operator `%s`) on edge `%s`: %s\n", ov.ApprovedBy, ov.Edge, ov.Reason)
 		}
 	}
 	return b.String()
-}
-
-func observedHeadSHA(n *workflow.NodeState, branch string) string {
-	if n.ObservedDelivery != nil && n.ObservedDelivery.Branch == branch && n.ObservedDelivery.Phase != workflow.DeliveryClosed {
-		return n.ObservedDelivery.HeadSHA
-	}
-	return ""
 }

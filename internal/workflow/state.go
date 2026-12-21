@@ -1,6 +1,6 @@
 // Package workflow defines the pure, deterministic ChangeSet state machine,
-// desired-state delivery reconciliation planner, invariant checks, and
-// append-only FileJournal.
+// invariant checks, and append-only FileJournal. External PR delivery is kept
+// strictly outside the workflow kernel as a stateless adapter.
 package workflow
 
 import (
@@ -45,39 +45,6 @@ const (
 	ChangeSetCompleted ChangeSetStatus = "completed"
 	ChangeSetCanceled  ChangeSetStatus = "canceled"
 )
-
-// DeliveryPhase represents the external PR lifecycle phase on the Forge.
-type DeliveryPhase string
-
-const (
-	DeliveryNone   DeliveryPhase = "none"
-	DeliveryDraft  DeliveryPhase = "draft"
-	DeliveryReady  DeliveryPhase = "ready"
-	DeliveryClosed DeliveryPhase = "closed"
-)
-
-// DeliveryObserved records the last confirmed external delivery state on the
-// Forge for a repository node, plus decoupled retry/backoff state on failure.
-type DeliveryObserved struct {
-	Phase               DeliveryPhase `json:"phase"`
-	PRID                string        `json:"pr_id,omitempty"`
-	PRURL               string        `json:"pr_url,omitempty"`
-	Branch              string        `json:"branch,omitempty"`
-	HeadSHA             string        `json:"head_sha,omitempty"`
-	ArtifactID          string        `json:"artifact_id,omitempty"`
-	UpdatedAt           time.Time     `json:"updated_at,omitempty"`
-	LastError           string        `json:"last_error,omitempty"`
-	ConsecutiveFailures int           `json:"consecutive_failures,omitempty"`
-	NextRetryAt         time.Time     `json:"next_retry_at,omitempty"`
-}
-
-func cloneDeliveryObserved(in *DeliveryObserved) *DeliveryObserved {
-	if in == nil {
-		return nil
-	}
-	cp := *in
-	return &cp
-}
 
 // ImpactSummary records static exported API/constant diff intersection between
 // an upstream revision and a downstream node (heuristic risk hint).
@@ -164,7 +131,6 @@ type NodeState struct {
 	GapReason          string            `json:"gap_reason,omitempty"`
 	AttentionReason    string            `json:"attention_reason,omitempty"`
 	FailReason         string            `json:"fail_reason,omitempty"`
-	ObservedDelivery   *DeliveryObserved `json:"observed_delivery,omitempty"`
 }
 
 func (n *NodeState) clone() *NodeState {
@@ -183,7 +149,6 @@ func (n *NodeState) clone() *NodeState {
 	cp.PendingImpact = cloneImpact(n.PendingImpact)
 	cp.LastCheckpoint = cloneCheckpoint(n.LastCheckpoint)
 	cp.LastGate = cloneGateSummary(n.LastGate)
-	cp.ObservedDelivery = cloneDeliveryObserved(n.ObservedDelivery)
 	return &cp
 }
 
@@ -242,24 +207,27 @@ func (r *ReleaseState) clone() *ReleaseState {
 	return &cp
 }
 
-// RollingOverrideAudit durably records a human approval overriding a
-// rolling-upgrade incompatibility on a specific contract edge.
+// RollingOverrideAudit durably records an operator's self-asserted approval
+// overriding a rolling-upgrade incompatibility on a specific contract edge.
 type RollingOverrideAudit struct {
-	Edge         string    `json:"edge"`
-	ApprovedBy   string    `json:"approved_by"`
-	Reason       string    `json:"reason"`
-	RolloutOrder []string  `json:"rollout_order,omitempty"` // e.g. ["order-svc", "billing-svc"]
-	ApprovedAt   time.Time `json:"approved_at"`
+	Edge             string    `json:"edge"`
+	ApprovedBy       string    `json:"approved_by"` // self-asserted CLI identity (no cryptographic auth)
+	Reason           string    `json:"reason"`
+	RolloutOrder     []string  `json:"rollout_order,omitempty"`     // directed order when one direction is compatible
+	SimultaneousPair []string  `json:"simultaneous_pair,omitempty"` // populated when both mixed directions fail
+	ApprovedAt       time.Time `json:"approved_at"`
 }
 
 // ContractSummary stores cross-service mixed-version contract verification
-// results together with explicit rollout ordering and any human override audit.
+// results together with topologically sorted rollout ordering, simultaneous
+// cutover groups, and any self-asserted operator override audit.
 type ContractSummary struct {
 	Passed              bool                   `json:"passed"`
 	CompatibilityStatus string                 `json:"compatibility_status,omitempty"` // "all_compatible" | "approved_with_override"
 	EvidenceRef         string                 `json:"evidence_ref,omitempty"`
 	Details             map[string]string      `json:"details,omitempty"`
 	RolloutOrder        []string               `json:"rollout_order,omitempty"`
+	SimultaneousGroups  [][]string             `json:"simultaneous_groups,omitempty"`
 	Overrides           []RollingOverrideAudit `json:"overrides,omitempty"`
 }
 
@@ -273,10 +241,17 @@ func cloneContractSummary(in *ContractSummary) *ContractSummary {
 		maps.Copy(cp.Details, in.Details)
 	}
 	cp.RolloutOrder = slices.Clone(in.RolloutOrder)
+	if in.SimultaneousGroups != nil {
+		cp.SimultaneousGroups = make([][]string, len(in.SimultaneousGroups))
+		for i, g := range in.SimultaneousGroups {
+			cp.SimultaneousGroups[i] = slices.Clone(g)
+		}
+	}
 	if in.Overrides != nil {
 		cp.Overrides = make([]RollingOverrideAudit, len(in.Overrides))
 		for i, ov := range in.Overrides {
 			ov.RolloutOrder = slices.Clone(ov.RolloutOrder)
+			ov.SimultaneousPair = slices.Clone(ov.SimultaneousPair)
 			cp.Overrides[i] = ov
 		}
 	}

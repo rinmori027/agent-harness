@@ -429,7 +429,49 @@ func writeTempGoWork(targetDir string, workspaceRepos []RepoSpec) (string, func(
 	return workFile, cleanup, nil
 }
 
+// SanitizedGoEnv constructs a strict minimal allowlist environment for running
+// go/packages static analysis on untrusted candidate repositories. It strips
+// all host secrets (e.g. DEEPSEEK_API_KEY, GITHUB_TOKEN), disables cgo and
+// toolchain downloads, enforces offline mode, and redirects HOME/GOPATH/GOCACHE
+// to isolated temporary directories under tmpRoot.
+func SanitizedGoEnv(tmpRoot, workFile string) []string {
+	homeDir := filepath.Join(tmpRoot, "home")
+	goPath := filepath.Join(tmpRoot, "gopath")
+	goCache := filepath.Join(tmpRoot, "gocache")
+	goModCache := filepath.Join(tmpRoot, "gomodcache")
+	_ = os.MkdirAll(homeDir, 0o700)
+	_ = os.MkdirAll(goPath, 0o700)
+	_ = os.MkdirAll(goCache, 0o700)
+	_ = os.MkdirAll(goModCache, 0o700)
+
+	env := []string{
+		"PATH=" + os.Getenv("PATH"),
+		"HOME=" + homeDir,
+		"TMPDIR=" + tmpRoot,
+		"GOPATH=" + goPath,
+		"GOCACHE=" + goCache,
+		"GOMODCACHE=" + goModCache,
+		"CGO_ENABLED=0",
+		"GOTOOLCHAIN=local",
+		"GOWORK=" + workFile,
+		"GOPROXY=off",
+		"GOSUMDB=off",
+		"GONOSUMDB=*",
+		"GOFLAGS=-mod=readonly",
+	}
+	if goroot := strings.TrimSpace(os.Getenv("GOROOT")); goroot != "" {
+		env = append(env, "GOROOT="+goroot)
+	}
+	return env
+}
+
 func loadPackages(ctx context.Context, dir, workFile string, includeTests bool) ([]*packages.Package, error) {
+	tmpRoot, err := os.MkdirTemp("", "harness-graph-env-*")
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = os.RemoveAll(tmpRoot) }()
+
 	mode := packages.NeedName |
 		packages.NeedFiles |
 		packages.NeedCompiledGoFiles |
@@ -440,15 +482,12 @@ func loadPackages(ctx context.Context, dir, workFile string, includeTests bool) 
 		packages.NeedSyntax |
 		packages.NeedModule
 	cfg := &packages.Config{
-		Context: ctx,
-		Mode:    mode,
-		Dir:     dir,
-		Tests:   includeTests,
-		Env: append(os.Environ(),
-			"GOWORK="+workFile,
-			"GOPROXY=off",
-			"GOSUMDB=off",
-		),
+		Context:    ctx,
+		Mode:       mode,
+		Dir:        dir,
+		Tests:      includeTests,
+		BuildFlags: []string{"-mod=readonly"},
+		Env:        SanitizedGoEnv(tmpRoot, workFile),
 	}
 	pkgs, err := packages.Load(cfg, "./...")
 	if err != nil {

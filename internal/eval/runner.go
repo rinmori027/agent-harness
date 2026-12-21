@@ -481,7 +481,7 @@ func runRuntimeTrial(ctx context.Context, cfg RunConfig, task TaskSpec, repeat i
 	}
 	collector := &UsageCollector{}
 
-	// Kernel FairCallPool (spec.MaxTotalModelCalls) enforces the exact
+	// Kernel fair-share admission (spec.MaxTotalModelCalls) enforces the exact
 	// TotalModelCallBudget across all nodes while reserving a fair per-node
 	// floor so early/retrying nodes cannot starve downstream repositories.
 	perRoundCalls := min(12, max(8, cfg.TotalModelCallBudget/2))

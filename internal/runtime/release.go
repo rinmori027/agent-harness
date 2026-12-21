@@ -88,6 +88,9 @@ func (c *Coordinator) Release(ctx context.Context) error {
 //     bidirectional incompatibilities are explicitly recorded as simultaneous
 //     cutover groups rather than misleading directional sequences.
 func (c *Coordinator) VerifyPredictiveRelease(ctx context.Context, opts ReleaseOptions) error {
+	if c.opts.ControlOnly {
+		return fmt.Errorf("%w: release", ErrControlOnly)
+	}
 	if !workflow.AllReadyForRelease(c.State()) {
 		return errors.New("cannot start release: not all nodes are verified")
 	}

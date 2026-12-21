@@ -189,6 +189,10 @@ func Apply(prev State, ev Event) (State, []Effect, error) {
 		node.Attempt = p.Attempt
 		node.Status = StatusRunning
 		node.PinnedUpstreams = pinned
+		// A checkpoint belongs to exactly one attempt: a new attempt must never
+		// resume from a previous attempt's workspace or continuation (which may be
+		// bound to different upstream pins or superseded review feedback).
+		node.LastCheckpoint = nil
 		node.FailReason = ""
 		node.GapReason = ""
 		node.AttentionReason = ""
@@ -582,6 +586,23 @@ func Apply(prev State, ev Event) (State, []Effect, error) {
 		if next.Status == ChangeSetCompleted {
 			next.Status = ChangeSetActive
 		}
+
+	case EventModelCallAdmitted:
+		var p ModelCallAdmittedPayload
+		if err := ev.DecodePayload(&p); err != nil {
+			return prev, nil, err
+		}
+		node, ok := next.Nodes[p.RepoID]
+		if !ok {
+			return prev, nil, fmt.Errorf("%w: %s", ErrUnknownNode, p.RepoID)
+		}
+		if node.Kind != KindAgentManaged || node.Status != StatusRunning || node.Attempt != p.Attempt {
+			return prev, nil, fmt.Errorf("%w: model call for %s attempt %d (current status=%s attempt=%d)", ErrStaleAttempt, p.RepoID, p.Attempt, node.Status, node.Attempt)
+		}
+		if next.ModelCalls == nil {
+			next.ModelCalls = map[string]int{}
+		}
+		next.ModelCalls[p.RepoID]++
 
 	case EventChangeSetCanceled:
 		var p ChangeSetCanceledPayload

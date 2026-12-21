@@ -465,3 +465,115 @@ func TestFileJournal_AppendLoadTornTailCorruptionAndFlock(t *testing.T) {
 		t.Fatalf("expected ErrJournalCorrupt on middle-of-journal corruption, got %v", err)
 	}
 }
+
+func TestWorkflow_NewAttemptNeverInheritsPreviousCheckpoint(t *testing.T) {
+	var s workflow.State
+	s, _ = mustApply(t, s, workflow.EventChangeSetCreated, sampleCreatePayload())
+	s, _ = mustApply(t, s, workflow.EventNodeStarted, workflow.NodeStartedPayload{RepoID: "sdk", Attempt: 1})
+	s, _ = mustApply(t, s, workflow.EventNodeCheckpointed, workflow.NodeCheckpointedPayload{
+		RepoID: "sdk", Attempt: 1, Round: 2, Phase: "done", WorkspaceCAS: "ws-a1", ContinuationCAS: "cont-a1",
+	})
+	s, _ = mustApply(t, s, workflow.EventNodeFailed, workflow.NodeFailedPayload{RepoID: "sdk", Attempt: 1, Reason: "exhausted rounds"})
+	if got := s.Nodes["sdk"].ResumeWorkspaceCAS; got != "ws-a1" {
+		t.Fatalf("failed attempt must preserve its workspace for the next attempt, got %q", got)
+	}
+	s, _ = mustApply(t, s, workflow.EventReviewRejected, workflow.ReviewRejectedPayload{RepoID: "sdk", Feedback: "use TenantID from input"})
+	s, _ = mustApply(t, s, workflow.EventNodeStarted, workflow.NodeStartedPayload{RepoID: "sdk", Attempt: 2})
+
+	n := s.Nodes["sdk"]
+	if n.LastCheckpoint != nil {
+		t.Fatalf("attempt 2 inherited attempt 1 checkpoint: %+v", n.LastCheckpoint)
+	}
+	if n.ResumeWorkspaceCAS != "ws-a1" || n.ReviewFeedback == "" {
+		t.Fatalf("attempt 2 must keep the preserved workspace and review feedback, got %+v", n)
+	}
+}
+
+func TestWorkflow_ModelCallAdmissionsFoldAndRejectStaleAttempts(t *testing.T) {
+	var s workflow.State
+	s, _ = mustApply(t, s, workflow.EventChangeSetCreated, sampleCreatePayload())
+	admit := func(s workflow.State, repo string, attempt int) (workflow.State, error) {
+		next, _, err := workflow.Apply(s, mustEvent(t, workflow.EventModelCallAdmitted, workflow.ModelCallAdmittedPayload{RepoID: repo, Attempt: attempt}))
+		return next, err
+	}
+	if _, err := admit(s, "sdk", 1); !errors.Is(err, workflow.ErrStaleAttempt) {
+		t.Fatalf("admission for a non-running node must be rejected, got %v", err)
+	}
+	if _, err := admit(s, "idl", 0); !errors.Is(err, workflow.ErrStaleAttempt) {
+		t.Fatalf("admission for an external node must be rejected, got %v", err)
+	}
+	s, _ = mustApply(t, s, workflow.EventNodeStarted, workflow.NodeStartedPayload{RepoID: "sdk", Attempt: 1})
+	var err error
+	for i := 0; i < 3; i++ {
+		if s, err = admit(s, "sdk", 1); err != nil {
+			t.Fatalf("admit #%d: %v", i+1, err)
+		}
+	}
+	if _, err := admit(s, "sdk", 2); !errors.Is(err, workflow.ErrStaleAttempt) {
+		t.Fatalf("admission for another attempt must be rejected, got %v", err)
+	}
+	s, _ = mustApply(t, s, workflow.EventNodeFailed, workflow.NodeFailedPayload{RepoID: "sdk", Attempt: 1, Reason: "x"})
+	s, _ = mustApply(t, s, workflow.EventReviewRejected, workflow.ReviewRejectedPayload{RepoID: "sdk", Feedback: "retry"})
+	s, _ = mustApply(t, s, workflow.EventNodeStarted, workflow.NodeStartedPayload{RepoID: "sdk", Attempt: 2})
+	if s, err = admit(s, "sdk", 2); err != nil {
+		t.Fatal(err)
+	}
+	// Counts accumulate across attempts: the pool is ChangeSet-wide.
+	if s.ModelCalls["sdk"] != 4 || s.TotalModelCalls() != 4 {
+		t.Fatalf("expected 4 admitted calls across attempts, got %v", s.ModelCalls)
+	}
+	cp := s.Clone()
+	cp.ModelCalls["sdk"] = 99
+	if s.ModelCalls["sdk"] != 4 {
+		t.Fatal("Clone must deep-copy ModelCalls")
+	}
+}
+
+func TestReadJournalSnapshot_LockFreeAndNeverRepairs(t *testing.T) {
+	ctx := context.Background()
+	dir := t.TempDir()
+
+	if _, err := workflow.ReadJournalSnapshot(dir); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("missing journal must report ErrNotExist, got %v", err)
+	}
+	if entries, _ := os.ReadDir(dir); len(entries) != 0 {
+		t.Fatalf("snapshot read must not create files, found %d", len(entries))
+	}
+
+	j, err := workflow.OpenFileJournal(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = j.Close() }()
+	if _, err := j.Append(ctx, mustEvent(t, workflow.EventChangeSetCreated, sampleCreatePayload())); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := j.Append(ctx, mustEvent(t, workflow.EventNodeStarted, workflow.NodeStartedPayload{RepoID: "sdk", Attempt: 1})); err != nil {
+		t.Fatal(err)
+	}
+
+	// Works while the writer holds the lock.
+	events, err := workflow.ReadJournalSnapshot(dir)
+	if err != nil || len(events) != 2 {
+		t.Fatalf("snapshot under live writer: events=%d err=%v", len(events), err)
+	}
+
+	// An in-flight (torn) append is ignored, and the file is left untouched.
+	f, err := os.OpenFile(j.Path(), os.O_APPEND|os.O_WRONLY, 0o644)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.WriteString("000000ff deadbeef {\"partial\":"); err != nil {
+		t.Fatal(err)
+	}
+	_ = f.Close()
+	before, _ := os.Stat(j.Path())
+	events, err = workflow.ReadJournalSnapshot(dir)
+	if err != nil || len(events) != 2 {
+		t.Fatalf("snapshot with torn tail: events=%d err=%v", len(events), err)
+	}
+	after, _ := os.Stat(j.Path())
+	if before.Size() != after.Size() {
+		t.Fatalf("snapshot reader must never truncate: %d -> %d", before.Size(), after.Size())
+	}
+}

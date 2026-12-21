@@ -128,7 +128,7 @@ func cmdRun(ctx context.Context, isResume bool, args []string) error {
 	return err
 }
 
-func cmdStatus(ctx context.Context, args []string) error {
+func cmdStatus(_ context.Context, args []string) error {
 	fs := flag.NewFlagSet("status", flag.ContinueOnError)
 	stateDir := fs.String("state", "", "ChangeSet state directory containing events.journal")
 	asJSON := fs.Bool("json", false, "output folded state as JSON")
@@ -138,13 +138,9 @@ func cmdStatus(ctx context.Context, args []string) error {
 	if strings.TrimSpace(*stateDir) == "" {
 		return errors.New("--state is required")
 	}
-	j, err := workflow.OpenFileJournal(*stateDir)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = j.Close() }()
-
-	events, err := j.Load(ctx)
+	// Read-only, lock-free snapshot: status must work while a coordinator holds
+	// the writer lock, and must never create or repair state.
+	events, err := workflow.ReadJournalSnapshot(*stateDir)
 	if err != nil {
 		return err
 	}
@@ -199,10 +195,7 @@ func cmdReview(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	coord, err := runtime.Open(ctx, spec, runtime.Options{
-		Backend:       execution.Local{},
-		SkipCacheWarm: true,
-	})
+	coord, err := runtime.Open(ctx, spec, runtime.Options{ControlOnly: true})
 	if err != nil {
 		return err
 	}
@@ -296,10 +289,7 @@ func cmdExport(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	coord, err := runtime.Open(ctx, spec, runtime.Options{
-		Backend:       execution.Local{},
-		SkipCacheWarm: true,
-	})
+	coord, err := runtime.Open(ctx, spec, runtime.Options{ControlOnly: true})
 	if err != nil {
 		return err
 	}
@@ -327,10 +317,7 @@ func cmdPublish(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	coord, err := runtime.Open(ctx, spec, runtime.Options{
-		Backend:       execution.Local{},
-		SkipCacheWarm: true,
-	})
+	coord, err := runtime.Open(ctx, spec, runtime.Options{ControlOnly: true})
 	if err != nil {
 		return err
 	}
@@ -357,10 +344,7 @@ func cmdCancel(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	coord, err := runtime.Open(ctx, spec, runtime.Options{
-		Backend:       execution.Local{},
-		SkipCacheWarm: true,
-	})
+	coord, err := runtime.Open(ctx, spec, runtime.Options{ControlOnly: true})
 	if err != nil {
 		return err
 	}

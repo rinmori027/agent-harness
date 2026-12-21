@@ -271,6 +271,18 @@ type State struct {
 	Release        *ReleaseState         `json:"release,omitempty"`
 	ContractMatrix *ContractSummary      `json:"contract_matrix,omitempty"`
 	CancelReason   string                `json:"cancel_reason,omitempty"`
+	// ModelCalls counts admitted model requests per node across all attempts and
+	// process restarts (the durable basis for ChangeSet-wide call budgets).
+	ModelCalls map[string]int `json:"model_calls,omitempty"`
+}
+
+// TotalModelCalls returns the number of admitted model requests across all nodes.
+func (s State) TotalModelCalls() int {
+	total := 0
+	for _, n := range s.ModelCalls {
+		total += n
+	}
+	return total
 }
 
 // Clone returns a deep copy of State so Apply remains strictly pure.
@@ -285,5 +297,9 @@ func (s State) Clone() State {
 	}
 	cp.Release = s.Release.clone()
 	cp.ContractMatrix = cloneContractSummary(s.ContractMatrix)
+	if s.ModelCalls != nil {
+		cp.ModelCalls = make(map[string]int, len(s.ModelCalls))
+		maps.Copy(cp.ModelCalls, s.ModelCalls)
+	}
 	return cp
 }

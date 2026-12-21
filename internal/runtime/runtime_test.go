@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -1275,5 +1276,166 @@ func runGit(t *testing.T, dir string, args ...string) {
 	cmd.Dir = dir
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("git %v: %v (%s)", args, err, string(out))
+	}
+}
+
+// A crash/reopen must never reset the ChangeSet-wide model call pool: calls
+// admitted before the crash are journaled and still count after recovery.
+func TestRuntime_ModelCallPoolSurvivesCrashResume(t *testing.T) {
+	ctx := context.Background()
+	baseDirs, coreV2Dir, _ := buildThreeRepoFixture(t)
+	stateDir := filepath.Join(t.TempDir(), "state")
+
+	spec := runtime.ChangeSetSpec{
+		ID:                 "cs-durable-call-pool",
+		StateDir:           stateDir,
+		ReleaseVersion:     "v0.2.0",
+		Concurrency:        1,
+		MaxTotalModelCalls: 2,
+		Repos: []runtime.RepoSource{
+			{ID: "core-lib", Kind: workflow.KindExternal, Dir: baseDirs["core-lib"], TargetDir: coreV2Dir},
+			{ID: "helper-lib", Kind: workflow.KindAgentManaged, Dir: baseDirs["helper-lib"]},
+		},
+	}
+	profile := testBudgetProfile()
+
+	// Run #1 spends both admitted calls: one tool edit, then a crash mid-call.
+	run1Ctx, cancelRun1 := context.WithCancel(ctx)
+	coord1, err := runtime.Open(ctx, spec, runtime.Options{
+		Backend:       execution.Local{},
+		SkipCacheWarm: true,
+		ModelFactory: func(string, int) (agent.Model, error) {
+			return &scriptedModel{profile: profile, steps: []func([]agent.Message) (agent.Reply, error){
+				func([]agent.Message) (agent.Reply, error) {
+					return agent.Reply{
+						ToolCalls: []agent.ToolCall{
+							replaceCall("c1", "helper.go", `core.Greet(name)`, `core.Greet("default", name)`),
+							replaceCall("c2", "helper_test.go", `"[hi:bob]"`, `"[default/hi:bob]"`),
+						},
+						Finish: agent.FinishToolCalls,
+					}, nil
+				},
+				func([]agent.Message) (agent.Reply, error) {
+					cancelRun1()
+					return agent.Reply{}, context.Canceled
+				},
+			}}, nil
+		},
+	})
+	if err != nil {
+		t.Fatalf("Open #1: %v", err)
+	}
+	if _, err := coord1.Run(run1Ctx); err == nil {
+		t.Fatal("expected run #1 to terminate with context.Canceled")
+	}
+	_ = coord1.Close()
+
+	// Run #2: the resumed request must be denied by the durable pool, not
+	// served by a freshly reset in-memory counter.
+	resumedProviderCalls := 0
+	coord2, err := runtime.Open(ctx, spec, runtime.Options{
+		Backend:       execution.Local{},
+		SkipCacheWarm: true,
+		ModelFactory: func(string, int) (agent.Model, error) {
+			return &scriptedModel{profile: profile, steps: []func([]agent.Message) (agent.Reply, error){
+				func([]agent.Message) (agent.Reply, error) {
+					resumedProviderCalls++
+					return agent.Reply{Content: "done", Finish: agent.FinishStop}, nil
+				},
+			}}, nil
+		},
+	})
+	if err != nil {
+		t.Fatalf("Open #2: %v", err)
+	}
+	defer func() { _ = coord2.Close() }()
+
+	if got := coord2.State().ModelCalls["helper-lib"]; got != 2 {
+		t.Fatalf("expected 2 journaled admissions recovered after reopen, got %d", got)
+	}
+	st, err := coord2.Run(ctx)
+	if err != nil {
+		t.Fatalf("Run #2: %v", err)
+	}
+	if resumedProviderCalls != 0 {
+		t.Fatalf("provider must not be called once the durable pool is exhausted, got %d calls", resumedProviderCalls)
+	}
+	n := st.Nodes["helper-lib"]
+	if n.Status != workflow.StatusFailed || !strings.Contains(n.FailReason, "budget exhausted") {
+		t.Fatalf("expected helper-lib failed on exhausted pool, got %s (%s)", n.Status, n.FailReason)
+	}
+	if st.TotalModelCalls() != 2 {
+		t.Fatalf("denied requests must not be journaled; total=%d", st.TotalModelCalls())
+	}
+}
+
+// Control-plane commands must operate on an existing ChangeSet without any
+// execution side effects (bootstrap, baseline capture, upstream ingest).
+func TestRuntime_ControlOnlyOpenHasNoExecutionSideEffects(t *testing.T) {
+	ctx := context.Background()
+	baseDirs, coreV2Dir, _ := buildThreeRepoFixture(t)
+	stateDir := filepath.Join(t.TempDir(), "state")
+	spec := runtime.ChangeSetSpec{
+		ID:             "cs-control-only",
+		StateDir:       stateDir,
+		ReleaseVersion: "v0.2.0",
+		Concurrency:    1,
+		Repos: []runtime.RepoSource{
+			{ID: "core-lib", Kind: workflow.KindExternal, Dir: baseDirs["core-lib"], TargetDir: coreV2Dir},
+			{ID: "helper-lib", Kind: workflow.KindAgentManaged, Dir: baseDirs["helper-lib"]},
+		},
+	}
+
+	// No ChangeSet yet: control mode must refuse and create nothing.
+	if _, err := runtime.Open(ctx, spec, runtime.Options{ControlOnly: true}); err == nil {
+		t.Fatal("control-only open must refuse to bootstrap a new ChangeSet")
+	}
+	if _, err := os.Stat(stateDir); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("control-only open must not create the state dir, stat err=%v", err)
+	}
+
+	// Bootstrap through the execution path (captures baselines, ingests core-lib v2).
+	coord, err := runtime.Open(ctx, spec, runtime.Options{Backend: execution.Local{}, SkipCacheWarm: true})
+	if err != nil {
+		t.Fatalf("bootstrap Open: %v", err)
+	}
+	seqAfterBootstrap := coord.State().LastSeq
+	_ = coord.Close()
+
+	// The upstream target moves on disk; an execution Open would ingest it, a
+	// control-only Open must not.
+	if err := os.WriteFile(filepath.Join(coreV2Dir, "extra.go"), []byte("package core\n\nconst Extra = 1\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	ctl, err := runtime.Open(ctx, spec, runtime.Options{ControlOnly: true})
+	if err != nil {
+		t.Fatalf("control-only Open: %v", err)
+	}
+	if got := ctl.State().LastSeq; got != seqAfterBootstrap {
+		t.Fatalf("control-only Open appended events: seq %d -> %d", seqAfterBootstrap, got)
+	}
+	if _, err := ctl.Run(ctx); !errors.Is(err, runtime.ErrControlOnly) {
+		t.Fatalf("Run must be refused in control-only mode, got %v", err)
+	}
+	if err := ctl.VerifyPredictiveRelease(ctx, runtime.ReleaseOptions{}); !errors.Is(err, runtime.ErrControlOnly) {
+		t.Fatalf("release must be refused in control-only mode, got %v", err)
+	}
+	if err := ctl.IngestUpstreamRevision(ctx, "core-lib", coreV2Dir, ""); !errors.Is(err, runtime.ErrControlOnly) {
+		t.Fatalf("upstream ingest must be refused in control-only mode, got %v", err)
+	}
+	if err := ctl.Cancel(ctx, "operator stop"); err != nil {
+		t.Fatalf("Cancel in control-only mode: %v", err)
+	}
+	if st := ctl.State(); st.LastSeq != seqAfterBootstrap+1 {
+		t.Fatalf("expected exactly the cancel event, seq %d -> %d", seqAfterBootstrap, st.LastSeq)
+	}
+	_ = ctl.Close()
+
+	// A spec that does not describe this ChangeSet fails closed.
+	wrong := spec
+	wrong.Repos = append(append([]runtime.RepoSource(nil), spec.Repos...),
+		runtime.RepoSource{ID: "app-svc", Kind: workflow.KindAgentManaged, Dir: baseDirs["app-svc"]})
+	if _, err := runtime.Open(ctx, wrong, runtime.Options{ControlOnly: true}); err == nil {
+		t.Fatal("control-only open with a mismatched spec must fail")
 	}
 }

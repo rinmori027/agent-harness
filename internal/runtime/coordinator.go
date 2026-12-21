@@ -35,7 +35,17 @@ type Options struct {
 	GoCacheSeedDir string
 	// SkipCacheWarm disables baseline GOCACHE seed pre-warming (useful in tiny unit tests).
 	SkipCacheWarm bool
+	// ControlOnly opens an EXISTING ChangeSet for control-plane commands
+	// (review, cancel, export, publish) without any execution side effects: it
+	// never bootstraps a ChangeSet, clones sources, warms caches, captures
+	// baselines or ingests upstream revisions, needs no Backend, and refuses
+	// Run / release / upstream ingest.
+	ControlOnly bool
 }
+
+// ErrControlOnly is returned when an execution operation is invoked on a
+// Coordinator opened with Options.ControlOnly.
+var ErrControlOnly = errors.New("coordinator opened in control-only mode")
 
 // NodeMetrics aggregates execution counters recorded during this Coordinator session.
 type NodeMetrics struct {
@@ -62,7 +72,6 @@ type Coordinator struct {
 
 	budgetMu     sync.Mutex
 	budgetLedger *budget.Ledger
-	fairPool     *FairCallPool
 	running      atomic.Bool
 
 	mu      sync.Mutex
@@ -79,15 +88,21 @@ func Open(ctx context.Context, spec ChangeSetSpec, opts Options) (*Coordinator, 
 	if err := spec.Validate(); err != nil {
 		return nil, err
 	}
-	if opts.Backend == nil {
-		return nil, errors.New("execution backend is required (use Docker or explicit Local)")
-	}
-	if err := os.MkdirAll(spec.StateDir, 0o755); err != nil {
-		return nil, err
-	}
-	for _, sub := range []string{"cas", "runs", "cache-seed", "budget"} {
-		if err := os.MkdirAll(filepath.Join(spec.StateDir, sub), 0o755); err != nil {
+	if opts.ControlOnly {
+		if _, err := os.Stat(workflow.JournalPath(spec.StateDir)); err != nil {
+			return nil, fmt.Errorf("no ChangeSet journal in %s (control commands never create one; run `harness run` first): %w", spec.StateDir, err)
+		}
+	} else {
+		if opts.Backend == nil {
+			return nil, errors.New("execution backend is required (use Docker or explicit Local)")
+		}
+		if err := os.MkdirAll(spec.StateDir, 0o755); err != nil {
 			return nil, err
+		}
+		for _, sub := range []string{"cas", "runs", "cache-seed", "budget"} {
+			if err := os.MkdirAll(filepath.Join(spec.StateDir, sub), 0o755); err != nil {
+				return nil, err
+			}
 		}
 	}
 
@@ -110,7 +125,7 @@ func Open(ctx context.Context, spec ChangeSetSpec, opts Options) (*Coordinator, 
 		}
 	}
 
-	repos, err := materializeRepos(spec.StateDir, spec.Repos)
+	repos, err := materializeRepos(spec.StateDir, spec.Repos, !opts.ControlOnly)
 	if err != nil {
 		_ = journal.Close()
 		return nil, err
@@ -182,14 +197,22 @@ func Open(ctx context.Context, spec ChangeSetSpec, opts Options) (*Coordinator, 
 		}
 		c.state = st
 	} else {
+		if opts.ControlOnly {
+			_ = journal.Close()
+			return nil, fmt.Errorf("ChangeSet journal in %s is empty (control commands never bootstrap)", spec.StateDir)
+		}
 		if err := c.bootstrapNewChangeSet(ctx); err != nil {
 			_ = journal.Close()
 			return nil, err
 		}
 	}
 
-	if spec.MaxTotalModelCalls > 0 {
-		c.fairPool = NewFairCallPool(spec.MaxTotalModelCalls, spec.MinNodeModelCalls, c.State)
+	if opts.ControlOnly {
+		if err := checkSpecMatchesState(spec, c.state); err != nil {
+			_ = journal.Close()
+			return nil, err
+		}
+		return c, nil
 	}
 
 	// Pre-warm trusted read-only GoCacheSeedDir once from baseline (or reuse caller's seed).
@@ -230,6 +253,28 @@ func Open(ctx context.Context, spec ChangeSetSpec, opts Options) (*Coordinator, 
 	}
 
 	return c, nil
+}
+
+// checkSpecMatchesState fails closed when a control command is pointed at a
+// ChangeSet whose nodes differ from the spec it was given (wrong state dir or
+// wrong spec file), since export/publish resolve sources from the spec.
+func checkSpecMatchesState(spec ChangeSetSpec, st workflow.State) error {
+	if st.ChangeSetID != "" && spec.ID != "" && st.ChangeSetID != spec.ID {
+		return fmt.Errorf("spec id %q does not match ChangeSet %q in %s", spec.ID, st.ChangeSetID, spec.StateDir)
+	}
+	if len(spec.Repos) != len(st.Nodes) {
+		return fmt.Errorf("spec declares %d repos but ChangeSet %s has %d nodes", len(spec.Repos), st.ChangeSetID, len(st.Nodes))
+	}
+	for _, r := range spec.Repos {
+		n := st.Nodes[r.ID]
+		if n == nil {
+			return fmt.Errorf("spec repo %s is not a node of ChangeSet %s", r.ID, st.ChangeSetID)
+		}
+		if n.Kind != r.Kind {
+			return fmt.Errorf("spec repo %s kind %s does not match ChangeSet node kind %s", r.ID, r.Kind, n.Kind)
+		}
+	}
+	return nil
 }
 
 // Close releases the exclusive FileJournal lock.
@@ -278,6 +323,9 @@ func (c *Coordinator) BudgetSnapshot() *budget.Snapshot {
 //     joins ALL in-flight node goroutines (zero orphan LLM/checkpoint workers).
 //  3. External delivery is completely decoupled into stateless Export / Publish.
 func (c *Coordinator) Run(ctx context.Context) (workflow.State, error) {
+	if c.opts.ControlOnly {
+		return c.State(), fmt.Errorf("%w: Run", ErrControlOnly)
+	}
 	if !c.running.CompareAndSwap(false, true) {
 		return c.State(), errors.New("coordinator Run is already active in this process")
 	}
@@ -331,7 +379,7 @@ func (c *Coordinator) Run(ctx context.Context) (workflow.State, error) {
 	for _, id := range initState.TopoOrder {
 		n := initState.Nodes[id]
 		if n.Kind == workflow.KindAgentManaged && n.Status == workflow.StatusRunning {
-			launch(n, n.LastCheckpoint)
+			launch(n, checkpointForAttempt(n))
 		}
 	}
 
@@ -406,6 +454,9 @@ func (c *Coordinator) Run(ctx context.Context) (workflow.State, error) {
 // EventContractFeedback, runs an incremental DAG repair pass, and retries
 // predictive release (up to maxContractRepairRounds times).
 func (c *Coordinator) RunReleaseWithFeedback(ctx context.Context, opts ReleaseOptions, maxContractRepairRounds int) error {
+	if c.opts.ControlOnly {
+		return fmt.Errorf("%w: release", ErrControlOnly)
+	}
 	for attempt := 0; attempt <= maxContractRepairRounds; attempt++ {
 		err := c.VerifyPredictiveRelease(ctx, opts)
 		if err == nil {
@@ -443,6 +494,9 @@ func (c *Coordinator) RunReleaseWithFeedback(ctx context.Context, opts ReleaseOp
 // into CAS, computes fail-closed static API/constant diff impacts for all
 // transitive AgentManaged downstreams, and appends EventUpstreamIngested.
 func (c *Coordinator) IngestUpstreamRevision(ctx context.Context, repoID, newDir, migrationGuide string) error {
+	if c.opts.ControlOnly {
+		return fmt.Errorf("%w: upstream ingest", ErrControlOnly)
+	}
 	if _, ok := c.repos[repoID]; !ok {
 		return fmt.Errorf("%w: %s", workflow.ErrUnknownNode, repoID)
 	}
@@ -682,12 +736,25 @@ func (c *Coordinator) commitNodeOutcome(ctx context.Context, repoID string, atte
 }
 
 func (c *Coordinator) appendEvent(ctx context.Context, evType workflow.EventType, payload any) error {
+	return c.appendEventChecked(ctx, evType, payload, nil)
+}
+
+// appendEventChecked runs precheck against the current state and appends the
+// event under the same lock, so check-then-append decisions (e.g. budget
+// admission) cannot race with concurrent node runners.
+func (c *Coordinator) appendEventChecked(ctx context.Context, evType workflow.EventType, payload any, precheck func(workflow.State) error) error {
 	ev, err := workflow.NewEvent(evType, payload)
 	if err != nil {
 		return err
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
+
+	if precheck != nil {
+		if err := precheck(c.state); err != nil {
+			return err
+		}
+	}
 
 	ev.Seq = c.state.LastSeq + 1
 	next, _, err := workflow.Apply(c.state, ev)
@@ -797,6 +864,16 @@ func openOrRecoverBudget(budgetRoot string, spec ChangeSetSpec, profile budget.P
 	}
 	nextDir := filepath.Join(budgetRoot, fmt.Sprintf("gen-%06d", len(gens)+1))
 	return budget.Activate(nextDir, recovered, time.Now().Add(deadlineDur))
+}
+
+// checkpointForAttempt returns the node's last checkpoint only when it was
+// written by the node's current attempt (defense in depth: the kernel already
+// clears LastCheckpoint on every NodeStarted).
+func checkpointForAttempt(n *workflow.NodeState) *workflow.CheckpointRef {
+	if n == nil || n.LastCheckpoint == nil || n.LastCheckpoint.Attempt != n.Attempt {
+		return nil
+	}
+	return n.LastCheckpoint
 }
 
 func parseTestKeys(encoded []string) []gate.TestKey {

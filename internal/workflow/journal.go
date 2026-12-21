@@ -20,6 +20,9 @@ import (
 
 const journalFileName = "events.journal"
 
+// JournalPath returns the journal file path inside rootDir.
+func JournalPath(rootDir string) string { return filepath.Join(rootDir, journalFileName) }
+
 var (
 	ErrJournalCorrupt  = errors.New("workflow journal corrupt")
 	ErrJournalPoisoned = errors.New("workflow journal writer poisoned after write/fsync failure")
@@ -198,51 +201,13 @@ func (j *FileJournal) loadAndRecoverLocked() ([]Event, error) {
 	if _, err := j.file.Seek(0, io.SeekStart); err != nil {
 		return nil, fmt.Errorf("seek journal start: %w", err)
 	}
-	reader := bufio.NewReader(j.file)
-	var (
-		events       []Event
-		validOffset  int64
-		expectedSeq  uint64 = 1
-		needsTrunc   bool
-		pendingBytes int64
-	)
-	for {
-		line, err := reader.ReadBytes('\n')
-		if len(line) == 0 && errors.Is(err, io.EOF) {
-			break
-		}
-		isEOF := errors.Is(err, io.EOF)
-		if err != nil && !isEOF {
-			return nil, fmt.Errorf("read journal at offset %d: %w", validOffset, err)
-		}
-		if isEOF && !bytes.HasSuffix(line, []byte("\n")) {
-			// Torn tail without newline: truncate cleanly back to validOffset.
-			needsTrunc = true
-			break
-		}
-		ev, parseErr := parseJournalLine(bytes.TrimSuffix(line, []byte("\n")))
-		if parseErr != nil {
-			// Check whether there is any data after this line.
-			_, peekErr := reader.Peek(1)
-			if errors.Is(peekErr, io.EOF) {
-				// Corrupt trailing record (power loss during write): recover by truncating.
-				needsTrunc = true
-				break
-			}
-			return nil, fmt.Errorf("%w at offset %d: %v", ErrJournalCorrupt, validOffset, parseErr)
-		}
-		if ev.Seq != expectedSeq {
-			return nil, fmt.Errorf("%w: seq %d expected %d at offset %d", ErrJournalCorrupt, ev.Seq, expectedSeq, validOffset)
-		}
-		events = append(events, ev)
-		expectedSeq++
-		pendingBytes = int64(len(line))
-		validOffset += pendingBytes
-		if isEOF {
-			break
-		}
+	events, validOffset, tornTail, err := scanJournal(j.file)
+	if err != nil {
+		return nil, err
 	}
-	if needsTrunc {
+	if tornTail {
+		// Only the exclusive writer may repair: truncate the torn tail back to
+		// the last valid record boundary.
 		if err := j.file.Truncate(validOffset); err != nil {
 			return nil, fmt.Errorf("truncate torn journal tail to %d: %w", validOffset, err)
 		}
@@ -254,6 +219,64 @@ func (j *FileJournal) loadAndRecoverLocked() ([]Event, error) {
 		return nil, fmt.Errorf("seek journal end after load: %w", err)
 	}
 	return events, nil
+}
+
+// ReadJournalSnapshot reads the committed prefix of the journal in rootDir
+// WITHOUT taking the writer lock and without modifying anything on disk, so
+// observers (e.g. `harness status`) can run while a coordinator is live.
+//
+// A torn or partially written final record is ignored rather than truncated:
+// it is either an append still in flight or crash debris that the next writer
+// will repair. Corruption before the final record still fails closed with
+// ErrJournalCorrupt. A missing journal returns an error wrapping os.ErrNotExist.
+func ReadJournalSnapshot(rootDir string) ([]Event, error) {
+	f, err := os.Open(filepath.Join(rootDir, journalFileName))
+	if err != nil {
+		return nil, fmt.Errorf("open journal for read: %w", err)
+	}
+	defer f.Close()
+	events, _, _, err := scanJournal(f)
+	return events, err
+}
+
+// scanJournal parses framed records from r and returns the valid events, the
+// byte offset just past the last valid record, and whether a torn/corrupt
+// final record follows it. It never writes.
+func scanJournal(r io.Reader) (events []Event, validOffset int64, tornTail bool, err error) {
+	reader := bufio.NewReader(r)
+	expectedSeq := uint64(1)
+	for {
+		line, readErr := reader.ReadBytes('\n')
+		if len(line) == 0 && errors.Is(readErr, io.EOF) {
+			break
+		}
+		isEOF := errors.Is(readErr, io.EOF)
+		if readErr != nil && !isEOF {
+			return nil, 0, false, fmt.Errorf("read journal at offset %d: %w", validOffset, readErr)
+		}
+		if isEOF && !bytes.HasSuffix(line, []byte("\n")) {
+			// Torn tail without newline.
+			return events, validOffset, true, nil
+		}
+		ev, parseErr := parseJournalLine(bytes.TrimSuffix(line, []byte("\n")))
+		if parseErr != nil {
+			if _, peekErr := reader.Peek(1); errors.Is(peekErr, io.EOF) {
+				// Corrupt trailing record (power loss during write).
+				return events, validOffset, true, nil
+			}
+			return nil, 0, false, fmt.Errorf("%w at offset %d: %v", ErrJournalCorrupt, validOffset, parseErr)
+		}
+		if ev.Seq != expectedSeq {
+			return nil, 0, false, fmt.Errorf("%w: seq %d expected %d at offset %d", ErrJournalCorrupt, ev.Seq, expectedSeq, validOffset)
+		}
+		events = append(events, ev)
+		expectedSeq++
+		validOffset += int64(len(line))
+		if isEOF {
+			break
+		}
+	}
+	return events, validOffset, false, nil
 }
 
 func parseJournalLine(line []byte) (Event, error) {

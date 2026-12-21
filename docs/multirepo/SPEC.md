@@ -42,7 +42,7 @@
 │  ├─ State = workflow.Fold(workflow.Apply, FileJournal)               │
 │  │    · 纯函数 Apply(State, Event) -> (State', []Effect, error)      │
 │  │    · 零外部 PR 状态；FileJournal: flock + CRC32 + fsync 标废       │
-│  ├─ 公平调用预算池 (runtime/fair_pool.go) & 上界账本 (budget):        │
+│  ├─ 公平调用准入 (runtime/fair_pool.go) & 上界账本 (budget):          │
 │  │    · 全局上限内为每个未完成受管节点预留保底调用数，杜绝下游饿死     │
 │  ├─ 静态影响分析 (runtime/impact.go + internal/graph):               │
 │  │    · SanitizedGoEnv 严格白名单（无宿主机密钥/CGO_ENABLED=0/local） │
@@ -86,7 +86,7 @@
 - **日志 `fsync` 故障防护**：`FileJournal.Append` 在写盘或 `fsync` 失败时截断回写前偏移并永久标废当前 writer（`ErrJournalPoisoned`），杜绝复用 `seq` 损坏日志。
 
 ### 3.2 公平调用预算池、步级恢复与契约失败回馈（`internal/runtime/fair_pool.go` + `runner.go`）
-- **每节点保底预算预留（`FairCallPool`）**：启用 `MaxTotalModelCalls` 时，内核按未完成 `AgentManaged` 节点动态预留每节点保底调用数（默认将总预算的 80% 均分保底、20% 作为共享突发池；已完成节点的未用额度自动回流共享池），在严格遵守总预算上限的同时杜绝早期节点多轮重试饿死下游节点。
+- **每节点保底预算预留（持久化公平准入，`CheckFairShare`）**：每次模型请求（含传输重试）发出前，在协调器锁内对当前折叠状态做公平份额检查并追加 `model_call_admitted` 事件（计数存于 `State.ModelCalls`，跨尝试与进程重启累计；崩溃只可能多计、不会少计）。启用 `MaxTotalModelCalls` 时，内核按未完成 `AgentManaged` 节点动态预留每节点保底调用数（默认将总预算的 80% 均分保底、20% 作为共享突发池；已完成节点的未用额度自动回流共享池），在严格遵守总预算上限的同时杜绝早期节点多轮重试饿死下游节点。
 - **发布期跨服务契约失败回馈（`RunReleaseWithFeedback`）**：当预测性发布阶段 `ContractGate` 的 `new→new` 黑盒探针失败时（例如调用方遗漏被调用方新增的必填 HTTP Header），`VerifyPredictiveRelease` 返回结构化 `*ContractFailureError`；协调器通过 `EventContractFeedback` 将脱敏后的契约失败诊断回馈给调用方节点（保留其已通过单测的 `ResumeWorkspaceCAS`），自动触发增量修复并复验发布。
 - **轮内与两轮间断点恢复**：`NodeRunner` 通过 `agent.Loop{Checkpoint}` 原子持久化工作区 CAS、`Continuation` 与压缩检查点；两轮之间崩溃（`PhaseDone`）若门禁未跑则只重跑门禁，若门禁已失败则带 `LastGate.Feedback` 直接进入下一轮；`retryingTransportModel` 仅对瞬时 `agent.ErrModelTransport` 在预算内执行最多 2 次指数退避重试。
 
@@ -120,4 +120,4 @@
 - **I3（产物与尝试单调）**：任何 `verified` / `ready_to_merge` 节点必有非空 `ActiveArtifactID`，且 `AgentManaged` 节点 `Attempt > 0`。
 - **I4（可合并完整性）**：任何 `ready_to_merge` 节点必已通过 `GOWORK=off` 预测性发布校验且无未解决风险或阻塞依赖。
 - **I5（终态一致）**：`ChangeSet.Status == completed` 当且仅当全部 `AgentManaged` 节点均处于 `ready_to_merge`。
-- **I6（预算与隔离）**：启用 `budget.Ledger` 时 `Known + Reserved + Unknown <= Limit` 跨崩溃守恒；启用 `FairCallPool` 时全局调用不超过上限且未完成节点保底不被抢占；验收禁止直接挂载可写 `GOCACHE`。
+- **I6（预算与隔离）**：启用 `budget.Ledger` 时 `Known + Reserved + Unknown <= Limit` 跨崩溃守恒；启用 `MaxTotalModelCalls` 时全局（已落盘准入的）调用不超过上限且未完成节点保底不被抢占；验收禁止直接挂载可写 `GOCACHE`。

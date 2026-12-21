@@ -367,10 +367,16 @@ Rules:
 				}
 				boundModel = bm
 			}
-			// Bounded backoff retry on transient ErrModelTransport (always inside budget accounting).
-			retryingModel := &retryingTransportModel{inner: boundModel, maxRetries: 2}
-			pooledModel := c.fairPool.Wrap(req.RepoID, retryingModel)
-			managedModel := &contextmgr.ManagedModel{Manager: ctxMgr, Inner: pooledModel}
+			// Every provider request (including each transport retry) is durably
+			// admitted against the ChangeSet-wide call pool before it is sent.
+			repoID, attempt := req.RepoID, req.Attempt
+			admitted := &admittedModel{
+				admit: func(ctx context.Context) error { return c.admitModelCall(ctx, repoID, attempt) },
+				inner: boundModel,
+			}
+			// Bounded backoff retry on transient ErrModelTransport; budget denials are not retried.
+			retryingModel := &retryingTransportModel{inner: admitted, maxRetries: 2}
+			managedModel := &contextmgr.ManagedModel{Manager: ctxMgr, Inner: retryingModel}
 
 			curRound := round
 			loop := agent.Loop{

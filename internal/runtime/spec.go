@@ -248,10 +248,15 @@ type materializedRepo struct {
 	Source       RepoSource
 }
 
-func materializeRepos(stateDir string, repos []RepoSource) (map[string]materializedRepo, error) {
+// materializeRepos resolves each repo's baseline (and optional target) source
+// directory. With allowFetch=false it never clones or creates directories and
+// fails if a git source has not been materialized yet.
+func materializeRepos(stateDir string, repos []RepoSource, allowFetch bool) (map[string]materializedRepo, error) {
 	srcRoot := filepath.Join(stateDir, "sources")
-	if err := os.MkdirAll(srcRoot, 0o755); err != nil {
-		return nil, err
+	if allowFetch {
+		if err := os.MkdirAll(srcRoot, 0o755); err != nil {
+			return nil, err
+		}
 	}
 	out := make(map[string]materializedRepo, len(repos))
 	for _, r := range repos {
@@ -265,6 +270,9 @@ func materializeRepos(stateDir string, repos []RepoSource) (map[string]materiali
 		} else {
 			dst := filepath.Join(srcRoot, r.ID, "base")
 			if _, err := os.Stat(dst); errors.Is(err, os.ErrNotExist) {
+				if !allowFetch {
+					return nil, fmt.Errorf("repo %s source not materialized at %s (control commands never clone)", r.ID, dst)
+				}
 				if err := gitCloneAtRef(r.GitURL, r.Ref, dst); err != nil {
 					return nil, fmt.Errorf("clone repo %s (%s@%s): %w", r.ID, r.GitURL, r.Ref, err)
 				}
@@ -286,6 +294,9 @@ func materializeRepos(stateDir string, repos []RepoSource) (map[string]materiali
 		} else if r.TargetRef != "" && r.GitURL != "" {
 			dst := filepath.Join(srcRoot, r.ID, "target")
 			if _, err := os.Stat(dst); errors.Is(err, os.ErrNotExist) {
+				if !allowFetch {
+					return nil, fmt.Errorf("repo %s target not materialized at %s (control commands never clone)", r.ID, dst)
+				}
 				if err := gitCloneAtRef(r.GitURL, r.TargetRef, dst); err != nil {
 					return nil, fmt.Errorf("clone repo %s target (%s@%s): %w", r.ID, r.GitURL, r.TargetRef, err)
 				}

@@ -30,6 +30,7 @@ const (
 	EventReleaseFailed      EventType = "release_failed"
 	EventReleaseCompleted   EventType = "release_completed"
 	EventContractFeedback   EventType = "contract_feedback"
+	EventModelCallAdmitted  EventType = "model_call_admitted"
 	EventChangeSetCanceled  EventType = "changeset_canceled"
 )
 
@@ -237,6 +238,15 @@ type ContractFeedbackPayload struct {
 	RepoID   string `json:"repo_id"`
 	Edge     string `json:"edge"`
 	Feedback string `json:"feedback"`
+}
+
+// ModelCallAdmittedPayload durably records that one model request of a running
+// node attempt was admitted against the ChangeSet-wide call budget. It is
+// appended BEFORE the provider is called, so a crash can only over-count (a
+// call admitted but never sent), never under-count.
+type ModelCallAdmittedPayload struct {
+	RepoID  string `json:"repo_id"`
+	Attempt int    `json:"attempt"`
 }
 
 // ChangeSetCanceledPayload cancels the ChangeSet cleanly.

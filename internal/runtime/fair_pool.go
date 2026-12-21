@@ -44,7 +44,10 @@ func fairShareFloor(st workflow.State, totalBudget, floorPerNode int) (floor, ma
 }
 
 // CheckFairShare decides, as a pure function of durable state, whether one more
-// model request for repoID may be admitted. totalBudget <= 0 disables the cap.
+// model request for repoID's work unit may be admitted. Shares are computed per
+// work unit (a unit of k repos reserves k floors and spends from one pool), so
+// a coarser granularity never changes the total budget, only how it is split.
+// totalBudget <= 0 disables the cap.
 func CheckFairShare(st workflow.State, repoID string, totalBudget, floorPerNode int) error {
 	if totalBudget <= 0 {
 		return nil
@@ -55,25 +58,56 @@ func CheckFairShare(st workflow.State, repoID string, totalBudget, floorPerNode 
 	}
 	floor, _ := fairShareFloor(st, totalBudget, floorPerNode)
 
-	reservedForOthers, unfinishedOthers := 0, 0
+	ownUnit := workflow.UnitOf(st.Nodes[repoID])
+	if ownUnit == "" {
+		ownUnit = repoID
+	}
+	type unitUse struct {
+		members, used int
+		finished      bool
+	}
+	units := map[string]*unitUse{}
+	var order []string
 	for _, id := range st.TopoOrder {
 		n := st.Nodes[id]
-		if id == repoID || n == nil || n.Kind != workflow.KindAgentManaged {
+		if n == nil || n.Kind != workflow.KindAgentManaged {
 			continue
 		}
-		if n.Status == workflow.StatusVerified || n.Status == workflow.StatusReadyToMerge {
+		uid := workflow.UnitOf(n)
+		u, ok := units[uid]
+		if !ok {
+			u = &unitUse{finished: true}
+			units[uid] = u
+			order = append(order, uid)
+		}
+		u.members++
+		u.used += st.ModelCalls[id]
+		if n.Status != workflow.StatusVerified && n.Status != workflow.StatusReadyToMerge {
+			u.finished = false
+		}
+	}
+
+	reservedForOthers, unfinishedOthers := 0, 0
+	for _, uid := range order {
+		u := units[uid]
+		if uid == ownUnit || u.finished {
 			continue
 		}
 		unfinishedOthers++
-		if need := floor - st.ModelCalls[id]; need > 0 {
+		if need := floor*u.members - u.used; need > 0 {
 			reservedForOthers += need
 		}
 	}
 
+	own := units[ownUnit]
+	ownUsed, ownFloor := 0, floor
+	if own != nil {
+		ownUsed, ownFloor = own.used, floor*own.members
+	}
 	remaining := totalBudget - used
-	if own := st.ModelCalls[repoID]; own >= floor && remaining <= reservedForOthers {
-		return fmt.Errorf("%w: node %s reached fair call share (%d used; remaining %d/%d reserved for %d unfinished sibling/downstream node(s))",
-			agent.ErrModelBudget, repoID, own, remaining, totalBudget, unfinishedOthers)
+	if ownUsed >= ownFloor && remaining <= reservedForOthers {
+		return fmt.Errorf("%w: unit %s reached fair call share (%d used; remaining %d/%d reserved for %d unfinished sibling/downstream unit(s))",
+			agent.ErrModelBudget, ownUnit, ownUsed, remaining, totalBudget, unfinishedOthers)
 	}
 	return nil
 }

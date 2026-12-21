@@ -93,6 +93,7 @@ func Apply(prev State, ev Event) (State, []Effect, error) {
 				BaselineArtifact: n.BaselineArtifact,
 				ActiveArtifactID: n.InitialArtifact,
 				PinnedUpstreams:  map[string]string{},
+				Unit:             n.Unit,
 			}
 		}
 		if len(p.TopoOrder) > 0 {
@@ -109,6 +110,9 @@ func Apply(prev State, ev Event) (State, []Effect, error) {
 		}
 		for _, id := range next.TopoOrder {
 			next.Nodes[id].TransitiveDeps = computeTransitiveDeps(next, id)
+		}
+		if err := validateUnits(next); err != nil {
+			return prev, nil, err
 		}
 
 	case EventBaselineCaptured:
@@ -169,6 +173,9 @@ func Apply(prev State, ev Event) (State, []Effect, error) {
 		}
 		if node.Kind != KindAgentManaged {
 			return prev, nil, fmt.Errorf("%w: cannot start external node %s", ErrInvalidTransition, p.RepoID)
+		}
+		if node.Unit != "" {
+			return prev, nil, fmt.Errorf("%w: node %s belongs to work unit %s; start it with unit_started", ErrInvalidTransition, p.RepoID, node.Unit)
 		}
 		if node.Status != StatusPending && node.Status != StatusStale && node.Status != StatusReverifyRequired {
 			return prev, nil, fmt.Errorf("%w: node %s cannot start from %s", ErrInvalidTransition, p.RepoID, node.Status)
@@ -251,31 +258,11 @@ func Apply(prev State, ev Event) (State, []Effect, error) {
 		if !ok {
 			return prev, nil, fmt.Errorf("%w: %s", ErrUnknownNode, p.RepoID)
 		}
-		if node.Status != StatusRunning || node.Attempt != p.Attempt {
-			return prev, nil, fmt.Errorf("%w: verify for %s attempt %d (current status=%s attempt=%d)", ErrStaleAttempt, p.RepoID, p.Attempt, node.Status, node.Attempt)
+		if err := checkNodeTerminal(node, p.Attempt, "verify"); err != nil {
+			return prev, nil, err
 		}
-		if p.ArtifactID == "" {
-			return prev, nil, fmt.Errorf("%w: verified event requires non-empty artifact_id", ErrInvalidTransition)
-		}
-		if upstreamsDrifted(next, node) {
-			node.ActiveArtifactID = p.ArtifactID
-			node.Status = StatusReverifyRequired
-			node.ReverifyOnly = false
-			break
-		}
-		prevArt := node.ActiveArtifactID
-		node.ActiveArtifactID = p.ArtifactID
-		node.ResumeWorkspaceCAS = ""
-		node.Status = StatusVerified
-		node.ReverifyOnly = false
-		node.PendingImpact = nil
-		node.ReviewFeedback = ""
-		node.AttentionReason = ""
-		node.GapReason = ""
-		node.FailReason = ""
-		if prevArt != "" && prevArt != p.ArtifactID {
-			abortInFlightRelease(&next, fmt.Sprintf("node %s produced new artifact %s", p.RepoID, p.ArtifactID))
-			propagateUpstreamChange(&next, p.RepoID, p.ArtifactID, p.DownstreamImpacts)
+		if err := applyVerified(&next, node, p.ArtifactID, p.DownstreamImpacts); err != nil {
+			return prev, nil, err
 		}
 
 	case EventNodeNeedsAttention:
@@ -287,15 +274,10 @@ func Apply(prev State, ev Event) (State, []Effect, error) {
 		if !ok {
 			return prev, nil, fmt.Errorf("%w: %s", ErrUnknownNode, p.RepoID)
 		}
-		if node.Status != StatusRunning || node.Attempt != p.Attempt {
-			return prev, nil, fmt.Errorf("%w: needs_attention for %s attempt %d", ErrStaleAttempt, p.RepoID, p.Attempt)
+		if err := checkNodeTerminal(node, p.Attempt, "needs_attention"); err != nil {
+			return prev, nil, err
 		}
-		if p.ArtifactID != "" {
-			node.ActiveArtifactID = p.ArtifactID
-		}
-		node.Status = StatusNeedsAttention
-		node.ReverifyOnly = false
-		node.AttentionReason = p.Reason
+		applyNeedsAttention(node, p.ArtifactID, p.Reason)
 
 	case EventNodeReverifyFailed:
 		var p NodeReverifyFailedPayload
@@ -306,14 +288,10 @@ func Apply(prev State, ev Event) (State, []Effect, error) {
 		if !ok {
 			return prev, nil, fmt.Errorf("%w: %s", ErrUnknownNode, p.RepoID)
 		}
-		if node.Status != StatusRunning || node.Attempt != p.Attempt {
-			return prev, nil, fmt.Errorf("%w: reverify_failed for %s attempt %d", ErrStaleAttempt, p.RepoID, p.Attempt)
+		if err := checkNodeTerminal(node, p.Attempt, "reverify_failed"); err != nil {
+			return prev, nil, err
 		}
-		node.Status = StatusStale
-		node.ReverifyOnly = false
-		if p.Feedback != "" {
-			node.ReviewFeedback = p.Feedback
-		}
+		applyReverifyFailed(node, p.Feedback)
 
 	case EventNodeBlocked:
 		var p NodeBlockedPayload
@@ -324,15 +302,10 @@ func Apply(prev State, ev Event) (State, []Effect, error) {
 		if !ok {
 			return prev, nil, fmt.Errorf("%w: %s", ErrUnknownNode, p.RepoID)
 		}
-		if node.Status != StatusRunning || node.Attempt != p.Attempt {
-			return prev, nil, fmt.Errorf("%w: blocked for %s attempt %d", ErrStaleAttempt, p.RepoID, p.Attempt)
+		if err := checkNodeTerminal(node, p.Attempt, "blocked"); err != nil {
+			return prev, nil, err
 		}
-		node.Status = StatusBlocked
-		node.ReverifyOnly = false
-		node.GapReason = p.Reason
-		if node.LastCheckpoint != nil && node.LastCheckpoint.WorkspaceCAS != "" {
-			node.ResumeWorkspaceCAS = node.LastCheckpoint.WorkspaceCAS
-		}
+		applyBlocked(node, p.Reason)
 
 	case EventNodeFailed:
 		var p NodeFailedPayload
@@ -343,15 +316,10 @@ func Apply(prev State, ev Event) (State, []Effect, error) {
 		if !ok {
 			return prev, nil, fmt.Errorf("%w: %s", ErrUnknownNode, p.RepoID)
 		}
-		if node.Status != StatusRunning || node.Attempt != p.Attempt {
-			return prev, nil, fmt.Errorf("%w: failed for %s attempt %d", ErrStaleAttempt, p.RepoID, p.Attempt)
+		if err := checkNodeTerminal(node, p.Attempt, "failed"); err != nil {
+			return prev, nil, err
 		}
-		node.Status = StatusFailed
-		node.ReverifyOnly = false
-		node.FailReason = p.Reason
-		if node.LastCheckpoint != nil && node.LastCheckpoint.WorkspaceCAS != "" {
-			node.ResumeWorkspaceCAS = node.LastCheckpoint.WorkspaceCAS
-		}
+		applyFailed(node, p.Reason)
 
 	case EventReviewApproved:
 		var p ReviewApprovedPayload
@@ -393,6 +361,15 @@ func Apply(prev State, ev Event) (State, []Effect, error) {
 		node.ReviewFeedback = p.Feedback
 		node.AttentionReason = ""
 		node.FailReason = ""
+		// A work unit fails as a whole, so a retry decision on one member
+		// re-opens its failed siblings too.
+		for _, sib := range unitSiblings(next, node) {
+			if sib.Status == StatusFailed {
+				sib.Status = StatusStale
+				sib.FailReason = ""
+				sib.ReviewFeedback = p.Feedback
+			}
+		}
 		invalidateTransitiveReady(&next, p.RepoID)
 		if next.Status == ChangeSetCompleted {
 			next.Status = ChangeSetActive
@@ -414,6 +391,15 @@ func Apply(prev State, ev Event) (State, []Effect, error) {
 		node.GapReason = ""
 		if p.Note != "" {
 			node.ReviewFeedback = p.Note
+		}
+		for _, sib := range unitSiblings(next, node) {
+			if sib.Status == StatusBlocked {
+				sib.Status = StatusStale
+				sib.GapReason = ""
+				if p.Note != "" {
+					sib.ReviewFeedback = p.Note
+				}
+			}
 		}
 
 	case EventMainAdvanced:
@@ -587,6 +573,27 @@ func Apply(prev State, ev Event) (State, []Effect, error) {
 			next.Status = ChangeSetActive
 		}
 
+	case EventUnitStarted:
+		var p UnitStartedPayload
+		if err := ev.DecodePayload(&p); err != nil {
+			return prev, nil, err
+		}
+		if err := applyUnitStarted(&next, p); err != nil {
+			return prev, nil, err
+		}
+		for _, id := range UnitMembers(next, p.UnitID) {
+			effects = append(effects, Effect{Kind: EffectRunNode, RepoID: id, Attempt: p.Attempt})
+		}
+
+	case EventUnitCompleted:
+		var p UnitCompletedPayload
+		if err := ev.DecodePayload(&p); err != nil {
+			return prev, nil, err
+		}
+		if err := applyUnitCompleted(&next, p); err != nil {
+			return prev, nil, err
+		}
+
 	case EventModelCallAdmitted:
 		var p ModelCallAdmittedPayload
 		if err := ev.DecodePayload(&p); err != nil {
@@ -642,7 +649,7 @@ func ReadyNodes(s State) []string {
 	var ready []string
 	for _, id := range s.TopoOrder {
 		n := s.Nodes[id]
-		if n == nil || n.Kind != KindAgentManaged {
+		if n == nil || n.Kind != KindAgentManaged || n.Unit != "" {
 			continue
 		}
 		if n.Status != StatusPending && n.Status != StatusStale && n.Status != StatusReverifyRequired {
@@ -735,6 +742,8 @@ func CheckInvariants(s State) []string {
 			}
 		}
 	}
+
+	violations = append(violations, checkUnitInvariants(s)...)
 
 	// I5: Terminal completed state requires all AgentManaged nodes ready_to_merge.
 	if s.Status == ChangeSetCompleted {

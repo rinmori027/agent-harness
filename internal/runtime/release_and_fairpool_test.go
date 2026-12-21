@@ -189,3 +189,30 @@ func TestRuntime_GoModOnlyBumpAndSubdirGitTagResolution(t *testing.T) {
 		t.Fatalf("expected BaselineResolution[mid-lib]=git_tag, got %+v", coord2.State().Release.BaselineResolution)
 	}
 }
+
+func TestCheckFairShare_UnitSharesPooledFloors(t *testing.T) {
+	st := workflow.State{
+		TopoOrder: []string{"idl", "sdk", "billing", "order"},
+		Nodes: map[string]*workflow.NodeState{
+			"idl":     {RepoID: "idl", Kind: workflow.KindExternal, Status: workflow.StatusVerified},
+			"sdk":     {RepoID: "sdk", Kind: workflow.KindAgentManaged, Status: workflow.StatusRunning, Unit: "u"},
+			"billing": {RepoID: "billing", Kind: workflow.KindAgentManaged, Status: workflow.StatusRunning, Unit: "u"},
+			"order":   {RepoID: "order", Kind: workflow.KindAgentManaged, Status: workflow.StatusPending},
+		},
+		ModelCalls: map[string]int{},
+	}
+	// The unit (2 repos) spends from one pool charged to its lead; order keeps its floor.
+	n := 0
+	for ; n < 40; n++ {
+		if err := runtime.CheckFairShare(st, "sdk", 36, 10); err != nil {
+			if !errors.Is(err, agent.ErrModelBudget) {
+				t.Fatal(err)
+			}
+			break
+		}
+		st.ModelCalls["sdk"]++
+	}
+	if n != 26 {
+		t.Fatalf("unit of 2 should get 36-10=26 calls while order is pending, got %d", n)
+	}
+}

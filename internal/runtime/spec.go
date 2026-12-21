@@ -115,6 +115,11 @@ type ChangeSetSpec struct {
 	Forge                 *ForgeSpec                           `json:"forge,omitempty"`
 	Budget                *BudgetSpec                          `json:"budget,omitempty"`
 	AutoRelease           bool                                 `json:"auto_release,omitempty"`
+	// Granularity selects how agent-managed repos are split into agent sessions:
+	// "per_module" (default), "single" or "adaptive". See units.go.
+	Granularity string `json:"granularity,omitempty"`
+	// MaxUnitRepos caps adaptive work-unit size (default 3).
+	MaxUnitRepos int `json:"max_unit_repos,omitempty"`
 }
 
 // LoadChangeSetSpec loads and validates a JSON ChangeSetSpec file, resolving
@@ -197,6 +202,14 @@ func (s *ChangeSetSpec) Validate() error {
 	}
 	if s.FrozenFeedback == "" {
 		s.FrozenFeedback = gate.FrozenFeedbackNames
+	}
+	switch s.Granularity {
+	case "", GranularityPerModule, GranularitySingle, GranularityAdaptive:
+	default:
+		return fmt.Errorf("spec.granularity %q must be %s, %s or %s", s.Granularity, GranularityPerModule, GranularitySingle, GranularityAdaptive)
+	}
+	if s.MaxUnitRepos < 0 {
+		return errors.New("spec.max_unit_repos must be >= 0")
 	}
 	seen := make(map[string]bool, len(s.Repos))
 	for i := range s.Repos {

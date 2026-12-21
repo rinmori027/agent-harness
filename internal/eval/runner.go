@@ -25,8 +25,27 @@ import (
 
 const (
 	ArmBaseline = "baseline_single_agent"
-	ArmRuntime  = "multirepo_runtime"
+	ArmRuntime  = "multirepo_runtime" // granularity per_module
+
+	// Granularity arms run the SAME runtime (identical tools, injected migration
+	// contracts, call sites, gates, frozen tests, total call budget and release
+	// pipeline); only the work-unit decomposition differs.
+	ArmRuntimeSingle   = "multirepo_runtime_single"
+	ArmRuntimeAdaptive = "multirepo_runtime_adaptive"
 )
+
+// ArmGranularity returns the runtime work-unit granularity of a runtime arm.
+func ArmGranularity(arm string) (string, bool) {
+	switch arm {
+	case ArmRuntime:
+		return runtime.GranularityPerModule, true
+	case ArmRuntimeSingle:
+		return runtime.GranularitySingle, true
+	case ArmRuntimeAdaptive:
+		return runtime.GranularityAdaptive, true
+	}
+	return "", false
+}
 
 // RunConfig controls a fair multi-repo A/B evaluation run.
 type RunConfig struct {
@@ -90,6 +109,10 @@ type TrialResult struct {
 	InfraRetries        int     `json:"infra_retries,omitempty"`
 	DurationSeconds     float64 `json:"duration_seconds"`
 	Error               string  `json:"error,omitempty"`
+	// Runtime arms: the work-unit decomposition actually used.
+	Granularity string              `json:"granularity,omitempty"`
+	AgentUnits  int                 `json:"agent_units,omitempty"` // number of agent sessions (work units)
+	Units       map[string][]string `json:"units,omitempty"`       // multi-repo units only
 }
 
 // ArmAggregate summarizes statistics for one arm across all trials.
@@ -216,8 +239,8 @@ func RunBenchmark(ctx context.Context, cfg RunConfig) (BenchmarkReport, error) {
 					switch arm {
 					case ArmBaseline:
 						tr = runBaselineTrial(runCtx, cfg, task, rep, seedDir, topo)
-					case ArmRuntime:
-						tr = runRuntimeTrial(runCtx, cfg, task, rep, seedDir, topo)
+					case ArmRuntime, ArmRuntimeSingle, ArmRuntimeAdaptive:
+						tr = runRuntimeTrial(runCtx, cfg, task, rep, seedDir, topo, arm)
 					default:
 						cancel()
 						return BenchmarkReport{}, fmt.Errorf("unknown arm %q", arm)
@@ -437,13 +460,15 @@ Rules:
 
 // runRuntimeTrial executes Arm B (Multi-Repo Runtime Coordinator) under the
 // EXACT SAME TotalModelCallBudget, MaxRounds, Gate pipeline, and Docker backend.
-func runRuntimeTrial(ctx context.Context, cfg RunConfig, task TaskSpec, repeat int, seedDir string, topo multirepo.TopologyManifest) TrialResult {
+func runRuntimeTrial(ctx context.Context, cfg RunConfig, task TaskSpec, repeat int, seedDir string, topo multirepo.TopologyManifest, arm string) TrialResult {
 	start := time.Now()
+	granularity, _ := ArmGranularity(arm)
 	tr := TrialResult{
-		TaskID:    task.ID,
-		TaskTitle: task.Title,
-		Arm:       ArmRuntime,
-		Repeat:    repeat,
+		TaskID:      task.ID,
+		TaskTitle:   task.Title,
+		Arm:         arm,
+		Repeat:      repeat,
+		Granularity: granularity,
 	}
 
 	tmpRoot, err := os.MkdirTemp("", fmt.Sprintf("eval-rt-%s-*", task.ID))
@@ -544,6 +569,7 @@ func runRuntimeTrial(ctx context.Context, cfg RunConfig, task TaskSpec, repeat i
 		Services:              services,
 		ContractEdges:         edges,
 		AutoRelease:           false,
+		Granularity:           granularity,
 	}
 
 	coord, err := runtime.Open(ctx, spec, runtime.Options{
@@ -560,6 +586,7 @@ func runRuntimeTrial(ctx context.Context, cfg RunConfig, task TaskSpec, repeat i
 	}
 	defer func() { _ = coord.Close() }()
 
+	tr.AgentUnits, tr.Units = summarizeUnits(coord.State())
 	st, err := coord.Run(ctx)
 	if err != nil {
 		tr.Error = fmt.Sprintf("runtime.Run: %v", err)
@@ -619,6 +646,30 @@ func runRuntimeTrial(ctx context.Context, cfg RunConfig, task TaskSpec, repeat i
 	tr.EstimatedCostUSD = EstimateCacheAdjustedCostUSD(u.InputTokens, u.OutputTokens, u.CacheHitTokens, u.CacheMissTokens)
 	tr.DurationSeconds = time.Since(start).Seconds()
 	return tr
+}
+
+// summarizeUnits returns the number of agent sessions (work units) and the
+// multi-repo units of a ChangeSet.
+func summarizeUnits(st workflow.State) (int, map[string][]string) {
+	seen := map[string]bool{}
+	var units map[string][]string
+	for _, id := range st.TopoOrder {
+		n := st.Nodes[id]
+		if n == nil || n.Kind != workflow.KindAgentManaged {
+			continue
+		}
+		uid := workflow.UnitOf(n)
+		if !seen[uid] {
+			seen[uid] = true
+			if n.Unit != "" {
+				if units == nil {
+					units = map[string][]string{}
+				}
+				units[uid] = workflow.UnitMembers(st, uid)
+			}
+		}
+	}
+	return len(seen), units
 }
 
 func verifyAllManagedOverlay(ctx context.Context, backend execution.Executor, task TaskSpec, baseDirs, workDirs map[string]string, baselinePassed map[string][]gate.TestKey, seedDir string) (bool, string) {
@@ -884,15 +935,19 @@ func FormatMarkdownReport(rep BenchmarkReport) string {
 	}
 
 	b.WriteString("\n## Per-Trial Results\n\n")
-	b.WriteString("| Task | Rep | Arm | Overlay | GOWORK=off | Contract | All | Calls | Tokens | Cache Hit | Cost | Duration | Error |\n")
-	b.WriteString("|---|---:|---|---|---|---|---|---:|---:|---:|---:|---:|---|\n")
+	b.WriteString("| Task | Rep | Arm | Units | Overlay | GOWORK=off | Contract | All | Calls | Tokens | Cache Hit | Cost | Duration | Error |\n")
+	b.WriteString("|---|---:|---|---:|---|---|---|---|---:|---:|---:|---:|---:|---|\n")
 	for _, t := range rep.Trials {
 		errCell := strings.ReplaceAll(strings.TrimSpace(t.Error), "\n", " ")
 		if len(errCell) > 80 {
 			errCell = errCell[:80] + "..."
 		}
-		fmt.Fprintf(&b, "| `%s` | %d | `%s` | %v | %v | %v | %v | %d | %d | %.0f%% | $%.4f | %.1fs | %s |\n",
-			t.TaskID, t.Repeat, t.Arm, t.OverlayPassed, t.GoWorkOffPassed, t.IntegrationPassed, t.AllPassed,
+		units := "-"
+		if t.AgentUnits > 0 {
+			units = fmt.Sprint(t.AgentUnits)
+		}
+		fmt.Fprintf(&b, "| `%s` | %d | `%s` | %s | %v | %v | %v | %v | %d | %d | %.0f%% | $%.4f | %.1fs | %s |\n",
+			t.TaskID, t.Repeat, t.Arm, units, t.OverlayPassed, t.GoWorkOffPassed, t.IntegrationPassed, t.AllPassed,
 			t.LLMCalls, t.TotalTokens, t.CacheHitRate*100, t.EstimatedCostUSD, t.DurationSeconds, errCell)
 	}
 	return b.String()

@@ -110,6 +110,14 @@
 - 基线一次性预热只读 `GoCacheSeedDir`；验收在 `--network=none --read-only --cap-drop=ALL --user=65534:65534` 容器中复制只读种子至私有 tmpfs（单仓完整门禁 ~4s，零缓存投毒），`GoTestGate` 与 `FrozenTestGate` 分容器运行；Agent 修复循环复用长寿 `execution.Session`（`docker exec` 单次 ~130ms）。
 - **防作弊与威胁模型**：`GoTestGate` 强制 fail-closed 基线通过集核对；`FrozenTestGate` 默认 `FrozenFeedbackNames` 脱敏回喂 + 随机 Nonce AST 注入（针对 LLM reward hacking，强对抗隔离由进程外黑盒 `ContractGate` 提供）。
 
+### 3.7 工作单元：空间分解粒度（`internal/workflow/units.go` + `internal/runtime/units.go` + `unit_runner.go`）
+- **两个"单元"分离**：*验收/交付单元*始终是仓库（每仓独立 `go.mod`、测试、门禁、产物、发布与 PR）；*Agent 编辑单元*（work unit）可以是一组仓库，由同一个 Agent 会话共同修改。仓库是最小可分解单元，因为它是最小的"可独立验证 + 输入封闭（只依赖已钉住的上游产物）"单元。
+- **为什么要合并**：当上游仓自身导出 API 必须随外部变更而改形（例如外部类型被替换，而该类型出现在上游仓的导出签名里），下游无法在上游新 API 出现前完成；拆成两个 Agent 会产生交接成本（等待、重读、按新 API 再改一轮）。同一会话共同编辑可消除交接；代价是失去并行与更大的上下文。
+- **粒度策略** `spec.granularity`：`per_module`（默认，每仓一会话）、`single`（全部受管仓一会话）、`adaptive`（沿"预测会传播 API 变更"的边合并）。`adaptive` 的预测器为静态"类型泄漏"：外部仓 API diff 给出变更符号与变更类型；受管仓若引用了变更符号且其导出签名提到变更类型，则其这些导出符号被预测为将改形（并沿拓扑序继续传播）；下游引用了这些预测改形符号的边被判为传播边，按共享符号数从强到弱贪心合并，受 `max_unit_repos`（默认 3）与凸性约束。该预测器刻意保守：能识别"变更类型是我的 API 一部分"，识别不了"我必须把新参数穿透到我的 API"；预测失误正是后续"接口先行的推测并行"要吸收的部分。`harness analyze` 逐边打印 merge/split 理由。
+- **内核规则**：单元成员在创建时固定，且单元必须凸（单元外的受管仓不得位于两个成员之间的依赖路径上，从而单元级图无环）；成员通过 `unit_started` 以同一 attempt 原子启动、通过 `unit_completed` 原子结束（不允许逐个成员结束）；单元就绪条件为无成员运行或待人工、至少一个成员需要工作、且所有*单元外*依赖已验证；单元内依赖是共同编辑的，不作为就绪前置条件，在完成时重新钉到兄弟成员的新产物。对失败/阻塞单元的人工 reject/resolve-gap 会重新打开整个单元。
+- **执行**：单元工作区是一个父目录，每个成员一个子目录；单元外上游从 CAS 只读钉住，单元内上游在门禁与 `go_check` 中以*实时*工作区叠加；`go_check` 对每个成员在各自沙箱会话中构建测试；门禁对每个成员独立运行，全部通过才算单元通过；检查点（整个父目录快照）与模型调用准入记在 lead 成员上；每轮调用/工具上限按成员数线性放大，ChangeSet 总调用预算不变，公平份额按单元计算（k 个仓的单元预留 k 份保底）。单仓单元走与原先完全一致的布局、提示词与工具。
+- **评测**：`multirepo_runtime`（per_module）、`multirepo_runtime_single`、`multirepo_runtime_adaptive` 三个臂运行同一运行时，工具、注入的迁移契约与调用点、门禁、冻结测试、总调用预算与发布流水线完全一致，只有分解粒度不同；`baseline_single_agent` 是另一套 harness，仅作历史对照。
+
 ---
 
 ## 4. 可检验不变量（纯本地封闭内核）
@@ -121,3 +129,4 @@
 - **I4（可合并完整性）**：任何 `ready_to_merge` 节点必已通过 `GOWORK=off` 预测性发布校验且无未解决风险或阻塞依赖。
 - **I5（终态一致）**：`ChangeSet.Status == completed` 当且仅当全部 `AgentManaged` 节点均处于 `ready_to_merge`。
 - **I6（预算与隔离）**：启用 `budget.Ledger` 时 `Known + Reserved + Unknown <= Limit` 跨崩溃守恒；启用 `MaxTotalModelCalls` 时全局（已落盘准入的）调用不超过上限且未完成节点保底不被抢占；验收禁止直接挂载可写 `GOCACHE`。
+- **I7（工作单元原子性）**：多仓工作单元的全部成员始终共享同一 attempt，且要么全部 `running`、要么全部不在 `running`。

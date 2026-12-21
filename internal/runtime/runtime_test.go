@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"sync"
 	"testing"
@@ -1437,5 +1438,172 @@ func TestRuntime_ControlOnlyOpenHasNoExecutionSideEffects(t *testing.T) {
 		runtime.RepoSource{ID: "app-svc", Kind: workflow.KindAgentManaged, Dir: baseDirs["app-svc"]})
 	if _, err := runtime.Open(ctx, wrong, runtime.Options{ControlOnly: true}); err == nil {
 		t.Fatal("control-only open with a mismatched spec must fail")
+	}
+}
+
+// unitEditCalls threads the new tenant parameter through helper-lib's OWN API
+// and updates its caller in app-svc: a cross-repo change one unit session can
+// make atomically (paths are prefixed with the repo directory).
+func unitEditCalls() []agent.ToolCall {
+	return []agent.ToolCall{
+		replaceCall("u1", "helper-lib/helper.go", `func Format(name string) string { return "[" + core.Greet(name) + "]" }`,
+			`func Format(tenant, name string) string { return "[" + core.Greet(tenant, name) + "]" }`),
+		replaceCall("u2", "helper-lib/helper_test.go", `if got := Format("bob"); got != "[hi:bob]" {`,
+			`if got := Format("t", "bob"); got != "[t/hi:bob]" {`),
+		replaceCall("u3", "app-svc/app.go", `core.Greet(name) + "|" + helper.Format(name)`,
+			`core.Greet("t", name) + "|" + helper.Format("t", name)`),
+		replaceCall("u4", "app-svc/app_test.go", `"hi:carol|[hi:carol]"`, `"t/hi:carol|[t/hi:carol]"`),
+	}
+}
+
+func unitSpec(t *testing.T, id string) (runtime.ChangeSetSpec, string) {
+	t.Helper()
+	baseDirs, coreV2Dir, _ := buildThreeRepoFixture(t)
+	return runtime.ChangeSetSpec{
+		ID:                 id,
+		StateDir:           filepath.Join(t.TempDir(), "state"),
+		ReleaseVersion:     "v0.2.0",
+		Concurrency:        2,
+		Granularity:        runtime.GranularitySingle,
+		MaxTotalModelCalls: 20,
+		Repos: []runtime.RepoSource{
+			{ID: "core-lib", Kind: workflow.KindExternal, Dir: baseDirs["core-lib"], TargetDir: coreV2Dir},
+			{ID: "helper-lib", Kind: workflow.KindAgentManaged, Dir: baseDirs["helper-lib"]},
+			{ID: "app-svc", Kind: workflow.KindAgentManaged, Dir: baseDirs["app-svc"]},
+		},
+	}, coreV2Dir
+}
+
+func TestRuntime_MultiRepoUnitCoEditsCrossRepoAPIChange(t *testing.T) {
+	ctx := context.Background()
+	spec, _ := unitSpec(t, "cs-unit-single")
+	profile := testBudgetProfile()
+
+	var factoryRepos []string
+	var checkOutput string
+	coord, err := runtime.Open(ctx, spec, runtime.Options{
+		Backend:       execution.Local{},
+		SkipCacheWarm: true,
+		ModelFactory: func(repoID string, _ int) (agent.Model, error) {
+			factoryRepos = append(factoryRepos, repoID)
+			return &scriptedModel{profile: profile, steps: []func([]agent.Message) (agent.Reply, error){
+				func(msgs []agent.Message) (agent.Reply, error) {
+					sys := msgs[0].Content
+					if !strings.Contains(sys, "WORK UNIT") || !strings.Contains(sys, "helper-lib + app-svc") {
+						return agent.Reply{}, fmt.Errorf("unit system prompt missing unit framing:\n%s", sys)
+					}
+					return agent.Reply{ToolCalls: unitEditCalls(), Finish: agent.FinishToolCalls}, nil
+				},
+				func([]agent.Message) (agent.Reply, error) {
+					return agent.Reply{ToolCalls: []agent.ToolCall{{ID: "chk", Name: "go_check", Arguments: `{"kind":"test"}`}}, Finish: agent.FinishToolCalls}, nil
+				},
+				func(msgs []agent.Message) (agent.Reply, error) {
+					for _, m := range msgs {
+						if m.Role == agent.RoleTool && m.ToolCallID == "chk" {
+							checkOutput = m.Content
+						}
+					}
+					return agent.Reply{Content: "done", Finish: agent.FinishStop}, nil
+				},
+			}}, nil
+		},
+	})
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	defer func() { _ = coord.Close() }()
+
+	st0 := coord.State()
+	if st0.Nodes["helper-lib"].Unit != "unit:helper-lib" || st0.Nodes["app-svc"].Unit != "unit:helper-lib" {
+		t.Fatalf("expected both agent repos in unit:helper-lib, got %q / %q", st0.Nodes["helper-lib"].Unit, st0.Nodes["app-svc"].Unit)
+	}
+
+	st, err := coord.Run(ctx)
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	for _, id := range []string{"helper-lib", "app-svc"} {
+		if n := st.Nodes[id]; n.Status != workflow.StatusVerified {
+			t.Fatalf("%s = %s (%s)", id, n.Status, n.FailReason)
+		}
+	}
+	if !reflect.DeepEqual(factoryRepos, []string{"helper-lib"}) {
+		t.Fatalf("expected exactly one agent session (lead helper-lib), got %v", factoryRepos)
+	}
+	if !strings.Contains(checkOutput, "=== helper-lib ===") || !strings.Contains(checkOutput, "=== app-svc ===") || !strings.Contains(checkOutput, "go test passed") {
+		t.Fatalf("unit go_check must test every member:\n%s", checkOutput)
+	}
+	if got, want := st.Nodes["app-svc"].PinnedUpstreams["helper-lib"], st.Nodes["helper-lib"].ActiveArtifactID; got != want {
+		t.Fatalf("app-svc must be pinned to its sibling's verified artifact: %q != %q", got, want)
+	}
+	if st.ModelCalls["helper-lib"] != 3 || st.ModelCalls["app-svc"] != 0 {
+		t.Fatalf("unit calls must be charged to the lead: %v", st.ModelCalls)
+	}
+	// The verified artifacts are per repo (delivery stays per repo).
+	dir := filepath.Join(t.TempDir(), "app")
+	if err := coord.CAS().RestoreToNewDir(ctx, st.Nodes["app-svc"].ActiveArtifactID, dir); err != nil {
+		t.Fatal(err)
+	}
+	if raw, _ := os.ReadFile(filepath.Join(dir, "app.go")); !strings.Contains(string(raw), `helper.Format("t", name)`) {
+		t.Fatalf("app-svc artifact missing co-edit:\n%s", raw)
+	}
+}
+
+func TestRuntime_MultiRepoUnitCrashResumesFromLeadCheckpoint(t *testing.T) {
+	ctx := context.Background()
+	spec, _ := unitSpec(t, "cs-unit-resume")
+	profile := testBudgetProfile()
+
+	run1Ctx, cancel := context.WithCancel(ctx)
+	coord1, err := runtime.Open(ctx, spec, runtime.Options{
+		Backend: execution.Local{}, SkipCacheWarm: true,
+		ModelFactory: func(string, int) (agent.Model, error) {
+			return &scriptedModel{profile: profile, steps: []func([]agent.Message) (agent.Reply, error){
+				func([]agent.Message) (agent.Reply, error) {
+					return agent.Reply{ToolCalls: unitEditCalls(), Finish: agent.FinishToolCalls}, nil
+				},
+				func([]agent.Message) (agent.Reply, error) { cancel(); return agent.Reply{}, context.Canceled },
+			}}, nil
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := coord1.Run(run1Ctx); err == nil {
+		t.Fatal("run #1 should be interrupted")
+	}
+	_ = coord1.Close()
+
+	coord2, err := runtime.Open(ctx, spec, runtime.Options{
+		Backend: execution.Local{}, SkipCacheWarm: true,
+		ModelFactory: func(string, int) (agent.Model, error) {
+			return &scriptedModel{profile: profile, steps: []func([]agent.Message) (agent.Reply, error){
+				func(msgs []agent.Message) (agent.Reply, error) {
+					for _, m := range msgs {
+						if m.Role == agent.RoleTool {
+							return agent.Reply{Content: "resumed", Finish: agent.FinishStop}, nil
+						}
+					}
+					return agent.Reply{}, fmt.Errorf("resumed continuation lost the unit's tool results")
+				},
+			}}, nil
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = coord2.Close() }()
+	pre := coord2.State()
+	if pre.Nodes["helper-lib"].Status != workflow.StatusRunning || pre.Nodes["app-svc"].Status != workflow.StatusRunning || pre.Nodes["helper-lib"].LastCheckpoint == nil {
+		t.Fatalf("both members should be running with a lead checkpoint: %+v / %+v", pre.Nodes["helper-lib"], pre.Nodes["app-svc"])
+	}
+	st, err := coord2.Run(ctx)
+	if err != nil {
+		t.Fatalf("Run #2: %v", err)
+	}
+	for _, id := range []string{"helper-lib", "app-svc"} {
+		if n := st.Nodes[id]; n.Status != workflow.StatusVerified || n.Attempt != 1 {
+			t.Fatalf("%s = %s attempt %d (%s)", id, n.Status, n.Attempt, n.FailReason)
+		}
 	}
 }

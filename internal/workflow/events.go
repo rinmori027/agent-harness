@@ -31,6 +31,8 @@ const (
 	EventReleaseCompleted   EventType = "release_completed"
 	EventContractFeedback   EventType = "contract_feedback"
 	EventModelCallAdmitted  EventType = "model_call_admitted"
+	EventUnitStarted        EventType = "unit_started"
+	EventUnitCompleted      EventType = "unit_completed"
 	EventChangeSetCanceled  EventType = "changeset_canceled"
 )
 
@@ -75,6 +77,9 @@ type NodeInitSpec struct {
 	InitialArtifact  string   `json:"initial_artifact,omitempty"`
 	BaselineCommit   string   `json:"baseline_commit,omitempty"`
 	BaselineArtifact string   `json:"baseline_artifact,omitempty"`
+	// Unit groups agent-managed nodes that one agent session edits together.
+	// Empty means the node is its own unit.
+	Unit string `json:"unit,omitempty"`
 }
 
 // ChangeSetCreatedPayload initializes the ChangeSet DAG.
@@ -252,4 +257,34 @@ type ModelCallAdmittedPayload struct {
 // ChangeSetCanceledPayload cancels the ChangeSet cleanly.
 type ChangeSetCanceledPayload struct {
 	Reason string `json:"reason,omitempty"`
+}
+
+// UnitStartedPayload atomically starts every member of a multi-repo work unit
+// under one shared attempt number. PinnedUpstreams carries, per member, the
+// active artifacts of its dependencies OUTSIDE the unit (intra-unit
+// dependencies are co-edited and are re-pinned at completion).
+type UnitStartedPayload struct {
+	UnitID          string                       `json:"unit_id"`
+	Attempt         int                          `json:"attempt"`
+	ReverifyOnly    bool                         `json:"reverify_only,omitempty"`
+	PinnedUpstreams map[string]map[string]string `json:"pinned_upstreams,omitempty"`
+}
+
+// UnitMemberOutcome is one member's terminal result inside UnitCompletedPayload.
+type UnitMemberOutcome struct {
+	RepoID            string                    `json:"repo_id"`
+	Status            NodeStatus                `json:"status"`
+	ArtifactID        string                    `json:"artifact_id,omitempty"`
+	EvidenceRef       string                    `json:"evidence_ref,omitempty"`
+	Reason            string                    `json:"reason,omitempty"`
+	Feedback          string                    `json:"feedback,omitempty"`
+	DownstreamImpacts map[string]*ImpactSummary `json:"downstream_impacts,omitempty"`
+}
+
+// UnitCompletedPayload atomically records the terminal outcome of every member
+// of a work unit attempt, so no member is ever left running alone.
+type UnitCompletedPayload struct {
+	UnitID  string              `json:"unit_id"`
+	Attempt int                 `json:"attempt"`
+	Members []UnitMemberOutcome `json:"members"`
 }

@@ -131,6 +131,9 @@ type NodeState struct {
 	GapReason          string            `json:"gap_reason,omitempty"`
 	AttentionReason    string            `json:"attention_reason,omitempty"`
 	FailReason         string            `json:"fail_reason,omitempty"`
+	// Unit names the multi-repo work unit this node is executed in (empty for a
+	// node that is its own unit). Units are fixed at ChangeSet creation.
+	Unit string `json:"unit,omitempty"`
 }
 
 func (n *NodeState) clone() *NodeState {

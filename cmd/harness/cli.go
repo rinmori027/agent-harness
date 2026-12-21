@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -17,7 +18,6 @@ import (
 	"github.com/secacy/agent-harness/internal/deepseek"
 	"github.com/secacy/agent-harness/internal/eval"
 	"github.com/secacy/agent-harness/internal/execution"
-	"github.com/secacy/agent-harness/internal/graph"
 	"github.com/secacy/agent-harness/internal/runtime"
 	"github.com/secacy/agent-harness/internal/workflow"
 )
@@ -67,7 +67,7 @@ Usage:
   harness publish --spec <changeset.json>
   harness cancel  --spec <changeset.json> [--reason <msg>]
   harness analyze --spec <changeset.json>
-  harness eval    [--tasks all|T01,T02] [--arms baseline,runtime] [--repeats 1] [--budget 24] [--rounds 3] [--out <dir>] [--unsafe-local]
+  harness eval    [--tasks all|T01,T02] [--arms baseline,runtime,single,adaptive] [--repeats 1] [--budget 24] [--rounds 3] [--out <dir>] [--unsafe-local]
   harness eval    --scaling [--sizes 4,8,16] [--arms baseline,runtime] [--concurrency 3] [--out <dir>] [--unsafe-local]
 
 Environment (.env supported automatically):
@@ -360,6 +360,7 @@ func cmdCancel(ctx context.Context, args []string) error {
 func cmdAnalyze(args []string) error {
 	fs := flag.NewFlagSet("analyze", flag.ContinueOnError)
 	specPath := fs.String("spec", "", "path to ChangeSet JSON spec")
+	granularity := fs.String("granularity", "", "override spec.granularity for this analysis (per_module|single|adaptive)")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -370,22 +371,10 @@ func cmdAnalyze(args []string) error {
 	if err != nil {
 		return err
 	}
-	var repoSpecs []graph.RepoSpec
-	for _, r := range spec.Repos {
-		if r.Dir == "" {
-			return fmt.Errorf("analyze currently requires local dir for repo %s", r.ID)
-		}
-		mode := graph.ModeAgentManaged
-		if r.Kind == workflow.KindExternal {
-			mode = graph.ModeExternal
-		}
-		repoSpecs = append(repoSpecs, graph.RepoSpec{ID: r.ID, Dir: r.Dir, Mode: mode})
+	if *granularity != "" {
+		spec.Granularity = *granularity
 	}
-	var edges []graph.ServiceEdge
-	for _, e := range spec.ContractEdges {
-		edges = append(edges, graph.ServiceEdge{FromRepo: e.From, ToRepo: e.To, Protocol: e.Protocol, Contract: e.Contract})
-	}
-	dag, err := graph.BuildDAGWithTopology(repoSpecs, edges)
+	plan, dag, err := runtime.PlanWorkUnits(context.Background(), spec)
 	if err != nil {
 		return err
 	}
@@ -394,7 +383,30 @@ func cmdAnalyze(args []string) error {
 		n := dag.Nodes[id]
 		fmt.Printf("  %-18s mode=%-13s compile_deps=%v runtime_deps=%v\n", id, n.Mode, n.CompileDeps, n.RuntimeDeps)
 	}
+	fmt.Printf("Work units (granularity=%s):\n", plan.Granularity)
+	if len(plan.Units) == 0 {
+		fmt.Println("  every agent-managed repo is its own unit")
+	}
+	for _, uid := range sortedStringKeys(plan.Units) {
+		fmt.Printf("  %-24s %s\n", uid, strings.Join(plan.Units[uid], " + "))
+	}
+	for _, e := range plan.Edges {
+		mark := "split"
+		if e.Merged {
+			mark = "merge"
+		}
+		fmt.Printf("  [%s] %s -> %s: %s\n", mark, e.From, e.To, e.Reason)
+	}
 	return nil
+}
+
+func sortedStringKeys[V any](m map[string]V) []string {
+	out := make([]string, 0, len(m))
+	for k := range m {
+		out = append(out, k)
+	}
+	slices.Sort(out)
+	return out
 }
 
 func cmdEval(ctx context.Context, args []string) error {
@@ -404,7 +416,7 @@ func cmdEval(ctx context.Context, args []string) error {
 	sizesFlag := fs.String("sizes", "4,8,12", "comma-separated repo counts for --scaling (e.g. 4,8,12)")
 	contextLimit := fs.Int("context-limit", 32000, "symmetric context window token limit for --overflow")
 	tasksFlag := fs.String("tasks", "all", "comma-separated task IDs/prefixes (e.g. T01,T02) or 'all'")
-	armsFlag := fs.String("arms", "baseline,runtime", "comma-separated arms: baseline,runtime")
+	armsFlag := fs.String("arms", "baseline,runtime", "comma-separated arms: baseline,runtime (per_module),single,adaptive")
 	repeats := fs.Int("repeats", 1, "repeats per (task, arm)")
 	budgetCalls := fs.Int("budget", 24, "equal total model call budget per trial for both arms")
 	maxRounds := fs.Int("rounds", 3, "equal max verification-repair rounds for both arms")
@@ -420,11 +432,15 @@ func cmdEval(ctx context.Context, args []string) error {
 		switch strings.ToLower(strings.TrimSpace(tok)) {
 		case "baseline", eval.ArmBaseline:
 			arms = append(arms, eval.ArmBaseline)
-		case "runtime", eval.ArmRuntime:
+		case "runtime", "per_module", eval.ArmRuntime:
 			arms = append(arms, eval.ArmRuntime)
+		case "single", eval.ArmRuntimeSingle:
+			arms = append(arms, eval.ArmRuntimeSingle)
+		case "adaptive", eval.ArmRuntimeAdaptive:
+			arms = append(arms, eval.ArmRuntimeAdaptive)
 		case "":
 		default:
-			return fmt.Errorf("unknown arm %q (want baseline or runtime)", tok)
+			return fmt.Errorf("unknown arm %q (want baseline, runtime|per_module, single or adaptive)", tok)
 		}
 	}
 

@@ -38,7 +38,7 @@
 | `cmd/harness` | 产品化 CLI：`run`、`resume`、`status`、`review`、`release`、`export`、`publish`、`cancel`、`analyze`、`eval` |
 | `internal/graph` | `go.mod` 编译边 + 运行边 DAG、`SanitizedGoEnv` 白名单隔离、`go/types` 导出签名/常量值 Diff 与实时调用点 |
 | `internal/workflow` | 纯本地状态机 `Apply`、不变量 `I1–I5`、无波次屏障就绪计算与 CRC32 帧 `FileJournal` |
-| `internal/runtime` | 单写者结构化并发 `Coordinator`（`ControlOnly` 控制面打开模式）、持久化公平调用准入、`Continuation` `NodeRunner`、预测性 `release.go`、离线 `export.go` 与无状态 `delivery.go` (`Publish`) |
+| `internal/runtime` | 单写者结构化并发 `Coordinator`（`ControlOnly` 控制面打开模式）、工作单元规划与执行（`units.go` / `unit_runner.go`，`granularity` = `per_module` / `single` / `adaptive`）、持久化公平调用准入、`Continuation` `NodeRunner`、预测性 `release.go`、离线 `export.go` 与无状态 `delivery.go` (`Publish`) |
 | `internal/gate` | 插件化 `Gate` 管线：`PurityGate`、合并 `GoTestGate`、`FrozenTestGate`（脱敏回喂）、通用黑盒 `Contract` 混跑矩阵与 `GOWORK=off` 工具 |
 | `internal/execution`、`repotools` | Docker 硬隔离执行器、长寿 `Session`（`docker exec`）、只读 `GoCacheSeedDir` 预热与受限仓库工具 |
 | `internal/delivery` | 窄 `Forge` 接口（含 `InspectRemote`）、`GitHubForge`（REST + GraphQL）、`LocalBareForge`；`deliverytest` 仅用于单测 |
@@ -54,8 +54,8 @@
 # 运行全部单元测试与集成测试（无需 MySQL）
 go test ./...
 
-# 静态分析 ChangeSet 依赖拓扑
-go run ./cmd/harness analyze --spec <changeset.json>
+# 静态分析 ChangeSet 依赖拓扑与工作单元划分（逐边给出 merge/split 理由）
+go run ./cmd/harness analyze --spec <changeset.json> [--granularity per_module|single|adaptive]
 
 # 运行 / 恢复多仓改造（纯本地内核，默认 Docker 沙箱；.env 配置 DEEPSEEK_API_KEY）
 go run ./cmd/harness run --spec <changeset.json> --auto-release
@@ -77,6 +77,8 @@ go run ./cmd/harness review --spec <changeset.json> --repo <repo_id> --resolve-g
 
 # 运行三套公平 Docker 真模型评测（含缓存折后真实 USD 费用）
 go run ./cmd/harness eval --tasks all --repeats 3 --budget 36 --rounds 3
+# 分解粒度对照（同一运行时，仅工作单元划分不同）
+go run ./cmd/harness eval --tasks all --arms runtime,single,adaptive --repeats 3 --budget 36 --rounds 3
 go run ./cmd/harness eval --scaling --sizes 4,8,12 --repeats 3 --concurrency 3
 go run ./cmd/harness eval --overflow --repeats 3 --budget 140 --context-limit 32000 --concurrency 3
 ```

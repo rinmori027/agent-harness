@@ -37,8 +37,7 @@ func TestComputeRolloutOrder_TopoSortAndCycleDetection(t *testing.T) {
 	}
 }
 
-func TestFairCallPool_ReservesDownstreamFloorAndRespectsTotalBudget(t *testing.T) {
-	ctx := context.Background()
+func TestCheckFairShare_ReservesDownstreamFloorAndRespectsTotalBudget(t *testing.T) {
 	st := workflow.State{
 		TopoOrder: []string{"idl", "sdk", "billing", "order"},
 		Nodes: map[string]*workflow.NodeState{
@@ -47,59 +46,50 @@ func TestFairCallPool_ReservesDownstreamFloorAndRespectsTotalBudget(t *testing.T
 			"billing": {RepoID: "billing", Kind: workflow.KindAgentManaged, Status: workflow.StatusPending},
 			"order":   {RepoID: "order", Kind: workflow.KindAgentManaged, Status: workflow.StatusPending},
 		},
+		ModelCalls: map[string]int{},
+	}
+	// drain admits calls for repo (as the coordinator would journal them) until
+	// the policy denies one or max is reached.
+	drain := func(repo string, maxCalls int) int {
+		n := 0
+		for ; n < maxCalls; n++ {
+			err := runtime.CheckFairShare(st, repo, 36, 10)
+			if errors.Is(err, agent.ErrModelBudget) {
+				break
+			}
+			if err != nil {
+				t.Fatalf("unexpected %s err: %v", repo, err)
+			}
+			st.ModelCalls[repo]++
+		}
+		return n
 	}
 
-	pool := runtime.NewFairCallPool(36, 10, func() workflow.State { return st })
-	dummy := &scriptedModel{profile: testBudgetProfile()}
-	sdkM := pool.Wrap("sdk", dummy)
-	billM := pool.Wrap("billing", dummy)
-	ordM := pool.Wrap("order", dummy)
-
-	// sdk finishes in 10 calls.
-	for i := 0; i < 10; i++ {
-		if _, err := sdkM.Complete(ctx, nil, nil); err != nil {
-			t.Fatalf("sdk call %d failed: %v", i+1, err)
-		}
+	if got := drain("sdk", 10); got != 10 {
+		t.Fatalf("sdk should get 10 calls, got %d", got)
 	}
 	st.Nodes["sdk"].Status = workflow.StatusVerified
 	st.Nodes["billing"].Status = workflow.StatusRunning
 
 	// billing tries to drain the pool while order is still pending:
-	// total remaining = 26, order floor = 10 -> billing MUST stop at 16 calls!
-	billCalls := 0
-	for i := 0; i < 25; i++ {
-		_, err := billM.Complete(ctx, nil, nil)
-		if errors.Is(err, agent.ErrModelBudget) {
-			break
-		}
-		if err != nil {
-			t.Fatalf("unexpected billing err: %v", err)
-		}
-		billCalls++
-	}
-	if billCalls != 16 {
-		t.Fatalf("expected billing capped at 16 calls (reserving 10 for order), got %d", billCalls)
+	// total remaining = 26, order floor = 10 -> billing MUST stop at 16 calls.
+	if got := drain("billing", 25); got != 16 {
+		t.Fatalf("expected billing capped at 16 calls (reserving 10 for order), got %d", got)
 	}
 	st.Nodes["billing"].Status = workflow.StatusVerified
 	st.Nodes["order"].Status = workflow.StatusRunning
 
-	// order MUST still get all 10 reserved calls cleanly!
-	ordCalls := 0
-	for i := 0; i < 15; i++ {
-		_, err := ordM.Complete(ctx, nil, nil)
-		if errors.Is(err, agent.ErrModelBudget) {
-			break
-		}
-		if err != nil {
-			t.Fatalf("unexpected order err: %v", err)
-		}
-		ordCalls++
+	if got := drain("order", 15); got != 10 {
+		t.Fatalf("expected order to receive its 10 reserved calls, got %d", got)
 	}
-	if ordCalls != 10 {
-		t.Fatalf("expected order to receive its 10 reserved calls, got %d", ordCalls)
+	if st.TotalModelCalls() != 36 {
+		t.Fatalf("expected exact total cap 36, got %d", st.TotalModelCalls())
 	}
-	if pool.Used() != 36 {
-		t.Fatalf("expected exact total cap 36, got %d", pool.Used())
+	if err := runtime.CheckFairShare(st, "order", 36, 10); !errors.Is(err, agent.ErrModelBudget) {
+		t.Fatalf("exhausted pool must deny, got %v", err)
+	}
+	if err := runtime.CheckFairShare(st, "order", 0, 10); err != nil {
+		t.Fatalf("zero total budget disables the cap, got %v", err)
 	}
 }
 
@@ -197,5 +187,32 @@ func TestRuntime_GoModOnlyBumpAndSubdirGitTagResolution(t *testing.T) {
 	}
 	if got := coord2.State().Release.BaselineResolution["mid-lib"]; got != "git_tag" {
 		t.Fatalf("expected BaselineResolution[mid-lib]=git_tag, got %+v", coord2.State().Release.BaselineResolution)
+	}
+}
+
+func TestCheckFairShare_UnitSharesPooledFloors(t *testing.T) {
+	st := workflow.State{
+		TopoOrder: []string{"idl", "sdk", "billing", "order"},
+		Nodes: map[string]*workflow.NodeState{
+			"idl":     {RepoID: "idl", Kind: workflow.KindExternal, Status: workflow.StatusVerified},
+			"sdk":     {RepoID: "sdk", Kind: workflow.KindAgentManaged, Status: workflow.StatusRunning, Unit: "u"},
+			"billing": {RepoID: "billing", Kind: workflow.KindAgentManaged, Status: workflow.StatusRunning, Unit: "u"},
+			"order":   {RepoID: "order", Kind: workflow.KindAgentManaged, Status: workflow.StatusPending},
+		},
+		ModelCalls: map[string]int{},
+	}
+	// The unit (2 repos) spends from one pool charged to its lead; order keeps its floor.
+	n := 0
+	for ; n < 40; n++ {
+		if err := runtime.CheckFairShare(st, "sdk", 36, 10); err != nil {
+			if !errors.Is(err, agent.ErrModelBudget) {
+				t.Fatal(err)
+			}
+			break
+		}
+		st.ModelCalls["sdk"]++
+	}
+	if n != 26 {
+		t.Fatalf("unit of 2 should get 36-10=26 calls while order is pending, got %d", n)
 	}
 }

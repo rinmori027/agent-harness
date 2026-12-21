@@ -115,6 +115,24 @@ type ChangeSetSpec struct {
 	Forge                 *ForgeSpec                           `json:"forge,omitempty"`
 	Budget                *BudgetSpec                          `json:"budget,omitempty"`
 	AutoRelease           bool                                 `json:"auto_release,omitempty"`
+	// Granularity selects how agent-managed repos are split into agent sessions:
+	// "per_module" (default), "single" or "adaptive". See units.go.
+	Granularity string `json:"granularity,omitempty"`
+	// MaxUnitRepos caps adaptive work-unit size (default 3).
+	MaxUnitRepos int `json:"max_unit_repos,omitempty"`
+	// Speculation selects how downstream work units are scheduled relative to
+	// their agent-managed upstreams: "off" (default: start when every upstream
+	// is verified) or "interface_first" (upstreams publish a compiling
+	// interface early; downstreams start speculatively against it). See
+	// speculation.go.
+	Speculation string `json:"speculation,omitempty"`
+	// Invalidation selects how an upstream revision invalidates verified (or
+	// speculative) downstreams: "conservative" (default: every downstream is
+	// re-verified; exported-API overlap needs review) or "graded" (symbol-level
+	// behavior reachability grades each downstream none/api/behavior/unknown;
+	// none is cut off without gates, behavior needs coverage evidence). See
+	// graded.go.
+	Invalidation string `json:"invalidation,omitempty"`
 }
 
 // LoadChangeSetSpec loads and validates a JSON ChangeSetSpec file, resolving
@@ -198,6 +216,24 @@ func (s *ChangeSetSpec) Validate() error {
 	if s.FrozenFeedback == "" {
 		s.FrozenFeedback = gate.FrozenFeedbackNames
 	}
+	switch s.Granularity {
+	case "", GranularityPerModule, GranularitySingle, GranularityAdaptive:
+	default:
+		return fmt.Errorf("spec.granularity %q must be %s, %s or %s", s.Granularity, GranularityPerModule, GranularitySingle, GranularityAdaptive)
+	}
+	if s.MaxUnitRepos < 0 {
+		return errors.New("spec.max_unit_repos must be >= 0")
+	}
+	switch s.Speculation {
+	case "", SpeculationOff, SpeculationInterfaceFirst:
+	default:
+		return fmt.Errorf("spec.speculation %q must be %s or %s", s.Speculation, SpeculationOff, SpeculationInterfaceFirst)
+	}
+	switch s.Invalidation {
+	case "", InvalidationConservative, InvalidationGraded:
+	default:
+		return fmt.Errorf("spec.invalidation %q must be %s or %s", s.Invalidation, InvalidationConservative, InvalidationGraded)
+	}
 	seen := make(map[string]bool, len(s.Repos))
 	for i := range s.Repos {
 		r := &s.Repos[i]
@@ -248,10 +284,15 @@ type materializedRepo struct {
 	Source       RepoSource
 }
 
-func materializeRepos(stateDir string, repos []RepoSource) (map[string]materializedRepo, error) {
+// materializeRepos resolves each repo's baseline (and optional target) source
+// directory. With allowFetch=false it never clones or creates directories and
+// fails if a git source has not been materialized yet.
+func materializeRepos(stateDir string, repos []RepoSource, allowFetch bool) (map[string]materializedRepo, error) {
 	srcRoot := filepath.Join(stateDir, "sources")
-	if err := os.MkdirAll(srcRoot, 0o755); err != nil {
-		return nil, err
+	if allowFetch {
+		if err := os.MkdirAll(srcRoot, 0o755); err != nil {
+			return nil, err
+		}
 	}
 	out := make(map[string]materializedRepo, len(repos))
 	for _, r := range repos {
@@ -265,6 +306,9 @@ func materializeRepos(stateDir string, repos []RepoSource) (map[string]materiali
 		} else {
 			dst := filepath.Join(srcRoot, r.ID, "base")
 			if _, err := os.Stat(dst); errors.Is(err, os.ErrNotExist) {
+				if !allowFetch {
+					return nil, fmt.Errorf("repo %s source not materialized at %s (control commands never clone)", r.ID, dst)
+				}
 				if err := gitCloneAtRef(r.GitURL, r.Ref, dst); err != nil {
 					return nil, fmt.Errorf("clone repo %s (%s@%s): %w", r.ID, r.GitURL, r.Ref, err)
 				}
@@ -286,6 +330,9 @@ func materializeRepos(stateDir string, repos []RepoSource) (map[string]materiali
 		} else if r.TargetRef != "" && r.GitURL != "" {
 			dst := filepath.Join(srcRoot, r.ID, "target")
 			if _, err := os.Stat(dst); errors.Is(err, os.ErrNotExist) {
+				if !allowFetch {
+					return nil, fmt.Errorf("repo %s target not materialized at %s (control commands never clone)", r.ID, dst)
+				}
 				if err := gitCloneAtRef(r.GitURL, r.TargetRef, dst); err != nil {
 					return nil, fmt.Errorf("clone repo %s target (%s@%s): %w", r.ID, r.GitURL, r.TargetRef, err)
 				}

@@ -34,6 +34,11 @@ const (
 	StatusFailed           NodeStatus = "failed"
 	StatusReleasing        NodeStatus = "releasing"
 	StatusReadyToMerge     NodeStatus = "ready_to_merge"
+	// StatusProvisional: the node passed its (compile-level) gates against a
+	// SPECULATIVE upstream basis (an upstream's published interface or another
+	// provisional artifact). It is never releasable; it is settled into
+	// reverify_required once every upstream it depends on is final.
+	StatusProvisional NodeStatus = "provisional"
 )
 
 // ChangeSetStatus is the aggregate status of a ChangeSet workflow.
@@ -55,6 +60,51 @@ type ImpactSummary struct {
 	ReferencedSymbols  []string `json:"referenced_symbols,omitempty"`
 	HasSemanticRisk    bool     `json:"has_semantic_risk"`
 	Summary            string   `json:"summary,omitempty"`
+
+	// Graded invalidation (spec.invalidation = graded); empty Grade means the
+	// conservative legacy summary above.
+	Grade ImpactGrade `json:"grade,omitempty"`
+	// BehaviorReached lists upstream symbols whose DEFINITION changed and that
+	// the downstream's non-test code can reach (across repos).
+	BehaviorReached []string `json:"behavior_reached,omitempty"`
+	// EvidenceTargets are the functions the downstream's tests must execute for
+	// a green re-verification to count as evidence about the changed behavior.
+	EvidenceTargets []string `json:"evidence_targets,omitempty"`
+	// Paths explain the reach (downstream symbol -> ... -> changed symbol).
+	Paths []string `json:"paths,omitempty"`
+	// Cutoff asks the kernel to re-pin a verified downstream WITHOUT
+	// re-verification (grade none: nothing the downstream can reach changed).
+	Cutoff bool `json:"cutoff,omitempty"`
+}
+
+// ImpactGrade classifies what an upstream change means for one downstream.
+type ImpactGrade string
+
+const (
+	// GradeNone: no changed upstream symbol is reachable from the downstream.
+	GradeNone ImpactGrade = "none"
+	// GradeAPI: only exported signatures the downstream uses changed (the
+	// compiler and the gates are sufficient evidence).
+	GradeAPI ImpactGrade = "api"
+	// GradeBehavior: a changed definition (body / value) is reachable; a green
+	// re-verification only counts if the tests executed the changed code.
+	GradeBehavior ImpactGrade = "behavior"
+	// GradeUnknown: the analysis failed (fail-closed: human review on green).
+	GradeUnknown ImpactGrade = "unknown"
+)
+
+func gradeRank(g ImpactGrade) int {
+	switch g {
+	case GradeNone:
+		return 1
+	case GradeAPI:
+		return 2
+	case GradeBehavior:
+		return 3
+	case GradeUnknown:
+		return 4
+	}
+	return 0
 }
 
 func cloneImpact(in *ImpactSummary) *ImpactSummary {
@@ -64,7 +114,63 @@ func cloneImpact(in *ImpactSummary) *ImpactSummary {
 	cp := *in
 	cp.ChangedSymbols = slices.Clone(in.ChangedSymbols)
 	cp.ReferencedSymbols = slices.Clone(in.ReferencedSymbols)
+	cp.BehaviorReached = slices.Clone(in.BehaviorReached)
+	cp.EvidenceTargets = slices.Clone(in.EvidenceTargets)
+	cp.Paths = slices.Clone(in.Paths)
 	return &cp
+}
+
+func unionSorted(a, b []string) []string {
+	out := append(slices.Clone(a), b...)
+	slices.Sort(out)
+	return slices.Compact(out)
+}
+
+// mergeImpact accumulates several upstream changes that land before the
+// downstream is re-verified (the most severe grade wins; evidence obligations
+// add up). It never drops an earlier obligation.
+func mergeImpact(prev, next *ImpactSummary) *ImpactSummary {
+	if prev == nil {
+		return cloneImpact(next)
+	}
+	if next == nil {
+		return cloneImpact(prev)
+	}
+	m := cloneImpact(next)
+	m.ChangedSymbols = unionSorted(prev.ChangedSymbols, next.ChangedSymbols)
+	m.ReferencedSymbols = unionSorted(prev.ReferencedSymbols, next.ReferencedSymbols)
+	m.BehaviorReached = unionSorted(prev.BehaviorReached, next.BehaviorReached)
+	m.EvidenceTargets = unionSorted(prev.EvidenceTargets, next.EvidenceTargets)
+	m.Paths = unionSorted(prev.Paths, next.Paths)
+	m.HasSemanticRisk = prev.HasSemanticRisk || next.HasSemanticRisk
+	if gradeRank(prev.Grade) > gradeRank(next.Grade) {
+		m.Grade = prev.Grade
+	}
+	m.Cutoff = false
+	if prev.Summary != "" && prev.Summary != next.Summary {
+		m.Summary = prev.Summary + "; " + next.Summary
+	}
+	return m
+}
+
+// CutoffRecord documents an early cutoff: a verified node re-pinned from one
+// upstream artifact to another without re-verification, because nothing it
+// can reach changed.
+type CutoffRecord struct {
+	Upstream string `json:"upstream"`
+	From     string `json:"from"`
+	To       string `json:"to"`
+}
+
+// InvalidationStats counts graded-invalidation outcomes.
+type InvalidationStats struct {
+	GradeNone       int `json:"grade_none"`
+	GradeAPI        int `json:"grade_api"`
+	GradeBehavior   int `json:"grade_behavior"`
+	GradeUnknown    int `json:"grade_unknown"`
+	EarlyCutoffs    int `json:"early_cutoffs"`
+	EvidenceCovered int `json:"evidence_covered"`
+	EvidenceMissing int `json:"evidence_missing"`
 }
 
 // CheckpointRef binds a node's workspace CAS snapshot, agent Continuation CAS
@@ -131,6 +237,63 @@ type NodeState struct {
 	GapReason          string            `json:"gap_reason,omitempty"`
 	AttentionReason    string            `json:"attention_reason,omitempty"`
 	FailReason         string            `json:"fail_reason,omitempty"`
+	// Unit names the multi-repo work unit this node is executed in (empty for a
+	// node that is its own unit). Units are fixed at ChangeSet creation.
+	Unit string `json:"unit,omitempty"`
+	// APIDigest is the exported-API signature digest of ActiveArtifactID (empty
+	// when unknown).
+	APIDigest string `json:"api_digest,omitempty"`
+	// Interface is the exported interface published by the CURRENT running
+	// attempt (interface-first speculation); nil otherwise.
+	Interface *InterfaceRef `json:"interface,omitempty"`
+	// SpecBasis records, for every upstream pinned speculatively by the current
+	// (or provisional) attempt, the artifact and API digest it was built on.
+	SpecBasis map[string]SpecPin `json:"spec_basis,omitempty"`
+	// SpecMisses records the speculative pins whose upstream finalized with a
+	// different exported API (set at settlement, cleared on verification).
+	SpecMisses map[string]SpecPin `json:"spec_misses,omitempty"`
+	// VerifiedPins are the upstream pins the node's last verification was
+	// gated against; Cutoffs record every later re-pin without gates (I9).
+	VerifiedPins map[string]string `json:"verified_pins,omitempty"`
+	Cutoffs      []CutoffRecord    `json:"cutoffs,omitempty"`
+	// CutoffPending marks a reverify_required node whose every pin change since
+	// its last verification was graded none and cut off; it returns to verified
+	// without gates once its upstreams are final again (deferred early cutoff).
+	CutoffPending bool `json:"cutoff_pending,omitempty"`
+}
+
+// InterfaceRef is an upstream attempt's published exported interface: a
+// compiling snapshot of its workspace and that snapshot's API digest.
+type InterfaceRef struct {
+	Attempt    int    `json:"attempt"`
+	ArtifactID string `json:"artifact_id"`
+	APIDigest  string `json:"api_digest,omitempty"`
+	Revision   int    `json:"revision"`
+}
+
+// SpecPin is one speculative upstream pin: the artifact a downstream was built
+// against and the exported-API digest of that artifact.
+type SpecPin struct {
+	ArtifactID string `json:"artifact_id"`
+	APIDigest  string `json:"api_digest,omitempty"`
+}
+
+// SpeculationStats counts interface-first speculation outcomes.
+type SpeculationStats struct {
+	InterfacesPublished int `json:"interfaces_published"`
+	SpeculativeStarts   int `json:"speculative_starts"`
+	Provisional         int `json:"provisional"`
+	Confirmed           int `json:"confirmed"`  // settled with every basis digest equal to the final API
+	Mismatched          int `json:"mismatched"` // settled with at least one changed (or unknown) API
+}
+
+func cloneSpecPins(in map[string]SpecPin) map[string]SpecPin {
+	if in == nil {
+		return nil
+	}
+	out := make(map[string]SpecPin, len(in))
+	maps.Copy(out, in)
+	return out
 }
 
 func (n *NodeState) clone() *NodeState {
@@ -149,6 +312,17 @@ func (n *NodeState) clone() *NodeState {
 	cp.PendingImpact = cloneImpact(n.PendingImpact)
 	cp.LastCheckpoint = cloneCheckpoint(n.LastCheckpoint)
 	cp.LastGate = cloneGateSummary(n.LastGate)
+	if n.Interface != nil {
+		iface := *n.Interface
+		cp.Interface = &iface
+	}
+	cp.SpecBasis = cloneSpecPins(n.SpecBasis)
+	cp.SpecMisses = cloneSpecPins(n.SpecMisses)
+	if n.VerifiedPins != nil {
+		cp.VerifiedPins = make(map[string]string, len(n.VerifiedPins))
+		maps.Copy(cp.VerifiedPins, n.VerifiedPins)
+	}
+	cp.Cutoffs = slices.Clone(n.Cutoffs)
 	return &cp
 }
 
@@ -271,6 +445,22 @@ type State struct {
 	Release        *ReleaseState         `json:"release,omitempty"`
 	ContractMatrix *ContractSummary      `json:"contract_matrix,omitempty"`
 	CancelReason   string                `json:"cancel_reason,omitempty"`
+	// ModelCalls counts admitted model requests per node across all attempts and
+	// process restarts (the durable basis for ChangeSet-wide call budgets).
+	ModelCalls map[string]int `json:"model_calls,omitempty"`
+	// Speculation counts interface-first speculation outcomes.
+	Speculation *SpeculationStats `json:"speculation,omitempty"`
+	// Invalidation counts graded-invalidation outcomes.
+	Invalidation *InvalidationStats `json:"invalidation,omitempty"`
+}
+
+// TotalModelCalls returns the number of admitted model requests across all nodes.
+func (s State) TotalModelCalls() int {
+	total := 0
+	for _, n := range s.ModelCalls {
+		total += n
+	}
+	return total
 }
 
 // Clone returns a deep copy of State so Apply remains strictly pure.
@@ -285,5 +475,17 @@ func (s State) Clone() State {
 	}
 	cp.Release = s.Release.clone()
 	cp.ContractMatrix = cloneContractSummary(s.ContractMatrix)
+	if s.ModelCalls != nil {
+		cp.ModelCalls = make(map[string]int, len(s.ModelCalls))
+		maps.Copy(cp.ModelCalls, s.ModelCalls)
+	}
+	if s.Speculation != nil {
+		st := *s.Speculation
+		cp.Speculation = &st
+	}
+	if s.Invalidation != nil {
+		inv := *s.Invalidation
+		cp.Invalidation = &inv
+	}
 	return cp
 }

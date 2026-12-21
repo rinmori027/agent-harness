@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -17,7 +18,6 @@ import (
 	"github.com/secacy/agent-harness/internal/deepseek"
 	"github.com/secacy/agent-harness/internal/eval"
 	"github.com/secacy/agent-harness/internal/execution"
-	"github.com/secacy/agent-harness/internal/graph"
 	"github.com/secacy/agent-harness/internal/runtime"
 	"github.com/secacy/agent-harness/internal/workflow"
 )
@@ -67,7 +67,7 @@ Usage:
   harness publish --spec <changeset.json>
   harness cancel  --spec <changeset.json> [--reason <msg>]
   harness analyze --spec <changeset.json>
-  harness eval    [--tasks all|T01,T02] [--arms baseline,runtime] [--repeats 1] [--budget 24] [--rounds 3] [--out <dir>] [--unsafe-local]
+  harness eval    [--tasks all|T01,T02] [--arms baseline,runtime,single,adaptive,spec,adaptive_spec,spec_graded] [--repeats 1] [--budget 24] [--rounds 3] [--out <dir>] [--unsafe-local]
   harness eval    --scaling [--sizes 4,8,16] [--arms baseline,runtime] [--concurrency 3] [--out <dir>] [--unsafe-local]
 
 Environment (.env supported automatically):
@@ -128,7 +128,7 @@ func cmdRun(ctx context.Context, isResume bool, args []string) error {
 	return err
 }
 
-func cmdStatus(ctx context.Context, args []string) error {
+func cmdStatus(_ context.Context, args []string) error {
 	fs := flag.NewFlagSet("status", flag.ContinueOnError)
 	stateDir := fs.String("state", "", "ChangeSet state directory containing events.journal")
 	asJSON := fs.Bool("json", false, "output folded state as JSON")
@@ -138,13 +138,9 @@ func cmdStatus(ctx context.Context, args []string) error {
 	if strings.TrimSpace(*stateDir) == "" {
 		return errors.New("--state is required")
 	}
-	j, err := workflow.OpenFileJournal(*stateDir)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = j.Close() }()
-
-	events, err := j.Load(ctx)
+	// Read-only, lock-free snapshot: status must work while a coordinator holds
+	// the writer lock, and must never create or repair state.
+	events, err := workflow.ReadJournalSnapshot(*stateDir)
 	if err != nil {
 		return err
 	}
@@ -199,10 +195,7 @@ func cmdReview(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	coord, err := runtime.Open(ctx, spec, runtime.Options{
-		Backend:       execution.Local{},
-		SkipCacheWarm: true,
-	})
+	coord, err := runtime.Open(ctx, spec, runtime.Options{ControlOnly: true})
 	if err != nil {
 		return err
 	}
@@ -296,10 +289,7 @@ func cmdExport(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	coord, err := runtime.Open(ctx, spec, runtime.Options{
-		Backend:       execution.Local{},
-		SkipCacheWarm: true,
-	})
+	coord, err := runtime.Open(ctx, spec, runtime.Options{ControlOnly: true})
 	if err != nil {
 		return err
 	}
@@ -327,10 +317,7 @@ func cmdPublish(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	coord, err := runtime.Open(ctx, spec, runtime.Options{
-		Backend:       execution.Local{},
-		SkipCacheWarm: true,
-	})
+	coord, err := runtime.Open(ctx, spec, runtime.Options{ControlOnly: true})
 	if err != nil {
 		return err
 	}
@@ -357,10 +344,7 @@ func cmdCancel(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	coord, err := runtime.Open(ctx, spec, runtime.Options{
-		Backend:       execution.Local{},
-		SkipCacheWarm: true,
-	})
+	coord, err := runtime.Open(ctx, spec, runtime.Options{ControlOnly: true})
 	if err != nil {
 		return err
 	}
@@ -376,6 +360,7 @@ func cmdCancel(ctx context.Context, args []string) error {
 func cmdAnalyze(args []string) error {
 	fs := flag.NewFlagSet("analyze", flag.ContinueOnError)
 	specPath := fs.String("spec", "", "path to ChangeSet JSON spec")
+	granularity := fs.String("granularity", "", "override spec.granularity for this analysis (per_module|single|adaptive)")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -386,22 +371,10 @@ func cmdAnalyze(args []string) error {
 	if err != nil {
 		return err
 	}
-	var repoSpecs []graph.RepoSpec
-	for _, r := range spec.Repos {
-		if r.Dir == "" {
-			return fmt.Errorf("analyze currently requires local dir for repo %s", r.ID)
-		}
-		mode := graph.ModeAgentManaged
-		if r.Kind == workflow.KindExternal {
-			mode = graph.ModeExternal
-		}
-		repoSpecs = append(repoSpecs, graph.RepoSpec{ID: r.ID, Dir: r.Dir, Mode: mode})
+	if *granularity != "" {
+		spec.Granularity = *granularity
 	}
-	var edges []graph.ServiceEdge
-	for _, e := range spec.ContractEdges {
-		edges = append(edges, graph.ServiceEdge{FromRepo: e.From, ToRepo: e.To, Protocol: e.Protocol, Contract: e.Contract})
-	}
-	dag, err := graph.BuildDAGWithTopology(repoSpecs, edges)
+	plan, dag, err := runtime.PlanWorkUnits(context.Background(), spec)
 	if err != nil {
 		return err
 	}
@@ -410,7 +383,30 @@ func cmdAnalyze(args []string) error {
 		n := dag.Nodes[id]
 		fmt.Printf("  %-18s mode=%-13s compile_deps=%v runtime_deps=%v\n", id, n.Mode, n.CompileDeps, n.RuntimeDeps)
 	}
+	fmt.Printf("Work units (granularity=%s):\n", plan.Granularity)
+	if len(plan.Units) == 0 {
+		fmt.Println("  every agent-managed repo is its own unit")
+	}
+	for _, uid := range sortedStringKeys(plan.Units) {
+		fmt.Printf("  %-24s %s\n", uid, strings.Join(plan.Units[uid], " + "))
+	}
+	for _, e := range plan.Edges {
+		mark := "split"
+		if e.Merged {
+			mark = "merge"
+		}
+		fmt.Printf("  [%s] %s -> %s: %s\n", mark, e.From, e.To, e.Reason)
+	}
 	return nil
+}
+
+func sortedStringKeys[V any](m map[string]V) []string {
+	out := make([]string, 0, len(m))
+	for k := range m {
+		out = append(out, k)
+	}
+	slices.Sort(out)
+	return out
 }
 
 func cmdEval(ctx context.Context, args []string) error {
@@ -420,7 +416,7 @@ func cmdEval(ctx context.Context, args []string) error {
 	sizesFlag := fs.String("sizes", "4,8,12", "comma-separated repo counts for --scaling (e.g. 4,8,12)")
 	contextLimit := fs.Int("context-limit", 32000, "symmetric context window token limit for --overflow")
 	tasksFlag := fs.String("tasks", "all", "comma-separated task IDs/prefixes (e.g. T01,T02) or 'all'")
-	armsFlag := fs.String("arms", "baseline,runtime", "comma-separated arms: baseline,runtime")
+	armsFlag := fs.String("arms", "baseline,runtime", "comma-separated arms: baseline,runtime (per_module),single,adaptive,spec (per_module + interface-first speculation),adaptive_spec,spec_graded (spec + graded invalidation)")
 	repeats := fs.Int("repeats", 1, "repeats per (task, arm)")
 	budgetCalls := fs.Int("budget", 24, "equal total model call budget per trial for both arms")
 	maxRounds := fs.Int("rounds", 3, "equal max verification-repair rounds for both arms")
@@ -436,11 +432,21 @@ func cmdEval(ctx context.Context, args []string) error {
 		switch strings.ToLower(strings.TrimSpace(tok)) {
 		case "baseline", eval.ArmBaseline:
 			arms = append(arms, eval.ArmBaseline)
-		case "runtime", eval.ArmRuntime:
+		case "runtime", "per_module", eval.ArmRuntime:
 			arms = append(arms, eval.ArmRuntime)
+		case "single", eval.ArmRuntimeSingle:
+			arms = append(arms, eval.ArmRuntimeSingle)
+		case "adaptive", eval.ArmRuntimeAdaptive:
+			arms = append(arms, eval.ArmRuntimeAdaptive)
+		case "spec", "per_module_spec", eval.ArmRuntimeSpec:
+			arms = append(arms, eval.ArmRuntimeSpec)
+		case "adaptive_spec", eval.ArmRuntimeAdaptiveSpec:
+			arms = append(arms, eval.ArmRuntimeAdaptiveSpec)
+		case "spec_graded", eval.ArmRuntimeSpecGraded:
+			arms = append(arms, eval.ArmRuntimeSpecGraded)
 		case "":
 		default:
-			return fmt.Errorf("unknown arm %q (want baseline or runtime)", tok)
+			return fmt.Errorf("unknown arm %q (want baseline, runtime|per_module, single, adaptive, spec, adaptive_spec or spec_graded)", tok)
 		}
 	}
 
@@ -625,6 +631,22 @@ func printStateTable(st workflow.State) {
 			note = firstLine(n.AttentionReason)
 		case n.GapReason != "":
 			note = firstLine(n.GapReason)
+		case n.Status == workflow.StatusProvisional:
+			note = fmt.Sprintf("provisional on speculative %s (awaiting final upstreams)", strings.Join(sortedStringKeys(n.SpecBasis), ","))
+		case n.Status == workflow.StatusRunning && n.Interface != nil:
+			note = fmt.Sprintf("interface published (rev %d)", n.Interface.Revision)
+		case len(n.SpecMisses) > 0:
+			note = fmt.Sprintf("speculation miss on %s: confirming", strings.Join(sortedStringKeys(n.SpecMisses), ","))
+		case n.CutoffPending:
+			note = "graded none: waiting for upstreams (cutoff, no gates)"
+		case n.Status == workflow.StatusReverifyRequired && n.PendingImpact != nil && n.PendingImpact.Grade != "":
+			note = fmt.Sprintf("graded %s from %s", n.PendingImpact.Grade, n.PendingImpact.UpstreamRepoID)
+			if k := len(n.PendingImpact.EvidenceTargets); k > 0 {
+				note += fmt.Sprintf(" (%d evidence target(s))", k)
+			}
+		case n.Status == workflow.StatusVerified && len(n.Cutoffs) > 0:
+			last := n.Cutoffs[len(n.Cutoffs)-1]
+			note = fmt.Sprintf("early cutoff x%d (last: %s)", len(n.Cutoffs), last.Upstream)
 		case n.ActiveArtifactID != "":
 			art := n.ActiveArtifactID
 			if len(art) > 12 {
@@ -633,6 +655,14 @@ func printStateTable(st workflow.State) {
 			note = "cas:" + art
 		}
 		fmt.Printf("%-18s %-14s %-18s %-8d %s\n", id, n.Kind, n.Status, n.Attempt, note)
+	}
+	if sp := st.Speculation; sp != nil {
+		fmt.Printf("speculation: interfaces=%d speculative_starts=%d provisional=%d confirmed=%d mismatched=%d\n",
+			sp.InterfacesPublished, sp.SpeculativeStarts, sp.Provisional, sp.Confirmed, sp.Mismatched)
+	}
+	if iv := st.Invalidation; iv != nil {
+		fmt.Printf("invalidation: none=%d api=%d behavior=%d unknown=%d early_cutoffs=%d evidence_covered=%d evidence_missing=%d\n",
+			iv.GradeNone, iv.GradeAPI, iv.GradeBehavior, iv.GradeUnknown, iv.EarlyCutoffs, iv.EvidenceCovered, iv.EvidenceMissing)
 	}
 }
 

@@ -30,6 +30,10 @@ const (
 	EventReleaseFailed      EventType = "release_failed"
 	EventReleaseCompleted   EventType = "release_completed"
 	EventContractFeedback   EventType = "contract_feedback"
+	EventModelCallAdmitted  EventType = "model_call_admitted"
+	EventUnitStarted        EventType = "unit_started"
+	EventUnitCompleted      EventType = "unit_completed"
+	EventInterfacePublished EventType = "interface_published"
 	EventChangeSetCanceled  EventType = "changeset_canceled"
 )
 
@@ -74,6 +78,9 @@ type NodeInitSpec struct {
 	InitialArtifact  string   `json:"initial_artifact,omitempty"`
 	BaselineCommit   string   `json:"baseline_commit,omitempty"`
 	BaselineArtifact string   `json:"baseline_artifact,omitempty"`
+	// Unit groups agent-managed nodes that one agent session edits together.
+	// Empty means the node is its own unit.
+	Unit string `json:"unit,omitempty"`
 }
 
 // ChangeSetCreatedPayload initializes the ChangeSet DAG.
@@ -108,6 +115,9 @@ type NodeStartedPayload struct {
 	Attempt         int               `json:"attempt"`
 	ReverifyOnly    bool              `json:"reverify_only,omitempty"`
 	PinnedUpstreams map[string]string `json:"pinned_upstreams,omitempty"`
+	// Speculative starts the node before all its upstreams are final, pinned to
+	// their published interfaces / provisional artifacts (a consistent cut).
+	Speculative bool `json:"speculative,omitempty"`
 }
 
 // NodeCheckpointedPayload durably binds workspace CAS + Continuation CAS +
@@ -143,6 +153,20 @@ type NodeVerifiedPayload struct {
 	ArtifactID        string                    `json:"artifact_id"`
 	EvidenceRef       string                    `json:"evidence_ref,omitempty"`
 	DownstreamImpacts map[string]*ImpactSummary `json:"downstream_impacts,omitempty"`
+	// APIDigest is the exported-API digest of ArtifactID (optional).
+	APIDigest string `json:"api_digest,omitempty"`
+	// EvidenceCovered: a behavior-graded impact was confirmed by tests that
+	// executed every changed function the node reaches.
+	EvidenceCovered bool `json:"evidence_covered,omitempty"`
+}
+
+// InterfacePublishedPayload publishes a running attempt's exported interface:
+// a compiling snapshot downstreams may speculatively build against.
+type InterfacePublishedPayload struct {
+	RepoID     string `json:"repo_id"`
+	Attempt    int    `json:"attempt"`
+	ArtifactID string `json:"artifact_id"`
+	APIDigest  string `json:"api_digest,omitempty"`
 }
 
 // NodeNeedsAttentionPayload holds a node for human review (e.g. green reverify
@@ -152,6 +176,9 @@ type NodeNeedsAttentionPayload struct {
 	Attempt    int    `json:"attempt"`
 	ArtifactID string `json:"artifact_id"`
 	Reason     string `json:"reason"`
+	// EvidenceMissing: green, but the tests never executed changed upstream
+	// behavior the node reaches.
+	EvidenceMissing bool `json:"evidence_missing,omitempty"`
 }
 
 // NodeReverifyFailedPayload marks a reverify_required attempt as stale so an
@@ -239,7 +266,50 @@ type ContractFeedbackPayload struct {
 	Feedback string `json:"feedback"`
 }
 
+// ModelCallAdmittedPayload durably records that one model request of a running
+// node attempt was admitted against the ChangeSet-wide call budget. It is
+// appended BEFORE the provider is called, so a crash can only over-count (a
+// call admitted but never sent), never under-count.
+type ModelCallAdmittedPayload struct {
+	RepoID  string `json:"repo_id"`
+	Attempt int    `json:"attempt"`
+}
+
 // ChangeSetCanceledPayload cancels the ChangeSet cleanly.
 type ChangeSetCanceledPayload struct {
 	Reason string `json:"reason,omitempty"`
+}
+
+// UnitStartedPayload atomically starts every member of a multi-repo work unit
+// under one shared attempt number. PinnedUpstreams carries, per member, the
+// active artifacts of its dependencies OUTSIDE the unit (intra-unit
+// dependencies are co-edited and are re-pinned at completion).
+type UnitStartedPayload struct {
+	UnitID          string                       `json:"unit_id"`
+	Attempt         int                          `json:"attempt"`
+	ReverifyOnly    bool                         `json:"reverify_only,omitempty"`
+	PinnedUpstreams map[string]map[string]string `json:"pinned_upstreams,omitempty"`
+	Speculative     bool                         `json:"speculative,omitempty"`
+}
+
+// UnitMemberOutcome is one member's terminal result inside UnitCompletedPayload.
+type UnitMemberOutcome struct {
+	RepoID            string                    `json:"repo_id"`
+	Status            NodeStatus                `json:"status"`
+	ArtifactID        string                    `json:"artifact_id,omitempty"`
+	EvidenceRef       string                    `json:"evidence_ref,omitempty"`
+	Reason            string                    `json:"reason,omitempty"`
+	Feedback          string                    `json:"feedback,omitempty"`
+	DownstreamImpacts map[string]*ImpactSummary `json:"downstream_impacts,omitempty"`
+	APIDigest         string                    `json:"api_digest,omitempty"`
+	EvidenceCovered   bool                      `json:"evidence_covered,omitempty"`
+	EvidenceMissing   bool                      `json:"evidence_missing,omitempty"`
+}
+
+// UnitCompletedPayload atomically records the terminal outcome of every member
+// of a work unit attempt, so no member is ever left running alone.
+type UnitCompletedPayload struct {
+	UnitID  string              `json:"unit_id"`
+	Attempt int                 `json:"attempt"`
+	Members []UnitMemberOutcome `json:"members"`
 }

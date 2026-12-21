@@ -93,6 +93,7 @@ func Apply(prev State, ev Event) (State, []Effect, error) {
 				BaselineArtifact: n.BaselineArtifact,
 				ActiveArtifactID: n.InitialArtifact,
 				PinnedUpstreams:  map[string]string{},
+				Unit:             n.Unit,
 			}
 		}
 		if len(p.TopoOrder) > 0 {
@@ -109,6 +110,9 @@ func Apply(prev State, ev Event) (State, []Effect, error) {
 		}
 		for _, id := range next.TopoOrder {
 			next.Nodes[id].TransitiveDeps = computeTransitiveDeps(next, id)
+		}
+		if err := validateUnits(next); err != nil {
+			return prev, nil, err
 		}
 
 	case EventBaselineCaptured:
@@ -147,12 +151,13 @@ func Apply(prev State, ev Event) (State, []Effect, error) {
 		if p.ArtifactID == "" {
 			return prev, nil, fmt.Errorf("%w: empty upstream artifact_id", ErrInvalidTransition)
 		}
-		changed := node.ActiveArtifactID != p.ArtifactID
+		prevArt := node.ActiveArtifactID
+		changed := prevArt != p.ArtifactID
 		node.ActiveArtifactID = p.ArtifactID
 		node.Status = StatusVerified
 		if changed {
 			abortInFlightRelease(&next, fmt.Sprintf("upstream %s updated to %s", p.RepoID, p.ArtifactID))
-			propagateUpstreamChange(&next, p.RepoID, p.ArtifactID, p.DownstreamImpacts)
+			propagateUpstreamChange(&next, p.RepoID, prevArt, p.ArtifactID, p.DownstreamImpacts)
 			if next.Status == ChangeSetCompleted {
 				next.Status = ChangeSetActive
 			}
@@ -170,25 +175,47 @@ func Apply(prev State, ev Event) (State, []Effect, error) {
 		if node.Kind != KindAgentManaged {
 			return prev, nil, fmt.Errorf("%w: cannot start external node %s", ErrInvalidTransition, p.RepoID)
 		}
+		if node.Unit != "" {
+			return prev, nil, fmt.Errorf("%w: node %s belongs to work unit %s; start it with unit_started", ErrInvalidTransition, p.RepoID, node.Unit)
+		}
 		if node.Status != StatusPending && node.Status != StatusStale && node.Status != StatusReverifyRequired {
 			return prev, nil, fmt.Errorf("%w: node %s cannot start from %s", ErrInvalidTransition, p.RepoID, node.Status)
-		}
-		if !depsReady(next, node) {
-			return prev, nil, fmt.Errorf("%w: node %s has unready dependencies", ErrInvalidTransition, p.RepoID)
 		}
 		if p.Attempt != node.Attempt+1 {
 			return prev, nil, fmt.Errorf("%w: node %s start attempt %d expected %d", ErrStaleAttempt, p.RepoID, p.Attempt, node.Attempt+1)
 		}
-		pinned := currentUpstreamPins(next, node)
+		var pinned map[string]string
+		var basis map[string]SpecPin
+		if p.Speculative {
+			if p.ReverifyOnly || !UnitSpeculativeReady(next, p.RepoID) {
+				return prev, nil, fmt.Errorf("%w: node %s cannot start speculatively", ErrInvalidTransition, p.RepoID)
+			}
+			pinned, basis, _ = startPins(next, node, nil, true)
+		} else {
+			if !depsReady(next, node) {
+				return prev, nil, fmt.Errorf("%w: node %s has unready dependencies", ErrInvalidTransition, p.RepoID)
+			}
+			pinned = currentUpstreamPins(next, node)
+		}
 		for dep, art := range p.PinnedUpstreams {
 			if pinned[dep] != art {
 				return prev, nil, fmt.Errorf("%w: node %s pinned %s=%s does not match active %s", ErrInvalidTransition, p.RepoID, dep, art, pinned[dep])
 			}
 		}
-		node.ReverifyOnly = p.ReverifyOnly || node.Status == StatusReverifyRequired
+		node.ReverifyOnly = !p.Speculative && (p.ReverifyOnly || node.Status == StatusReverifyRequired)
 		node.Attempt = p.Attempt
 		node.Status = StatusRunning
+		node.CutoffPending = false
 		node.PinnedUpstreams = pinned
+		node.SpecBasis = basis
+		node.Interface = nil
+		if p.Speculative {
+			speculationStats(&next).SpeculativeStarts++
+		}
+		// A checkpoint belongs to exactly one attempt: a new attempt must never
+		// resume from a previous attempt's workspace or continuation (which may be
+		// bound to different upstream pins or superseded review feedback).
+		node.LastCheckpoint = nil
 		node.FailReason = ""
 		node.GapReason = ""
 		node.AttentionReason = ""
@@ -247,31 +274,14 @@ func Apply(prev State, ev Event) (State, []Effect, error) {
 		if !ok {
 			return prev, nil, fmt.Errorf("%w: %s", ErrUnknownNode, p.RepoID)
 		}
-		if node.Status != StatusRunning || node.Attempt != p.Attempt {
-			return prev, nil, fmt.Errorf("%w: verify for %s attempt %d (current status=%s attempt=%d)", ErrStaleAttempt, p.RepoID, p.Attempt, node.Status, node.Attempt)
+		if err := checkNodeTerminal(node, p.Attempt, "verify"); err != nil {
+			return prev, nil, err
 		}
-		if p.ArtifactID == "" {
-			return prev, nil, fmt.Errorf("%w: verified event requires non-empty artifact_id", ErrInvalidTransition)
+		if err := applyVerified(&next, node, p.ArtifactID, p.APIDigest, p.DownstreamImpacts); err != nil {
+			return prev, nil, err
 		}
-		if upstreamsDrifted(next, node) {
-			node.ActiveArtifactID = p.ArtifactID
-			node.Status = StatusReverifyRequired
-			node.ReverifyOnly = false
-			break
-		}
-		prevArt := node.ActiveArtifactID
-		node.ActiveArtifactID = p.ArtifactID
-		node.ResumeWorkspaceCAS = ""
-		node.Status = StatusVerified
-		node.ReverifyOnly = false
-		node.PendingImpact = nil
-		node.ReviewFeedback = ""
-		node.AttentionReason = ""
-		node.GapReason = ""
-		node.FailReason = ""
-		if prevArt != "" && prevArt != p.ArtifactID {
-			abortInFlightRelease(&next, fmt.Sprintf("node %s produced new artifact %s", p.RepoID, p.ArtifactID))
-			propagateUpstreamChange(&next, p.RepoID, p.ArtifactID, p.DownstreamImpacts)
+		if p.EvidenceCovered {
+			invalidationStats(&next).EvidenceCovered++
 		}
 
 	case EventNodeNeedsAttention:
@@ -283,15 +293,13 @@ func Apply(prev State, ev Event) (State, []Effect, error) {
 		if !ok {
 			return prev, nil, fmt.Errorf("%w: %s", ErrUnknownNode, p.RepoID)
 		}
-		if node.Status != StatusRunning || node.Attempt != p.Attempt {
-			return prev, nil, fmt.Errorf("%w: needs_attention for %s attempt %d", ErrStaleAttempt, p.RepoID, p.Attempt)
+		if err := checkNodeTerminal(node, p.Attempt, "needs_attention"); err != nil {
+			return prev, nil, err
 		}
-		if p.ArtifactID != "" {
-			node.ActiveArtifactID = p.ArtifactID
+		applyNeedsAttention(node, p.ArtifactID, p.Reason)
+		if p.EvidenceMissing {
+			invalidationStats(&next).EvidenceMissing++
 		}
-		node.Status = StatusNeedsAttention
-		node.ReverifyOnly = false
-		node.AttentionReason = p.Reason
 
 	case EventNodeReverifyFailed:
 		var p NodeReverifyFailedPayload
@@ -302,14 +310,10 @@ func Apply(prev State, ev Event) (State, []Effect, error) {
 		if !ok {
 			return prev, nil, fmt.Errorf("%w: %s", ErrUnknownNode, p.RepoID)
 		}
-		if node.Status != StatusRunning || node.Attempt != p.Attempt {
-			return prev, nil, fmt.Errorf("%w: reverify_failed for %s attempt %d", ErrStaleAttempt, p.RepoID, p.Attempt)
+		if err := checkNodeTerminal(node, p.Attempt, "reverify_failed"); err != nil {
+			return prev, nil, err
 		}
-		node.Status = StatusStale
-		node.ReverifyOnly = false
-		if p.Feedback != "" {
-			node.ReviewFeedback = p.Feedback
-		}
+		applyReverifyFailed(node, p.Feedback)
 
 	case EventNodeBlocked:
 		var p NodeBlockedPayload
@@ -320,15 +324,10 @@ func Apply(prev State, ev Event) (State, []Effect, error) {
 		if !ok {
 			return prev, nil, fmt.Errorf("%w: %s", ErrUnknownNode, p.RepoID)
 		}
-		if node.Status != StatusRunning || node.Attempt != p.Attempt {
-			return prev, nil, fmt.Errorf("%w: blocked for %s attempt %d", ErrStaleAttempt, p.RepoID, p.Attempt)
+		if err := checkNodeTerminal(node, p.Attempt, "blocked"); err != nil {
+			return prev, nil, err
 		}
-		node.Status = StatusBlocked
-		node.ReverifyOnly = false
-		node.GapReason = p.Reason
-		if node.LastCheckpoint != nil && node.LastCheckpoint.WorkspaceCAS != "" {
-			node.ResumeWorkspaceCAS = node.LastCheckpoint.WorkspaceCAS
-		}
+		applyBlocked(node, p.Reason)
 
 	case EventNodeFailed:
 		var p NodeFailedPayload
@@ -339,15 +338,10 @@ func Apply(prev State, ev Event) (State, []Effect, error) {
 		if !ok {
 			return prev, nil, fmt.Errorf("%w: %s", ErrUnknownNode, p.RepoID)
 		}
-		if node.Status != StatusRunning || node.Attempt != p.Attempt {
-			return prev, nil, fmt.Errorf("%w: failed for %s attempt %d", ErrStaleAttempt, p.RepoID, p.Attempt)
+		if err := checkNodeTerminal(node, p.Attempt, "failed"); err != nil {
+			return prev, nil, err
 		}
-		node.Status = StatusFailed
-		node.ReverifyOnly = false
-		node.FailReason = p.Reason
-		if node.LastCheckpoint != nil && node.LastCheckpoint.WorkspaceCAS != "" {
-			node.ResumeWorkspaceCAS = node.LastCheckpoint.WorkspaceCAS
-		}
+		applyFailed(node, p.Reason)
 
 	case EventReviewApproved:
 		var p ReviewApprovedPayload
@@ -370,6 +364,8 @@ func Apply(prev State, ev Event) (State, []Effect, error) {
 			node.Status = StatusVerified
 			node.PendingImpact = nil
 			node.AttentionReason = ""
+			node.VerifiedPins = maps.Clone(node.PinnedUpstreams)
+			node.Cutoffs = nil
 		}
 
 	case EventReviewRejected:
@@ -389,6 +385,15 @@ func Apply(prev State, ev Event) (State, []Effect, error) {
 		node.ReviewFeedback = p.Feedback
 		node.AttentionReason = ""
 		node.FailReason = ""
+		// A work unit fails as a whole, so a retry decision on one member
+		// re-opens its failed siblings too.
+		for _, sib := range unitSiblings(next, node) {
+			if sib.Status == StatusFailed {
+				sib.Status = StatusStale
+				sib.FailReason = ""
+				sib.ReviewFeedback = p.Feedback
+			}
+		}
 		invalidateTransitiveReady(&next, p.RepoID)
 		if next.Status == ChangeSetCompleted {
 			next.Status = ChangeSetActive
@@ -410,6 +415,15 @@ func Apply(prev State, ev Event) (State, []Effect, error) {
 		node.GapReason = ""
 		if p.Note != "" {
 			node.ReviewFeedback = p.Note
+		}
+		for _, sib := range unitSiblings(next, node) {
+			if sib.Status == StatusBlocked {
+				sib.Status = StatusStale
+				sib.GapReason = ""
+				if p.Note != "" {
+					sib.ReviewFeedback = p.Note
+				}
+			}
 		}
 
 	case EventMainAdvanced:
@@ -583,6 +597,53 @@ func Apply(prev State, ev Event) (State, []Effect, error) {
 			next.Status = ChangeSetActive
 		}
 
+	case EventUnitStarted:
+		var p UnitStartedPayload
+		if err := ev.DecodePayload(&p); err != nil {
+			return prev, nil, err
+		}
+		if err := applyUnitStarted(&next, p); err != nil {
+			return prev, nil, err
+		}
+		for _, id := range UnitMembers(next, p.UnitID) {
+			effects = append(effects, Effect{Kind: EffectRunNode, RepoID: id, Attempt: p.Attempt})
+		}
+
+	case EventUnitCompleted:
+		var p UnitCompletedPayload
+		if err := ev.DecodePayload(&p); err != nil {
+			return prev, nil, err
+		}
+		if err := applyUnitCompleted(&next, p); err != nil {
+			return prev, nil, err
+		}
+
+	case EventInterfacePublished:
+		var p InterfacePublishedPayload
+		if err := ev.DecodePayload(&p); err != nil {
+			return prev, nil, err
+		}
+		if err := applyInterfacePublished(&next, p); err != nil {
+			return prev, nil, err
+		}
+
+	case EventModelCallAdmitted:
+		var p ModelCallAdmittedPayload
+		if err := ev.DecodePayload(&p); err != nil {
+			return prev, nil, err
+		}
+		node, ok := next.Nodes[p.RepoID]
+		if !ok {
+			return prev, nil, fmt.Errorf("%w: %s", ErrUnknownNode, p.RepoID)
+		}
+		if node.Kind != KindAgentManaged || node.Status != StatusRunning || node.Attempt != p.Attempt {
+			return prev, nil, fmt.Errorf("%w: model call for %s attempt %d (current status=%s attempt=%d)", ErrStaleAttempt, p.RepoID, p.Attempt, node.Status, node.Attempt)
+		}
+		if next.ModelCalls == nil {
+			next.ModelCalls = map[string]int{}
+		}
+		next.ModelCalls[p.RepoID]++
+
 	case EventChangeSetCanceled:
 		var p ChangeSetCanceledPayload
 		if err := ev.DecodePayload(&p); err != nil {
@@ -596,6 +657,8 @@ func Apply(prev State, ev Event) (State, []Effect, error) {
 		return prev, nil, fmt.Errorf("%w: unknown event type %q", ErrInvalidTransition, ev.Type)
 	}
 
+	settleSpeculation(&next)
+	settleCutoffs(&next)
 	return next, effects, nil
 }
 
@@ -621,7 +684,7 @@ func ReadyNodes(s State) []string {
 	var ready []string
 	for _, id := range s.TopoOrder {
 		n := s.Nodes[id]
-		if n == nil || n.Kind != KindAgentManaged {
+		if n == nil || n.Kind != KindAgentManaged || n.Unit != "" {
 			continue
 		}
 		if n.Status != StatusPending && n.Status != StatusStale && n.Status != StatusReverifyRequired {
@@ -715,6 +778,10 @@ func CheckInvariants(s State) []string {
 		}
 	}
 
+	violations = append(violations, checkUnitInvariants(s)...)
+	violations = append(violations, checkSpeculationInvariants(s)...)
+	violations = append(violations, checkCutoffInvariants(s)...)
+
 	// I5: Terminal completed state requires all AgentManaged nodes ready_to_merge.
 	if s.Status == ChangeSetCompleted {
 		for _, id := range s.TopoOrder {
@@ -801,7 +868,78 @@ func upstreamsDrifted(s State, n *NodeState) bool {
 	return false
 }
 
-func propagateUpstreamChange(s *State, upstreamID, newArtID string, impacts map[string]*ImpactSummary) {
+func invalidationStats(s *State) *InvalidationStats {
+	if s.Invalidation == nil {
+		s.Invalidation = &InvalidationStats{}
+	}
+	return s.Invalidation
+}
+
+func countGrade(s *State, g ImpactGrade) {
+	switch g {
+	case GradeNone:
+		invalidationStats(s).GradeNone++
+	case GradeAPI:
+		invalidationStats(s).GradeAPI++
+	case GradeBehavior:
+		invalidationStats(s).GradeBehavior++
+	case GradeUnknown:
+		invalidationStats(s).GradeUnknown++
+	}
+}
+
+// cutoffEligible reports whether verified node n may be re-pinned from
+// prevArt to newArt of upstreamID without re-verification: its pin on the
+// upstream is exactly the previous artifact, the impact was computed for this
+// exact new artifact with grade none, and every other upstream it pins is
+// final and unchanged.
+func cutoffEligible(n *NodeState, upstreamID, prevArt, newArt string, imp *ImpactSummary) bool {
+	if imp == nil || !imp.Cutoff || imp.Grade != GradeNone || imp.HasSemanticRisk {
+		return false
+	}
+	if n.Status != StatusVerified && (n.Status != StatusReverifyRequired || !n.CutoffPending) {
+		return false
+	}
+	return prevArt != "" && imp.UpstreamArtifactID == newArt && n.PinnedUpstreams[upstreamID] == prevArt && n.PendingImpact == nil
+}
+
+// pinsCurrent reports whether every pin of n names the final, active artifact
+// of its upstream: nothing n was verified (or cut off) against has moved since.
+func pinsCurrent(s *State, n *NodeState) bool {
+	for _, dep := range nodePinDeps(n) {
+		d := s.Nodes[dep]
+		if !isFinal(d) || n.PinnedUpstreams[dep] != d.ActiveArtifactID {
+			return false
+		}
+	}
+	return true
+}
+
+// settleCutoffs restores deferred cutoffs whose upstreams settled without a
+// further artifact change (post-step of Apply, like settleSpeculation).
+func settleCutoffs(s *State) {
+	for changed := true; changed; {
+		changed = false
+		for _, id := range s.TopoOrder {
+			n := s.Nodes[id]
+			if n == nil || n.Status != StatusReverifyRequired || !n.CutoffPending || n.PendingImpact != nil || n.VerifiedPins == nil {
+				continue
+			}
+			if pinsCurrent(s, n) {
+				n.Status = StatusVerified
+				n.CutoffPending = false
+				invalidationStats(s).EarlyCutoffs++
+				changed = true
+			}
+		}
+	}
+}
+
+// propagateUpstreamChange invalidates every agent node that pins upstreamID
+// (directly or transitively) after it moved from prevArt to newArtID. With a
+// graded impact of grade none (and Cutoff requested) a verified node is
+// re-pinned in place (early cutoff, recorded for I9) instead of re-verified.
+func propagateUpstreamChange(s *State, upstreamID, prevArt, newArtID string, impacts map[string]*ImpactSummary) {
 	affected := map[string]bool{upstreamID: true}
 	for _, id := range s.TopoOrder {
 		if id == upstreamID {
@@ -812,7 +950,7 @@ func propagateUpstreamChange(s *State, upstreamID, newArtID string, impacts map[
 			continue
 		}
 		direct := slices.Contains(n.Deps, upstreamID)
-		transitive := false
+		transitive := n.Kind == KindAgentManaged && slices.Contains(nodePinDeps(n), upstreamID)
 		for _, depID := range n.Deps {
 			if affected[depID] {
 				transitive = true
@@ -827,10 +965,30 @@ func propagateUpstreamChange(s *State, upstreamID, newArtID string, impacts map[
 			affected[id] = true
 			continue
 		}
-		if impacts != nil {
-			if imp, ok := impacts[id]; ok && imp != nil {
-				n.PendingImpact = cloneImpact(imp)
+		imp := impacts[id]
+		if imp != nil {
+			countGrade(s, imp.Grade)
+		}
+		if cutoffEligible(n, upstreamID, prevArt, newArtID, imp) {
+			n.PinnedUpstreams[upstreamID] = newArtID
+			n.Cutoffs = append(n.Cutoffs, CutoffRecord{Upstream: upstreamID, From: prevArt, To: newArtID})
+			if pinsCurrent(s, n) {
+				if n.Status != StatusVerified {
+					n.Status = StatusVerified
+				}
+				n.CutoffPending = false
+				invalidationStats(s).EarlyCutoffs++
+				continue // not affected: its artifact and verification stand
 			}
+			// Another upstream is still moving: wait for it without gates.
+			n.Status = StatusReverifyRequired
+			n.CutoffPending = true
+			affected[id] = true
+			continue
+		}
+		n.CutoffPending = false
+		if imp != nil {
+			n.PendingImpact = mergeImpact(n.PendingImpact, imp)
 		}
 		if direct && n.PendingImpact == nil {
 			n.PendingImpact = &ImpactSummary{
@@ -843,10 +1001,56 @@ func propagateUpstreamChange(s *State, upstreamID, newArtID string, impacts map[
 			n.Status = StatusReverifyRequired
 			n.AttentionReason = ""
 			affected[id] = true
-		case StatusReverifyRequired, StatusStale, StatusPending:
+		case StatusReverifyRequired, StatusStale, StatusPending, StatusProvisional:
 			affected[id] = true
 		}
 	}
+}
+
+// applySpeculativeImpacts records the impact of an upstream's FIRST final
+// artifact on downstreams that speculated on its interface (their basis is the
+// interface, so the stub-to-implementation change must be graded too).
+func applySpeculativeImpacts(s *State, upstreamID string, impacts map[string]*ImpactSummary) {
+	for id, imp := range impacts {
+		n := s.Nodes[id]
+		if n == nil || imp == nil {
+			continue
+		}
+		if _, ok := n.SpecBasis[upstreamID]; !ok {
+			continue
+		}
+		countGrade(s, imp.Grade)
+		n.PendingImpact = mergeImpact(n.PendingImpact, imp)
+	}
+}
+
+// checkCutoffInvariants enforces I9 "no silent re-pin": every pin of a
+// verified node is either the pin its last verification was gated against or
+// reached from it through a recorded chain of early cutoffs.
+func checkCutoffInvariants(s State) []string {
+	var violations []string
+	for _, id := range s.TopoOrder {
+		n := s.Nodes[id]
+		if n == nil || n.Kind != KindAgentManaged || n.Status != StatusVerified || n.VerifiedPins == nil {
+			continue
+		}
+		for _, dep := range nodePinDeps(n) {
+			cur := n.VerifiedPins[dep]
+			for _, rec := range n.Cutoffs {
+				if rec.Upstream != dep {
+					continue
+				}
+				if rec.From != cur {
+					violations = append(violations, fmt.Sprintf("I9: node %s cutoff on %s from %q breaks the chain at %q", id, dep, rec.From, cur))
+				}
+				cur = rec.To
+			}
+			if cur != n.PinnedUpstreams[dep] {
+				violations = append(violations, fmt.Sprintf("I9: verified node %s pins %s=%q that was neither gated nor cut off (gated %q)", id, dep, n.PinnedUpstreams[dep], n.VerifiedPins[dep]))
+			}
+		}
+	}
+	return violations
 }
 
 func invalidateTransitiveReady(s *State, rootID string) {

@@ -8,7 +8,7 @@
 - **纯本地事件溯源工作流内核 (`internal/workflow`)**：`State = Fold(Apply, FileJournal)` 消灭双路径分叉；内核终态收口在 `Verified` + `PredictiveReleasePassed`，**不镜像任何外部 PR 状态**，从结构上杜绝本地与远端 GitHub PR 双脑漂移；以 `flock` 锁 + CRC32 帧校验 + `fsync` 失败标废（`ErrJournalPoisoned`）+ torn-tail 截断恢复持久化全部事件，保证传递闭包一致（`I1`）与 `External` 节点穿透传播。
 - **单写者结构化并发运行时 (`internal/runtime`)**：
   - `coordinator.go`：结构化并发（退出前 `WaitGroup` 汇合全部子协程且拒绝重入）与连续 DAG 调度；
-  - `fair_pool.go` & `runner.go`：全局调用上限内按未完成节点预留保底额度（`FairCallPool`）、`Continuation` 轮内/两轮间断点恢复、受预算约束的 `ErrModelTransport` 退避重试与懒加载上界预算账本；
+  - `fair_pool.go` & `runner.go`：全局调用上限内按未完成节点预留保底额度（`CheckFairShare`，每次调用先以 `model_call_admitted` 事件落盘准入，崩溃恢复后额度不重置）、`Continuation` 轮内/两轮间断点恢复、受预算约束的 `ErrModelTransport` 退避重试与懒加载上界预算账本；
   - `release.go`：真实 `git tag` 解析（支持子目录模块 `refs/tags/<subdir>/<ver>` 与 `--strict-baseline-tags`）、传递闭包 `go.mod` 升级后强制严格升版（含 `go.mod`-only 变更）、部署顺序拓扑排序 + 检环（双向不兼容记为 `SimultaneousGroups`）、剥离本地合成 `go.sum`、以及发布期跨服务黑盒契约失败自动回馈修复（`RunReleaseWithFeedback`）；
   - `export.go` & `delivery.go`：内核之外的离线 `harness export`（导出 `.patch`、快照、`manifest.json` 与 `MANIFEST.md`）和无状态 `harness publish`（每次先调 `Forge.InspectRemote` 读取远端真实状态，再幂等推送/降级/清理）。
 - **沙箱与插件化门禁 (`internal/execution` + `internal/gate`)**：在 `--network=none --read-only --cap-drop=ALL --user=65534:65534` Docker 容器中执行；基线一次性预热只读 `GoCacheSeedDir`，Agent 工具调用复用长寿 `Session`（`docker exec` 单次约 130ms），验收阶段采用独立容器复制只读种子缓存（单仓完整门禁约 4s，零缓存投毒）；合并 `go test -vet=all -json` + fail-closed 基线通过集核对 + 脱敏回喂的隐藏冻结测试 + 由 `topology.json` 与外部黑盒探针驱动的通用跨服务混跑矩阵。
@@ -29,6 +29,7 @@
 
 - 架构设计、安全边界、启发式盲区与不变量规格：[docs/multirepo/SPEC.md](docs/multirepo/SPEC.md)
 - 公平对照 Docker 真模型评测报告：[docs/multirepo/EVAL_REPORT.md](docs/multirepo/EVAL_REPORT.md)
+- 工作单元 / 推测并行 / 分级失效的实验计划：[docs/multirepo/EXPERIMENT_PLAN.md](docs/multirepo/EXPERIMENT_PLAN.md)
 - 文档索引：[docs/README.md](docs/README.md)
 
 ## 代码结构
@@ -36,10 +37,10 @@
 | 位置 | 职责 |
 | --- | --- |
 | `cmd/harness` | 产品化 CLI：`run`、`resume`、`status`、`review`、`release`、`export`、`publish`、`cancel`、`analyze`、`eval` |
-| `internal/graph` | `go.mod` 编译边 + 运行边 DAG、`SanitizedGoEnv` 白名单隔离、`go/types` 导出签名/常量值 Diff 与实时调用点 |
-| `internal/workflow` | 纯本地状态机 `Apply`、不变量 `I1–I5`、无波次屏障就绪计算与 CRC32 帧 `FileJournal` |
-| `internal/runtime` | 单写者结构化并发 `Coordinator`、`FairCallPool`、`Continuation` `NodeRunner`、预测性 `release.go`、离线 `export.go` 与无状态 `delivery.go` (`Publish`) |
-| `internal/gate` | 插件化 `Gate` 管线：`PurityGate`、合并 `GoTestGate`、`FrozenTestGate`（脱敏回喂）、通用黑盒 `Contract` 混跑矩阵与 `GOWORK=off` 工具 |
+| `internal/graph` | `go.mod` 编译边 + 运行边 DAG、`SanitizedGoEnv` 白名单隔离、`go/types` 导出签名/常量值 Diff 与实时调用点、符号级行为变更图（定义哈希 + 跨仓可达路径，`behavior.go`） |
+| `internal/workflow` | 纯本地状态机 `Apply`、不变量 `I1–I9`（含工作单元原子性 I7、推测不外泄 I8 与不静默改钉 I9）、无波次屏障就绪计算、接口发布/推测启动/provisional 结算（`speculation.go`）与 CRC32 帧 `FileJournal` |
+| `internal/runtime` | 单写者结构化并发 `Coordinator`（`ControlOnly` 控制面打开模式）、工作单元规划与执行（`units.go` / `unit_runner.go`，`granularity` = `per_module` / `single` / `adaptive`）、接口先行推测并行（`speculation.go`，`speculation` = `off` / `interface_first`）、行为变更分级失效（`graded.go`，`invalidation` = `conservative` / `graded`：提前截断 / 门禁 / 门禁 + 覆盖证据）、持久化公平调用准入、`Continuation` `NodeRunner`、预测性 `release.go`、离线 `export.go` 与无状态 `delivery.go` (`Publish`) |
+| `internal/gate` | 插件化 `Gate` 管线：`PurityGate`、合并 `GoTestGate`、`FrozenTestGate`（脱敏回喂）、通用黑盒 `Contract` 混跑矩阵、跨模块覆盖证据 `CoverageEvidence` 与 `GOWORK=off` 工具 |
 | `internal/execution`、`repotools` | Docker 硬隔离执行器、长寿 `Session`（`docker exec`）、只读 `GoCacheSeedDir` 预热与受限仓库工具 |
 | `internal/delivery` | 窄 `Forge` 接口（含 `InspectRemote`）、`GitHubForge`（REST + GraphQL）、`LocalBareForge`；`deliverytest` 仅用于单测 |
 | `internal/cas`、`contextmgr` | 唯一的内容寻址对象存储（单机本地 FS）、大输出卸载、`read_artifact` 与持久化检查点压缩 |
@@ -51,16 +52,16 @@
 仅依赖 Go 1.26（零外部数据库依赖，`go.mod` 仅引入 `golang.org/x/mod` 与 `golang.org/x/tools`）。Docker 用于默认容器隔离与跨服务联调测试，无 Docker 时相关测试自动跳过。
 
 ```sh
-# 运行全部单元测试与集成测试（无需 MySQL）
-go test ./...
+# 运行全部单元测试与集成测试（无需 MySQL；runtime 包的端到端测试总时长超过 go test 默认的 10 分钟上限）
+go test -timeout 40m ./...
 
-# 静态分析 ChangeSet 依赖拓扑
-go run ./cmd/harness analyze --spec <changeset.json>
+# 静态分析 ChangeSet 依赖拓扑与工作单元划分（逐边给出 merge/split 理由）
+go run ./cmd/harness analyze --spec <changeset.json> [--granularity per_module|single|adaptive]
 
 # 运行 / 恢复多仓改造（纯本地内核，默认 Docker 沙箱；.env 配置 DEEPSEEK_API_KEY）
 go run ./cmd/harness run --spec <changeset.json> --auto-release
 go run ./cmd/harness resume --spec <changeset.json>
-go run ./cmd/harness status --state <state_dir>
+go run ./cmd/harness status --state <state_dir>   # 只读、无锁，可在 run 进行中查看
 
 # 预测性发版验证（支持严格基线 git tag 校验与可审计滚动兼容覆盖）
 go run ./cmd/harness release --spec <changeset.json> --strict-baseline-tags
@@ -70,12 +71,17 @@ go run ./cmd/harness export  --spec <changeset.json> --out ./export-out
 go run ./cmd/harness publish --spec <changeset.json>
 
 # 人工审核出口（放行语义风险 / 打回返工 / 解除上游缺口阻塞）
+# review / cancel / export / publish 以控制面模式打开：不创建 ChangeSet、不拉取/采集基线、不摄入上游新版本
 go run ./cmd/harness review --spec <changeset.json> --repo <repo_id> --approve
 go run ./cmd/harness review --spec <changeset.json> --repo <repo_id> --reject --feedback "说明原因"
 go run ./cmd/harness review --spec <changeset.json> --repo <repo_id> --resolve-gap
 
 # 运行三套公平 Docker 真模型评测（含缓存折后真实 USD 费用）
 go run ./cmd/harness eval --tasks all --repeats 3 --budget 36 --rounds 3
+# 分解粒度对照（同一运行时，仅工作单元划分不同）
+go run ./cmd/harness eval --tasks all --arms runtime,single,adaptive --repeats 3 --budget 36 --rounds 3
+go run ./cmd/harness eval --tasks all --arms runtime,spec,adaptive,adaptive_spec --repeats 3 --budget 36 --rounds 3 --concurrency 3
+go run ./cmd/harness eval --tasks all --arms spec,spec_graded --repeats 3 --budget 36 --rounds 3 --concurrency 3
 go run ./cmd/harness eval --scaling --sizes 4,8,12 --repeats 3 --concurrency 3
 go run ./cmd/harness eval --overflow --repeats 3 --budget 140 --context-limit 32000 --concurrency 3
 ```

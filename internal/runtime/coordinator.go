@@ -35,7 +35,17 @@ type Options struct {
 	GoCacheSeedDir string
 	// SkipCacheWarm disables baseline GOCACHE seed pre-warming (useful in tiny unit tests).
 	SkipCacheWarm bool
+	// ControlOnly opens an EXISTING ChangeSet for control-plane commands
+	// (review, cancel, export, publish) without any execution side effects: it
+	// never bootstraps a ChangeSet, clones sources, warms caches, captures
+	// baselines or ingests upstream revisions, needs no Backend, and refuses
+	// Run / release / upstream ingest.
+	ControlOnly bool
 }
+
+// ErrControlOnly is returned when an execution operation is invoked on a
+// Coordinator opened with Options.ControlOnly.
+var ErrControlOnly = errors.New("coordinator opened in control-only mode")
 
 // NodeMetrics aggregates execution counters recorded during this Coordinator session.
 type NodeMetrics struct {
@@ -62,8 +72,11 @@ type Coordinator struct {
 
 	budgetMu     sync.Mutex
 	budgetLedger *budget.Ledger
-	fairPool     *FairCallPool
 	running      atomic.Bool
+
+	// wake nudges the Run loop when the schedulable set changes outside a
+	// unit completion (an interface publication).
+	wake chan struct{}
 
 	mu      sync.Mutex
 	state   workflow.State
@@ -79,15 +92,21 @@ func Open(ctx context.Context, spec ChangeSetSpec, opts Options) (*Coordinator, 
 	if err := spec.Validate(); err != nil {
 		return nil, err
 	}
-	if opts.Backend == nil {
-		return nil, errors.New("execution backend is required (use Docker or explicit Local)")
-	}
-	if err := os.MkdirAll(spec.StateDir, 0o755); err != nil {
-		return nil, err
-	}
-	for _, sub := range []string{"cas", "runs", "cache-seed", "budget"} {
-		if err := os.MkdirAll(filepath.Join(spec.StateDir, sub), 0o755); err != nil {
+	if opts.ControlOnly {
+		if _, err := os.Stat(workflow.JournalPath(spec.StateDir)); err != nil {
+			return nil, fmt.Errorf("no ChangeSet journal in %s (control commands never create one; run `harness run` first): %w", spec.StateDir, err)
+		}
+	} else {
+		if opts.Backend == nil {
+			return nil, errors.New("execution backend is required (use Docker or explicit Local)")
+		}
+		if err := os.MkdirAll(spec.StateDir, 0o755); err != nil {
 			return nil, err
+		}
+		for _, sub := range []string{"cas", "runs", "cache-seed", "budget"} {
+			if err := os.MkdirAll(filepath.Join(spec.StateDir, sub), 0o755); err != nil {
+				return nil, err
+			}
 		}
 	}
 
@@ -110,7 +129,7 @@ func Open(ctx context.Context, spec ChangeSetSpec, opts Options) (*Coordinator, 
 		}
 	}
 
-	repos, err := materializeRepos(spec.StateDir, spec.Repos)
+	repos, err := materializeRepos(spec.StateDir, spec.Repos, !opts.ControlOnly)
 	if err != nil {
 		_ = journal.Close()
 		return nil, err
@@ -162,6 +181,7 @@ func Open(ctx context.Context, spec ChangeSetSpec, opts Options) (*Coordinator, 
 		repos:   repos,
 		guides:  guides,
 		metrics: make(map[string]NodeMetrics),
+		wake:    make(chan struct{}, 1),
 	}
 
 	// Replay existing journal or bootstrap a brand new ChangeSet.
@@ -182,14 +202,22 @@ func Open(ctx context.Context, spec ChangeSetSpec, opts Options) (*Coordinator, 
 		}
 		c.state = st
 	} else {
+		if opts.ControlOnly {
+			_ = journal.Close()
+			return nil, fmt.Errorf("ChangeSet journal in %s is empty (control commands never bootstrap)", spec.StateDir)
+		}
 		if err := c.bootstrapNewChangeSet(ctx); err != nil {
 			_ = journal.Close()
 			return nil, err
 		}
 	}
 
-	if spec.MaxTotalModelCalls > 0 {
-		c.fairPool = NewFairCallPool(spec.MaxTotalModelCalls, spec.MinNodeModelCalls, c.State)
+	if opts.ControlOnly {
+		if err := checkSpecMatchesState(spec, c.state); err != nil {
+			_ = journal.Close()
+			return nil, err
+		}
+		return c, nil
 	}
 
 	// Pre-warm trusted read-only GoCacheSeedDir once from baseline (or reuse caller's seed).
@@ -230,6 +258,28 @@ func Open(ctx context.Context, spec ChangeSetSpec, opts Options) (*Coordinator, 
 	}
 
 	return c, nil
+}
+
+// checkSpecMatchesState fails closed when a control command is pointed at a
+// ChangeSet whose nodes differ from the spec it was given (wrong state dir or
+// wrong spec file), since export/publish resolve sources from the spec.
+func checkSpecMatchesState(spec ChangeSetSpec, st workflow.State) error {
+	if st.ChangeSetID != "" && spec.ID != "" && st.ChangeSetID != spec.ID {
+		return fmt.Errorf("spec id %q does not match ChangeSet %q in %s", spec.ID, st.ChangeSetID, spec.StateDir)
+	}
+	if len(spec.Repos) != len(st.Nodes) {
+		return fmt.Errorf("spec declares %d repos but ChangeSet %s has %d nodes", len(spec.Repos), st.ChangeSetID, len(st.Nodes))
+	}
+	for _, r := range spec.Repos {
+		n := st.Nodes[r.ID]
+		if n == nil {
+			return fmt.Errorf("spec repo %s is not a node of ChangeSet %s", r.ID, st.ChangeSetID)
+		}
+		if n.Kind != r.Kind {
+			return fmt.Errorf("spec repo %s kind %s does not match ChangeSet node kind %s", r.ID, r.Kind, n.Kind)
+		}
+	}
+	return nil
 }
 
 // Close releases the exclusive FileJournal lock.
@@ -278,6 +328,9 @@ func (c *Coordinator) BudgetSnapshot() *budget.Snapshot {
 //     joins ALL in-flight node goroutines (zero orphan LLM/checkpoint workers).
 //  3. External delivery is completely decoupled into stateless Export / Publish.
 func (c *Coordinator) Run(ctx context.Context) (workflow.State, error) {
+	if c.opts.ControlOnly {
+		return c.State(), fmt.Errorf("%w: Run", ErrControlOnly)
+	}
 	if !c.running.CompareAndSwap(false, true) {
 		return c.State(), errors.New("coordinator Run is already active in this process")
 	}
@@ -293,10 +346,12 @@ func (c *Coordinator) Run(ctx context.Context) (workflow.State, error) {
 		}
 	}
 
-	type nodeDone struct {
-		repoID  string
+	type unitDone struct {
+		unitID  string
+		multi   bool
+		lead    string
 		attempt int
-		outcome NodeOutcome
+		outcome unitOutcome
 		err     error
 	}
 
@@ -310,61 +365,66 @@ func (c *Coordinator) Run(ctx context.Context) (workflow.State, error) {
 	}()
 
 	sem := make(chan struct{}, c.spec.Concurrency)
-	doneCh := make(chan nodeDone, len(c.dag.TopoOrder)+2)
-	inFlight := make(map[string]bool)
+	doneCh := make(chan unitDone, len(c.dag.TopoOrder)+2)
+	inFlight := make(map[string]bool) // keyed by work unit ID
 
-	launch := func(node *workflow.NodeState, resumeCP *workflow.CheckpointRef) {
-		inFlight[node.RepoID] = true
+	launch := func(unitID string, resumeCP *workflow.CheckpointRef) {
+		inFlight[unitID] = true
 		sem <- struct{}{}
 		wg.Add(1)
-		req := c.buildNodeRunRequest(node, resumeCP)
-		go func(id string, attempt int, r nodeRunRequest) {
+		req := c.buildUnitRunRequest(c.State(), unitID, resumeCP)
+		go func(r unitRunRequest) {
 			defer wg.Done()
 			defer func() { <-sem }()
-			out, err := c.executeNodeAttempt(runCtx, r)
-			doneCh <- nodeDone{repoID: id, attempt: attempt, outcome: out, err: err}
-		}(node.RepoID, node.Attempt, req)
+			out, err := c.executeUnitAttempt(runCtx, r)
+			doneCh <- unitDone{unitID: r.UnitID, multi: r.Multi, lead: r.Members[0].RepoID, attempt: r.Members[0].Attempt, outcome: out, err: err}
+		}(req)
 	}
 
-	// Step 1: Resume any node that was left in StatusRunning from a prior crash.
+	// Step 1: Resume any unit left running by a prior crash (from its lead's
+	// checkpoint for the current attempt).
 	initState := c.State()
 	for _, id := range initState.TopoOrder {
 		n := initState.Nodes[id]
-		if n.Kind == workflow.KindAgentManaged && n.Status == workflow.StatusRunning {
-			launch(n, n.LastCheckpoint)
+		if n.Kind != workflow.KindAgentManaged || n.Status != workflow.StatusRunning {
+			continue
 		}
+		uid := workflow.UnitOf(n)
+		if inFlight[uid] {
+			continue
+		}
+		launch(uid, checkpointForAttempt(initState.Nodes[workflow.UnitLead(initState, uid)]))
 	}
 
-	// Step 2: Continuous scheduling loop.
+	// Step 2: Continuous scheduling loop over ready work units.
 	for {
 		cur := c.State()
 		if cur.Status == workflow.ChangeSetCanceled {
 			break
 		}
-		for _, id := range workflow.ReadyNodes(cur) {
-			if inFlight[id] {
+		for _, uid := range workflow.ReadyUnits(cur) {
+			if inFlight[uid] {
 				continue
 			}
-			n := cur.Nodes[id]
-			nextAttempt := n.Attempt + 1
-			pinDeps := n.TransitiveDeps
-			if len(pinDeps) == 0 {
-				pinDeps = n.Deps
-			}
-			pins := make(map[string]string, len(pinDeps))
-			for _, depID := range pinDeps {
-				pins[depID] = cur.Nodes[depID].ActiveArtifactID
-			}
-			if err := c.appendEvent(runCtx, workflow.EventNodeStarted, workflow.NodeStartedPayload{
-				RepoID:          id,
-				Attempt:         nextAttempt,
-				ReverifyOnly:    n.Status == workflow.StatusReverifyRequired,
-				PinnedUpstreams: pins,
-			}); err != nil {
+			if err := c.startUnit(runCtx, cur, uid, false); err != nil {
 				return c.State(), err
 			}
-			startedNode := c.State().Nodes[id]
-			launch(startedNode, nil)
+			launch(uid, nil)
+		}
+		// Interface-first speculation: only into FREE concurrency slots, so a
+		// speculative start never queues behind (or delays) final work.
+		if c.speculationEnabled() {
+			cur = c.State()
+			for _, uid := range workflow.SpeculativeReadyUnits(cur) {
+				if inFlight[uid] || len(sem) >= cap(sem) {
+					continue
+				}
+				if err := c.startUnit(runCtx, cur, uid, true); err != nil {
+					return c.State(), err
+				}
+				launch(uid, nil)
+				cur = c.State()
+			}
 		}
 
 		if len(inFlight) == 0 {
@@ -374,18 +434,27 @@ func (c *Coordinator) Run(ctx context.Context) (workflow.State, error) {
 		select {
 		case <-runCtx.Done():
 			return c.State(), runCtx.Err()
+		case <-c.wake:
+			continue
 		case res := <-doneCh:
-			delete(inFlight, res.repoID)
-			c.recordMetrics(res.repoID, res.outcome)
+			delete(inFlight, res.unitID)
+			stats := NodeOutcome{LLMCalls: res.outcome.LLMCalls, ToolCalls: res.outcome.ToolCalls, Rounds: res.outcome.Rounds, ContextStats: res.outcome.ContextStats}
+			c.recordMetrics(res.lead, stats)
 			if res.err != nil {
-				_ = c.appendEvent(context.WithoutCancel(runCtx), workflow.EventNodeFailed, workflow.NodeFailedPayload{
-					RepoID:  res.repoID,
-					Attempt: res.attempt,
-					Reason:  res.err.Error(),
-				})
+				if err := c.failUnitAttempt(context.WithoutCancel(runCtx), res.unitID, res.multi, res.attempt, res.err.Error()); err != nil {
+					return c.State(), err
+				}
 				continue
 			}
-			if err := c.commitNodeOutcome(runCtx, res.repoID, res.attempt, res.outcome); err != nil {
+			if !res.multi {
+				o := res.outcome.Members[res.lead]
+				o.LLMCalls, o.ToolCalls, o.Rounds, o.ContextStats = stats.LLMCalls, stats.ToolCalls, stats.Rounds, stats.ContextStats
+				if err := c.commitNodeOutcome(runCtx, res.lead, res.attempt, o); err != nil {
+					return c.State(), err
+				}
+				continue
+			}
+			if err := c.commitUnitOutcome(runCtx, res.unitID, res.attempt, res.outcome); err != nil {
 				return c.State(), err
 			}
 		}
@@ -406,6 +475,9 @@ func (c *Coordinator) Run(ctx context.Context) (workflow.State, error) {
 // EventContractFeedback, runs an incremental DAG repair pass, and retries
 // predictive release (up to maxContractRepairRounds times).
 func (c *Coordinator) RunReleaseWithFeedback(ctx context.Context, opts ReleaseOptions, maxContractRepairRounds int) error {
+	if c.opts.ControlOnly {
+		return fmt.Errorf("%w: release", ErrControlOnly)
+	}
 	for attempt := 0; attempt <= maxContractRepairRounds; attempt++ {
 		err := c.VerifyPredictiveRelease(ctx, opts)
 		if err == nil {
@@ -443,6 +515,9 @@ func (c *Coordinator) RunReleaseWithFeedback(ctx context.Context, opts ReleaseOp
 // into CAS, computes fail-closed static API/constant diff impacts for all
 // transitive AgentManaged downstreams, and appends EventUpstreamIngested.
 func (c *Coordinator) IngestUpstreamRevision(ctx context.Context, repoID, newDir, migrationGuide string) error {
+	if c.opts.ControlOnly {
+		return fmt.Errorf("%w: upstream ingest", ErrControlOnly)
+	}
 	if _, ok := c.repos[repoID]; !ok {
 		return fmt.Errorf("%w: %s", workflow.ErrUnknownNode, repoID)
 	}
@@ -456,7 +531,12 @@ func (c *Coordinator) IngestUpstreamRevision(ctx context.Context, repoID, newDir
 		c.mu.Unlock()
 	}
 	var impacts map[string]*workflow.ImpactSummary
-	if c.hasVerifiedDownstreams(repoID) {
+	switch {
+	case c.gradedEnabled():
+		if c.needsGradedImpacts(repoID) {
+			impacts = c.computeGradedImpacts(ctx, repoID, artID, newDir)
+		}
+	case c.hasVerifiedDownstreams(repoID):
 		impacts = c.computeDownstreamImpacts(ctx, repoID, artID, newDir)
 	}
 	return c.appendEvent(ctx, workflow.EventUpstreamIngested, workflow.UpstreamIngestedPayload{
@@ -503,6 +583,10 @@ func (c *Coordinator) Cancel(ctx context.Context, reason string) error {
 }
 
 func (c *Coordinator) bootstrapNewChangeSet(ctx context.Context) error {
+	plan, err := planWorkUnits(ctx, c.planInput())
+	if err != nil {
+		return fmt.Errorf("plan work units: %w", err)
+	}
 	nodes := make([]workflow.NodeInitSpec, 0, len(c.dag.TopoOrder))
 	for _, id := range c.dag.TopoOrder {
 		dn := c.dag.Nodes[id]
@@ -525,6 +609,7 @@ func (c *Coordinator) bootstrapNewChangeSet(ctx context.Context) error {
 			InitialArtifact:  initArt,
 			BaselineCommit:   mr.BaseCommit,
 			BaselineArtifact: baseArt,
+			Unit:             plan.UnitOf(id),
 		})
 	}
 	return c.appendEvent(ctx, workflow.EventChangeSetCreated, workflow.ChangeSetCreatedPayload{
@@ -533,6 +618,23 @@ func (c *Coordinator) bootstrapNewChangeSet(ctx context.Context) error {
 		TopoOrder:   c.dag.TopoOrder,
 		Nodes:       nodes,
 	})
+}
+
+func (c *Coordinator) planInput() planInput {
+	in := planInput{
+		DAG:          c.dag,
+		Kinds:        make(map[string]workflow.NodeKind, len(c.repos)),
+		TargetDirs:   make(map[string]string),
+		Granularity:  c.spec.Granularity,
+		MaxUnitRepos: c.spec.MaxUnitRepos,
+	}
+	for id, mr := range c.repos {
+		in.Kinds[id] = mr.Source.Kind
+		if mr.TargetDir != "" {
+			in.TargetDirs[id] = mr.TargetDir
+		}
+	}
+	return in
 }
 
 func (c *Coordinator) warmGoCacheSeed(ctx context.Context, seedDir string) error {
@@ -628,37 +730,129 @@ func (c *Coordinator) buildNodeRunRequest(node *workflow.NodeState, resumeCP *wo
 		MigrationGuides:    guidesCopy,
 		ModelFactory:       c.opts.ModelFactory,
 		CompactionModel:    c.opts.CompactionModel,
+		Speculative:        node.Status == workflow.StatusRunning && len(node.SpecBasis) > 0,
+		SpecBasis:          node.SpecBasis,
+		SpecMisses:         node.SpecMisses,
 	}
+}
+
+// downstreamImpactsFor computes static downstream impact hints for a newly
+// verified artifact, only when verified/needs_attention/ready_to_merge
+// downstreams already exist (avoiding a wasted go/packages load on first pass).
+func (c *Coordinator) downstreamImpactsFor(ctx context.Context, repoID, artifactID string) map[string]*workflow.ImpactSummary {
+	graded := c.gradedEnabled()
+	if (graded && !c.needsGradedImpacts(repoID)) || (!graded && !c.hasVerifiedDownstreams(repoID)) {
+		return nil
+	}
+	tmpDir, err := os.MkdirTemp(filepath.Join(c.spec.StateDir, "runs"), "impact-up-*")
+	if err != nil {
+		return nil
+	}
+	defer func() { _ = os.RemoveAll(tmpDir) }()
+	if c.cas.RestoreToNewDir(ctx, artifactID, tmpDir) != nil {
+		return nil
+	}
+	if graded {
+		return c.computeGradedImpacts(ctx, repoID, artifactID, tmpDir)
+	}
+	return c.computeDownstreamImpacts(ctx, repoID, artifactID, tmpDir)
+}
+
+// buildUnitRunRequest assembles the run request of unitID's current attempt.
+func (c *Coordinator) buildUnitRunRequest(st workflow.State, unitID string, resumeCP *workflow.CheckpointRef) unitRunRequest {
+	members := workflow.UnitMembers(st, unitID)
+	req := unitRunRequest{UnitID: unitID, Multi: len(members) > 0 && st.Nodes[members[0]].Unit != ""}
+	for _, id := range members {
+		req.Members = append(req.Members, c.buildNodeRunRequest(st.Nodes[id], nil))
+	}
+	if len(req.Members) > 0 {
+		req.Members[0].ResumeCP = resumeCP
+		req.Members[0].InterfaceFor = c.interfaceDownstreams(st, members)
+	}
+	return req
+}
+
+// startUnit journals the start of unitID's next attempt with its upstream pins
+// (speculative: pinned to published interfaces / provisional artifacts).
+func (c *Coordinator) startUnit(ctx context.Context, cur workflow.State, unitID string, speculative bool) error {
+	pins, ok := workflow.StartPins(cur, unitID, speculative)
+	if !ok {
+		return fmt.Errorf("work unit %s has no valid start pins (speculative=%v)", unitID, speculative)
+	}
+	if n := cur.Nodes[unitID]; n != nil && n.Unit == "" {
+		return c.appendEvent(ctx, workflow.EventNodeStarted, workflow.NodeStartedPayload{
+			RepoID:          unitID,
+			Attempt:         n.Attempt + 1,
+			ReverifyOnly:    !speculative && n.Status == workflow.StatusReverifyRequired,
+			PinnedUpstreams: pins[unitID],
+			Speculative:     speculative,
+		})
+	}
+	members := workflow.UnitMembers(cur, unitID)
+	return c.appendEvent(ctx, workflow.EventUnitStarted, workflow.UnitStartedPayload{
+		UnitID:          unitID,
+		Attempt:         cur.Nodes[members[0]].Attempt + 1,
+		ReverifyOnly:    !speculative && workflow.UnitReverifyOnly(cur, unitID),
+		PinnedUpstreams: pins,
+		Speculative:     speculative,
+	})
+}
+
+// failUnitAttempt records an infrastructure failure of a unit attempt.
+func (c *Coordinator) failUnitAttempt(ctx context.Context, unitID string, multi bool, attempt int, reason string) error {
+	if !multi {
+		// Best effort, as before: a stale attempt simply stays fenced.
+		_ = c.appendEvent(ctx, workflow.EventNodeFailed, workflow.NodeFailedPayload{RepoID: unitID, Attempt: attempt, Reason: reason})
+		return nil
+	}
+	var members []workflow.UnitMemberOutcome
+	for _, id := range workflow.UnitMembers(c.State(), unitID) {
+		members = append(members, workflow.UnitMemberOutcome{RepoID: id, Status: workflow.StatusFailed, Reason: reason})
+	}
+	_ = c.appendEvent(ctx, workflow.EventUnitCompleted, workflow.UnitCompletedPayload{UnitID: unitID, Attempt: attempt, Members: members})
+	return nil
+}
+
+// commitUnitOutcome atomically records every member's outcome of a unit attempt.
+func (c *Coordinator) commitUnitOutcome(ctx context.Context, unitID string, attempt int, out unitOutcome) error {
+	var members []workflow.UnitMemberOutcome
+	for _, id := range workflow.UnitMembers(c.State(), unitID) {
+		o, ok := out.Members[id]
+		if !ok {
+			o = NodeOutcome{Status: workflow.StatusFailed, Reason: "unit attempt produced no outcome for this member"}
+		}
+		mo := workflow.UnitMemberOutcome{
+			RepoID: id, Status: o.Status, ArtifactID: o.ArtifactID, EvidenceRef: o.EvidenceRef,
+			Reason: o.Reason, Feedback: o.Feedback, APIDigest: o.APIDigest,
+			EvidenceCovered: o.EvidenceCovered, EvidenceMissing: o.EvidenceMissing,
+		}
+		if o.Status == workflow.StatusVerified {
+			mo.DownstreamImpacts = c.downstreamImpactsFor(ctx, id, o.ArtifactID)
+		}
+		members = append(members, mo)
+	}
+	return c.appendEvent(ctx, workflow.EventUnitCompleted, workflow.UnitCompletedPayload{UnitID: unitID, Attempt: attempt, Members: members})
 }
 
 func (c *Coordinator) commitNodeOutcome(ctx context.Context, repoID string, attempt int, out NodeOutcome) error {
 	switch out.Status {
 	case workflow.StatusVerified:
-		// Only compute downstream impact when verified/needs_attention/ready_to_merge
-		// downstreams already exist (avoiding wasted go/packages load on initial pass).
-		var impacts map[string]*workflow.ImpactSummary
-		if c.hasVerifiedDownstreams(repoID) {
-			tmpDir, err := os.MkdirTemp(filepath.Join(c.spec.StateDir, "runs"), "impact-up-*")
-			if err == nil {
-				defer func() { _ = os.RemoveAll(tmpDir) }()
-				if c.cas.RestoreToNewDir(ctx, out.ArtifactID, tmpDir) == nil {
-					impacts = c.computeDownstreamImpacts(ctx, repoID, out.ArtifactID, tmpDir)
-				}
-			}
-		}
 		return c.appendEvent(ctx, workflow.EventNodeVerified, workflow.NodeVerifiedPayload{
 			RepoID:            repoID,
 			Attempt:           attempt,
 			ArtifactID:        out.ArtifactID,
 			EvidenceRef:       out.EvidenceRef,
-			DownstreamImpacts: impacts,
+			DownstreamImpacts: c.downstreamImpactsFor(ctx, repoID, out.ArtifactID),
+			APIDigest:         out.APIDigest,
+			EvidenceCovered:   out.EvidenceCovered,
 		})
 	case workflow.StatusNeedsAttention:
 		return c.appendEvent(ctx, workflow.EventNodeNeedsAttention, workflow.NodeNeedsAttentionPayload{
-			RepoID:     repoID,
-			Attempt:    attempt,
-			ArtifactID: out.ArtifactID,
-			Reason:     out.Reason,
+			RepoID:          repoID,
+			Attempt:         attempt,
+			ArtifactID:      out.ArtifactID,
+			Reason:          out.Reason,
+			EvidenceMissing: out.EvidenceMissing,
 		})
 	case workflow.StatusStale:
 		return c.appendEvent(ctx, workflow.EventNodeReverifyFailed, workflow.NodeReverifyFailedPayload{
@@ -682,12 +876,25 @@ func (c *Coordinator) commitNodeOutcome(ctx context.Context, repoID string, atte
 }
 
 func (c *Coordinator) appendEvent(ctx context.Context, evType workflow.EventType, payload any) error {
+	return c.appendEventChecked(ctx, evType, payload, nil)
+}
+
+// appendEventChecked runs precheck against the current state and appends the
+// event under the same lock, so check-then-append decisions (e.g. budget
+// admission) cannot race with concurrent node runners.
+func (c *Coordinator) appendEventChecked(ctx context.Context, evType workflow.EventType, payload any, precheck func(workflow.State) error) error {
 	ev, err := workflow.NewEvent(evType, payload)
 	if err != nil {
 		return err
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
+
+	if precheck != nil {
+		if err := precheck(c.state); err != nil {
+			return err
+		}
+	}
 
 	ev.Seq = c.state.LastSeq + 1
 	next, _, err := workflow.Apply(c.state, ev)
@@ -797,6 +1004,16 @@ func openOrRecoverBudget(budgetRoot string, spec ChangeSetSpec, profile budget.P
 	}
 	nextDir := filepath.Join(budgetRoot, fmt.Sprintf("gen-%06d", len(gens)+1))
 	return budget.Activate(nextDir, recovered, time.Now().Add(deadlineDur))
+}
+
+// checkpointForAttempt returns the node's last checkpoint only when it was
+// written by the node's current attempt (defense in depth: the kernel already
+// clears LastCheckpoint on every NodeStarted).
+func checkpointForAttempt(n *workflow.NodeState) *workflow.CheckpointRef {
+	if n == nil || n.LastCheckpoint == nil || n.LastCheckpoint.Attempt != n.Attempt {
+		return nil
+	}
+	return n.LastCheckpoint
 }
 
 func parseTestKeys(encoded []string) []gate.TestKey {

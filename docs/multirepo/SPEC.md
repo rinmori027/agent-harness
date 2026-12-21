@@ -42,7 +42,7 @@
 │  ├─ State = workflow.Fold(workflow.Apply, FileJournal)               │
 │  │    · 纯函数 Apply(State, Event) -> (State', []Effect, error)      │
 │  │    · 零外部 PR 状态；FileJournal: flock + CRC32 + fsync 标废       │
-│  ├─ 公平调用预算池 (runtime/fair_pool.go) & 上界账本 (budget):        │
+│  ├─ 公平调用准入 (runtime/fair_pool.go) & 上界账本 (budget):          │
 │  │    · 全局上限内为每个未完成受管节点预留保底调用数，杜绝下游饿死     │
 │  ├─ 静态影响分析 (runtime/impact.go + internal/graph):               │
 │  │    · SanitizedGoEnv 严格白名单（无宿主机密钥/CGO_ENABLED=0/local） │
@@ -86,7 +86,7 @@
 - **日志 `fsync` 故障防护**：`FileJournal.Append` 在写盘或 `fsync` 失败时截断回写前偏移并永久标废当前 writer（`ErrJournalPoisoned`），杜绝复用 `seq` 损坏日志。
 
 ### 3.2 公平调用预算池、步级恢复与契约失败回馈（`internal/runtime/fair_pool.go` + `runner.go`）
-- **每节点保底预算预留（`FairCallPool`）**：启用 `MaxTotalModelCalls` 时，内核按未完成 `AgentManaged` 节点动态预留每节点保底调用数（默认将总预算的 80% 均分保底、20% 作为共享突发池；已完成节点的未用额度自动回流共享池），在严格遵守总预算上限的同时杜绝早期节点多轮重试饿死下游节点。
+- **每节点保底预算预留（持久化公平准入，`CheckFairShare`）**：每次模型请求（含传输重试）发出前，在协调器锁内对当前折叠状态做公平份额检查并追加 `model_call_admitted` 事件（计数存于 `State.ModelCalls`，跨尝试与进程重启累计；崩溃只可能多计、不会少计）。启用 `MaxTotalModelCalls` 时，内核按未完成 `AgentManaged` 节点动态预留每节点保底调用数（默认将总预算的 80% 均分保底、20% 作为共享突发池；已完成节点的未用额度自动回流共享池），在严格遵守总预算上限的同时杜绝早期节点多轮重试饿死下游节点。
 - **发布期跨服务契约失败回馈（`RunReleaseWithFeedback`）**：当预测性发布阶段 `ContractGate` 的 `new→new` 黑盒探针失败时（例如调用方遗漏被调用方新增的必填 HTTP Header），`VerifyPredictiveRelease` 返回结构化 `*ContractFailureError`；协调器通过 `EventContractFeedback` 将脱敏后的契约失败诊断回馈给调用方节点（保留其已通过单测的 `ResumeWorkspaceCAS`），自动触发增量修复并复验发布。
 - **轮内与两轮间断点恢复**：`NodeRunner` 通过 `agent.Loop{Checkpoint}` 原子持久化工作区 CAS、`Continuation` 与压缩检查点；两轮之间崩溃（`PhaseDone`）若门禁未跑则只重跑门禁，若门禁已失败则带 `LastGate.Feedback` 直接进入下一轮；`retryingTransportModel` 仅对瞬时 `agent.ErrModelTransport` 在预算内执行最多 2 次指数退避重试。
 
@@ -99,7 +99,7 @@
 
 ### 3.4 静态分析环境隔离与启发式盲区（`internal/graph/api.go` + `internal/runtime/impact.go`）
 - **最小白名单环境（`SanitizedGoEnv`）**：调用 `packages.Load` 分析候选代码时，绝不继承宿主机 `os.Environ()`，严格剥离 `DEEPSEEK_API_KEY` / `GITHUB_TOKEN` 等全部环境变量，强制 `CGO_ENABLED=0`（禁止调用 C 编译器/cgo）、`GOTOOLCHAIN=local`、`GOPROXY=off`、`GOSUMDB=off`、`GOFLAGS=-mod=readonly`，并将 `HOME`/`GOPATH`/`GOCACHE`/`GOMODCACHE` 重定向至临时隔离目录。
-- **Fail-Closed 与启发式盲区声明**：若 `ExtractModuleAPI` 或 `AnalyzeReferences` 失败，一律 fail-closed 标记 `HasSemanticRisk=true` 转 `needs_attention`。静态导出符号/常量值交集分析仅作风险提示，存在两类固有盲区：（1）中间层透传/封装且下游未直接引用上游变更符号；（2）导出签名与常量值不变的纯函数体行为变更（需依赖单元测试、冻结测试与进程外黑盒契约测试兜底）。
+- **Fail-Closed 与启发式盲区声明**：若 `ExtractModuleAPI` 或 `AnalyzeReferences` 失败，一律 fail-closed 标记 `HasSemanticRisk=true` 转 `needs_attention`。静态导出符号/常量值交集分析仅作风险提示，存在两类固有盲区：（1）中间层透传/封装且下游未直接引用上游变更符号；（2）导出签名与常量值不变的纯函数体行为变更（需依赖单元测试、冻结测试与进程外黑盒契约测试兜底）。`spec.invalidation = graded` 时两类盲区由符号级行为可达性分析覆盖（见 3.9）；默认 `conservative` 模式保持本节行为不变。
 
 ### 3.5 无状态 `Export` / `Publish` 与加固 `GitHubForge`（`internal/runtime/export.go` + `delivery.go` + `internal/delivery/github.go`）
 - **`harness export`**：离线生成 `patches/<repo>.patch`、`snapshots/<repo>/`、`manifest.json` 与 `MANIFEST.md`。
@@ -109,6 +109,37 @@
 ### 3.6 沙箱性能与安全边界（`internal/execution` + `internal/gate`）
 - 基线一次性预热只读 `GoCacheSeedDir`；验收在 `--network=none --read-only --cap-drop=ALL --user=65534:65534` 容器中复制只读种子至私有 tmpfs（单仓完整门禁 ~4s，零缓存投毒），`GoTestGate` 与 `FrozenTestGate` 分容器运行；Agent 修复循环复用长寿 `execution.Session`（`docker exec` 单次 ~130ms）。
 - **防作弊与威胁模型**：`GoTestGate` 强制 fail-closed 基线通过集核对；`FrozenTestGate` 默认 `FrozenFeedbackNames` 脱敏回喂 + 随机 Nonce AST 注入（针对 LLM reward hacking，强对抗隔离由进程外黑盒 `ContractGate` 提供）。
+
+### 3.7 工作单元：空间分解粒度（`internal/workflow/units.go` + `internal/runtime/units.go` + `unit_runner.go`）
+- **两个"单元"分离**：*验收/交付单元*始终是仓库（每仓独立 `go.mod`、测试、门禁、产物、发布与 PR）；*Agent 编辑单元*（work unit）可以是一组仓库，由同一个 Agent 会话共同修改。仓库是最小可分解单元，因为它是最小的"可独立验证 + 输入封闭（只依赖已钉住的上游产物）"单元。
+- **为什么要合并**：当上游仓自身导出 API 必须随外部变更而改形（例如外部类型被替换，而该类型出现在上游仓的导出签名里），下游无法在上游新 API 出现前完成；拆成两个 Agent 会产生交接成本（等待、重读、按新 API 再改一轮）。同一会话共同编辑可消除交接；代价是失去并行与更大的上下文。
+- **粒度策略** `spec.granularity`：`per_module`（默认，每仓一会话）、`single`（全部受管仓一会话）、`adaptive`（沿"预测会传播 API 变更"的边合并）。`adaptive` 的预测器为静态"类型泄漏"：外部仓 API diff 给出变更符号与变更类型；受管仓若引用了变更符号且其导出签名提到变更类型，则其这些导出符号被预测为将改形（并沿拓扑序继续传播）；下游引用了这些预测改形符号的边被判为传播边，按共享符号数从强到弱贪心合并，受 `max_unit_repos`（默认 3）与凸性约束。该预测器刻意保守：能识别"变更类型是我的 API 一部分"，识别不了"我必须把新参数穿透到我的 API"；预测失误正是后续"接口先行的推测并行"要吸收的部分。`harness analyze` 逐边打印 merge/split 理由。
+- **内核规则**：单元成员在创建时固定，且单元必须凸（单元外的受管仓不得位于两个成员之间的依赖路径上，从而单元级图无环）；成员通过 `unit_started` 以同一 attempt 原子启动、通过 `unit_completed` 原子结束（不允许逐个成员结束）；单元就绪条件为无成员运行或待人工、至少一个成员需要工作、且所有*单元外*依赖已验证；单元内依赖是共同编辑的，不作为就绪前置条件，在完成时重新钉到兄弟成员的新产物。对失败/阻塞单元的人工 reject/resolve-gap 会重新打开整个单元。
+- **执行**：单元工作区是一个父目录，每个成员一个子目录；单元外上游从 CAS 只读钉住，单元内上游在门禁与 `go_check` 中以*实时*工作区叠加；`go_check` 对每个成员在各自沙箱会话中构建测试；门禁对每个成员独立运行，全部通过才算单元通过；检查点（整个父目录快照）与模型调用准入记在 lead 成员上；每轮调用/工具上限按成员数线性放大，ChangeSet 总调用预算不变，公平份额按单元计算（k 个仓的单元预留 k 份保底）。单仓单元走与原先完全一致的布局、提示词与工具。
+- **评测**：`multirepo_runtime`（per_module）、`multirepo_runtime_single`、`multirepo_runtime_adaptive` 三个臂运行同一运行时，工具、注入的迁移契约与调用点、门禁、冻结测试、总调用预算与发布流水线完全一致，只有分解粒度不同；`baseline_single_agent` 是另一套 harness，仅作历史对照。
+
+### 3.8 接口先行的推测并行：时间上的编排（`internal/workflow/speculation.go` + `internal/runtime/speculation.go`）
+- **问题**：不做推测时，下游单元必须等所有上游*完全实现并验证*后才能启动，关键路径 = 每层"实现 + 验证"时间之和。但下游真正依赖的通常只是上游的*导出接口*（类型与签名），而接口往往在上游会话的早期就已确定。
+- **接口发布**（`spec.speculation = interface_first`）：有受管下游的上游单元获得 `publish_interface` 工具。调用时对每个成员跑 purity + `CompileGate`（`go test -vet=all -run=^$`：构建、vet、测试编译，不跑测试），通过后快照工作区并记录 `interface_published{artifact, api_digest}`（`api_digest` = 导出 API 签名摘要），唤醒调度器。同一 attempt 可多次发布（revision 递增，每次发布都是"接口抖动"信号）；attempt 一离开 `running`，接口即被内核撤回。
+- **推测启动**：调度器只把*空闲*并发槽分给推测启动（不与确定性工作争槽）。下游可推测启动的条件是：其每个被钉住的上游要么已终态（verified），要么有推测来源（已发布接口，或 `provisional` 产物），并且这些钉住构成**一致切面**——每个被钉住的上游自身是基于"下游为其上游钉住的同一版本"构建的（否则下游沙箱里会出现版本错位）。推测基（每个推测钉住的产物 + API 摘要）记在节点上。
+- **接口只承诺类型**：推测 attempt 的验收只用编译级门禁（purity + `CompileGate`），通过后进入 `provisional`，而不是 `verified`。`provisional` 节点永远不可发布、不满足任何下游的常规就绪条件，但可以作为更下游的推测来源（流水线式多层推进）。
+- **结算（内核确定性后置步骤）**：当一个 provisional 单元的所有单元外上游都已终态，`Apply` 在同一事件内把其 provisional 成员结算为 `reverify_required`：若每个推测基摘要都等于上游最终 API 摘要则计为 *confirmed*，否则（含摘要未知）计为 *mismatched* 并把变化的上游记入 `SpecMisses`。确认即一次 `reverify-only` attempt：对最终上游跑**完整**门禁，零模型调用；若失败转 `stale` 进入修复，修复提示中附带"你推测所基于的接口 → 上游最终 API"的符号级 diff。
+- **为什么安全**：推测从不放松验收——节点只能经由一次*非推测*的 attempt（其钉住全部是终态产物，I1）到达 `verified`；I8 禁止 `verified` 节点携带推测基。推测失败的代价被限定为：一次门禁复验 +（必要时）一次带精确 diff 的增量修复。
+- **与工作单元的关系**：合并（3.7）与推测是同一类耦合的两种解法——合并用"同一会话"消除交接，代价是丢失并行与上下文膨胀；推测保留并行，代价是接口变化时的返工。`adaptive` 粒度下预测器漏判的"参数穿透"边，正由推测启动 + 结算吸收。
+- **评测**：`multirepo_runtime_spec`（per_module + interface_first）、`multirepo_runtime_adaptive_spec`（adaptive + interface_first）与各自的基础臂仅调度方式不同；试验结果记录 `spec_stats`（发布/推测启动/确认/失配）。
+
+### 3.9 行为变更分级失效：上游改了，谁真的受影响（`internal/graph/behavior.go` + `internal/runtime/graded.go` + `internal/gate/coverage.go`）
+- **问题**：上游出新版本后，保守做法是"所有下游重新验证"，并用导出 API 交集提示风险。它在两个方向上都不对：（1）浪费——上游改了一个没人能到达的函数体，所有下游仍要重跑门禁；（2）不充分——**测试通过不等于没受影响**：函数体、常量值、未导出 helper、经中间仓透传的调用都可能改变下游行为，而下游测试若从未执行到变更处，"绿"不提供任何证据。
+- **变更集**（`spec.invalidation = graded`）：对上游模块的每个包级符号（函数/方法体、var/const 定义及常量精确值、类型声明、`init`、包内非 Go 资源文件）计算定义哈希（去注释的 `go/printer` 输出）；新旧产物逐符号比较得到*变更集*（含新增符号）。旧产物 = 下游被验证时钉住的版本；推测下游则为其推测所基于的接口产物，因此"接口桩 → 最终实现"的变化同样被分级。
+- **可达性**：在整个工作区（各仓当前产物 + 上游新版本）上构建符号引用图（`TypesInfo.Uses`），保守建模动态分派（引用一个具名类型即依赖其全部方法）与包级依赖（每个符号依赖本包 `init` 与资源文件）；从下游模块的全部非测试符号出发 BFS，得到下游*能到达*的变更符号及一条解释路径（如 `helper.Leave → core.Bye`），可穿越中间仓。盲区（反射、`unsafe`/`linkname`、非工作区依赖的行为）显式声明。
+- **分级与处置**：
+  - `none`（无可达变更）：**提前截断**——不跑门禁，直接把下游钉住改到新产物，并在节点上记录 `CutoffRecord{上游, from, to}`；若下游的其他上游仍在变化，则进入 `reverify_required + CutoffPending`，待这些上游终态后由内核后置步骤（或其新产物同样分级为 `none` 时）恢复 `verified`，全程零门禁；
+  - `api`（仅可达类型声明变化）：完整门禁复验；
+  - `behavior`（可达可执行行为变化）：完整门禁 + **覆盖证据**：以 `-coverpkg=<目标包>` 运行下游测试，要求每个变更函数被执行（变更的是常量/变量时，任一直接使用它的函数被执行即可）。全部覆盖 → `verified`（记 `evidence_covered`）；否则即使测试全绿也转 `needs_attention`，原因中列出未执行的目标与可达路径（"补一个测试，或审阅后批准"），同单元内依赖它的成员一并挂起；
+  - `unknown`（分析失败或可达变更没有任何可执行证据目标）：fail-closed，门禁通过后仍需人工审阅。
+- **合并而非覆盖**：同一节点在复验前累积的多次影响取最高等级、证据目标取并集；后到的较轻变化不能抹掉先前的证据义务。
+- **为什么安全**：截断只在"该影响针对的正是当前新产物、节点钉住正是旧产物、节点无未决影响、其余上游均终态且未变"时发生；所有不经门禁的改钉都必须留下记录，由 I9 校验。
+- **评测**：`multirepo_runtime_spec_graded` 与 `multirepo_runtime_spec` 仅失效模式不同；试验结果记录 `invalidation_stats`（各等级次数、提前截断、证据覆盖/缺失）。
 
 ---
 
@@ -120,4 +151,7 @@
 - **I3（产物与尝试单调）**：任何 `verified` / `ready_to_merge` 节点必有非空 `ActiveArtifactID`，且 `AgentManaged` 节点 `Attempt > 0`。
 - **I4（可合并完整性）**：任何 `ready_to_merge` 节点必已通过 `GOWORK=off` 预测性发布校验且无未解决风险或阻塞依赖。
 - **I5（终态一致）**：`ChangeSet.Status == completed` 当且仅当全部 `AgentManaged` 节点均处于 `ready_to_merge`。
-- **I6（预算与隔离）**：启用 `budget.Ledger` 时 `Known + Reserved + Unknown <= Limit` 跨崩溃守恒；启用 `FairCallPool` 时全局调用不超过上限且未完成节点保底不被抢占；验收禁止直接挂载可写 `GOCACHE`。
+- **I6（预算与隔离）**：启用 `budget.Ledger` 时 `Known + Reserved + Unknown <= Limit` 跨崩溃守恒；启用 `MaxTotalModelCalls` 时全局（已落盘准入的）调用不超过上限且未完成节点保底不被抢占；验收禁止直接挂载可写 `GOCACHE`。
+- **I7（工作单元原子性）**：多仓工作单元的全部成员始终共享同一 attempt，且要么全部 `running`、要么全部不在 `running`。
+- **I8（推测不外泄）**：接口只由发布它的、仍在运行的 attempt 持有；`provisional` 节点必有产物与非空推测基，且一旦其单元的上游全部终态就必已结算；`verified` / `ready_to_merge` / `needs_attention` 节点不携带推测基；运行中推测节点的推测基与其钉住一致。
+- **I9（不静默改钉）**：任何 `verified` 节点的每个钉住，必须等于其上次经门禁验证时的钉住（`VerifiedPins`）沿截断记录（`Cutoffs`）链式推进的结果；即每一次未经门禁的改钉都有一条 `none` 分级的截断记录作为依据。

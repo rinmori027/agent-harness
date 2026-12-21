@@ -27,6 +27,7 @@ type NodeOutcome struct {
 	EvidenceRef  string
 	Reason       string
 	Feedback     string
+	APIDigest    string // exported-API digest of ArtifactID (speculation only)
 	LLMCalls     int
 	ToolCalls    int
 	Rounds       int
@@ -53,6 +54,16 @@ type nodeRunRequest struct {
 	MigrationGuides    map[string]string // upstreamRepoID -> human guide
 	ModelFactory       func(repoID string, attempt int) (agent.Model, error)
 	CompactionModel    agent.Model // optional; used for model-assisted compaction summaries
+	// Speculative marks an attempt pinned to at least one upstream's published
+	// interface / provisional artifact (compile-level gates only).
+	Speculative bool
+	SpecBasis   map[string]workflow.SpecPin
+	// SpecMisses are upstreams whose final API differs from the interface this
+	// node was speculatively built on (used to explain a failed confirmation).
+	SpecMisses map[string]workflow.SpecPin
+	// InterfaceFor lists agent-managed downstreams OUTSIDE the unit that may
+	// start speculatively once this unit publishes its interface.
+	InterfaceFor []string
 }
 
 func (c *Coordinator) buildMigrationContext(ctx context.Context, repoID, currentWorkDir string, upDirs map[string]string, guides map[string]string) (string, []string) {

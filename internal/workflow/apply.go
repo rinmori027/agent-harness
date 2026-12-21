@@ -180,22 +180,36 @@ func Apply(prev State, ev Event) (State, []Effect, error) {
 		if node.Status != StatusPending && node.Status != StatusStale && node.Status != StatusReverifyRequired {
 			return prev, nil, fmt.Errorf("%w: node %s cannot start from %s", ErrInvalidTransition, p.RepoID, node.Status)
 		}
-		if !depsReady(next, node) {
-			return prev, nil, fmt.Errorf("%w: node %s has unready dependencies", ErrInvalidTransition, p.RepoID)
-		}
 		if p.Attempt != node.Attempt+1 {
 			return prev, nil, fmt.Errorf("%w: node %s start attempt %d expected %d", ErrStaleAttempt, p.RepoID, p.Attempt, node.Attempt+1)
 		}
-		pinned := currentUpstreamPins(next, node)
+		var pinned map[string]string
+		var basis map[string]SpecPin
+		if p.Speculative {
+			if p.ReverifyOnly || !UnitSpeculativeReady(next, p.RepoID) {
+				return prev, nil, fmt.Errorf("%w: node %s cannot start speculatively", ErrInvalidTransition, p.RepoID)
+			}
+			pinned, basis, _ = startPins(next, node, nil, true)
+		} else {
+			if !depsReady(next, node) {
+				return prev, nil, fmt.Errorf("%w: node %s has unready dependencies", ErrInvalidTransition, p.RepoID)
+			}
+			pinned = currentUpstreamPins(next, node)
+		}
 		for dep, art := range p.PinnedUpstreams {
 			if pinned[dep] != art {
 				return prev, nil, fmt.Errorf("%w: node %s pinned %s=%s does not match active %s", ErrInvalidTransition, p.RepoID, dep, art, pinned[dep])
 			}
 		}
-		node.ReverifyOnly = p.ReverifyOnly || node.Status == StatusReverifyRequired
+		node.ReverifyOnly = !p.Speculative && (p.ReverifyOnly || node.Status == StatusReverifyRequired)
 		node.Attempt = p.Attempt
 		node.Status = StatusRunning
 		node.PinnedUpstreams = pinned
+		node.SpecBasis = basis
+		node.Interface = nil
+		if p.Speculative {
+			speculationStats(&next).SpeculativeStarts++
+		}
 		// A checkpoint belongs to exactly one attempt: a new attempt must never
 		// resume from a previous attempt's workspace or continuation (which may be
 		// bound to different upstream pins or superseded review feedback).
@@ -261,7 +275,7 @@ func Apply(prev State, ev Event) (State, []Effect, error) {
 		if err := checkNodeTerminal(node, p.Attempt, "verify"); err != nil {
 			return prev, nil, err
 		}
-		if err := applyVerified(&next, node, p.ArtifactID, p.DownstreamImpacts); err != nil {
+		if err := applyVerified(&next, node, p.ArtifactID, p.APIDigest, p.DownstreamImpacts); err != nil {
 			return prev, nil, err
 		}
 
@@ -594,6 +608,15 @@ func Apply(prev State, ev Event) (State, []Effect, error) {
 			return prev, nil, err
 		}
 
+	case EventInterfacePublished:
+		var p InterfacePublishedPayload
+		if err := ev.DecodePayload(&p); err != nil {
+			return prev, nil, err
+		}
+		if err := applyInterfacePublished(&next, p); err != nil {
+			return prev, nil, err
+		}
+
 	case EventModelCallAdmitted:
 		var p ModelCallAdmittedPayload
 		if err := ev.DecodePayload(&p); err != nil {
@@ -624,6 +647,7 @@ func Apply(prev State, ev Event) (State, []Effect, error) {
 		return prev, nil, fmt.Errorf("%w: unknown event type %q", ErrInvalidTransition, ev.Type)
 	}
 
+	settleSpeculation(&next)
 	return next, effects, nil
 }
 
@@ -744,6 +768,7 @@ func CheckInvariants(s State) []string {
 	}
 
 	violations = append(violations, checkUnitInvariants(s)...)
+	violations = append(violations, checkSpeculationInvariants(s)...)
 
 	// I5: Terminal completed state requires all AgentManaged nodes ready_to_merge.
 	if s.Status == ChangeSetCompleted {
@@ -873,7 +898,7 @@ func propagateUpstreamChange(s *State, upstreamID, newArtID string, impacts map[
 			n.Status = StatusReverifyRequired
 			n.AttentionReason = ""
 			affected[id] = true
-		case StatusReverifyRequired, StatusStale, StatusPending:
+		case StatusReverifyRequired, StatusStale, StatusPending, StatusProvisional:
 			affected[id] = true
 		}
 	}

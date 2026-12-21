@@ -118,6 +118,16 @@
 - **执行**：单元工作区是一个父目录，每个成员一个子目录；单元外上游从 CAS 只读钉住，单元内上游在门禁与 `go_check` 中以*实时*工作区叠加；`go_check` 对每个成员在各自沙箱会话中构建测试；门禁对每个成员独立运行，全部通过才算单元通过；检查点（整个父目录快照）与模型调用准入记在 lead 成员上；每轮调用/工具上限按成员数线性放大，ChangeSet 总调用预算不变，公平份额按单元计算（k 个仓的单元预留 k 份保底）。单仓单元走与原先完全一致的布局、提示词与工具。
 - **评测**：`multirepo_runtime`（per_module）、`multirepo_runtime_single`、`multirepo_runtime_adaptive` 三个臂运行同一运行时，工具、注入的迁移契约与调用点、门禁、冻结测试、总调用预算与发布流水线完全一致，只有分解粒度不同；`baseline_single_agent` 是另一套 harness，仅作历史对照。
 
+### 3.8 接口先行的推测并行：时间上的编排（`internal/workflow/speculation.go` + `internal/runtime/speculation.go`）
+- **问题**：不做推测时，下游单元必须等所有上游*完全实现并验证*后才能启动，关键路径 = 每层"实现 + 验证"时间之和。但下游真正依赖的通常只是上游的*导出接口*（类型与签名），而接口往往在上游会话的早期就已确定。
+- **接口发布**（`spec.speculation = interface_first`）：有受管下游的上游单元获得 `publish_interface` 工具。调用时对每个成员跑 purity + `CompileGate`（`go test -vet=all -run=^$`：构建、vet、测试编译，不跑测试），通过后快照工作区并记录 `interface_published{artifact, api_digest}`（`api_digest` = 导出 API 签名摘要），唤醒调度器。同一 attempt 可多次发布（revision 递增，每次发布都是"接口抖动"信号）；attempt 一离开 `running`，接口即被内核撤回。
+- **推测启动**：调度器只把*空闲*并发槽分给推测启动（不与确定性工作争槽）。下游可推测启动的条件是：其每个被钉住的上游要么已终态（verified），要么有推测来源（已发布接口，或 `provisional` 产物），并且这些钉住构成**一致切面**——每个被钉住的上游自身是基于"下游为其上游钉住的同一版本"构建的（否则下游沙箱里会出现版本错位）。推测基（每个推测钉住的产物 + API 摘要）记在节点上。
+- **接口只承诺类型**：推测 attempt 的验收只用编译级门禁（purity + `CompileGate`），通过后进入 `provisional`，而不是 `verified`。`provisional` 节点永远不可发布、不满足任何下游的常规就绪条件，但可以作为更下游的推测来源（流水线式多层推进）。
+- **结算（内核确定性后置步骤）**：当一个 provisional 单元的所有单元外上游都已终态，`Apply` 在同一事件内把其 provisional 成员结算为 `reverify_required`：若每个推测基摘要都等于上游最终 API 摘要则计为 *confirmed*，否则（含摘要未知）计为 *mismatched* 并把变化的上游记入 `SpecMisses`。确认即一次 `reverify-only` attempt：对最终上游跑**完整**门禁，零模型调用；若失败转 `stale` 进入修复，修复提示中附带"你推测所基于的接口 → 上游最终 API"的符号级 diff。
+- **为什么安全**：推测从不放松验收——节点只能经由一次*非推测*的 attempt（其钉住全部是终态产物，I1）到达 `verified`；I8 禁止 `verified` 节点携带推测基。推测失败的代价被限定为：一次门禁复验 +（必要时）一次带精确 diff 的增量修复。
+- **与工作单元的关系**：合并（3.7）与推测是同一类耦合的两种解法——合并用"同一会话"消除交接，代价是丢失并行与上下文膨胀；推测保留并行，代价是接口变化时的返工。`adaptive` 粒度下预测器漏判的"参数穿透"边，正由推测启动 + 结算吸收。
+- **评测**：`multirepo_runtime_spec`（per_module + interface_first）、`multirepo_runtime_adaptive_spec`（adaptive + interface_first）与各自的基础臂仅调度方式不同；试验结果记录 `spec_stats`（发布/推测启动/确认/失配）。
+
 ---
 
 ## 4. 可检验不变量（纯本地封闭内核）
@@ -130,3 +140,4 @@
 - **I5（终态一致）**：`ChangeSet.Status == completed` 当且仅当全部 `AgentManaged` 节点均处于 `ready_to_merge`。
 - **I6（预算与隔离）**：启用 `budget.Ledger` 时 `Known + Reserved + Unknown <= Limit` 跨崩溃守恒；启用 `MaxTotalModelCalls` 时全局（已落盘准入的）调用不超过上限且未完成节点保底不被抢占；验收禁止直接挂载可写 `GOCACHE`。
 - **I7（工作单元原子性）**：多仓工作单元的全部成员始终共享同一 attempt，且要么全部 `running`、要么全部不在 `running`。
+- **I8（推测不外泄）**：接口只由发布它的、仍在运行的 attempt 持有；`provisional` 节点必有产物与非空推测基，且一旦其单元的上游全部终态就必已结算；`verified` / `ready_to_merge` / `needs_attention` 节点不携带推测基；运行中推测节点的推测基与其钉住一致。

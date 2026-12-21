@@ -150,7 +150,7 @@ func (c *Coordinator) executeUnitAttempt(ctx context.Context, u unitRunRequest) 
 				FrozenFeedback: m.FrozenFeedback,
 				BaselinePassed: m.BaselinePassed,
 				GoCacheSeedDir: c.goCacheSeedDir,
-			}, nil)
+			}, gatesFor(m))
 			if err != nil {
 				return false, "", nil, fmt.Errorf("gates for %s: %w", m.RepoID, err)
 			}
@@ -175,6 +175,12 @@ func (c *Coordinator) executeUnitAttempt(ctx context.Context, u unitRunRequest) 
 		}
 		return allPassed, strings.Join(fb, "\n\n"), evRefs, nil
 	}
+	digestOf := func(id string) string {
+		if len(lead.InterfaceFor) == 0 {
+			return ""
+		}
+		return c.apiDigest(ctx, id, ws.dirs[id], memberUp(id))
+	}
 	snapshot := func(id string) (string, error) {
 		if art := restoredFrom[id]; art != "" {
 			return art, nil
@@ -191,7 +197,11 @@ func (c *Coordinator) executeUnitAttempt(ctx context.Context, u unitRunRequest) 
 		out := unitOutcome{Members: map[string]NodeOutcome{}}
 		if !passed {
 			for _, m := range u.Members {
-				out.Members[m.RepoID] = NodeOutcome{Status: workflow.StatusStale, EvidenceRef: evRefs[m.RepoID], Feedback: feedback}
+				fb := feedback
+				if miss := c.specMissFeedback(ctx, m, memberUp(m.RepoID)); miss != "" {
+					fb = miss + "\n\n" + fb
+				}
+				out.Members[m.RepoID] = NodeOutcome{Status: workflow.StatusStale, EvidenceRef: evRefs[m.RepoID], Feedback: fb}
 			}
 			return out, nil
 		}
@@ -200,7 +210,7 @@ func (c *Coordinator) executeUnitAttempt(ctx context.Context, u unitRunRequest) 
 			if err != nil {
 				return unitOutcome{}, err
 			}
-			o := NodeOutcome{Status: workflow.StatusVerified, ArtifactID: artID, EvidenceRef: evRefs[m.RepoID]}
+			o := NodeOutcome{Status: workflow.StatusVerified, ArtifactID: artID, EvidenceRef: evRefs[m.RepoID], APIDigest: digestOf(m.RepoID)}
 			if m.PendingImpact != nil && m.PendingImpact.HasSemanticRisk {
 				o.Status = workflow.StatusNeedsAttention
 				o.Reason = fmt.Sprintf("reverify passed but static analysis flagged semantic risk from %s (symbols: %s)",
@@ -286,11 +296,16 @@ func (c *Coordinator) executeUnitAttempt(ctx context.Context, u unitRunRequest) 
 		defer gapMu.Unlock()
 		return gapReason
 	}
-	managedExec := &contextmgr.ManagedExecutor{
-		Manager: ctxMgr,
-		Inner:   &gapAwareExecutor{inner: toolExec, onGap: setGap},
-	}
+	var inner agent.ToolExecutor = &gapAwareExecutor{inner: toolExec, onGap: setGap}
 	tools := append(toolSpecs, contextmgr.ReadArtifactToolSpec(), reportUpstreamGapSpec())
+	publisher := len(lead.InterfaceFor) > 0
+	if publisher {
+		inner = &interfaceExecutor{inner: inner, publish: func(pctx context.Context) (string, bool, error) {
+			return c.publishUnitInterface(pctx, u, ws, memberUp)
+		}}
+		tools = append(tools, publishInterfaceSpec())
+	}
+	managedExec := &contextmgr.ManagedExecutor{Manager: ctxMgr, Inner: inner}
 
 	baseSystem, target, userPrompt := baseSystemSingle, lead.RepoID, ""
 	if u.Multi {
@@ -298,6 +313,12 @@ func (c *Coordinator) executeUnitAttempt(ctx context.Context, u unitRunRequest) 
 		userPrompt = fmt.Sprintf("Adapt the repositories %s (one work unit) to the updated upstream contracts and ensure all builds and tests pass in every one of them.", strings.Join(quoteAll(ids), ", "))
 	} else {
 		userPrompt = fmt.Sprintf("Adapt repository %q to the updated upstream contracts and ensure all builds and tests pass.", lead.RepoID)
+	}
+	if publisher {
+		baseSystem += "\n\n" + interfaceFirstPrompt(lead.InterfaceFor)
+	}
+	if basis := unitSpecBasis(u); len(basis) > 0 {
+		baseSystem += "\n\n" + speculativePrompt(basis)
 	}
 	if fb := unitReviewFeedback(u); fb != "" {
 		userPrompt += "\n\nPrior feedback / failure context:\n" + fb
@@ -436,7 +457,7 @@ func (c *Coordinator) executeUnitAttempt(ctx context.Context, u unitRunRequest) 
 				if err != nil {
 					return unitOutcome{}, fmt.Errorf("snapshot verified workspace %s: %w", id, err)
 				}
-				out.Members[id] = NodeOutcome{Status: workflow.StatusVerified, ArtifactID: artID, EvidenceRef: evRefs[id]}
+				out.Members[id] = NodeOutcome{Status: workflow.StatusVerified, ArtifactID: artID, EvidenceRef: evRefs[id], APIDigest: digestOf(id)}
 			}
 			out.ContextStats = ctxMgr.Stats()
 			return out, nil
@@ -731,6 +752,25 @@ func unitReviewFeedback(u unitRunRequest) string {
 		}
 	}
 	return strings.Join(parts, "\n")
+}
+
+// gatesFor selects a member's acceptance pipeline: compile-level gates for a
+// speculative attempt, the full default pipeline otherwise.
+func gatesFor(m nodeRunRequest) []gate.Gate {
+	if m.Speculative {
+		return gate.SpeculativeGates()
+	}
+	return nil
+}
+
+func unitSpecBasis(u unitRunRequest) map[string]workflow.SpecPin {
+	out := map[string]workflow.SpecPin{}
+	for _, m := range u.Members {
+		for k, v := range m.SpecBasis {
+			out[k] = v
+		}
+	}
+	return out
 }
 
 func quoteAll(ids []string) []string {

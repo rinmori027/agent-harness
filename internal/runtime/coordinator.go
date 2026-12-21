@@ -74,6 +74,10 @@ type Coordinator struct {
 	budgetLedger *budget.Ledger
 	running      atomic.Bool
 
+	// wake nudges the Run loop when the schedulable set changes outside a
+	// unit completion (an interface publication).
+	wake chan struct{}
+
 	mu      sync.Mutex
 	state   workflow.State
 	guides  map[string]string
@@ -177,6 +181,7 @@ func Open(ctx context.Context, spec ChangeSetSpec, opts Options) (*Coordinator, 
 		repos:   repos,
 		guides:  guides,
 		metrics: make(map[string]NodeMetrics),
+		wake:    make(chan struct{}, 1),
 	}
 
 	// Replay existing journal or bootstrap a brand new ChangeSet.
@@ -401,10 +406,25 @@ func (c *Coordinator) Run(ctx context.Context) (workflow.State, error) {
 			if inFlight[uid] {
 				continue
 			}
-			if err := c.startUnit(runCtx, cur, uid); err != nil {
+			if err := c.startUnit(runCtx, cur, uid, false); err != nil {
 				return c.State(), err
 			}
 			launch(uid, nil)
+		}
+		// Interface-first speculation: only into FREE concurrency slots, so a
+		// speculative start never queues behind (or delays) final work.
+		if c.speculationEnabled() {
+			cur = c.State()
+			for _, uid := range workflow.SpeculativeReadyUnits(cur) {
+				if inFlight[uid] || len(sem) >= cap(sem) {
+					continue
+				}
+				if err := c.startUnit(runCtx, cur, uid, true); err != nil {
+					return c.State(), err
+				}
+				launch(uid, nil)
+				cur = c.State()
+			}
 		}
 
 		if len(inFlight) == 0 {
@@ -414,6 +434,8 @@ func (c *Coordinator) Run(ctx context.Context) (workflow.State, error) {
 		select {
 		case <-runCtx.Done():
 			return c.State(), runCtx.Err()
+		case <-c.wake:
+			continue
 		case res := <-doneCh:
 			delete(inFlight, res.unitID)
 			stats := NodeOutcome{LLMCalls: res.outcome.LLMCalls, ToolCalls: res.outcome.ToolCalls, Rounds: res.outcome.Rounds, ContextStats: res.outcome.ContextStats}
@@ -703,6 +725,9 @@ func (c *Coordinator) buildNodeRunRequest(node *workflow.NodeState, resumeCP *wo
 		MigrationGuides:    guidesCopy,
 		ModelFactory:       c.opts.ModelFactory,
 		CompactionModel:    c.opts.CompactionModel,
+		Speculative:        node.Status == workflow.StatusRunning && len(node.SpecBasis) > 0,
+		SpecBasis:          node.SpecBasis,
+		SpecMisses:         node.SpecMisses,
 	}
 }
 
@@ -733,41 +758,34 @@ func (c *Coordinator) buildUnitRunRequest(st workflow.State, unitID string, resu
 	}
 	if len(req.Members) > 0 {
 		req.Members[0].ResumeCP = resumeCP
+		req.Members[0].InterfaceFor = c.interfaceDownstreams(st, members)
 	}
 	return req
 }
 
-// startUnit journals the start of unitID's next attempt with its upstream pins.
-func (c *Coordinator) startUnit(ctx context.Context, cur workflow.State, unitID string) error {
-	pinsFor := func(n *workflow.NodeState) map[string]string {
-		pinDeps := n.TransitiveDeps
-		if len(pinDeps) == 0 {
-			pinDeps = n.Deps
-		}
-		pins := make(map[string]string, len(pinDeps))
-		for _, depID := range pinDeps {
-			pins[depID] = cur.Nodes[depID].ActiveArtifactID
-		}
-		return pins
+// startUnit journals the start of unitID's next attempt with its upstream pins
+// (speculative: pinned to published interfaces / provisional artifacts).
+func (c *Coordinator) startUnit(ctx context.Context, cur workflow.State, unitID string, speculative bool) error {
+	pins, ok := workflow.StartPins(cur, unitID, speculative)
+	if !ok {
+		return fmt.Errorf("work unit %s has no valid start pins (speculative=%v)", unitID, speculative)
 	}
 	if n := cur.Nodes[unitID]; n != nil && n.Unit == "" {
 		return c.appendEvent(ctx, workflow.EventNodeStarted, workflow.NodeStartedPayload{
 			RepoID:          unitID,
 			Attempt:         n.Attempt + 1,
-			ReverifyOnly:    n.Status == workflow.StatusReverifyRequired,
-			PinnedUpstreams: pinsFor(n),
+			ReverifyOnly:    !speculative && n.Status == workflow.StatusReverifyRequired,
+			PinnedUpstreams: pins[unitID],
+			Speculative:     speculative,
 		})
 	}
 	members := workflow.UnitMembers(cur, unitID)
-	pins := make(map[string]map[string]string, len(members))
-	for _, id := range members {
-		pins[id] = pinsFor(cur.Nodes[id])
-	}
 	return c.appendEvent(ctx, workflow.EventUnitStarted, workflow.UnitStartedPayload{
 		UnitID:          unitID,
 		Attempt:         cur.Nodes[members[0]].Attempt + 1,
-		ReverifyOnly:    workflow.UnitReverifyOnly(cur, unitID),
+		ReverifyOnly:    !speculative && workflow.UnitReverifyOnly(cur, unitID),
 		PinnedUpstreams: pins,
+		Speculative:     speculative,
 	})
 }
 
@@ -796,7 +814,7 @@ func (c *Coordinator) commitUnitOutcome(ctx context.Context, unitID string, atte
 		}
 		mo := workflow.UnitMemberOutcome{
 			RepoID: id, Status: o.Status, ArtifactID: o.ArtifactID, EvidenceRef: o.EvidenceRef,
-			Reason: o.Reason, Feedback: o.Feedback,
+			Reason: o.Reason, Feedback: o.Feedback, APIDigest: o.APIDigest,
 		}
 		if o.Status == workflow.StatusVerified {
 			mo.DownstreamImpacts = c.downstreamImpactsFor(ctx, id, o.ArtifactID)
@@ -815,6 +833,7 @@ func (c *Coordinator) commitNodeOutcome(ctx context.Context, repoID string, atte
 			ArtifactID:        out.ArtifactID,
 			EvidenceRef:       out.EvidenceRef,
 			DownstreamImpacts: c.downstreamImpactsFor(ctx, repoID, out.ArtifactID),
+			APIDigest:         out.APIDigest,
 		})
 	case workflow.StatusNeedsAttention:
 		return c.appendEvent(ctx, workflow.EventNodeNeedsAttention, workflow.NodeNeedsAttentionPayload{

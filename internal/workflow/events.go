@@ -33,6 +33,7 @@ const (
 	EventModelCallAdmitted  EventType = "model_call_admitted"
 	EventUnitStarted        EventType = "unit_started"
 	EventUnitCompleted      EventType = "unit_completed"
+	EventInterfacePublished EventType = "interface_published"
 	EventChangeSetCanceled  EventType = "changeset_canceled"
 )
 
@@ -114,6 +115,9 @@ type NodeStartedPayload struct {
 	Attempt         int               `json:"attempt"`
 	ReverifyOnly    bool              `json:"reverify_only,omitempty"`
 	PinnedUpstreams map[string]string `json:"pinned_upstreams,omitempty"`
+	// Speculative starts the node before all its upstreams are final, pinned to
+	// their published interfaces / provisional artifacts (a consistent cut).
+	Speculative bool `json:"speculative,omitempty"`
 }
 
 // NodeCheckpointedPayload durably binds workspace CAS + Continuation CAS +
@@ -149,6 +153,17 @@ type NodeVerifiedPayload struct {
 	ArtifactID        string                    `json:"artifact_id"`
 	EvidenceRef       string                    `json:"evidence_ref,omitempty"`
 	DownstreamImpacts map[string]*ImpactSummary `json:"downstream_impacts,omitempty"`
+	// APIDigest is the exported-API digest of ArtifactID (optional).
+	APIDigest string `json:"api_digest,omitempty"`
+}
+
+// InterfacePublishedPayload publishes a running attempt's exported interface:
+// a compiling snapshot downstreams may speculatively build against.
+type InterfacePublishedPayload struct {
+	RepoID     string `json:"repo_id"`
+	Attempt    int    `json:"attempt"`
+	ArtifactID string `json:"artifact_id"`
+	APIDigest  string `json:"api_digest,omitempty"`
 }
 
 // NodeNeedsAttentionPayload holds a node for human review (e.g. green reverify
@@ -268,6 +283,7 @@ type UnitStartedPayload struct {
 	Attempt         int                          `json:"attempt"`
 	ReverifyOnly    bool                         `json:"reverify_only,omitempty"`
 	PinnedUpstreams map[string]map[string]string `json:"pinned_upstreams,omitempty"`
+	Speculative     bool                         `json:"speculative,omitempty"`
 }
 
 // UnitMemberOutcome is one member's terminal result inside UnitCompletedPayload.
@@ -279,6 +295,7 @@ type UnitMemberOutcome struct {
 	Reason            string                    `json:"reason,omitempty"`
 	Feedback          string                    `json:"feedback,omitempty"`
 	DownstreamImpacts map[string]*ImpactSummary `json:"downstream_impacts,omitempty"`
+	APIDigest         string                    `json:"api_digest,omitempty"`
 }
 
 // UnitCompletedPayload atomically records the terminal outcome of every member

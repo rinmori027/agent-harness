@@ -32,7 +32,22 @@ const (
 	// pipeline); only the work-unit decomposition differs.
 	ArmRuntimeSingle   = "multirepo_runtime_single"
 	ArmRuntimeAdaptive = "multirepo_runtime_adaptive"
+
+	// Speculation arms: same runtime and granularity as their base arm, with
+	// interface-first speculative scheduling enabled (only the start times of
+	// downstream units differ).
+	ArmRuntimeSpec         = "multirepo_runtime_spec"
+	ArmRuntimeAdaptiveSpec = "multirepo_runtime_adaptive_spec"
 )
+
+// ArmSpeculation returns the runtime speculation mode of a runtime arm.
+func ArmSpeculation(arm string) string {
+	switch arm {
+	case ArmRuntimeSpec, ArmRuntimeAdaptiveSpec:
+		return runtime.SpeculationInterfaceFirst
+	}
+	return runtime.SpeculationOff
+}
 
 // ArmGranularity returns the runtime work-unit granularity of a runtime arm.
 func ArmGranularity(arm string) (string, bool) {
@@ -41,8 +56,10 @@ func ArmGranularity(arm string) (string, bool) {
 		return runtime.GranularityPerModule, true
 	case ArmRuntimeSingle:
 		return runtime.GranularitySingle, true
-	case ArmRuntimeAdaptive:
+	case ArmRuntimeAdaptive, ArmRuntimeAdaptiveSpec:
 		return runtime.GranularityAdaptive, true
+	case ArmRuntimeSpec:
+		return runtime.GranularityPerModule, true
 	}
 	return "", false
 }
@@ -113,6 +130,9 @@ type TrialResult struct {
 	Granularity string              `json:"granularity,omitempty"`
 	AgentUnits  int                 `json:"agent_units,omitempty"` // number of agent sessions (work units)
 	Units       map[string][]string `json:"units,omitempty"`       // multi-repo units only
+	// Speculation arms: scheduling mode and its outcome counters.
+	Speculation string                     `json:"speculation,omitempty"`
+	SpecStats   *workflow.SpeculationStats `json:"spec_stats,omitempty"`
 }
 
 // ArmAggregate summarizes statistics for one arm across all trials.
@@ -239,7 +259,7 @@ func RunBenchmark(ctx context.Context, cfg RunConfig) (BenchmarkReport, error) {
 					switch arm {
 					case ArmBaseline:
 						tr = runBaselineTrial(runCtx, cfg, task, rep, seedDir, topo)
-					case ArmRuntime, ArmRuntimeSingle, ArmRuntimeAdaptive:
+					case ArmRuntime, ArmRuntimeSingle, ArmRuntimeAdaptive, ArmRuntimeSpec, ArmRuntimeAdaptiveSpec:
 						tr = runRuntimeTrial(runCtx, cfg, task, rep, seedDir, topo, arm)
 					default:
 						cancel()
@@ -469,6 +489,7 @@ func runRuntimeTrial(ctx context.Context, cfg RunConfig, task TaskSpec, repeat i
 		Arm:         arm,
 		Repeat:      repeat,
 		Granularity: granularity,
+		Speculation: ArmSpeculation(arm),
 	}
 
 	tmpRoot, err := os.MkdirTemp("", fmt.Sprintf("eval-rt-%s-*", task.ID))
@@ -570,6 +591,7 @@ func runRuntimeTrial(ctx context.Context, cfg RunConfig, task TaskSpec, repeat i
 		ContractEdges:         edges,
 		AutoRelease:           false,
 		Granularity:           granularity,
+		Speculation:           ArmSpeculation(arm),
 	}
 
 	coord, err := runtime.Open(ctx, spec, runtime.Options{
@@ -591,6 +613,7 @@ func runRuntimeTrial(ctx context.Context, cfg RunConfig, task TaskSpec, repeat i
 	if err != nil {
 		tr.Error = fmt.Sprintf("runtime.Run: %v", err)
 	}
+	tr.SpecStats = st.Speculation
 	if cfg.Progress != nil {
 		m := coord.Metrics()
 		var parts []string
@@ -935,8 +958,8 @@ func FormatMarkdownReport(rep BenchmarkReport) string {
 	}
 
 	b.WriteString("\n## Per-Trial Results\n\n")
-	b.WriteString("| Task | Rep | Arm | Units | Overlay | GOWORK=off | Contract | All | Calls | Tokens | Cache Hit | Cost | Duration | Error |\n")
-	b.WriteString("|---|---:|---|---:|---|---|---|---|---:|---:|---:|---:|---:|---|\n")
+	b.WriteString("| Task | Rep | Arm | Units | Spec (pub/start/ok/miss) | Overlay | GOWORK=off | Contract | All | Calls | Tokens | Cache Hit | Cost | Duration | Error |\n")
+	b.WriteString("|---|---:|---|---:|---|---|---|---|---|---:|---:|---:|---:|---:|---|\n")
 	for _, t := range rep.Trials {
 		errCell := strings.ReplaceAll(strings.TrimSpace(t.Error), "\n", " ")
 		if len(errCell) > 80 {
@@ -946,8 +969,12 @@ func FormatMarkdownReport(rep BenchmarkReport) string {
 		if t.AgentUnits > 0 {
 			units = fmt.Sprint(t.AgentUnits)
 		}
-		fmt.Fprintf(&b, "| `%s` | %d | `%s` | %s | %v | %v | %v | %v | %d | %d | %.0f%% | $%.4f | %.1fs | %s |\n",
-			t.TaskID, t.Repeat, t.Arm, units, t.OverlayPassed, t.GoWorkOffPassed, t.IntegrationPassed, t.AllPassed,
+		spec := "-"
+		if ss := t.SpecStats; ss != nil {
+			spec = fmt.Sprintf("%d/%d/%d/%d", ss.InterfacesPublished, ss.SpeculativeStarts, ss.Confirmed, ss.Mismatched)
+		}
+		fmt.Fprintf(&b, "| `%s` | %d | `%s` | %s | %s | %v | %v | %v | %v | %d | %d | %.0f%% | $%.4f | %.1fs | %s |\n",
+			t.TaskID, t.Repeat, t.Arm, units, spec, t.OverlayPassed, t.GoWorkOffPassed, t.IntegrationPassed, t.AllPassed,
 			t.LLMCalls, t.TotalTokens, t.CacheHitRate*100, t.EstimatedCostUSD, t.DurationSeconds, errCell)
 	}
 	return b.String()

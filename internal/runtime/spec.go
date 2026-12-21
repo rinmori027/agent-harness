@@ -120,6 +120,12 @@ type ChangeSetSpec struct {
 	Granularity string `json:"granularity,omitempty"`
 	// MaxUnitRepos caps adaptive work-unit size (default 3).
 	MaxUnitRepos int `json:"max_unit_repos,omitempty"`
+	// Speculation selects how downstream work units are scheduled relative to
+	// their agent-managed upstreams: "off" (default: start when every upstream
+	// is verified) or "interface_first" (upstreams publish a compiling
+	// interface early; downstreams start speculatively against it). See
+	// speculation.go.
+	Speculation string `json:"speculation,omitempty"`
 }
 
 // LoadChangeSetSpec loads and validates a JSON ChangeSetSpec file, resolving
@@ -210,6 +216,11 @@ func (s *ChangeSetSpec) Validate() error {
 	}
 	if s.MaxUnitRepos < 0 {
 		return errors.New("spec.max_unit_repos must be >= 0")
+	}
+	switch s.Speculation {
+	case "", SpeculationOff, SpeculationInterfaceFirst:
+	default:
+		return fmt.Errorf("spec.speculation %q must be %s or %s", s.Speculation, SpeculationOff, SpeculationInterfaceFirst)
 	}
 	seen := make(map[string]bool, len(s.Repos))
 	for i := range s.Repos {

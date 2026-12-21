@@ -34,6 +34,11 @@ const (
 	StatusFailed           NodeStatus = "failed"
 	StatusReleasing        NodeStatus = "releasing"
 	StatusReadyToMerge     NodeStatus = "ready_to_merge"
+	// StatusProvisional: the node passed its (compile-level) gates against a
+	// SPECULATIVE upstream basis (an upstream's published interface or another
+	// provisional artifact). It is never releasable; it is settled into
+	// reverify_required once every upstream it depends on is final.
+	StatusProvisional NodeStatus = "provisional"
 )
 
 // ChangeSetStatus is the aggregate status of a ChangeSet workflow.
@@ -134,6 +139,52 @@ type NodeState struct {
 	// Unit names the multi-repo work unit this node is executed in (empty for a
 	// node that is its own unit). Units are fixed at ChangeSet creation.
 	Unit string `json:"unit,omitempty"`
+	// APIDigest is the exported-API signature digest of ActiveArtifactID (empty
+	// when unknown).
+	APIDigest string `json:"api_digest,omitempty"`
+	// Interface is the exported interface published by the CURRENT running
+	// attempt (interface-first speculation); nil otherwise.
+	Interface *InterfaceRef `json:"interface,omitempty"`
+	// SpecBasis records, for every upstream pinned speculatively by the current
+	// (or provisional) attempt, the artifact and API digest it was built on.
+	SpecBasis map[string]SpecPin `json:"spec_basis,omitempty"`
+	// SpecMisses records the speculative pins whose upstream finalized with a
+	// different exported API (set at settlement, cleared on verification).
+	SpecMisses map[string]SpecPin `json:"spec_misses,omitempty"`
+}
+
+// InterfaceRef is an upstream attempt's published exported interface: a
+// compiling snapshot of its workspace and that snapshot's API digest.
+type InterfaceRef struct {
+	Attempt    int    `json:"attempt"`
+	ArtifactID string `json:"artifact_id"`
+	APIDigest  string `json:"api_digest,omitempty"`
+	Revision   int    `json:"revision"`
+}
+
+// SpecPin is one speculative upstream pin: the artifact a downstream was built
+// against and the exported-API digest of that artifact.
+type SpecPin struct {
+	ArtifactID string `json:"artifact_id"`
+	APIDigest  string `json:"api_digest,omitempty"`
+}
+
+// SpeculationStats counts interface-first speculation outcomes.
+type SpeculationStats struct {
+	InterfacesPublished int `json:"interfaces_published"`
+	SpeculativeStarts   int `json:"speculative_starts"`
+	Provisional         int `json:"provisional"`
+	Confirmed           int `json:"confirmed"`  // settled with every basis digest equal to the final API
+	Mismatched          int `json:"mismatched"` // settled with at least one changed (or unknown) API
+}
+
+func cloneSpecPins(in map[string]SpecPin) map[string]SpecPin {
+	if in == nil {
+		return nil
+	}
+	out := make(map[string]SpecPin, len(in))
+	maps.Copy(out, in)
+	return out
 }
 
 func (n *NodeState) clone() *NodeState {
@@ -152,6 +203,12 @@ func (n *NodeState) clone() *NodeState {
 	cp.PendingImpact = cloneImpact(n.PendingImpact)
 	cp.LastCheckpoint = cloneCheckpoint(n.LastCheckpoint)
 	cp.LastGate = cloneGateSummary(n.LastGate)
+	if n.Interface != nil {
+		iface := *n.Interface
+		cp.Interface = &iface
+	}
+	cp.SpecBasis = cloneSpecPins(n.SpecBasis)
+	cp.SpecMisses = cloneSpecPins(n.SpecMisses)
 	return &cp
 }
 
@@ -277,6 +334,8 @@ type State struct {
 	// ModelCalls counts admitted model requests per node across all attempts and
 	// process restarts (the durable basis for ChangeSet-wide call budgets).
 	ModelCalls map[string]int `json:"model_calls,omitempty"`
+	// Speculation counts interface-first speculation outcomes.
+	Speculation *SpeculationStats `json:"speculation,omitempty"`
 }
 
 // TotalModelCalls returns the number of admitted model requests across all nodes.
@@ -303,6 +362,10 @@ func (s State) Clone() State {
 	if s.ModelCalls != nil {
 		cp.ModelCalls = make(map[string]int, len(s.ModelCalls))
 		maps.Copy(cp.ModelCalls, s.ModelCalls)
+	}
+	if s.Speculation != nil {
+		st := *s.Speculation
+		cp.Speculation = &st
 	}
 	return cp
 }

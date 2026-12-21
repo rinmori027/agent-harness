@@ -108,8 +108,8 @@ func unitIDFor(members []string) string { return "unit:" + members[0] }
 // symbols are predicted to change too (and u's own types that embed them become
 // changed types for u's downstreams). This is deliberately conservative and
 // static: it catches "the changed type is part of my API" but not "I must
-// thread a new parameter through my API"; a misprediction surfaces as an
-// API-change handoff between two units.
+// thread a new parameter through my API"; such mispredictions are what
+// interface-first speculation (speculation.go) is meant to absorb.
 func planAdaptive(ctx context.Context, in planInput, agents []string, plan UnitPlan) (UnitPlan, error) {
 	maxRepos := in.MaxUnitRepos
 	if maxRepos <= 0 {

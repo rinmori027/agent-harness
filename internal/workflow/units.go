@@ -204,7 +204,11 @@ func applyUnitStarted(next *State, p UnitStartedPayload) error {
 	if len(members) < 2 || next.Nodes[members[0]].Unit != p.UnitID {
 		return fmt.Errorf("%w: unknown work unit %s", ErrUnknownNode, p.UnitID)
 	}
-	if !UnitReady(*next, p.UnitID) {
+	if p.Speculative {
+		if p.ReverifyOnly || !UnitSpeculativeReady(*next, p.UnitID) {
+			return fmt.Errorf("%w: work unit %s cannot start speculatively", ErrInvalidTransition, p.UnitID)
+		}
+	} else if !UnitReady(*next, p.UnitID) {
 		return fmt.Errorf("%w: work unit %s is not ready", ErrInvalidTransition, p.UnitID)
 	}
 	if want := next.Nodes[members[0]].Attempt + 1; p.Attempt != want {
@@ -217,18 +221,39 @@ func applyUnitStarted(next *State, p UnitStartedPayload) error {
 	for _, m := range members {
 		in[m] = true
 	}
+	planned := map[string]map[string]string{}
+	bases := map[string]map[string]SpecPin{}
 	for _, m := range members {
 		node := next.Nodes[m]
 		pinned := currentUpstreamPins(*next, node)
+		if p.Speculative {
+			outside, basis, _ := startPins(*next, node, in, true)
+			for dep, art := range outside {
+				pinned[dep] = art
+			}
+			bases[m] = basis
+		}
 		for dep, art := range p.PinnedUpstreams[m] {
 			if !in[dep] && pinned[dep] != art {
 				return fmt.Errorf("%w: unit %s member %s pinned %s=%s does not match active %s", ErrInvalidTransition, p.UnitID, m, dep, art, pinned[dep])
 			}
 		}
+		planned[m] = pinned
+	}
+	if p.Speculative {
+		speculationStats(next).SpeculativeStarts++
+	}
+	for _, m := range members {
+		node := next.Nodes[m]
 		node.ReverifyOnly = p.ReverifyOnly
 		node.Attempt = p.Attempt
 		node.Status = StatusRunning
-		node.PinnedUpstreams = pinned
+		node.PinnedUpstreams = planned[m]
+		node.Interface = nil
+		node.SpecBasis = nil
+		if len(bases[m]) > 0 {
+			node.SpecBasis = bases[m]
+		}
 		node.LastCheckpoint = nil
 		node.FailReason = ""
 		node.GapReason = ""
@@ -287,7 +312,7 @@ func applyUnitCompleted(next *State, p UnitCompletedPayload) error {
 					node.PinnedUpstreams[dep] = next.Nodes[dep].ActiveArtifactID
 				}
 			}
-			if err := applyVerified(next, node, o.ArtifactID, o.DownstreamImpacts); err != nil {
+			if err := applyVerified(next, node, o.ArtifactID, o.APIDigest, o.DownstreamImpacts); err != nil {
 				return err
 			}
 		case StatusNeedsAttention:
@@ -345,9 +370,25 @@ func checkNodeTerminal(node *NodeState, attempt int, what string) error {
 	return nil
 }
 
-func applyVerified(next *State, node *NodeState, artifactID string, impacts map[string]*ImpactSummary) error {
+func applyVerified(next *State, node *NodeState, artifactID, apiDigest string, impacts map[string]*ImpactSummary) error {
 	if artifactID == "" {
 		return fmt.Errorf("%w: verified event requires non-empty artifact_id", ErrInvalidTransition)
+	}
+	if artifactID != node.ActiveArtifactID || apiDigest != "" {
+		node.APIDigest = apiDigest
+	}
+	if len(node.SpecBasis) > 0 {
+		// Gates passed against a speculative basis: provisional, never verified.
+		node.ActiveArtifactID = artifactID
+		node.Status = StatusProvisional
+		node.ReverifyOnly = false
+		node.ResumeWorkspaceCAS = ""
+		node.ReviewFeedback = ""
+		node.GapReason = ""
+		node.FailReason = ""
+		node.AttentionReason = ""
+		speculationStats(next).Provisional++
+		return nil
 	}
 	if upstreamsDrifted(*next, node) {
 		node.ActiveArtifactID = artifactID
@@ -365,6 +406,7 @@ func applyVerified(next *State, node *NodeState, artifactID string, impacts map[
 	node.AttentionReason = ""
 	node.GapReason = ""
 	node.FailReason = ""
+	node.SpecMisses = nil
 	if prevArt != "" && prevArt != artifactID {
 		abortInFlightRelease(next, fmt.Sprintf("node %s produced new artifact %s", node.RepoID, artifactID))
 		propagateUpstreamChange(next, node.RepoID, artifactID, impacts)
@@ -378,6 +420,7 @@ func applyNeedsAttention(node *NodeState, artifactID, reason string) {
 	}
 	node.Status = StatusNeedsAttention
 	node.ReverifyOnly = false
+	node.SpecBasis = nil
 	node.AttentionReason = reason
 }
 

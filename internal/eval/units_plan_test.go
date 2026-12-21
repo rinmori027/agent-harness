@@ -85,12 +85,25 @@ func TestPlanWorkUnits_AdaptiveFollowsPredictedAPIPropagation(t *testing.T) {
 
 func TestGranularityArmsMapToRuntimeGranularities(t *testing.T) {
 	for arm, want := range map[string]string{
-		ArmRuntime:         runtime.GranularityPerModule,
-		ArmRuntimeSingle:   runtime.GranularitySingle,
-		ArmRuntimeAdaptive: runtime.GranularityAdaptive,
+		ArmRuntime:             runtime.GranularityPerModule,
+		ArmRuntimeSingle:       runtime.GranularitySingle,
+		ArmRuntimeAdaptive:     runtime.GranularityAdaptive,
+		ArmRuntimeSpec:         runtime.GranularityPerModule,
+		ArmRuntimeAdaptiveSpec: runtime.GranularityAdaptive,
 	} {
 		if got, ok := ArmGranularity(arm); !ok || got != want {
 			t.Errorf("ArmGranularity(%s) = %q,%v want %q", arm, got, ok, want)
+		}
+	}
+	// Speculation arms differ from their base arm ONLY in the scheduling mode.
+	for arm, want := range map[string]string{
+		ArmRuntime:             runtime.SpeculationOff,
+		ArmRuntimeAdaptive:     runtime.SpeculationOff,
+		ArmRuntimeSpec:         runtime.SpeculationInterfaceFirst,
+		ArmRuntimeAdaptiveSpec: runtime.SpeculationInterfaceFirst,
+	} {
+		if got := ArmSpeculation(arm); got != want {
+			t.Errorf("ArmSpeculation(%s) = %q want %q", arm, got, want)
 		}
 	}
 	if _, ok := ArmGranularity(ArmBaseline); ok {

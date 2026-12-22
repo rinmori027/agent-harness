@@ -171,3 +171,38 @@ func TestBehaviorGraph_FunctionPositionsMatchCoverageFileNames(t *testing.T) {
 		t.Fatalf("rate symbol = %+v", s)
 	}
 }
+
+func TestDefinitionAndConcreteDispatch(t *testing.T) {
+	root, ws := behaviorFixture(t)
+	dir := filepath.Join(root, "sdk")
+	build := func(src string) *BehaviorGraph {
+		writeModule(t, dir, map[string]string{"sdk.go": sdkV1 + src})
+		g, err := BuildBehaviorGraph(context.Background(), ws(dir)[2], ws(dir), false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return g
+	}
+	writeModule(t, filepath.Join(root, "order"), map[string]string{"order.go": "package order\nimport \"example.com/sdk\"\nfunc Use(c *sdk.Concrete) int { return c.Run(1) }"})
+	src := `
+type Concrete struct{}
+func (*Concrete) Unused() int {return 1}
+func (*Concrete) Run(input int) int {
+ local := input + Limit
+ return local
+}
+`
+	a := build(src)
+	b := build(strings.NewReplacer("input", "arg", "local", "result", " return local", " // comment\n return result").Replace(src))
+	if diff := ChangedSymbols(a, b, "example.com/sdk"); len(diff) != 0 {
+		t.Fatalf("renaming or comments changed %v", diff)
+	}
+	c := build(strings.Replace(src, "return 1", "return 2", 1))
+	diff := ChangedSymbols(a, c, "example.com/sdk")
+	if len(diff) != 1 || len(c.Reach("example.com/order", diff)) != 0 {
+		t.Fatalf("unused method reached: %v", diff)
+	}
+	if len(c.Reach("example.com/order", []string{"example.com/sdk.Concrete.Run"})) != 1 {
+		t.Fatal("missing direct call")
+	}
+}

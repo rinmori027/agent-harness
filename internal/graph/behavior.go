@@ -1,14 +1,12 @@
 package graph
 
 import (
-	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
 	"go/ast"
-	"go/printer"
-	"go/token"
+
 	"go/types"
 	"os"
 	"path/filepath"
@@ -16,6 +14,8 @@ import (
 	"strings"
 
 	"golang.org/x/tools/go/packages"
+	"golang.org/x/tools/go/ssa"
+	"golang.org/x/tools/go/ssa/ssautil"
 )
 
 // Behavior-change analysis.
@@ -33,8 +33,8 @@ import (
 //     of references across repos (Reach), with an explaining path.
 //
 // Soundness model (conservative where cheap, documented where not):
-//   - a reference to a named type depends on all of that type's methods (the
-//     value may be dispatched dynamically through any interface);
+//   - concrete calls use the selected method. Types converted to interfaces
+//     retain conservative method edges, including promoted methods;
 //   - every symbol of a package depends on the package's init functions and on
 //     its non-Go files (embedded assets);
 //   - blind spots: reflection, unsafe/linkname, and behavior of non-workspace
@@ -110,9 +110,22 @@ func BuildBehaviorGraph(ctx context.Context, target RepoSpec, workspace []RepoSp
 		pkgs = append(pkgs, p)
 	})
 	slices.SortFunc(pkgs, func(a, b *packages.Package) int { return strings.Compare(a.PkgPath, b.PkgPath) })
+	methods := map[string][]string{}
 	for _, p := range pkgs {
-		g.addPackage(p, pkgModule)
+		for _, obj := range p.TypesInfo.Defs {
+			fn, ok := obj.(*types.Func)
+			if !ok || fn.Signature().Recv() == nil || types.IsInterface(fn.Signature().Recv().Type()) {
+				continue
+			}
+			if k := objectKey(fn, pkgModule); k != "" {
+				methods[fn.Name()] = append(methods[fn.Name()], k)
+			}
+		}
 	}
+	for _, p := range pkgs {
+		g.addPackage(p, pkgModule, methods)
+	}
+	g.addDispatch(pkgs, pkgModule)
 	for k, refs := range g.Refs {
 		slices.Sort(refs)
 		g.Refs[k] = slices.Compact(refs)
@@ -127,13 +140,6 @@ func hashString(parts ...string) string {
 		_, _ = h.Write([]byte{0})
 	}
 	return hex.EncodeToString(h.Sum(nil))
-}
-
-func printNode(fset *token.FileSet, n any) string {
-	var buf bytes.Buffer
-	cfg := printer.Config{Mode: printer.UseSpaces | printer.TabIndent, Tabwidth: 8}
-	_ = cfg.Fprint(&buf, fset, n)
-	return buf.String()
 }
 
 // objectKey maps a referenced object to its behavior-graph key ("" when it is
@@ -174,7 +180,7 @@ func objectKey(obj types.Object, pkgModule map[string]string) string {
 	return ""
 }
 
-func (g *BehaviorGraph) addPackage(p *packages.Package, pkgModule map[string]string) {
+func (g *BehaviorGraph) addPackage(p *packages.Package, pkgModule map[string]string, methods map[string][]string) {
 	if p.TypesInfo == nil || p.Fset == nil {
 		return
 	}
@@ -186,6 +192,13 @@ func (g *BehaviorGraph) addPackage(p *packages.Package, pkgModule map[string]str
 			return nil
 		}
 		ast.Inspect(n, func(x ast.Node) bool {
+			// Interface selections (including generic constraints) can dispatch
+			// to any matching implementation, even without a local conversion.
+			if sel, ok := x.(*ast.SelectorExpr); ok {
+				if s := info.Selections[sel]; s != nil && types.IsInterface(s.Recv()) {
+					out = append(out, methods[sel.Sel.Name]...)
+				}
+			}
 			id, ok := x.(*ast.Ident)
 			if !ok {
 				return true
@@ -215,15 +228,12 @@ func (g *BehaviorGraph) addPackage(p *packages.Package, pkgModule map[string]str
 	assetsKey := pkgSymbolKey(p.PkgPath, "<assets>")
 	hasInit := false
 	var pkgSymbols []string
-	methodsOf := map[string][]string{} // type key -> method keys
 
 	for _, f := range p.Syntax {
 		for _, decl := range f.Decls {
 			switch d := decl.(type) {
 			case *ast.FuncDecl:
-				cp := *d
-				cp.Doc = nil
-				text := printNode(p.Fset, &cp)
+				text := definition(info, d)
 				file, sl, el := pos(d)
 				if d.Recv == nil && d.Name.Name == "init" {
 					hasInit = true
@@ -240,9 +250,9 @@ func (g *BehaviorGraph) addPackage(p *packages.Package, pkgModule map[string]str
 					if named == nil {
 						continue
 					}
-					tk := pkgSymbolKey(p.PkgPath, named.Obj().Name())
+
 					key, kind = memberSymbolKey(p.PkgPath, named.Obj().Name(), d.Name.Name), "method"
-					methodsOf[tk] = append(methodsOf[tk], key)
+
 				}
 				add(&BehaviorSymbol{Key: key, Kind: kind, Hash: hashString(text), File: file, StartLine: sl, EndLine: el}, refsIn(d))
 				pkgSymbols = append(pkgSymbols, key)
@@ -251,10 +261,10 @@ func (g *BehaviorGraph) addPackage(p *packages.Package, pkgModule map[string]str
 					switch s := spec.(type) {
 					case *ast.TypeSpec:
 						key := pkgSymbolKey(p.PkgPath, s.Name.Name)
-						add(&BehaviorSymbol{Key: key, Kind: "type", Hash: hashString(printNode(p.Fset, s))}, refsIn(s.Type))
+						add(&BehaviorSymbol{Key: key, Kind: "type", Hash: hashString(definition(info, s))}, refsIn(s.Type))
 						pkgSymbols = append(pkgSymbols, key)
 					case *ast.ValueSpec:
-						text := printNode(p.Fset, s)
+						text := definition(info, s)
 						for _, name := range s.Names {
 							if name.Name == "_" {
 								continue
@@ -272,10 +282,6 @@ func (g *BehaviorGraph) addPackage(p *packages.Package, pkgModule map[string]str
 				}
 			}
 		}
-	}
-	// A value of a named type may be dispatched to any of its methods.
-	for tk, ms := range methodsOf {
-		g.Refs[tk] = append(g.Refs[tk], ms...)
 	}
 	// Package-wide dependencies: init functions and non-Go files.
 	var pkgDeps []string
@@ -454,4 +460,28 @@ func ModulePath(dir string) (string, error) {
 	}
 	mp, _, err := parseGoMod(filepath.Join(d, "go.mod"))
 	return mp, err
+}
+
+// SSA accounts for implicit interface conversions in arguments, returns,
+// literals, channel sends and assignments. Keep the full method set for
+// escaping types, even when the interface is empty or later re-asserted.
+func (g *BehaviorGraph) addDispatch(pkgs []*packages.Package, modules map[string]string) {
+	prog, _ := ssautil.Packages(pkgs, ssa.InstantiateGenerics|ssa.BuildSerially)
+	prog.Build()
+	for _, t := range prog.RuntimeTypes() {
+		named := unwrapNamed(t)
+		if named == nil || types.IsInterface(t) {
+			continue
+		}
+		key := objectKey(named.Obj(), modules)
+		if key == "" {
+			continue
+		}
+		ms := prog.MethodSets.MethodSet(t)
+		for i := 0; i < ms.Len(); i++ {
+			if m := objectKey(ms.At(i).Obj(), modules); m != "" {
+				g.Refs[key] = append(g.Refs[key], m)
+			}
+		}
+	}
 }

@@ -16,7 +16,8 @@
       "check": "check_http_tenant_forwarded",
       "scope": ["order-svc"],
       "samples": 10,
-      "example_view": "POST /v1/orders {TenantID:'ten-7', AmountCent:250} -> baseline returned 400 (missing header); candidate forwards X-Tenant-ID: ten-7 and returns 200"
+      "example_view": "POST /v1/orders {TenantID:'ten-7', AmountCent:250} -> baseline returned 400 (missing header); candidate forwards X-Tenant-ID: ten-7 and returns 200",
+      "level": "node"
     },
     {
       "id": "T02_preserve_http_trace_amount",
@@ -27,7 +28,8 @@
       "check": "check_http_trace_and_amount_preserved",
       "scope": ["order-svc"],
       "samples": 8,
-      "example_view": "POST /v1/orders {TraceID:'trc-5', Quantity:3, AmountCent:0} -> downstream X-Trace-ID: trc-5, amount_cent: 300"
+      "example_view": "POST /v1/orders {TraceID:'trc-5', Quantity:3, AmountCent:0} -> downstream X-Trace-ID: trc-5, amount_cent: 300",
+      "level": "node"
     },
     {
       "id": "T02_preserve_rpc_and_validation",
@@ -38,7 +40,8 @@
       "check": "check_order_preserve_rpc_and_validation",
       "scope": ["order-svc"],
       "samples": 6,
-      "example_view": "CreateOrder with empty SKU returns CodeInvalidArgument; valid order calls inventory.Reserve"
+      "example_view": "CreateOrder with empty SKU returns CodeInvalidArgument; valid order calls inventory.Reserve",
+      "level": "node"
     }
   ]
 }

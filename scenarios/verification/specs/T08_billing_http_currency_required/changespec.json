@@ -16,7 +16,8 @@
       "check": "check_http_currency_usd",
       "scope": ["order-svc"],
       "samples": 10,
-      "example_view": "POST /v1/orders {AmountCent:250} -> baseline returned 400 (missing currency); candidate sends currency='USD' and returns 200"
+      "example_view": "POST /v1/orders {AmountCent:250} -> baseline returned 400 (missing currency); candidate sends currency='USD' and returns 200",
+      "level": "node"
     },
     {
       "id": "T08_preserve_http_trace_amount",
@@ -27,7 +28,8 @@
       "check": "check_http_trace_and_amount_preserved",
       "scope": ["order-svc"],
       "samples": 8,
-      "example_view": "POST /v1/orders {AmountCent:750, TraceID:'trc-3'} -> downstream amount_cent=750, X-Trace-ID='trc-3'"
+      "example_view": "POST /v1/orders {AmountCent:750, TraceID:'trc-3'} -> downstream amount_cent=750, X-Trace-ID='trc-3'",
+      "level": "node"
     },
     {
       "id": "T08_preserve_rpc_and_validation",
@@ -38,7 +40,8 @@
       "check": "check_order_preserve_rpc_and_validation",
       "scope": ["order-svc"],
       "samples": 6,
-      "example_view": "Valid order calls inventory.Reserve; invalid order returns CodeInvalidArgument"
+      "example_view": "Valid order calls inventory.Reserve; invalid order returns CodeInvalidArgument",
+      "level": "node"
     }
   ]
 }

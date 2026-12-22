@@ -544,6 +544,22 @@ func Apply(prev State, ev Event) (State, []Effect, error) {
 			return prev, nil, fmt.Errorf("%w: release_failed for attempt %d with no matching in-flight release", ErrStaleAttempt, p.ReleaseAttempt)
 		}
 		abortInFlightRelease(&next, p.Reason)
+		if p.SpecEvidence != "" {
+			n := next.Nodes[p.FailedRepoID]
+			if n == nil || n.Kind != KindAgentManaged {
+				return prev, nil, fmt.Errorf("%w: missing spec review target", ErrInvalidTransition)
+			}
+			n.LastGate = &GateSummary{Attempt: n.Attempt, FailedGates: []string{"spec"}, EvidenceRef: p.SpecEvidence, Feedback: p.Reason}
+			if p.ManualReview {
+				applyNeedsAttention(n, n.ActiveArtifactID, p.Reason, "", "")
+			} else {
+				n.Status = StatusStale
+				n.ReviewFeedback = p.Reason
+				n.ResumeWorkspaceCAS = n.ActiveArtifactID
+				n.LastCheckpoint = nil
+			}
+			invalidateTransitiveReady(&next, n.RepoID)
+		}
 
 	case EventReleaseCompleted:
 		var p ReleaseCompletedPayload

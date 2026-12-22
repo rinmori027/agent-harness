@@ -16,7 +16,8 @@
       "check": "check_rpc_tenant_invariant",
       "scope": ["platform-sdk", "billing-svc", "order-svc"],
       "samples": 8,
-      "example_view": "Any tenant T flows end-to-end into inventory.Reserve and ledger.Charge/StreamBatch TenantContext"
+      "example_view": "Any tenant T flows end-to-end into inventory.Reserve and ledger.Charge/StreamBatch TenantContext",
+      "level": "changeset"
     },
     {
       "id": "T10_delta_billing_requires_tenant_header",
@@ -27,7 +28,8 @@
       "check": "check_billing_rejects_missing_tenant",
       "scope": ["billing-svc"],
       "samples": 6,
-      "example_view": "POST /v1/charge without X-Tenant-ID -> HTTP 400 (not 200 and not 401)"
+      "example_view": "POST /v1/charge without X-Tenant-ID -> HTTP 400 (not 200 and not 401)",
+      "level": "changeset"
     },
     {
       "id": "T10_inv_http_tenant_forwarded",
@@ -38,7 +40,8 @@
       "check": "check_http_tenant_forwarded",
       "scope": ["order-svc", "billing-svc"],
       "samples": 8,
-      "example_view": "POST /v1/orders {TenantID:'ten-11'} -> recorded POST /v1/charge carries X-Tenant-ID: ten-11"
+      "example_view": "POST /v1/orders {TenantID:'ten-11'} -> recorded POST /v1/charge carries X-Tenant-ID: ten-11",
+      "level": "changeset"
     },
     {
       "id": "T10_preserve_http_trace_receipt",
@@ -49,7 +52,20 @@
       "check": "check_http_trace_and_amount_preserved",
       "scope": ["order-svc", "billing-svc"],
       "samples": 6,
-      "example_view": "Billing receipt returned by order-svc equals billing-svc response receipt; X-Trace-ID preserved"
+      "example_view": "Billing receipt returned by order-svc equals billing-svc response receipt; X-Trace-ID preserved",
+      "level": "changeset"
+    },
+    {
+      "id": "T10_inv_rpc_tenant_sdk",
+      "kind": "invariant",
+      "boundary": "platform-sdk client.Client",
+      "summary": "Validate TenantContext propagation and rejection of empty tenants at the SDK boundary.",
+      "generator": "gen_random_tenant_requests",
+      "check": "check_rpc_tenant_invariant",
+      "scope": ["platform-sdk"],
+      "samples": 8,
+      "example_view": "Empty TenantID returns CodeUnauthorized.",
+      "level": "node"
     }
   ]
 }

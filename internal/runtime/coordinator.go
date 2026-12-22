@@ -189,6 +189,11 @@ func Open(ctx context.Context, spec ChangeSetSpec, opts Options) (*Coordinator, 
 			_ = journal.Close()
 			return nil, fmt.Errorf("load verification changespec: %w", err)
 		}
+		if !m.Approved {
+			_ = journal.Close()
+			return nil, fmt.Errorf("unapproved verification specification %s", m.ID)
+		}
+		m.ModuleDir = m.ResolvedModuleDir()
 		loadedChangeSpec = &m
 	}
 
@@ -224,6 +229,18 @@ func Open(ctx context.Context, spec ChangeSetSpec, opts Options) (*Coordinator, 
 			return nil, fmt.Errorf("recovered workflow state violates invariants: %v", v)
 		}
 		c.state = st
+		if n := st.Nodes[workflow.SpecNodeID]; n != nil && n.ActiveArtifactID != "" {
+			raw, err := c.cas.GetBlob(ctx, n.ActiveArtifactID)
+			var pinned changespec.Manifest
+			if err != nil || json.Unmarshal(raw, &pinned) != nil || !pinned.Approved || pinned.Validate() != nil {
+				_ = journal.Close()
+				return nil, fmt.Errorf("cannot recover approved specification %s", n.ActiveArtifactID)
+			}
+			if loadedChangeSpec != nil {
+				pinned.LoadedDir = loadedChangeSpec.LoadedDir
+			}
+			c.changeSpec = &pinned
+		}
 	} else {
 		if opts.ControlOnly {
 			_ = journal.Close()
@@ -530,6 +547,16 @@ func (c *Coordinator) RunReleaseWithFeedback(ctx context.Context, opts ReleaseOp
 		err := c.VerifyPredictiveRelease(ctx, opts)
 		if err == nil {
 			return nil
+		}
+		var specErr *specRepairError
+		if errors.As(err, &specErr) && attempt < maxContractRepairRounds {
+			if _, runErr := c.Run(ctx); runErr != nil {
+				return runErr
+			}
+			if !workflow.AllReadyForRelease(c.State()) {
+				return err
+			}
+			continue
 		}
 		var cfErr *ContractFailureError
 		if !errors.As(err, &cfErr) || attempt == maxContractRepairRounds {

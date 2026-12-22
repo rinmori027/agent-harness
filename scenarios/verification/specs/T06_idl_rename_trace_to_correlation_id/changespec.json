@@ -16,7 +16,8 @@
       "check": "check_rpc_correlation_preserved",
       "scope": ["platform-sdk", "billing-svc", "order-svc"],
       "samples": 8,
-      "example_view": "TraceID='trc-88' -> downstream RequestContext.CorrelationID='trc-88' across SDK, billing, and order"
+      "example_view": "TraceID='trc-88' -> downstream RequestContext.CorrelationID='trc-88' across SDK, billing, and order",
+      "level": "changeset"
     },
     {
       "id": "T06_preserve_http_diff_replay",
@@ -27,7 +28,8 @@
       "check": "check_http_trace_and_amount_preserved",
       "scope": ["order-svc", "billing-svc"],
       "samples": 8,
-      "example_view": "POST /v1/orders with AmountCent=0 -> default amount_cent remains Quantity*100 and X-Trace-ID preserved"
+      "example_view": "POST /v1/orders with AmountCent=0 -> default amount_cent remains Quantity*100 and X-Trace-ID preserved",
+      "level": "changeset"
     }
   ]
 }

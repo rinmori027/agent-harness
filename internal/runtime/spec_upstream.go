@@ -29,6 +29,10 @@ func (c *Coordinator) IngestChangeSpecRevision(ctx context.Context, newManifestP
 		return nil, err
 	}
 
+	if !newM.Approved {
+		return nil, fmt.Errorf("unapproved specification %s", newM.ID)
+	}
+	newM.ModuleDir = newM.ResolvedModuleDir()
 	var oldM changespec.Manifest
 	if specNode.ActiveArtifactID != "" {
 		if raw, err := c.cas.GetBlob(ctx, specNode.ActiveArtifactID); err == nil {

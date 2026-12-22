@@ -121,6 +121,14 @@ func (c *Coordinator) VerifyPredictiveRelease(ctx context.Context, opts ReleaseO
 		return failRelease("", err.Error())
 	}
 
+	if m := c.ActiveChangeSpec(); m != nil {
+		if err := c.judgeChangeSet(ctx, *m, relTmp, relAttempt); err != nil {
+			if st := c.State(); st.Release.InFlight && st.Release.Attempt == relAttempt {
+				return failRelease("", err.Error())
+			}
+			return err
+		}
+	}
 	// 1. Discover ACTUAL baseline module versions referenced in workspace go.mod files.
 	modPathByRepo := make(map[string]string, len(c.dag.TopoOrder))
 	requiredVersionsByMod := make(map[string][]string)
@@ -242,6 +250,10 @@ func (c *Coordinator) VerifyPredictiveRelease(ctx context.Context, opts ReleaseO
 
 		// Verify AgentManaged nodes strictly under GOWORK=off + GOPROXY=off!
 		if n.Kind == workflow.KindAgentManaged {
+			frozen := mr.Source.FrozenTests
+			if vc := c.spec.Verification; vc != nil && vc.JudgeOnlyFrozenTests {
+				frozen = nil
+			}
 			rep, err := gate.RunPipeline(ctx, gate.Input{
 				Backend:               c.backend,
 				Blobs:                 c.cas,
@@ -249,7 +261,7 @@ func (c *Coordinator) VerifyPredictiveRelease(ctx context.Context, opts ReleaseO
 				BaselineDir:           mr.BaselineDir,
 				CandidateDir:          nodeDir,
 				ProtectedPaths:        mr.Source.ProtectedPaths,
-				FrozenTests:           mr.Source.FrozenTests,
+				FrozenTests:           frozen,
 				FrozenFeedback:        c.spec.FrozenFeedback,
 				BaselinePassed:        parseTestKeys(n.BaselinePassed),
 				DisableGoWork:         true,

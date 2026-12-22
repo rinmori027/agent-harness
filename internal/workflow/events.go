@@ -260,6 +260,8 @@ type ReleaseNodePassedPayload struct {
 
 // ReleaseFailedPayload aborts the in-flight release and rolls back releasing nodes.
 type ReleaseFailedPayload struct {
+	SpecEvidence   string `json:"spec_evidence,omitempty"`
+	ManualReview   bool   `json:"manual_review,omitempty"`
 	ReleaseAttempt int    `json:"release_attempt"`
 	FailedRepoID   string `json:"failed_repo_id,omitempty"`
 	Reason         string `json:"reason"`

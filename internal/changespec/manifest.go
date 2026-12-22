@@ -31,6 +31,7 @@ const (
 
 // Clause declares one verifiable contract item on an observable boundary.
 type Clause struct {
+	Level        string     `json:"level,omitempty"`
 	ID           string     `json:"id"`
 	Kind         ClauseKind `json:"kind"`
 	Boundary     string     `json:"boundary"`               // service endpoint or exported API; MUST NOT reference internal/
@@ -41,6 +42,22 @@ type Clause struct {
 	Samples      int        `json:"samples,omitempty"`      // default sample count per run
 	Resampleable *bool      `json:"resampleable,omitempty"` // explicit override; false -> treated as fixed example
 	ExampleView  string     `json:"example_view,omitempty"` // optional concrete example rendered for human review
+}
+
+const (
+	LevelNode      = "node"
+	LevelChangeSet = "changeset"
+)
+
+// ExecutionLevel defaults multi-repository clauses to the release barrier.
+func (c Clause) ExecutionLevel() string {
+	if c.Level != "" {
+		return c.Level
+	}
+	if len(c.Scope) > 1 {
+		return LevelChangeSet
+	}
+	return LevelNode
 }
 
 // IsFixedExample reports whether c cannot be resampled independently and must
@@ -82,16 +99,17 @@ type Counterexample struct {
 
 // ClauseResult records the outcome of running one ChangeSpec clause.
 type ClauseResult struct {
-	ClauseID       string          `json:"clause_id"`
-	Kind           ClauseKind      `json:"kind"`
-	Passed         bool            `json:"passed"`
-	SamplesRun     int             `json:"samples_run"`
-	SamplesPassed  int             `json:"samples_passed"`
-	Seed           int64           `json:"seed"`
-	Counterexample *Counterexample `json:"counterexample,omitempty"`
-	Detail         string          `json:"detail,omitempty"`
-	NoiseFields    []string        `json:"noise_fields,omitempty"`
-	CoveredFuncs   []string        `json:"covered_funcs,omitempty"`
+	ResponsibleRepo string          `json:"responsible_repo,omitempty"`
+	ClauseID        string          `json:"clause_id"`
+	Kind            ClauseKind      `json:"kind"`
+	Passed          bool            `json:"passed"`
+	SamplesRun      int             `json:"samples_run"`
+	SamplesPassed   int             `json:"samples_passed"`
+	Seed            int64           `json:"seed"`
+	Counterexample  *Counterexample `json:"counterexample,omitempty"`
+	Detail          string          `json:"detail,omitempty"`
+	NoiseFields     []string        `json:"noise_fields,omitempty"`
+	CoveredFuncs    []string        `json:"covered_funcs,omitempty"`
 }
 
 // SpecRunResult is the structured JSON emitted by an executable Go spec module.
@@ -187,6 +205,9 @@ func (m Manifest) Validate() error {
 			return fmt.Errorf("duplicate clause id %q", c.ID)
 		}
 		seen[c.ID] = true
+		if c.ExecutionLevel() != LevelChangeSet && (c.ExecutionLevel() != LevelNode || len(c.Scope) != 1) {
+			return fmt.Errorf("invalid execution level or scope for clause %s", c.ID)
+		}
 		switch c.Kind {
 		case KindPreserve, KindDelta, KindInvariant, KindExample:
 		default:

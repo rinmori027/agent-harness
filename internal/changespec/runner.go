@@ -84,7 +84,7 @@ func SelectClauses(m Manifest, mode string, clauseIDs []string, repoScope string
 		if len(idFilter) > 0 && !idFilter[c.ID] {
 			continue
 		}
-		if repoScope != "" && !slices.Contains(c.Scope, repoScope) {
+		if repoScope != "" && (c.ExecutionLevel() != LevelNode || !slices.Contains(c.Scope, repoScope)) {
 			continue
 		}
 		if mode == "repair" && c.IsFixedExample() {

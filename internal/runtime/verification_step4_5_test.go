@@ -380,6 +380,7 @@ func main() {
 	}
 	_ = json.Unmarshal(raw, &cfg)
 	type cr struct {
+		ResponsibleRepo      string `+"`json:\"responsible_repo\"`"+`
 		ClauseID      string `+"`json:\"clause_id\"`"+`
 		Kind          string `+"`json:\"kind\"`"+`
 		Passed        bool   `+"`json:\"passed\"`"+`
@@ -401,7 +402,8 @@ func main() {
 		out.Clauses = append(out.Clauses, cr{ClauseID: c.ID, Kind: c.Kind, Passed: true, SamplesRun: 4, SamplesPassed: 4, Seed: cfg.Seed})
 		out.SamplesRun += 4
 		out.SamplesPassed += 4
-  if c.ID=="c_billing_extra" && cfg.Mode=="judge" {
+  if (c.ID=="c_billing_extra" || c.ID=="attributed" || c.ID=="unknown") && cfg.Mode=="judge" {
+   if c.ID=="attributed" {out.Clauses[len(out.Clauses)-1].ResponsibleRepo="order-svc"}
    out.Passed=false
    out.Clauses[len(out.Clauses)-1].Passed=false
    out.Clauses[len(out.Clauses)-1].SamplesPassed=0
@@ -413,4 +415,83 @@ func main() {
 `), 0o644)
 
 	return modDir
+}
+
+func TestChangesetJudgmentRoutesFailures(t *testing.T) {
+	for _, id := range []string{"attributed", "unknown"} {
+		t.Run(id, func(t *testing.T) {
+			ctx := context.Background()
+			ws, err := multirepo.MaterializeBaseline(t.TempDir())
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			specV1Path := filepath.Join(t.TempDir(), "spec.json")
+			if err := changespec.SaveManifest(specV1Path, changespec.Manifest{Version: 1, ID: "cross", Approved: true, ModuleDir: verdictTestModule(t), Clauses: []changespec.Clause{
+				{ID: id, Kind: changespec.KindDelta, Boundary: "HTTP", Summary: "tenant", Generator: "g", Check: "c", Scope: []string{multirepo.RepoBilling, multirepo.RepoOrder}},
+			}}); err != nil {
+				t.Fatal(err)
+			}
+			spec := runtime.ChangeSetSpec{
+				ID:               "changeset-test",
+				StateDir:         t.TempDir(),
+				Concurrency:      2,
+				MaxRoundsPerNode: 1,
+				Invalidation:     runtime.InvalidationGraded,
+				Verification: &runtime.VerificationConfig{
+					ChangeSpecPath: specV1Path,
+				},
+				Repos: []runtime.RepoSource{
+					{ID: multirepo.RepoIDL, Kind: workflow.KindExternal, Dir: ws.Repos[multirepo.RepoIDL]},
+					{ID: multirepo.RepoSDK, Kind: workflow.KindExternal, Dir: ws.Repos[multirepo.RepoSDK]},
+					{ID: multirepo.RepoBilling, Kind: workflow.KindAgentManaged, Dir: ws.Repos[multirepo.RepoBilling]},
+					{ID: multirepo.RepoOrder, Kind: workflow.KindAgentManaged, Dir: ws.Repos[multirepo.RepoOrder]},
+				},
+			}
+
+			coord, err := runtime.Open(ctx, spec, runtime.Options{
+				Backend:       execution.Local{},
+				SkipCacheWarm: true,
+				ModelFactory: func(_ string, _ int) (agent.Model, error) {
+					return &scriptedRepliesModel{replies: []agent.Reply{{Content: "done"}}}, nil
+				},
+			})
+			if err != nil {
+				t.Fatalf("Open: %v", err)
+			}
+			defer func() { _ = coord.Close() }()
+
+			// Verify both billing-svc and order-svc pin the "changespec" external node.
+			st0 := coord.State()
+			if st0.Nodes[workflow.SpecNodeID] == nil || st0.Nodes[workflow.SpecNodeID].Kind != workflow.KindExternal {
+				t.Fatalf("expected external changespec node in DAG, got %+v", st0.Nodes[workflow.SpecNodeID])
+			}
+
+			st1, err := coord.Run(ctx)
+			if err != nil {
+				t.Fatalf("Run 1: %v", err)
+			}
+			if st1.Nodes[multirepo.RepoBilling].Status != workflow.StatusVerified || st1.Nodes[multirepo.RepoOrder].Status != workflow.StatusVerified {
+				t.Fatalf("expected both billing and order verified, got billing=%s order=%s",
+					st1.Nodes[multirepo.RepoBilling].Status, st1.Nodes[multirepo.RepoOrder].Status)
+			}
+
+			if err := coord.Release(ctx); err == nil {
+				t.Fatal("released despite cross-repository violation")
+			} else {
+				t.Log(err)
+			}
+			st := coord.State()
+			if st.Release.InFlight {
+				t.Fatal("release left in flight")
+			}
+			if id == "attributed" {
+				if st.Nodes[multirepo.RepoOrder].Status != workflow.StatusStale || st.Nodes[multirepo.RepoBilling].Status != workflow.StatusVerified {
+					t.Fatalf("order=%s billing=%s", st.Nodes[multirepo.RepoOrder].Status, st.Nodes[multirepo.RepoBilling].Status)
+				}
+			} else if st.Nodes[multirepo.RepoBilling].Status != workflow.StatusNeedsAttention && st.Nodes[multirepo.RepoOrder].Status != workflow.StatusNeedsAttention {
+				t.Fatal("expected manual review")
+			}
+		})
+	}
 }

@@ -87,7 +87,7 @@ func (c *Coordinator) applyRiskTriageAndEvidenceBundle(
 
 		var clauses []ClauseEvidence
 		if activeSpec != nil {
-			for _, cl := range activeSpec.ClausesForRepo(m.RepoID) {
+			for _, cl := range changespec.SelectClauses(*activeSpec, "judge", nil, m.RepoID) {
 				clauses = append(clauses, ClauseEvidence{
 					ClauseID:    cl.ID,
 					Kind:        cl.Kind,

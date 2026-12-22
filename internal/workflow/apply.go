@@ -358,6 +358,7 @@ func Apply(prev State, ev Event) (State, []Effect, error) {
 		if node.ActiveArtifactID == "" {
 			return prev, nil, fmt.Errorf("%w: cannot approve node %s without active artifact", ErrInvalidTransition, p.RepoID)
 		}
+		node.VerifiedFixedExamples = nil // Human approval has its own evidence.
 		if upstreamsDrifted(next, node) {
 			node.Status = StatusReverifyRequired
 		} else {
@@ -743,6 +744,12 @@ func Apply(prev State, ev Event) (State, []Effect, error) {
 		return prev, nil, fmt.Errorf("%w: unknown event type %q", ErrInvalidTransition, ev.Type)
 	}
 
+	// Fixed examples belong to the current verdict, unlike the lineage ledger.
+	for _, node := range next.Nodes {
+		if node.Status != StatusVerified && node.Status != StatusReadyToMerge {
+			node.VerifiedFixedExamples = nil
+		}
+	}
 	settleSpeculation(&next)
 	settleCutoffs(&next)
 	return next, effects, nil

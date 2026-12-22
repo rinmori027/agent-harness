@@ -161,3 +161,27 @@ func TestWorkflow_RandomizedI10LeakageLedger(t *testing.T) {
 		}
 	}
 }
+
+func TestHumanApprovalAfterExposedReverification(t *testing.T) {
+	var s workflow.State
+	apply := func(kind workflow.EventType, p any) {
+		s, _ = mustApply(t, s, kind, p)
+		if err := workflow.CheckInvariants(s); err != nil {
+			t.Fatal(err)
+		}
+	}
+	apply(workflow.EventChangeSetCreated, sampleCreatePayload())
+	apply(workflow.EventNodeStarted, workflow.NodeStartedPayload{RepoID: "sdk", Attempt: 1})
+	apply(workflow.EventNodeVerified, workflow.NodeVerifiedPayload{RepoID: "sdk", Attempt: 1, ArtifactID: "sdk1", FixedExamples: []string{"ex"}})
+	apply(workflow.EventUpstreamIngested, workflow.UpstreamIngestedPayload{RepoID: "idl", ArtifactID: "idl2"})
+	if n := s.Nodes["sdk"]; n.Status != workflow.StatusReverifyRequired || len(n.VerifiedFixedExamples) != 0 {
+		t.Fatal(n)
+	}
+	apply(workflow.EventNodeStarted, workflow.NodeStartedPayload{RepoID: "sdk", Attempt: 2})
+	apply(workflow.EventFeedbackExposed, workflow.FeedbackExposedPayload{RepoID: "sdk", Attempt: 2, Examples: []string{"ex"}, Granularity: "names_only"})
+	apply(workflow.EventNodeNeedsAttention, workflow.NodeNeedsAttentionPayload{RepoID: "sdk", Attempt: 2, ArtifactID: "sdk1", Reason: "exposed"})
+	apply(workflow.EventReviewApproved, workflow.ReviewApprovedPayload{RepoID: "sdk", Reviewer: "operator"})
+	if n := s.Nodes["sdk"]; n.Status != workflow.StatusVerified || len(n.VerifiedFixedExamples) != 0 || s.FeedbackExposure["sdk"]["ex"] != 1 {
+		t.Fatal(n)
+	}
+}

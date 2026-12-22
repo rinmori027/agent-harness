@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/secacy/agent-harness/internal/gate"
@@ -127,9 +128,11 @@ func (c *Coordinator) computeGradedImpacts(ctx context.Context, upstreamID, newA
 		dirs[id] = c.repos[id].BaselineDir
 		if n := cur.Nodes[id]; n != nil && n.ActiveArtifactID != "" {
 			dst := filepath.Join(tmpRoot, "active", id)
-			if c.cas.RestoreToNewDir(ctx, n.ActiveArtifactID, dst) == nil {
-				dirs[id] = dst
+			if err := c.cas.RestoreToNewDir(ctx, n.ActiveArtifactID, dst); err != nil {
+				unknown(all(), err.Error())
+				return out
 			}
+			dirs[id] = dst
 		}
 	}
 	specsWith := func(upDir string) []graph.RepoSpec {
@@ -149,12 +152,12 @@ func (c *Coordinator) computeGradedImpacts(ctx context.Context, upstreamID, newA
 		unknown(all(), err.Error())
 		return out
 	}
-	after, err := graph.BuildBehaviorGraph(ctx, graph.RepoSpec{ID: upstreamID, Dir: newDir}, newSpecs, true)
+	after, err := c.behaviorGraph(ctx, graph.RepoSpec{ID: upstreamID, Dir: newDir}, newSpecs, true)
 	if err != nil {
 		unknown(all(), fmt.Sprintf("behavior graph of %s (new): %v", upstreamID, err))
 		return out
 	}
-	downGraphs := map[string]*graph.BehaviorGraph{}
+
 	for _, basis := range sortedKeys(bases) {
 		ids := bases[basis]
 		basisDir := filepath.Join(tmpRoot, "basis", fsSafe(basis))
@@ -162,13 +165,30 @@ func (c *Coordinator) computeGradedImpacts(ctx context.Context, upstreamID, newA
 			unknown(ids, fmt.Sprintf("restore %s basis %s: %v", upstreamID, basis, err))
 			continue
 		}
-		before, err := graph.BuildBehaviorGraph(ctx, graph.RepoSpec{ID: upstreamID, Dir: basisDir}, specsWith(basisDir), true)
+		before, err := c.behaviorGraph(ctx, graph.RepoSpec{ID: upstreamID, Dir: basisDir}, specsWith(basisDir), true)
 		if err != nil {
 			unknown(ids, fmt.Sprintf("behavior graph of %s (basis): %v", upstreamID, err))
 			continue
 		}
 		changed := graph.ChangedSymbols(before, after, upModule)
-		for _, id := range ids {
+		type result struct {
+			g   *graph.BehaviorGraph
+			err error
+		}
+		graphs := make([]result, len(ids))
+		if len(changed) > 0 {
+			var wg sync.WaitGroup
+			slots := make(chan struct{}, 3)
+			for i, id := range ids {
+				slots <- struct{}{}
+				wg.Go(func() {
+					defer func() { <-slots }()
+					graphs[i].g, graphs[i].err = c.behaviorGraph(ctx, graph.RepoSpec{ID: id, Dir: dirs[id]}, newSpecs, false)
+				})
+			}
+			wg.Wait()
+		}
+		for i, id := range ids {
 			imp := &workflow.ImpactSummary{UpstreamRepoID: upstreamID, UpstreamArtifactID: newArtID, ChangedSymbols: changed}
 			out[id] = imp
 			if len(changed) == 0 {
@@ -176,13 +196,10 @@ func (c *Coordinator) computeGradedImpacts(ctx context.Context, upstreamID, newA
 				imp.Summary = fmt.Sprintf("no definition of %s changed", upstreamID)
 				continue
 			}
-			dg := downGraphs[id]
-			if dg == nil {
-				if dg, err = graph.BuildBehaviorGraph(ctx, graph.RepoSpec{ID: id, Dir: dirs[id]}, newSpecs, false); err != nil {
-					unknown([]string{id}, fmt.Sprintf("behavior graph of %s: %v", id, err))
-					continue
-				}
-				downGraphs[id] = dg
+			dg := graphs[i].g
+			if graphs[i].err != nil {
+				unknown([]string{id}, fmt.Sprintf("behavior graph of %s: %v", id, graphs[i].err))
+				continue
 			}
 			downModule, err := graph.ModulePath(dirs[id])
 			if err != nil {
@@ -268,7 +285,7 @@ func (c *Coordinator) checkEvidence(ctx context.Context, m nodeRunRequest, candi
 	for _, id := range sortedKeys(ups) {
 		specs = append(specs, graph.RepoSpec{ID: id, Dir: ups[id]})
 	}
-	g, err := graph.BuildBehaviorGraph(ctx, graph.RepoSpec{ID: m.RepoID, Dir: candidateDir}, specs, false)
+	g, err := c.behaviorGraph(ctx, graph.RepoSpec{ID: m.RepoID, Dir: candidateDir}, specs, false)
 	if err != nil {
 		return evidenceCheck{}, fmt.Errorf("behavior graph of %s: %w", m.RepoID, err)
 	}

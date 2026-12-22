@@ -90,7 +90,7 @@ func planWorkUnits(ctx context.Context, in planInput) (UnitPlan, error) {
 		}
 		return plan, nil
 	case GranularityAdaptive:
-		return planAdaptive(ctx, in, agents, plan)
+		return cachedAdaptive(ctx, in, agents, plan)
 	default:
 		return UnitPlan{}, fmt.Errorf("unknown granularity %q (want %s, %s or %s)", g, GranularityPerModule, GranularitySingle, GranularityAdaptive)
 	}

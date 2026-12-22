@@ -259,9 +259,9 @@ go run ./cmd/harness eval --cascading --tasks C01,C04,C07 --arms spec,spec_grade
 
 ### 4.4 实验 C2 扩展基准 `N=8`（4 层 7 受管仓，Rep 1 完成、Rep 2–3 因 HTTP 402 中止披露）
 
-复现 / 断点续跑命令（支持自动跳过已完成的 Rep 1）：
+历史文件包含 12 条记录，其中 8 条因余额耗尽而失败。旧断点逻辑会跳过已有记录，包括这 8 条失败记录。请在新目录重跑 3 次，避免混入历史计时。
 ```sh
-go run ./cmd/harness eval --scaling --sizes 8 --arms runtime,adaptive,spec,adaptive_spec --repeats 3 --concurrency 3 --out docs/multirepo/eval_data/exp_c2_scaling_n8_docker
+go run ./cmd/harness eval --scaling --sizes 8 --arms runtime,adaptive,spec,adaptive_spec --repeats 3 --concurrency 3 --out runs/orchestration-n8
 ```
 
 Rep 2 在 `runtime` 执行到第 31 次调用时因 DeepSeek 账户余额耗尽返回 `HTTP 402` 中止（Rep 2 其余 3 臂与 Rep 3 全部 4 臂均在首轮调用即报 402 返回 0 token）。如实披露 402 前完整通过的 **Rep 1（`n=1`，不下显著性结论）**：
@@ -285,8 +285,35 @@ Rep 1 方向与 9 任务主矩阵高度一致：`adaptive` 将核心 3 仓合并
 3. **靶场规模与模型行为**：合成 Go 微服务单仓体量小，导致（a）`single` 在 5 仓下仍有优势，（b）DeepSeek 倾向于写完完整实现再发接口，缩小了推测并行的真实重叠窗口。
 4. **单模型单时期**：全部真模型数据采集于 `2026-12-21` 的 `deepseek-chat`；扩展基准 `N=8` 受账户余额限制仅完成 Rep 1（已支持增量断点续跑）。
 
-### 5.2 由被推翻假设直接推导的四项工程改进方向
-1. **修复 `behavior.go` 的 `comment_inline` 定义哈希缺陷（解决 H1/H3）**：在 `printNode` 中使用剥离位置信息的全新 `token.NewFileSet()`（或将 AST 节点位置归零后格式化），消除函数体内注释引起空行偏移导致的 5 次误报与 12 次多余门禁。
-2. **细化方法可达性与覆盖粒度（解决 H1/H2/H3）**：仅在类型确实经接口转换时才展开 `NamedType → 所有方法`（否则按具体方法调用建边），可立即恢复对 `Endpoint`/`Stream` 等未调用方法的提前截断；并将 `CoverageEvidence` 从函数级细化到变更行/基本块级以压缩弱证据放行。
-3. **并行化并缓存 `computeGradedImpacts` 的 `packages.Load`（解决 H3 耗时）**：当前串行加载 4–5 次导致 `2.14s` 分析耗时高于单仓门禁（`0.78s`）；并行加载下游图与复用已构建的 `BehaviorGraph` 可显著压低分析延迟。
-4. **仅在大仓/长实现任务上启用 `spec` 或改进接口先发协议（改善 H6/H7）**：在小仓简单任务上，模型一步写出完整实现使得 `publish_interface` 只增加轮次成本却重叠有限；同时应缓存 `PlanWorkUnits` 的静态分析结果，避免 `adaptive` 付出重复的 `~3–4s` 规划开销。
+### 5.2 后续基准与复现
+
+本节检查新机制能否实际触发。前文统计仍来自历史实现，未重新估算误报率、成本或速度。
+
+```sh
+go test -v -timeout 15m ./internal/eval -run 'TestCouplingTrials|TestScalingExceedsSmallContext'
+```
+
+本地脚本通过同一组运行时工具、独立门禁和事件日志得到以下结果。脚本在参数穿透任务中主动改变最后的签名，不能据此推断真模型失配率。
+
+| 输入 | 脚本观察 |
+|---|---|
+| early | 接口发布后下游启动，1 次确认，0 次修复。上游需要跨文件实现规范化，受保护的批处理测试含 1.5 秒延迟。 |
+| thread | 只描述租户传播的外部要求。脚本发布两参数接口，再改为三参数。出现 1 次失配、1 次单元合并和 1 次交接修复，最终通过。 |
+| rev-comment_inline | 下游验证后注入 RIDL-04，3 次提前截断。 |
+| rev-string_literal_mutate | 下游验证后注入 RSDK-21，2 个下游判为 behavior，2 个因错误分支缺少证据转人工。 |
+| N=16 | 受管 Go 源码 26,436 字节。按规划器每 3 字节一个 token 估算，单源码已超过 8,000 token，未含契约、调用点和工具历史。 |
+
+### 5.3 真模型本地运行命令
+
+在仓库根目录配置好提供方凭据和 Docker 后运行。下列命令会产生调用费用。新基准每个试次独立写入 JSON，记录状态、修订编号、推测、重组、分级、调用和耗时。仅统计已实际注入修订的样本，人工审阅单列。比较在线合并时使用相同任务、调用预算和并发度，保留没有触发合并的样本。
+
+```sh
+go build -o /tmp/harness-orchestration ./cmd/harness
+/tmp/harness-orchestration eval --coupling --tasks early,thread --arms runtime,single,adaptive,spec,adaptive_spec --repeats 5 --budget 48 --concurrency 3 --out runs/coord-static
+/tmp/harness-orchestration eval --coupling --tasks early,thread --arms spec,adaptive_spec --online-merge --repeats 5 --budget 48 --concurrency 3 --out runs/coord-online
+/tmp/harness-orchestration eval --coupling --tasks revisions --arms spec,spec_graded --evidence-mode statement --repeats 3 --budget 60 --concurrency 3 --out runs/coord-revisions
+/tmp/harness-orchestration eval --coupling --tasks rev-string_literal_mutate,rev-const_string_mutate --arms spec_graded --evidence-mode differential --repeats 3 --budget 60 --concurrency 3 --out runs/coord-replay
+/tmp/harness-orchestration eval --scaling --sizes 16 --arms runtime,single,adaptive,spec,adaptive_spec --unit-context 8000 --repeats 3 --concurrency 3 --out runs/coord-context
+```
+
+N=8 的同口径补测见 4.4。新基准中启用推测的臂使用 staged 发布。revisions 每个算子选择一个代表样本，其中字符串、常量和删除守卫特意选择旧实验暴露的弱覆盖案例。未配置 ChangeSpec 探针的试次只比较测试观测，无法声称已检查 HTTP 行为。N=16 采用相同的上下文压缩阈值设置，预算是规划估算，实际峰值还取决于模型读取了哪些文件。

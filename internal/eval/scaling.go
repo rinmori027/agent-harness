@@ -24,6 +24,7 @@ import (
 
 // ScalingConfig configures the cascading heterogeneous N-repository scaling experiment.
 type ScalingConfig struct {
+	UnitContext   int
 	Backend       execution.Executor
 	ModelFactory  func() (agent.Model, error)
 	RepoCounts    []int // e.g. [4, 8, 12]
@@ -37,24 +38,24 @@ type ScalingConfig struct {
 
 // ScalingPoint captures one (N, arm, repeat) trial in the cascading scaling curve.
 type ScalingPoint struct {
-	RepoCount        int     `json:"repo_count"`
-	ManagedRepos     int     `json:"managed_repos"`
-	Topology         string  `json:"topology"`
-	Arm              string  `json:"arm"`
-	Repeat           int     `json:"repeat"`
-	CallBudget       int     `json:"call_budget"`
-	ReposPassed      int     `json:"repos_passed"`
-	OverlayPassed    bool    `json:"overlay_passed"`
-	GoWorkOffPassed  bool    `json:"gowork_off_passed"`
-	AllPassed        bool    `json:"all_passed"`
-	LLMCalls         int     `json:"llm_calls"`
-	InputTokens      int64   `json:"input_tokens"`
-	OutputTokens     int64   `json:"output_tokens"`
-	TotalTokens      int64   `json:"total_tokens"`
-	CacheHitTokens   int64   `json:"cache_hit_tokens"`
-	CacheMissTokens  int64   `json:"cache_miss_tokens"`
-	CacheHitRate     float64 `json:"cache_hit_rate"`
-	EstimatedCostUSD float64 `json:"estimated_cost_usd"`
+	RepoCount         int                         `json:"repo_count"`
+	ManagedRepos      int                         `json:"managed_repos"`
+	Topology          string                      `json:"topology"`
+	Arm               string                      `json:"arm"`
+	Repeat            int                         `json:"repeat"`
+	CallBudget        int                         `json:"call_budget"`
+	ReposPassed       int                         `json:"repos_passed"`
+	OverlayPassed     bool                        `json:"overlay_passed"`
+	GoWorkOffPassed   bool                        `json:"gowork_off_passed"`
+	AllPassed         bool                        `json:"all_passed"`
+	LLMCalls          int                         `json:"llm_calls"`
+	InputTokens       int64                       `json:"input_tokens"`
+	OutputTokens      int64                       `json:"output_tokens"`
+	TotalTokens       int64                       `json:"total_tokens"`
+	CacheHitTokens    int64                       `json:"cache_hit_tokens"`
+	CacheMissTokens   int64                       `json:"cache_miss_tokens"`
+	CacheHitRate      float64                     `json:"cache_hit_rate"`
+	EstimatedCostUSD  float64                     `json:"estimated_cost_usd"`
 	InfraRetries      int                         `json:"infra_retries,omitempty"`
 	DurationSeconds   float64                     `json:"duration_seconds"`
 	Error             string                      `json:"error,omitempty"`
@@ -88,6 +89,7 @@ type ScalingCellSummary struct {
 
 // ScalingReport holds all trials and per-cell aggregates of the cascading scaling benchmark.
 type ScalingReport struct {
+	UnitContext  int                  `json:"unit_context,omitempty"`
 	GeneratedAt  time.Time            `json:"generated_at"`
 	BackendKind  string               `json:"backend_kind"`
 	BackendImage string               `json:"backend_image,omitempty"`
@@ -262,6 +264,7 @@ func RunScalingBenchmark(ctx context.Context, cfg ScalingConfig) (ScalingReport,
 	}
 
 	rep := ScalingReport{
+		UnitContext:  cfg.UnitContext,
 		GeneratedAt:  time.Now().UTC(),
 		BackendKind:  cfg.Backend.Info().Kind,
 		BackendImage: cfg.Backend.Info().Image,
@@ -280,6 +283,9 @@ func RunScalingBenchmark(ctx context.Context, cfg ScalingConfig) (ScalingReport,
 		if raw, err := os.ReadFile(filepath.Join(cfg.OutDir, "scaling_report.json")); err == nil {
 			var prev ScalingReport
 			if json.Unmarshal(raw, &prev) == nil && len(prev.Points) > 0 {
+				if prev.UnitContext != cfg.UnitContext {
+					return ScalingReport{}, fmt.Errorf("scaling context limit differs from saved report; use a new output directory")
+				}
 				rep.Points = prev.Points
 				for _, p := range prev.Points {
 					completed[scaleKey{n: p.RepoCount, repeat: p.Repeat, arm: p.Arm}] = true
@@ -332,7 +338,9 @@ func RunScalingBenchmark(ctx context.Context, cfg ScalingConfig) (ScalingReport,
 				completed[scaleKey{n: n, repeat: repeat, arm: arm}] = true
 				if cfg.OutDir != "" {
 					rep.Summary = aggregateScalingCells(rep.Points)
-					_, _, _ = WriteScalingReport(cfg.OutDir, rep)
+					if _, _, err := WriteScalingReport(cfg.OutDir, rep); err != nil {
+						return rep, err
+					}
 				}
 				if cfg.Progress != nil {
 					cfg.Progress(fmt.Sprintf("[N=%d r%d] arm=%s passed=%d/%d all=%v calls=%d tokens=%d cacheHit=%.0f%% cost=$%.4f dur=%.1fs err=%s",
@@ -568,6 +576,7 @@ func runScalingRuntime(ctx context.Context, cfg ScalingConfig, n, repeat, callBu
 	}
 
 	spec := runtime.ChangeSetSpec{
+		UnitContextTokens: cfg.UnitContext, ContextWindowTokens: cfg.UnitContext,
 		ID:                    fmt.Sprintf("scale-n%d-r%d", n, repeat),
 		StateDir:              filepath.Join(tmpRoot, "state"),
 		ReleaseVersion:        "v1.1.0",
@@ -608,6 +617,14 @@ func runScalingRuntime(ctx context.Context, cfg ScalingConfig, n, repeat, callBu
 	for _, r := range topo[1:] {
 		if node := st.Nodes[r.ID]; node != nil && (node.Status == workflow.StatusVerified || node.Status == workflow.StatusReadyToMerge) {
 			passed++
+		}
+	}
+	if passed < len(topo)-1 && pt.Error == "" {
+		for _, id := range st.TopoOrder {
+			if n := st.Nodes[id]; n != nil && n.FailReason != "" {
+				pt.Error = id + ": " + firstReason(n.FailReason)
+				break
+			}
 		}
 	}
 	pt.ReposPassed = passed

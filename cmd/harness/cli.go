@@ -74,6 +74,7 @@ Usage:
   harness spec    (draft | check | render | approve) ...
   harness audit   (list | record) --spec <changeset.json> ...
   harness eval    [--tasks all|T01,T02] [--arms baseline,runtime,single,adaptive,spec,adaptive_spec,spec_graded] [--repeats 1] [--budget 24] [--rounds 3] [--out <dir>] [--unsafe-local]
+  harness eval    --coupling [--tasks early,thread,revisions] [--arms runtime,spec,spec_graded] [--online-merge] [--evidence-mode statement|differential]
   harness eval    --scaling [--sizes 4,8,12] [--arms baseline,runtime,single,adaptive,spec,adaptive_spec,spec_graded] [--concurrency 3] [--out <dir>] [--unsafe-local]
   harness eval    --revisions [--modes conservative,graded] [--timing-repeats 3] [--concurrency 2] [--out <dir>] [--unsafe-local]
   harness eval    --spec-sim [--out <dir>] [--unsafe-local]
@@ -465,6 +466,10 @@ func cmdEval(ctx context.Context, args []string) error {
 	providerFlag := fs.String("provider", "deepseek", "model provider for LLM evals (deepseek|qwen)")
 	modelOverride := fs.String("model", "", "optional model name override (e.g. qwen-plus, qwen3.8-flash)")
 	checksFlag := fs.String("checks", "", "comma-separated checks for --faults (default: purity,go_test,frozen_tests,contract; also supports test_edit,leak_scan,spec)")
+	couplingMode := fs.Bool("coupling", false, "run staged interface, parameter propagation and live revision trials")
+	online := fs.Bool("online-merge", false, "merge coupled units in coupling trials")
+	evidence := fs.String("evidence-mode", "statement", "graded coupling evidence: function, statement or differential")
+	unitContext := fs.Int("unit-context", 0, "context budget for scaling trials and adaptive merges")
 	scalingMode := fs.Bool("scaling", false, "run cascading heterogeneous N-repository scaling experiment")
 	overflowMode := fs.Bool("overflow", false, "run large-repo context-window overflow experiment")
 	revisionsMode := fs.Bool("revisions", false, "run deterministic upstream revision invalidation benchmark (Experiment A)")
@@ -700,6 +705,12 @@ func cmdEval(ctx context.Context, args []string) error {
 		return nil
 	}
 
+	if *couplingMode {
+		if *armsFlag == "baseline,runtime" {
+			arms = []string{eval.ArmRuntime, eval.ArmRuntimeSpec}
+		}
+		return eval.RunCoupling(ctx, eval.CouplingConfig{Backend: backend, Factory: modelFactory, Tasks: strings.Split(*tasksFlag, ","), Arms: arms, Repeats: max(1, *repeats), Budget: *budgetCalls, Concurrency: max(2, *concurrency), Online: *online, Evidence: *evidence, OutDir: *outDir, Progress: func(name string) { fmt.Fprintln(os.Stderr, name) }})
+	}
 	if *cascadingMode {
 		var cTasks []eval.CascadingTaskSpec
 		if strings.EqualFold(strings.TrimSpace(*tasksFlag), "all") {
@@ -790,6 +801,7 @@ func cmdEval(ctx context.Context, args []string) error {
 			sizes = append(sizes, v)
 		}
 		rep, err := eval.RunScalingBenchmark(ctx, eval.ScalingConfig{
+			UnitContext:  *unitContext,
 			Backend:      backend,
 			ModelFactory: modelFactory,
 			RepoCounts:   sizes,

@@ -205,9 +205,15 @@ func (c *Coordinator) gradeSnapshot(ctx context.Context, cur workflow.State, ups
 			continue
 		}
 		changed := graph.ChangedSymbols(before, after, upModule)
+		var removed []string
+		for _, key := range changed {
+			if after.Symbols[key] == nil {
+				removed = append(removed, key)
+			}
+		}
 		type result struct {
-			g   *graph.BehaviorGraph
-			err error
+			g, old *graph.BehaviorGraph
+			err    error
 		}
 		graphs := make([]result, len(ids))
 		if len(changed) > 0 {
@@ -217,7 +223,11 @@ func (c *Coordinator) gradeSnapshot(ctx context.Context, cur workflow.State, ups
 				slots <- struct{}{}
 				wg.Go(func() {
 					defer func() { <-slots }()
-					graphs[i].g, graphs[i].err = c.behaviorGraph(ctx, graph.RepoSpec{ID: id, Dir: dirs[id]}, newSpecs, false)
+					target := graph.RepoSpec{ID: id, Dir: dirs[id]}
+					graphs[i].g, graphs[i].err = c.behaviorGraph(ctx, target, newSpecs, false)
+					if graphs[i].err == nil && len(removed) > 0 {
+						graphs[i].old, graphs[i].err = c.behaviorGraph(ctx, target, specsWith(basisDir), false)
+					}
 				})
 			}
 			wg.Wait()
@@ -241,6 +251,14 @@ func (c *Coordinator) gradeSnapshot(ctx context.Context, cur workflow.State, ups
 				continue
 			}
 			reach := dg.Reach(downModule, changed)
+			if old := graphs[i].old; old != nil {
+				// A deleted definition has no executable coverage target.
+				// Its previous callers still establish a replay obligation.
+				for _, r := range old.Reach(downModule, removed) {
+					r.Alternatives = nil
+					reach = append(reach, r)
+				}
+			}
 			// An HTTP dependency has no Go call edge across the service boundary.
 			// A reachable service revision cannot be cut off using Go symbols alone.
 			if c.spec.EvidenceMode == EvidenceDifferential && len(reach) == 0 && c.servicePath(id, upstreamID) {

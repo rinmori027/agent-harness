@@ -301,3 +301,34 @@ func TestAdaptiveContextBudget(t *testing.T) {
 		t.Fatalf("%v %+v", err, plan)
 	}
 }
+
+func TestGradedRemovedSymbolsUsePreviousReachability(t *testing.T) {
+	ctx := context.Background()
+	dirs, rev := buildGradedFixture(t)
+	withInit := gradedCoreGreet + "\nfunc init() { println(1) }\n"
+	spec := runtime.ChangeSetSpec{ID: "deleted", StateDir: filepath.Join(t.TempDir(), "state"), Invalidation: runtime.InvalidationGraded, EvidenceMode: runtime.EvidenceStatement, Repos: []runtime.RepoSource{
+		{ID: "core-lib", Kind: workflow.KindExternal, Dir: dirs["core-lib"], TargetDir: rev(withInit + "func Unused() {}\n")},
+		{ID: "helper-lib", Kind: workflow.KindAgentManaged, Dir: dirs["helper-lib"]},
+	}}
+	c, err := runtime.Open(ctx, spec, runtime.Options{Backend: execution.Local{}, ModelFactory: func(string, int) (agent.Model, error) { return &scriptedModel{profile: testBudgetProfile()}, nil }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	if st, err := c.Run(ctx); err != nil || !workflow.AllReadyForRelease(st) {
+		t.Fatalf("%v %+v", err, st.Nodes["helper-lib"])
+	}
+	if err := c.IngestUpstreamRevision(ctx, "core-lib", rev(withInit), ""); err != nil {
+		t.Fatal(err)
+	}
+	if st := c.State(); !workflow.AllReadyForRelease(st) || st.Invalidation == nil || st.Invalidation.EarlyCutoffs != 1 {
+		t.Fatalf("unused deletion: %+v", st.Invalidation)
+	}
+	if err := c.IngestUpstreamRevision(ctx, "core-lib", rev(gradedCoreGreet), ""); err != nil {
+		t.Fatal(err)
+	}
+	st, err := c.Run(ctx)
+	if n := st.Nodes["helper-lib"]; err != nil || n.Status != workflow.StatusNeedsAttention || n.PendingImpact == nil || n.PendingImpact.Grade != workflow.GradeUnknown {
+		t.Fatalf("%v %+v", err, n)
+	}
+}

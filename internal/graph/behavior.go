@@ -6,7 +6,6 @@ import (
 	"encoding/hex"
 	"fmt"
 	"go/ast"
-
 	"go/types"
 	"os"
 	"path/filepath"
@@ -251,9 +250,7 @@ func (g *BehaviorGraph) addPackage(p *packages.Package, pkgModule map[string]str
 					if named == nil {
 						continue
 					}
-
 					key, kind = memberSymbolKey(p.PkgPath, named.Obj().Name(), d.Name.Name), "method"
-
 				}
 				add(&BehaviorSymbol{Key: key, Kind: kind, Statements: statements(p.Fset, info, d), Hash: hashString(text), File: file, StartLine: sl, EndLine: el}, refsIn(d))
 				pkgSymbols = append(pkgSymbols, key)
@@ -332,10 +329,14 @@ func packageAssetsHash(p *packages.Package) string {
 }
 
 // ChangedSymbols returns the keys of module whose definition differs between
-// before and after, plus symbols added in after (removed symbols cannot be
-// reached in after; their users fail to compile).
+// before and after. Removed symbols must be checked in the previous graph.
 func ChangedSymbols(before, after *BehaviorGraph, module string) []string {
 	var out []string
+	for k, s := range before.Symbols {
+		if s.Module == module && after.Symbols[k] == nil {
+			out = append(out, k)
+		}
+	}
 	for k, s := range after.Symbols {
 		if s.Module != module {
 			continue

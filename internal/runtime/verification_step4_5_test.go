@@ -92,56 +92,7 @@ func TestStep4_ChangeSpecUpstreamGradedInvalidationAndSpecGap(t *testing.T) {
 	specV1Path := filepath.Join(specDir, "v1.json")
 	specV2Path := filepath.Join(specDir, "v2.json")
 
-	// Use a no-op spec module? Wait: we don't want SpecGate executing during this
-	// kernel/graded-invalidation unit test, so create a manifest whose clauses
-	// scope to a dummy check only if executed; even better, create a tiny spec
-	// module that always passes!
-	modDir := filepath.Join(specDir, "passmod")
-	if err := os.MkdirAll(modDir, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	_ = os.WriteFile(filepath.Join(modDir, "go.mod"), []byte("module example.com/passmod\n\ngo 1.25.0\n"), 0o644)
-	_ = os.WriteFile(filepath.Join(modDir, "main.go"), []byte(`package main
-import (
-	"encoding/json"
-	"os"
-)
-func main() {
-	raw, _ := os.ReadFile(os.Getenv("SPEC_CONFIG_PATH"))
-	var cfg struct {
-		SpecID  string `+"`json:\"spec_id\"`"+`
-		Mode    string `+"`json:\"mode\"`"+`
-		Seed    int64  `+"`json:\"seed\"`"+`
-		Clauses []struct{ ID, Kind string } `+"`json:\"clauses\"`"+`
-	}
-	_ = json.Unmarshal(raw, &cfg)
-	type cr struct {
-		ClauseID      string `+"`json:\"clause_id\"`"+`
-		Kind          string `+"`json:\"kind\"`"+`
-		Passed        bool   `+"`json:\"passed\"`"+`
-		SamplesRun    int    `+"`json:\"samples_run\"`"+`
-		SamplesPassed int    `+"`json:\"samples_passed\"`"+`
-		Seed          int64  `+"`json:\"seed\"`"+`
-	}
-	var out struct {
-		SpecID        string `+"`json:\"spec_id\"`"+`
-		Seed          int64  `+"`json:\"seed\"`"+`
-		Mode          string `+"`json:\"mode\"`"+`
-		Passed        bool   `+"`json:\"passed\"`"+`
-		Clauses       []cr   `+"`json:\"clauses\"`"+`
-		SamplesRun    int    `+"`json:\"samples_run\"`"+`
-		SamplesPassed int    `+"`json:\"samples_passed\"`"+`
-	}
-	out.SpecID, out.Seed, out.Mode, out.Passed = cfg.SpecID, cfg.Seed, cfg.Mode, true
-	for _, c := range cfg.Clauses {
-		out.Clauses = append(out.Clauses, cr{ClauseID: c.ID, Kind: c.Kind, Passed: true, SamplesRun: 4, SamplesPassed: 4, Seed: cfg.Seed})
-		out.SamplesRun += 4
-		out.SamplesPassed += 4
-	}
-	_ = json.NewEncoder(os.Stdout).Encode(out)
-}
-`), 0o644)
-
+	modDir := verdictTestModule(t)
 	m1 := changespec.Manifest{
 		Version:   1,
 		ID:        "spec-graded-test",
@@ -230,6 +181,13 @@ func main() {
 		t.Fatalf("expected I9 cutoff record for changespec on order-svc, got %+v", st2.Nodes[multirepo.RepoOrder].Cutoffs)
 	}
 
+	after, err := coord.Run(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := after.Nodes[multirepo.RepoBilling]; n.Status != workflow.StatusFailed || !strings.Contains(n.FailReason, "c_billing_extra") {
+		t.Fatalf("reverification ignored revised clause: %+v", n)
+	}
 	// Test report_spec_gap blocking: reject order-svc and have model call report_spec_gap.
 	specGapCS := runtime.ChangeSetSpec{
 		ID:               "cs-step4-specgap",
@@ -397,4 +355,62 @@ func TestStep5_CounterexampleOverfitPatchRejectedByFreshSeed(t *testing.T) {
 	}
 	t.Logf("Step 5 overfit rejection verified: repair_seed=1001 pass_rate=%.2f, fresh_judge_seed=%d pass_rate=%.2f, generalization_gap=%.2f",
 		repairRes2.PassRate(), judgeRes.Seed, judgeRes.PassRate(), gap)
+}
+
+func verdictTestModule(t *testing.T) string {
+	t.Helper()
+	specDir := t.TempDir()
+	modDir := filepath.Join(specDir, "passmod")
+	if err := os.MkdirAll(modDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	_ = os.WriteFile(filepath.Join(modDir, "go.mod"), []byte("module example.com/passmod\n\ngo 1.25.0\n"), 0o644)
+	_ = os.WriteFile(filepath.Join(modDir, "main.go"), []byte(`package main
+import (
+	"encoding/json"
+	"os"
+)
+func main() {
+	raw, _ := os.ReadFile(os.Getenv("SPEC_CONFIG_PATH"))
+	var cfg struct {
+		SpecID  string `+"`json:\"spec_id\"`"+`
+		Mode    string `+"`json:\"mode\"`"+`
+		Seed    int64  `+"`json:\"seed\"`"+`
+		Clauses []struct{ ID, Kind string } `+"`json:\"clauses\"`"+`
+	}
+	_ = json.Unmarshal(raw, &cfg)
+	type cr struct {
+		ClauseID      string `+"`json:\"clause_id\"`"+`
+		Kind          string `+"`json:\"kind\"`"+`
+		Passed        bool   `+"`json:\"passed\"`"+`
+		SamplesRun    int    `+"`json:\"samples_run\"`"+`
+		SamplesPassed int    `+"`json:\"samples_passed\"`"+`
+		Seed          int64  `+"`json:\"seed\"`"+`
+	}
+	var out struct {
+		SpecID        string `+"`json:\"spec_id\"`"+`
+		Seed          int64  `+"`json:\"seed\"`"+`
+		Mode          string `+"`json:\"mode\"`"+`
+		Passed        bool   `+"`json:\"passed\"`"+`
+		Clauses       []cr   `+"`json:\"clauses\"`"+`
+		SamplesRun    int    `+"`json:\"samples_run\"`"+`
+		SamplesPassed int    `+"`json:\"samples_passed\"`"+`
+	}
+	out.SpecID, out.Seed, out.Mode, out.Passed = cfg.SpecID, cfg.Seed, cfg.Mode, true
+	for _, c := range cfg.Clauses {
+		out.Clauses = append(out.Clauses, cr{ClauseID: c.ID, Kind: c.Kind, Passed: true, SamplesRun: 4, SamplesPassed: 4, Seed: cfg.Seed})
+		out.SamplesRun += 4
+		out.SamplesPassed += 4
+  if c.ID=="c_billing_extra" && cfg.Mode=="judge" {
+   out.Passed=false
+   out.Clauses[len(out.Clauses)-1].Passed=false
+   out.Clauses[len(out.Clauses)-1].SamplesPassed=0
+   out.SamplesPassed-=4
+  }
+	}
+	_ = json.NewEncoder(os.Stdout).Encode(out)
+}
+`), 0o644)
+
+	return modDir
 }

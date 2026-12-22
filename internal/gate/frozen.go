@@ -150,6 +150,7 @@ func (FrozenTestGate) Run(ctx context.Context, in Input) (Outcome, error) {
 		return Outcome{
 			Gate:        GateFrozenTests,
 			Status:      StatusPass,
+			FrozenNames: expectedFrozen,
 			Detail:      fmt.Sprintf("frozen_tests passed (%d hidden acceptance test(s) attested)", len(expectedFrozen)),
 			EvidenceRef: evRef,
 		}, nil
@@ -187,6 +188,7 @@ func (FrozenTestGate) Run(ctx context.Context, in Input) (Outcome, error) {
 		Status:        StatusFail,
 		Detail:        fmt.Sprintf("frozen_tests failed (exit %d, %d missing pass, %d unattested)", res.ExitCode, len(missingFrozen), len(unattestedFrozen)),
 		Diagnostics:   diags,
+		FrozenNames:   expectedFrozen,
 		FeedbackDiags: feedbackDiags,
 		EvidenceRef:   evRef,
 	}, nil

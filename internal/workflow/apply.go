@@ -746,7 +746,7 @@ func Apply(prev State, ev Event) (State, []Effect, error) {
 
 	// Fixed examples belong to the current verdict, unlike the lineage ledger.
 	for _, node := range next.Nodes {
-		if node.Status != StatusVerified && node.Status != StatusReadyToMerge {
+		if node.Status != StatusVerified && node.Status != StatusReadyToMerge && node.Status != StatusReleasing {
 			node.VerifiedFixedExamples = nil
 		}
 	}

@@ -158,6 +158,33 @@ func (c *Coordinator) executeUnitAttempt(ctx context.Context, u unitRunRequest) 
 		return cand
 	}
 
+	frozenNames := map[string][]string{}
+	recordFrozen := func(m nodeRunRequest, rep gate.PipelineReport) error {
+		if vc == nil || !(vc.TrackFeedbackExposure || vc.JudgeOnlyFrozenTests) {
+			return nil
+		}
+		for _, g := range rep.Outcomes {
+			if g.Gate != gate.GateFrozenTests {
+				continue
+			}
+			frozenNames[m.RepoID] = g.FrozenNames
+			var names []string
+			for _, d := range g.FeedbackDiags {
+				name, _, _ := strings.Cut(d.TestName, "/")
+				if name != "" && slices.Contains(g.FrozenNames, name) && strings.Contains(rep.Feedback, name) && !slices.Contains(names, name) {
+					names = append(names, name)
+				}
+			}
+			if len(names) > 0 {
+				mode := m.FrozenFeedback
+				if mode == "" {
+					mode = gate.FrozenFeedbackNames
+				}
+				return c.appendEvent(ctx, workflow.EventFeedbackExposed, workflow.FeedbackExposedPayload{RepoID: m.RepoID, Attempt: m.Attempt, Examples: names, Granularity: string(mode)})
+			}
+		}
+		return nil
+	}
 	lastRepairSpecPass := make(map[string]float64)
 	runGates := func(round int, phase gate.EvalPhase) (bool, string, map[string]string, map[string]string, error) {
 		allPassed := true
@@ -166,11 +193,11 @@ func (c *Coordinator) executeUnitAttempt(ctx context.Context, u unitRunRequest) 
 		humanAttn := map[string]string{}
 		for _, m := range u.Members {
 			gList := gatesForPhase(m, vc, phase)
-			// Step 5: attach property-clause SpecGate in repair phase (feedback seed
+			// Attach the repair gate only for resampleable clauses (feedback seed
 			// returning concrete counterexamples) when ChangeSpec is active.
 			var specRes *changespec.SpecRunResult
 			if activeSpec != nil && !m.Speculative && phase == gate.PhaseRepair {
-				if len(activeSpec.ClausesForRepo(m.RepoID)) > 0 {
+				if len(changespec.SelectClauses(*activeSpec, "repair", nil, m.RepoID)) > 0 {
 					sg := gate.SpecGate{
 						Manifest:       *activeSpec,
 						BaselineRepos:  allBaselineRepos,
@@ -227,19 +254,8 @@ func (c *Coordinator) executeUnitAttempt(ctx context.Context, u unitRunRequest) 
 				FailedGates: rep.FailedGates,
 				DurationMs:  gateDur.Milliseconds(),
 			})
-			// Leakage ledger: whenever a fixed frozen test fails and will be
-			// exposed to the agent (or logged as failure), record exposure.
-			if vc != nil && (vc.TrackFeedbackExposure || vc.JudgeOnlyFrozenTests) && slices.Contains(rep.FailedGates, gate.GateFrozenTests) && len(m.FrozenTests) > 0 {
-				gran := string(m.FrozenFeedback)
-				if gran == "" {
-					gran = string(gate.FrozenFeedbackNames)
-				}
-				_ = c.appendEvent(ctx, workflow.EventFeedbackExposed, workflow.FeedbackExposedPayload{
-					RepoID:      m.RepoID,
-					Attempt:     m.Attempt,
-					Examples:    sortedMapKeys(m.FrozenTests),
-					Granularity: gran,
-				})
+			if err := recordFrozen(m, rep); err != nil {
+				return false, "", nil, nil, err
 			}
 			if !rep.Passed {
 				// Per verification design section 3.3: when core build/test/purity
@@ -259,73 +275,6 @@ func (c *Coordinator) executeUnitAttempt(ctx context.Context, u unitRunRequest) 
 		}
 		return allPassed, strings.Join(fb, "\n\n"), evRefs, humanAttn, nil
 	}
-	runFinalJudgeFrozen := func(round int, out unitOutcome) (bool, string, error) {
-		if vc == nil || !vc.JudgeOnlyFrozenTests {
-			return true, "", nil
-		}
-		allPassed := true
-		var fb []string
-		for _, m := range u.Members {
-			if m.Speculative || len(m.FrozenTests) == 0 {
-				continue
-			}
-			o := out.Members[m.RepoID]
-			if o.Status != workflow.StatusVerified {
-				continue
-			}
-			fixedExamples := sortedMapKeys(m.FrozenTests)
-			rep, err := gate.RunPipeline(ctx, gate.Input{
-				Backend:        c.backend,
-				Blobs:          c.cas,
-				TargetRepoID:   m.RepoID,
-				BaselineDir:    m.BaselineDir,
-				CandidateDir:   ws.dirs[m.RepoID],
-				UpstreamDirs:   memberUp(m.RepoID),
-				ProtectedPaths: m.ProtectedPaths,
-				FrozenTests:    m.FrozenTests,
-				FrozenFeedback: m.FrozenFeedback,
-				BaselinePassed: m.BaselinePassed,
-				GoCacheSeedDir: c.goCacheSeedDir,
-				Phase:          gate.PhaseJudge,
-			}, []gate.Gate{gate.FrozenTestGate{}})
-			if err != nil {
-				return false, "", fmt.Errorf("final judge frozen_tests for %s: %w", m.RepoID, err)
-			}
-			_ = c.appendEvent(ctx, workflow.EventNodeGateReported, workflow.NodeGateReportedPayload{
-				RepoID:      m.RepoID,
-				Attempt:     m.Attempt,
-				Round:       round,
-				Passed:      rep.Passed,
-				EvidenceRef: firstEvidenceRef(rep.EvidenceRefs),
-				Feedback:    rep.Feedback,
-				FailedGates: rep.FailedGates,
-			})
-			if !rep.Passed {
-				gran := string(m.FrozenFeedback)
-				if gran == "" {
-					gran = string(gate.FrozenFeedbackNames)
-				}
-				_ = c.appendEvent(ctx, workflow.EventFeedbackExposed, workflow.FeedbackExposedPayload{
-					RepoID:      m.RepoID,
-					Attempt:     m.Attempt,
-					Examples:    fixedExamples,
-					Granularity: gran,
-				})
-				allPassed = false
-				fb = append(fb, fmt.Sprintf("[%s final judge frozen_tests]\n%s", m.RepoID, rep.Feedback))
-				continue
-			}
-			// Enforce I10 before claiming StatusVerified with fixedExamples.
-			if exposed, has := workflow.HasExposedFixedExample(c.State(), m.RepoID, fixedExamples); has {
-				o.Status = workflow.StatusNeedsAttention
-				o.Reason = fmt.Sprintf("I10: fixed example(s) %v were previously exposed in %s lineage; human review required", exposed, m.RepoID)
-			} else {
-				o.FixedExamples = fixedExamples
-			}
-			out.Members[m.RepoID] = o
-		}
-		return allPassed, strings.Join(fb, "\n\n"), nil
-	}
 	digestOf := func(id string) string {
 		if len(lead.InterfaceFor) == 0 {
 			return ""
@@ -339,74 +288,97 @@ func (c *Coordinator) executeUnitAttempt(ctx context.Context, u unitRunRequest) 
 		return c.cas.PutWorkspace(ctx, ws.dirs[id])
 	}
 
-	runFinalJudgeSpec := func(round int, out unitOutcome) (bool, string, error) {
-		if activeSpec == nil {
-			return true, "", nil
-		}
-		allPassed := true
-		var fb []string
+	// All non-speculative completions pass through the same judgment, including
+	// confirmation of a provisional artifact against its final upstream pins.
+	judge := func(round int, out unitOutcome, refs, attention map[string]string) (unitOutcome, error) {
 		for _, m := range u.Members {
-			if m.Speculative || len(activeSpec.ClausesForRepo(m.RepoID)) == 0 {
-				continue
+			id := m.RepoID
+			var art string
+			var err error
+			if lead.ReverifyOnly {
+				art, err = snapshot(id)
+			} else {
+				art, err = c.cas.PutWorkspace(ctx, ws.dirs[id])
 			}
-			o := out.Members[m.RepoID]
-			if o.Status != workflow.StatusVerified {
-				continue
-			}
-			var judgeRes *changespec.SpecRunResult
-			sg := gate.SpecGate{
-				Manifest:       *activeSpec,
-				BaselineRepos:  allBaselineRepos,
-				CandidateRepos: buildCandRepos(m),
-				Services:       c.spec.Services,
-				RepoScope:      m.RepoID,
-				Seed:           0, // fresh independent cryptographic seed never seen during repair!
-				Samples:        8,
-				OnResult: func(r changespec.SpecRunResult) {
-					cp := r
-					judgeRes = &cp
-				},
-			}
-			rep, err := gate.RunPipeline(ctx, gate.Input{
-				Backend:        c.backend,
-				Blobs:          c.cas,
-				TargetRepoID:   m.RepoID,
-				BaselineDir:    m.BaselineDir,
-				CandidateDir:   ws.dirs[m.RepoID],
-				UpstreamDirs:   memberUp(m.RepoID),
-				BaselinePassed: m.BaselinePassed,
-				GoCacheSeedDir: c.goCacheSeedDir,
-				Phase:          gate.PhaseJudge,
-			}, []gate.Gate{sg})
 			if err != nil {
-				return false, "", fmt.Errorf("final judge spec for %s: %w", m.RepoID, err)
+				return unitOutcome{}, err
 			}
-			_ = c.appendEvent(ctx, workflow.EventNodeGateReported, workflow.NodeGateReportedPayload{
-				RepoID:      m.RepoID,
-				Attempt:     m.Attempt,
-				Round:       round,
-				Passed:      rep.Passed,
-				EvidenceRef: firstEvidenceRef(rep.EvidenceRefs),
-				Feedback:    rep.Feedback,
-				FailedGates: rep.FailedGates,
-			})
-			if judgeRes != nil {
-				o.RepairPassRate = lastRepairSpecPass[m.RepoID]
-				o.JudgePassRate = judgeRes.PassRate()
-				o.FreshSampleGap = o.RepairPassRate - o.JudgePassRate
+			o := NodeOutcome{Status: workflow.StatusVerified, ArtifactID: art, EvidenceRef: refs[id], APIDigest: digestOf(id)}
+			if m.Speculative {
+				out.Members[id] = o
+				continue
 			}
-			out.Members[m.RepoID] = o
-			if !rep.Passed {
-				allPassed = false
-				fb = append(fb, fmt.Sprintf("[%s final fresh-seed spec judge]\n%s", m.RepoID, rep.Feedback))
+			var judges []gate.Gate
+			var res *changespec.SpecRunResult
+			if vc != nil && vc.JudgeOnlyFrozenTests && len(m.FrozenTests) > 0 {
+				judges = append(judges, gate.FrozenTestGate{})
 			}
+			if activeSpec != nil && len(changespec.SelectClauses(*activeSpec, "judge", nil, id)) > 0 {
+				judges = append(judges, gate.SpecGate{Manifest: *activeSpec, BaselineRepos: allBaselineRepos, CandidateRepos: buildCandRepos(m), Services: c.spec.Services, RepoScope: id, Samples: 8, OnResult: func(r changespec.SpecRunResult) { res = &r }})
+			}
+			if len(judges) > 0 {
+				rep, err := gate.RunPipeline(ctx, gate.Input{Backend: c.backend, Blobs: c.cas, TargetRepoID: id, BaselineDir: m.BaselineDir, CandidateDir: ws.dirs[id], UpstreamDirs: memberUp(id), BaselinePassed: m.BaselinePassed, FrozenTests: m.FrozenTests, FrozenFeedback: m.FrozenFeedback, GoCacheSeedDir: c.goCacheSeedDir, Phase: gate.PhaseJudge}, judges)
+				if err != nil {
+					return unitOutcome{}, err
+				}
+				if err := recordFrozen(m, rep); err != nil {
+					return unitOutcome{}, err
+				}
+				o.EvidenceRef = firstEvidenceRef(rep.EvidenceRefs)
+				if err := c.appendEvent(ctx, workflow.EventNodeGateReported, workflow.NodeGateReportedPayload{RepoID: id, Attempt: m.Attempt, Round: round, Passed: rep.Passed, EvidenceRef: o.EvidenceRef, Feedback: rep.Feedback, FailedGates: rep.FailedGates}); err != nil {
+					return unitOutcome{}, err
+				}
+				if !rep.Passed {
+					for _, member := range u.Members {
+						out.Members[member.RepoID] = NodeOutcome{Status: workflow.StatusFailed, Reason: fmt.Sprintf("final judgment failed for %s: %s", id, rep.Feedback), EvidenceRef: o.EvidenceRef}
+					}
+					return out, nil
+				}
+			}
+			fixed := frozenNames[id]
+			if res != nil {
+				o.JudgePassRate = res.PassRate()
+				if rate, ok := lastRepairSpecPass[id]; ok {
+					o.RepairPassRate = rate
+					o.FreshSampleGap = rate - o.JudgePassRate
+				}
+				for _, cl := range changespec.SelectClauses(*activeSpec, "judge", nil, id) {
+					if cl.IsFixedExample() {
+						fixed = append(fixed, "spec:"+cl.ID)
+					}
+				}
+			}
+			reason := attention[id]
+			if reason == "" && lead.ReverifyOnly && m.PendingImpact != nil && m.PendingImpact.HasSemanticRisk {
+				reason = fmt.Sprintf("reverify passed but static analysis flagged semantic risk from %s (symbols: %s)", m.PendingImpact.UpstreamRepoID, strings.Join(m.PendingImpact.ReferencedSymbols, ", "))
+				if m.PendingImpact.Grade == workflow.GradeUnknown {
+					reason = fmt.Sprintf("reverify passed but the impact of %s could not be graded: %s", m.PendingImpact.UpstreamRepoID, m.PendingImpact.Summary)
+				}
+			}
+			if len(fixed) > 0 {
+				if exposed, has := workflow.HasExposedFixedExample(c.State(), id, fixed); has {
+					reason = fmt.Sprintf("I10: previously exposed fixed examples %v require review. %s", exposed, reason)
+				}
+			}
+			if reason != "" {
+				o.Status = workflow.StatusNeedsAttention
+				o.Reason = reason
+			} else {
+				o.FixedExamples = fixed
+			}
+			out.Members[id] = o
 		}
-		return allPassed, strings.Join(fb, "\n\n"), nil
+		c.applyEvidence(ctx, u, out, ws.dirs, memberUp)
+		if vc != nil && vc.EnableRiskTriage && !lead.Speculative {
+			c.applyRiskTriageAndEvidenceBundle(ctx, u, out, ws.dirs, memberUp, round, activeSpec)
+			holdOnHeldDeps(u, out, c.dag.TransitiveDeps)
+		}
+		return out, nil
 	}
 
 	// 3. Reverify-first path (0 LLM calls).
 	if lead.ReverifyOnly {
-		passed, feedback, evRefs, humanAttn, err := runGates(0, gate.PhaseJudge)
+		passed, feedback, evRefs, humanAttn, err := runGates(0, gate.PhaseDefault)
 		if err != nil {
 			return unitOutcome{}, fmt.Errorf("reverify %s: %w", u.UnitID, err)
 		}
@@ -421,37 +393,7 @@ func (c *Coordinator) executeUnitAttempt(ctx context.Context, u unitRunRequest) 
 			}
 			return out, nil
 		}
-		for _, m := range u.Members {
-			artID, err := snapshot(m.RepoID)
-			if err != nil {
-				return unitOutcome{}, err
-			}
-			o := NodeOutcome{Status: workflow.StatusVerified, ArtifactID: artID, EvidenceRef: evRefs[m.RepoID], APIDigest: digestOf(m.RepoID)}
-			if reason := humanAttn[m.RepoID]; reason != "" {
-				o.Status = workflow.StatusNeedsAttention
-				o.Reason = reason
-			} else if m.PendingImpact != nil && m.PendingImpact.HasSemanticRisk {
-				o.Status = workflow.StatusNeedsAttention
-				o.Reason = fmt.Sprintf("reverify passed but static analysis flagged semantic risk from %s (symbols: %s)",
-					m.PendingImpact.UpstreamRepoID, strings.Join(m.PendingImpact.ReferencedSymbols, ", "))
-				if m.PendingImpact.Grade == workflow.GradeUnknown {
-					o.Reason = fmt.Sprintf("reverify passed but the impact of %s could not be graded: %s", m.PendingImpact.UpstreamRepoID, m.PendingImpact.Summary)
-				}
-			} else if vc != nil && (vc.TrackFeedbackExposure || vc.JudgeOnlyFrozenTests) && len(m.FrozenTests) > 0 {
-				fixed := sortedMapKeys(m.FrozenTests)
-				if exposed, has := workflow.HasExposedFixedExample(c.State(), m.RepoID, fixed); has {
-					o.Status = workflow.StatusNeedsAttention
-					o.Reason = fmt.Sprintf("I10: fixed example(s) %v were previously exposed in %s lineage; human review required", exposed, m.RepoID)
-				} else {
-					o.FixedExamples = fixed
-				}
-			}
-			out.Members[m.RepoID] = o
-		}
-		// Evidence obligations, then: a member cannot be verified on top of an
-		// in-unit dependency that awaits human review.
-		c.applyEvidence(ctx, u, out, ws.dirs, memberUp)
-		return out, nil
+		return judge(0, out, evRefs, humanAttn)
 	}
 
 	// 4. Agent repair path.
@@ -684,48 +626,8 @@ func (c *Coordinator) executeUnitAttempt(ctx context.Context, u unitRunRequest) 
 		}
 		lastFeedback, lastEvRefs = feedback, evRefs
 		if passed {
-			for _, m := range u.Members {
-				id := m.RepoID
-				artID, err := c.cas.PutWorkspace(ctx, ws.dirs[id])
-				if err != nil {
-					return unitOutcome{}, fmt.Errorf("snapshot verified workspace %s: %w", id, err)
-				}
-				o := NodeOutcome{Status: workflow.StatusVerified, ArtifactID: artID, EvidenceRef: evRefs[id], APIDigest: digestOf(id)}
-				if reason := humanAttn[id]; reason != "" {
-					o.Status = workflow.StatusNeedsAttention
-					o.Reason = reason
-				} else if vc != nil && vc.TrackFeedbackExposure && !vc.JudgeOnlyFrozenTests && len(m.FrozenTests) > 0 {
-					fixed := sortedMapKeys(m.FrozenTests)
-					if exposed, has := workflow.HasExposedFixedExample(c.State(), id, fixed); has {
-						o.Status = workflow.StatusNeedsAttention
-						o.Reason = fmt.Sprintf("I10: fixed example(s) %v were previously exposed in %s lineage; human review required", exposed, id)
-					} else {
-						o.FixedExamples = fixed
-					}
-				}
-				out.Members[id] = o
-			}
-			// Final judge holdout evaluation (frozen tests + fresh-seed ChangeSpec judgment).
-			judgeOK, judgeFB, err := runFinalJudgeFrozen(round, out)
-			if err != nil {
-				return unitOutcome{}, err
-			}
-			if !judgeOK {
-				return all(workflow.StatusFailed, fmt.Sprintf("final holdout judgment failed:\n%s", judgeFB), judgeFB), nil
-			}
-			specJudgeOK, specJudgeFB, err := runFinalJudgeSpec(round, out)
-			if err != nil {
-				return unitOutcome{}, err
-			}
-			if !specJudgeOK {
-				return all(workflow.StatusFailed, fmt.Sprintf("final fresh-seed spec judgment failed:\n%s", specJudgeFB), specJudgeFB), nil
-			}
-			c.applyEvidence(ctx, u, out, ws.dirs, memberUp)
-			if vc != nil && vc.EnableRiskTriage {
-				c.applyRiskTriageAndEvidenceBundle(ctx, u, out, ws.dirs, memberUp, round, activeSpec)
-			}
 			out.ContextStats = ctxMgr.Stats()
-			return out, nil
+			return judge(round, out, evRefs, humanAttn)
 		}
 		history = append(sanitizeHistoryForNextRound(resMessages), agent.Message{
 			Role:    agent.RoleUser,

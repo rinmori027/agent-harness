@@ -56,6 +56,7 @@ func TestVerificationStep2_JudgeOnlyFrozenAndI10LineageAndHumanRouting(t *testin
 
 import "testing"
 
+func TestFrozen_Other(t *testing.T) {}
 func TestFrozen_RequireSpecialReceipt(t *testing.T) {
 	if !frozenSpecialEnabled {
 		t.Fatal("frozenSpecialEnabled must be true")
@@ -126,7 +127,7 @@ func TestFrozen_RequireSpecialReceipt(t *testing.T) {
 	if st.Nodes[multirepo.RepoOrder].Status != workflow.StatusFailed {
 		t.Fatalf("expected attempt 1 to fail at final holdout judge, got %s", st.Nodes[multirepo.RepoOrder].Status)
 	}
-	if got := st.FeedbackExposure[multirepo.RepoOrder]["internal/order/zz_frozen_check_test.go"]; got != 1 {
+	if got := st.FeedbackExposure[multirepo.RepoOrder]["TestFrozen_RequireSpecialReceipt"]; got != 1 || len(st.FeedbackExposure[multirepo.RepoOrder]) != 1 {
 		t.Fatalf("expected leakage ledger exposure=1, got %v", st.FeedbackExposure)
 	}
 

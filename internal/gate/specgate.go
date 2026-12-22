@@ -149,7 +149,7 @@ func (g SpecGate) Run(ctx context.Context, in Input) (Outcome, error) {
 			fbDiags = append(fbDiags, Diagnostic{
 				Stage:    GateSpec,
 				TestName: cr.ClauseID,
-				Message:  fmt.Sprintf("final spec judgment failed on clause %s (%s): %s", cr.ClauseID, cr.Kind, cr.Detail),
+				Message:  fmt.Sprintf("final spec judgment failed on clause %s (%s)", cr.ClauseID, cr.Kind),
 			})
 		}
 	}

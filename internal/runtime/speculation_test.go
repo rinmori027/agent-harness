@@ -3,7 +3,10 @@ package runtime_test
 import (
 	"context"
 	"fmt"
+	"github.com/secacy/agent-harness/internal/changespec"
+	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -95,6 +98,18 @@ func journalTypes(t *testing.T, stateDir string) []workflow.Event {
 func TestRuntime_InterfaceFirstSpeculationConfirmed(t *testing.T) {
 	ctx := context.Background()
 	spec := speculationSpec(t, "cs-spec-hit")
+	path := filepath.Join(t.TempDir(), "changespec.json")
+	if err := changespec.SaveManifest(path, changespec.Manifest{Version: 1, ID: "confirmation", Approved: true, ModuleDir: verdictTestModule(t), Clauses: []changespec.Clause{
+		{ID: "only-at-confirmation", Kind: changespec.KindExample, Boundary: "app API", Summary: "app handles tenant", Check: "check", Scope: []string{"app-svc"}},
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	frozen := filepath.Join(t.TempDir(), "app_frozen_test.go")
+	if err := os.WriteFile(frozen, []byte("package app\nimport \"testing\"\nfunc TestFinal(t *testing.T) { if Handle(\"carol\")==\"\" { t.Fatal() } }\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	spec.Repos[2].FrozenTests = map[string]string{"app_frozen_test.go": frozen}
+	spec.Verification = &runtime.VerificationConfig{ChangeSpecPath: path, JudgeOnlyFrozenTests: true}
 	profile := testBudgetProfile()
 	h := &specHarness{appStarted: make(chan struct{})}
 	var publishOut string
@@ -204,6 +219,9 @@ func TestRuntime_InterfaceFirstSpeculationConfirmed(t *testing.T) {
 	}
 	if confirmPins["helper-lib"] != st.Nodes["helper-lib"].ActiveArtifactID {
 		t.Fatalf("confirmation must pin the final helper artifact: %v", confirmPins)
+	}
+	if got := st.Nodes["app-svc"].VerifiedFixedExamples; !slices.Equal(got, []string{"TestFinal", "spec:only-at-confirmation"}) {
+		t.Fatalf("missing confirmation judgments: %v", got)
 	}
 	if !workflow.AllReadyForRelease(st) {
 		t.Fatal("confirmed ChangeSet must be releasable")

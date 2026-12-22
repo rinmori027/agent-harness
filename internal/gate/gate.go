@@ -78,6 +78,7 @@ type Input struct {
 
 // Outcome is the structured result returned by one Gate.
 type Outcome struct {
+	FrozenNames   []string     `json:"frozen_names,omitempty"`
 	Gate          string       `json:"gate"`
 	Status        Status       `json:"status"`
 	Detail        string       `json:"detail"`

@@ -137,6 +137,11 @@ func RunSpecModule(ctx context.Context, req RunRequest) (SpecRunResult, []byte, 
 		}, nil, nil
 	}
 
+	if req.Manifest.ModuleDigest != "" {
+		if err := req.Manifest.PinModule(); err != nil {
+			return SpecRunResult{}, nil, err
+		}
+	}
 	modDir := req.Manifest.ResolvedModuleDir()
 	absModDir, err := filepath.Abs(modDir)
 	if err != nil {
@@ -236,17 +241,12 @@ func runDockerSpec(ctx context.Context, req RunRequest, cfg RunConfig, module, t
 		return SpecRunResult{}, nil, err
 	}
 	mounts := []execution.ReadOnlyMount{{Name: "spec", HostDir: module}, {Name: "config", HostDir: cfgDir}}
-	// Mount only the two local dependencies used by the reviewed fixture modules.
-	mod, _ := os.ReadFile(filepath.Join(module, "go.mod"))
-	for _, name := range []string{"specrunner", "orderchecks"} {
-		if bytes.Contains(mod, []byte("=> ../"+name+"\n")) {
-			dir := filepath.Join(filepath.Dir(module), name)
-			info, err := os.Lstat(dir)
-			if err != nil || !info.IsDir() {
-				return SpecRunResult{}, nil, fmt.Errorf("invalid specification library %s", name)
-			}
-			mounts = append(mounts, execution.ReadOnlyMount{Name: name, HostDir: dir})
-		}
+	libs, err := moduleLibraries(module)
+	if err != nil {
+		return SpecRunResult{}, nil, err
+	}
+	for _, name := range libs {
+		mounts = append(mounts, execution.ReadOnlyMount{Name: name, HostDir: filepath.Join(filepath.Dir(module), name)})
 	}
 	for _, repos := range []map[string]string{cfg.BaselineRepos, cfg.CandidateRepos} {
 		for id, dir := range repos {

@@ -194,6 +194,7 @@ func (e *specAgentExecutor) Execute(ctx context.Context, call agent.ToolCall) (a
 			m.ID = e.specID
 		}
 		m.TaskID = e.taskID
+		m.ModuleDigest = ""
 		m.ModuleDir = "."
 		// Never trust agent-claimed approval!
 		m.Approved = false

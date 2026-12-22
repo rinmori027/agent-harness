@@ -79,14 +79,15 @@ func (c Clause) IsFixedExample() bool {
 
 // Manifest is the JSON schema of changespec.json (declarative part of a ChangeSpec).
 type Manifest struct {
-	Version    int      `json:"version"`
-	ID         string   `json:"id"`
-	TaskID     string   `json:"task_id,omitempty"`
-	Summary    string   `json:"summary"`
-	ModuleDir  string   `json:"module_dir,omitempty"` // relative directory of the executable Go spec module (default ".")
-	Clauses    []Clause `json:"clauses"`
-	Approved   bool     `json:"approved,omitempty"`
-	ApprovedBy string   `json:"approved_by,omitempty"`
+	Version      int      `json:"version"`
+	ID           string   `json:"id"`
+	TaskID       string   `json:"task_id,omitempty"`
+	Summary      string   `json:"summary"`
+	ModuleDigest string   `json:"module_digest,omitempty"`
+	ModuleDir    string   `json:"module_dir,omitempty"` // relative directory of the executable Go spec module (default ".")
+	Clauses      []Clause `json:"clauses"`
+	Approved     bool     `json:"approved,omitempty"`
+	ApprovedBy   string   `json:"approved_by,omitempty"`
 	// LoadedDir is populated by LoadManifest (not serialized) to resolve ModuleDir.
 	LoadedDir string `json:"-"`
 }
@@ -300,6 +301,10 @@ func ChangedScopeBetween(oldM, newM Manifest) []string {
 		for _, r := range scope {
 			affected[r] = true
 		}
+	}
+	if newM.ModuleDigest != oldM.ModuleDigest || newM.ModuleDir != oldM.ModuleDir {
+		mark(oldM.ScopedRepos())
+		mark(newM.ScopedRepos())
 	}
 	for id, oc := range oldByID {
 		nc, ok := newByID[id]

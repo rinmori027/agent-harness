@@ -193,6 +193,12 @@ func Open(ctx context.Context, spec ChangeSetSpec, opts Options) (*Coordinator, 
 			_ = journal.Close()
 			return nil, fmt.Errorf("unapproved verification specification %s", m.ID)
 		}
+		if !opts.ControlOnly {
+			if err := m.PinModule(); err != nil {
+				_ = journal.Close()
+				return nil, err
+			}
+		}
 		m.ModuleDir = m.ResolvedModuleDir()
 		loadedChangeSpec = &m
 	}

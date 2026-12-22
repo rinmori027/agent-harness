@@ -90,9 +90,9 @@ func printSpecUsage() {
 
 Usage:
   harness spec draft   --spec <changeset.json> --goal <text> --out <dir> [--id <spec_id>] [--provider deepseek|qwen]
-  harness spec check   --changespec <changespec.json> [--spec <changeset.json>] [--task <T01>] [--unsafe-local]
+  harness spec check   --changespec <changespec.json> [--task <T01> | --baseline <base.json> --reference <ref.json>] [--unsafe-local]
   harness spec render  --changespec <changespec.json>
-  harness spec approve --changespec <changespec.json> --by <reviewer>
+  harness spec approve --changespec <changespec.json> --by <reviewer> [--baseline <base.json> --reference <ref.json>] [--unsafe-local]
 `)
 }
 
@@ -332,6 +332,10 @@ func cmdSpecApprove(ctx context.Context, args []string) error {
 	}
 	m, err := changespec.LoadManifest(*csPath)
 	if err != nil {
+		return err
+	}
+	m.ModuleDigest = ""
+	if err := m.PinModule(); err != nil {
 		return err
 	}
 	if err := checkSpecFixtures(ctx, m, "", *basePath, *refPath, *local); err != nil {

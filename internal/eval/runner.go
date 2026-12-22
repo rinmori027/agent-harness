@@ -155,6 +155,7 @@ type TrialResult struct {
 	// Verification mainline metrics (V-H5 generalization gap & leakage ledger).
 	FeedbackExposures   int                       `json:"feedback_exposures,omitempty"`
 	NeedsAttentionCount int                       `json:"needs_attention_count,omitempty"`
+	MaxNodeRounds       int                       `json:"max_node_rounds,omitempty"`
 	PostSpecClauses     []changespec.ClauseResult `json:"post_spec_clauses,omitempty"`
 	PostSpecFallback    []string                  `json:"post_spec_fallback,omitempty"`
 	PostSpecSeed        int64                     `json:"post_spec_seed,omitempty"`
@@ -708,6 +709,9 @@ func runRuntimeTrial(ctx context.Context, cfg RunConfig, task TaskSpec, repeat i
 	// Independent fresh-seed held-out ChangeSpec post-evaluation on final
 	// artifacts for V-H5 generalization-gap measurement across all verify_* arms.
 	if strings.HasPrefix(arm, "verify_") {
+		for _, metrics := range coord.Metrics() {
+			tr.MaxNodeRounds = max(tr.MaxNodeRounds, metrics.Rounds)
+		}
 		if spPath, err := verification.TaskSpecPath(task.ID); err == nil {
 			if manifest, err := changespec.LoadManifest(spPath); err == nil {
 				finalState := coord.State()

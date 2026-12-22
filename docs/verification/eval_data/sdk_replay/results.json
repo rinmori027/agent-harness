@@ -1,0 +1,80 @@
+{
+  "T01": {
+    "all_migrated": {
+      "spec_id": "spec-T01-tenant-context",
+      "seed": 1097,
+      "mode": "repair",
+      "passed": true,
+      "clauses": [
+        {
+          "clause_id": "T01_inv_rpc_tenant",
+          "kind": "invariant",
+          "passed": true,
+          "samples_run": 24,
+          "samples_passed": 24,
+          "seed": 9016
+        }
+      ],
+      "samples_run": 24,
+      "samples_passed": 24
+    },
+    "sdk_only": {
+      "spec_id": "spec-T01-tenant-context",
+      "seed": 1097,
+      "mode": "repair",
+      "passed": false,
+      "clauses": [
+        {
+          "clause_id": "T01_inv_rpc_tenant",
+          "kind": "invariant",
+          "passed": false,
+          "samples_run": 24,
+          "samples_passed": 8,
+          "seed": 9016,
+          "detail": "[order-svc] # github.com/acme/order-svc/internal/order [github.com/acme/order-svc/internal/order.test]\ninternal/order/service_test.go:16:16: undefined: types.RequestContext\ninternal/order/service_test.go:22:62: undefined: types.RequestContext\ninternal/order/service_test.go:28:61: undefined: types.RequestContext\ninternal/order/service.go:61:73: not enough arguments in call to types.NewError\n\thave (types.ErrorC..."
+        }
+      ],
+      "samples_run": 24,
+      "samples_passed": 8
+    }
+  },
+  "T10": {
+    "all_migrated": {
+      "spec_id": "spec-T10-combined-tenant-and-header",
+      "seed": 1097,
+      "mode": "repair",
+      "passed": true,
+      "clauses": [
+        {
+          "clause_id": "T10_inv_rpc_tenant",
+          "kind": "invariant",
+          "passed": true,
+          "samples_run": 24,
+          "samples_passed": 24,
+          "seed": 9016
+        }
+      ],
+      "samples_run": 24,
+      "samples_passed": 24
+    },
+    "sdk_only": {
+      "spec_id": "spec-T10-combined-tenant-and-header",
+      "seed": 1097,
+      "mode": "repair",
+      "passed": false,
+      "clauses": [
+        {
+          "clause_id": "T10_inv_rpc_tenant",
+          "kind": "invariant",
+          "passed": false,
+          "samples_run": 24,
+          "samples_passed": 8,
+          "seed": 9016,
+          "detail": "[order-svc] # github.com/acme/order-svc/internal/order [github.com/acme/order-svc/internal/order.test]\ninternal/order/service_test.go:16:16: undefined: types.RequestContext\ninternal/order/service_test.go:22:62: undefined: types.RequestContext\ninternal/order/service_test.go:28:61: undefined: types.RequestContext\ninternal/order/service.go:61:73: not enough arguments in call to types.NewError\n\thave (types.ErrorC..."
+        }
+      ],
+      "samples_run": 24,
+      "samples_passed": 8
+    }
+  }
+}

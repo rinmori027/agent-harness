@@ -1,0 +1,78 @@
+{
+  "T01": {
+    "all_migrated": {
+      "spec_id": "spec-T01-tenant-context",
+      "seed": 1097,
+      "mode": "repair",
+      "passed": true,
+      "clauses": [
+        {
+          "clause_id": "T01_inv_rpc_tenant_sdk",
+          "kind": "invariant",
+          "passed": true,
+          "samples_run": 8,
+          "samples_passed": 8,
+          "seed": 9016
+        }
+      ],
+      "samples_run": 8,
+      "samples_passed": 8
+    },
+    "sdk_only": {
+      "spec_id": "spec-T01-tenant-context",
+      "seed": 1097,
+      "mode": "repair",
+      "passed": true,
+      "clauses": [
+        {
+          "clause_id": "T01_inv_rpc_tenant_sdk",
+          "kind": "invariant",
+          "passed": true,
+          "samples_run": 8,
+          "samples_passed": 8,
+          "seed": 9016
+        }
+      ],
+      "samples_run": 8,
+      "samples_passed": 8
+    }
+  },
+  "T10": {
+    "all_migrated": {
+      "spec_id": "spec-T10-combined-tenant-and-header",
+      "seed": 1097,
+      "mode": "repair",
+      "passed": true,
+      "clauses": [
+        {
+          "clause_id": "T10_inv_rpc_tenant_sdk",
+          "kind": "invariant",
+          "passed": true,
+          "samples_run": 8,
+          "samples_passed": 8,
+          "seed": 9016
+        }
+      ],
+      "samples_run": 8,
+      "samples_passed": 8
+    },
+    "sdk_only": {
+      "spec_id": "spec-T10-combined-tenant-and-header",
+      "seed": 1097,
+      "mode": "repair",
+      "passed": true,
+      "clauses": [
+        {
+          "clause_id": "T10_inv_rpc_tenant_sdk",
+          "kind": "invariant",
+          "passed": true,
+          "samples_run": 8,
+          "samples_passed": 8,
+          "seed": 9016
+        }
+      ],
+      "samples_run": 8,
+      "samples_passed": 8
+    }
+  }
+}

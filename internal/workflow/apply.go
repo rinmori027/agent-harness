@@ -255,6 +255,9 @@ func Apply(prev State, ev Event) (State, []Effect, error) {
 		if node.Status != StatusRunning || node.Attempt != p.Attempt {
 			return prev, nil, fmt.Errorf("%w: gate report for %s attempt %d (current status=%s attempt=%d)", ErrStaleAttempt, p.RepoID, p.Attempt, node.Status, node.Attempt)
 		}
+		if len(p.FeedbackLiterals) > 0 {
+			node.FeedbackLiterals = cloneSortedUnique(append(node.FeedbackLiterals, p.FeedbackLiterals...))
+		}
 		node.LastGate = &GateSummary{
 			Attempt:        p.Attempt,
 			Round:          p.Round,

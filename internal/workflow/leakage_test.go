@@ -185,3 +185,16 @@ func TestHumanApprovalAfterExposedReverification(t *testing.T) {
 		t.Fatal(n)
 	}
 }
+
+func TestCounterexampleValuesSurviveReverification(t *testing.T) {
+	s, _ := mustApply(t, workflow.State{}, workflow.EventChangeSetCreated, sampleCreatePayload())
+	for i, v := range []string{"a", "b"} {
+		s, _ = mustApply(t, s, workflow.EventNodeStarted, workflow.NodeStartedPayload{RepoID: "sdk", Attempt: i + 1})
+		s, _ = mustApply(t, s, workflow.EventNodeGateReported, workflow.NodeGateReportedPayload{RepoID: "sdk", Attempt: i + 1, Round: 1, FeedbackLiterals: []string{v}})
+		s, _ = mustApply(t, s, workflow.EventNodeVerified, workflow.NodeVerifiedPayload{RepoID: "sdk", Attempt: i + 1, ArtifactID: "sdk" + v})
+		s, _ = mustApply(t, s, workflow.EventUpstreamIngested, workflow.UpstreamIngestedPayload{RepoID: "idl", ArtifactID: "idl" + v})
+	}
+	if !reflect.DeepEqual(s.Nodes["sdk"].FeedbackLiterals, []string{"a", "b"}) {
+		t.Fatal(s.Nodes["sdk"].FeedbackLiterals)
+	}
+}

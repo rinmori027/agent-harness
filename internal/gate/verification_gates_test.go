@@ -259,3 +259,19 @@ func TestMutationLossAndBaselineReplay(t *testing.T) {
 		write(cand, "p.go", strings.Replace(prod, "x==2", "x==3", 1))
 	}
 }
+
+func TestLeakScanFoldsFeedbackComparisons(t *testing.T) {
+	b, c := t.TempDir(), t.TempDir()
+	for dir, src := range map[string]string{b: "package p\nconst t=\"tenant-frozen-v2\"", c: `package p
+const s="tenant-"
+func match(tenant string,amount int)bool{return tenant==s+"frozen-v2" || amount==125+125}`} {
+		if err := os.WriteFile(filepath.Join(dir, "p.go"), []byte(src), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	values := gate.CounterexampleLiterals(map[string]any{"order": []any{"tenant-frozen-v2", float64(250)}})
+	r, err := gate.ScanLeakedLiterals(b, c, values)
+	if err != nil || len(r.Matches) != 2 || !r.Matches[0].Comparison || !r.Matches[1].Comparison {
+		t.Fatalf("%+v %v", r, err)
+	}
+}

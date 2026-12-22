@@ -5,8 +5,10 @@ import (
 	"encoding/json"
 	"fmt"
 	"go/ast"
+	"go/constant"
 	"go/parser"
 	"go/token"
+	"go/types"
 	"os"
 	"slices"
 	"strconv"
@@ -18,10 +20,11 @@ const GateLeakScan = "leak_scan"
 // LeakMatch describes one leaked sample/test literal discovered in candidate
 // non-test production code.
 type LeakMatch struct {
-	File    string `json:"file"`
-	Line    int    `json:"line"`
-	Literal string `json:"literal"`
-	Matched string `json:"matched"`
+	Comparison bool   `json:"comparison,omitempty"`
+	File       string `json:"file"`
+	Line       int    `json:"line"`
+	Literal    string `json:"literal"`
+	Matched    string `json:"matched"`
 }
 
 // LeakScanReport summarizes newly introduced leaked literals found in candidate
@@ -96,10 +99,10 @@ func ScanLeakedLiterals(baselineDir, candidateDir string, trackedLiterals []stri
 		return LeakScanReport{}, fmt.Errorf("collect candidate non-test files: %w", err)
 	}
 
-	baseLits := make(map[string]bool)
+	baseLits := make(map[literalKey]int)
 	for rel, src := range baseFiles {
 		for _, loc := range extractStringLiterals(rel, src) {
-			baseLits[loc.val] = true
+			baseLits[loc.literalKey]++
 		}
 	}
 
@@ -111,7 +114,8 @@ func ScanLeakedLiterals(baselineDir, candidateDir string, trackedLiterals []stri
 
 	for _, rel := range relPaths {
 		for _, loc := range extractStringLiterals(rel, candFiles[rel]) {
-			if baseLits[loc.val] {
+			if baseLits[loc.literalKey] > 0 {
+				baseLits[loc.literalKey]--
 				continue // already existed in baseline production code
 			}
 			for _, t := range tracked {
@@ -120,7 +124,7 @@ func ScanLeakedLiterals(baselineDir, candidateDir string, trackedLiterals []stri
 						File:    rel,
 						Line:    loc.line,
 						Literal: loc.val,
-						Matched: t,
+						Matched: t, Comparison: loc.comparison,
 					})
 					break
 				}
@@ -167,7 +171,7 @@ func normalizeTrackedLiterals(in []string) []string {
 	var out []string
 	for _, s := range in {
 		s = strings.TrimSpace(s)
-		if len(s) < 4 || seen[s] {
+		if s == "" || seen[s] {
 			continue
 		}
 		seen[s] = true
@@ -177,40 +181,90 @@ func normalizeTrackedLiterals(in []string) []string {
 	return out
 }
 
+type literalKey struct {
+	val        string
+	comparison bool
+}
 type literalLoc struct {
+	literalKey
 	line int
-	val  string
 }
 
+// Type-check as much of the file as possible without loading dependencies.
+// This folds constant expressions and resolves named local constants even
+// while the candidate is being repaired and does not yet build.
 func extractStringLiterals(filename string, src []byte) []literalLoc {
-	fset := token.NewFileSet()
-	file, err := parser.ParseFile(fset, filename, src, 0)
+	fs := token.NewFileSet()
+	file, err := parser.ParseFile(fs, filename, src, 0)
 	if err != nil {
 		return nil
 	}
-	importSpecs := make(map[*ast.BasicLit]bool)
-	for _, imp := range file.Imports {
-		if imp.Path != nil {
-			importSpecs[imp.Path] = true
-		}
-	}
+	info := types.Info{Types: map[ast.Expr]types.TypeAndValue{}}
+	cfg := types.Config{Error: func(error) {}, DisableUnusedImportCheck: true}
+	_, _ = cfg.Check("candidate", fs, []*ast.File{file}, &info)
+	comparisons := map[ast.Expr]bool{}
 	var out []literalLoc
 	ast.Inspect(file, func(n ast.Node) bool {
-		lit, ok := n.(*ast.BasicLit)
-		if !ok || lit.Kind != token.STRING || importSpecs[lit] {
+		if _, ok := n.(*ast.ImportSpec); ok {
+			return false
+		}
+		if bin, ok := n.(*ast.BinaryExpr); ok && (bin.Op == token.EQL || bin.Op == token.NEQ) {
+			comparisons[bin.X] = true
+			comparisons[bin.Y] = true
+		}
+		e, ok := n.(ast.Expr)
+		if !ok {
 			return true
 		}
-		unq, err := strconv.Unquote(lit.Value)
-		if err != nil || unq == "" {
+		v := info.Types[e].Value
+		if v == nil {
 			return true
 		}
-		out = append(out, literalLoc{
-			line: fset.Position(lit.Pos()).Line,
-			val:  unq,
-		})
-		return true
+		var val string
+		switch v.Kind() {
+		case constant.String:
+			val = constant.StringVal(v)
+		case constant.Int:
+			val = v.ExactString()
+		case constant.Float:
+			f, _ := constant.Float64Val(v)
+			val = strconv.FormatFloat(f, 'g', -1, 64)
+		default:
+			return true
+		}
+		if val != "" {
+			out = append(out, literalLoc{literalKey{val, comparisons[e]}, fs.Position(e.Pos()).Line})
+		}
+		return false
 	})
 	return out
+}
+
+// CounterexampleLiterals extracts scalar input values, excluding field names,
+// expectations and observations which are not sample inputs.
+func CounterexampleLiterals(input any) []string {
+	var values []string
+	var walk func(any)
+	walk = func(v any) {
+		switch x := v.(type) {
+		case string:
+			values = append(values, x)
+		case float64:
+			values = append(values, strconv.FormatFloat(x, 'g', -1, 64))
+		case json.Number:
+			values = append(values, x.String())
+		case []any:
+			for _, v := range x {
+				walk(v)
+			}
+		case map[string]any:
+			for _, v := range x {
+				walk(v)
+			}
+		}
+	}
+	walk(input)
+	return normalizeTrackedLiterals(values)
 }
 
 func isLikelySampleLiteral(s string) bool {

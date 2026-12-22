@@ -3,6 +3,7 @@ package runtime
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/secacy/agent-harness/internal/changespec"
@@ -55,8 +56,8 @@ func (c *Coordinator) applyRiskTriageAndEvidenceBundle(
 
 		teRep, _ := gate.AnalyzeTestEdits(m.BaselineDir, workDirs[m.RepoID])
 		var leakRep *gate.LeakScanReport
-		if vc != nil && len(vc.LeakLiterals) > 0 {
-			lr, err := gate.ScanLeakedLiterals(m.BaselineDir, workDirs[m.RepoID], vc.LeakLiterals)
+		if vc != nil {
+			lr, err := gate.ScanLeakedLiterals(m.BaselineDir, workDirs[m.RepoID], append(slices.Clone(vc.LeakLiterals), c.State().Nodes[m.RepoID].FeedbackLiterals...))
 			if err == nil {
 				leakRep = &lr
 			}

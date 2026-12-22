@@ -232,7 +232,7 @@ func (c *Coordinator) executeUnitAttempt(ctx context.Context, u unitRunRequest) 
 				Phase:          phase,
 			}
 			if vc != nil {
-				in.LeakLiterals = vc.LeakLiterals
+				in.LeakLiterals = append(slices.Clone(vc.LeakLiterals), c.State().Nodes[m.RepoID].FeedbackLiterals...)
 				if activeSpec != nil && activeSpec.Approved {
 					for _, cl := range activeSpec.Clauses {
 						if cl.Kind == changespec.KindDelta && slices.Contains(cl.Scope, m.RepoID) {
@@ -251,7 +251,15 @@ func (c *Coordinator) executeUnitAttempt(ctx context.Context, u unitRunRequest) 
 				lastRepairSpecPass[m.RepoID] = specRes.PassRate()
 			}
 			evRefs[m.RepoID] = firstEvidenceRef(rep.EvidenceRefs)
-			_ = c.appendEvent(ctx, workflow.EventNodeGateReported, workflow.NodeGateReportedPayload{
+			var disclosed []string
+			if specRes != nil && phase == gate.PhaseRepair {
+				for _, cr := range specRes.Clauses {
+					if !cr.Passed && cr.Counterexample != nil && strings.Contains(rep.Feedback, "clause "+cr.ClauseID+" (") {
+						disclosed = append(disclosed, gate.CounterexampleLiterals(cr.Counterexample.Input)...)
+					}
+				}
+			}
+			if err := c.appendEvent(ctx, workflow.EventNodeGateReported, workflow.NodeGateReportedPayload{FeedbackLiterals: disclosed,
 				RepoID:      m.RepoID,
 				Attempt:     m.Attempt,
 				Round:       round,
@@ -260,7 +268,9 @@ func (c *Coordinator) executeUnitAttempt(ctx context.Context, u unitRunRequest) 
 				Feedback:    rep.Feedback,
 				FailedGates: rep.FailedGates,
 				DurationMs:  gateDur.Milliseconds(),
-			})
+			}); err != nil {
+				return false, "", nil, nil, err
+			}
 			if err := recordFrozen(m, rep); err != nil {
 				return false, "", nil, nil, err
 			}

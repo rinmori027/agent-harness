@@ -137,15 +137,16 @@ type NodeCheckpointedPayload struct {
 
 // NodeGateReportedPayload records the result of a gate run for a node attempt.
 type NodeGateReportedPayload struct {
-	RepoID         string   `json:"repo_id"`
-	Attempt        int      `json:"attempt"`
-	Round          int      `json:"round"`
-	Passed         bool     `json:"passed"`
-	EvidenceRef    string   `json:"evidence_ref,omitempty"`
-	Feedback       string   `json:"feedback,omitempty"`
-	FailedGates    []string `json:"failed_gates,omitempty"`
-	GoWorkDisabled bool     `json:"gowork_disabled,omitempty"`
-	DurationMs     int64    `json:"duration_ms,omitempty"`
+	FeedbackLiterals []string `json:"feedback_literals,omitempty"`
+	RepoID           string   `json:"repo_id"`
+	Attempt          int      `json:"attempt"`
+	Round            int      `json:"round"`
+	Passed           bool     `json:"passed"`
+	EvidenceRef      string   `json:"evidence_ref,omitempty"`
+	Feedback         string   `json:"feedback,omitempty"`
+	FailedGates      []string `json:"failed_gates,omitempty"`
+	GoWorkDisabled   bool     `json:"gowork_disabled,omitempty"`
+	DurationMs       int64    `json:"duration_ms,omitempty"`
 }
 
 // NodeVerifiedPayload marks an attempt as verified with its resulting CAS artifact.

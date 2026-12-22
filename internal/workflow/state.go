@@ -263,7 +263,8 @@ type NodeState struct {
 	// CutoffPending marks a reverify_required node whose every pin change since
 	// its last verification was graded none and cut off; it returns to verified
 	// without gates once its upstreams are final again (deferred early cutoff).
-	CutoffPending bool `json:"cutoff_pending,omitempty"`
+	CutoffPending    bool     `json:"cutoff_pending,omitempty"`
+	FeedbackLiterals []string `json:"feedback_literals,omitempty"`
 	// VerifiedFixedExamples records the non-resampleable fixed examples that the
 	// node's current verification verdict depended on (enforced by invariant I10).
 	VerifiedFixedExamples []string `json:"verified_fixed_examples,omitempty"`
@@ -334,6 +335,7 @@ func (n *NodeState) clone() *NodeState {
 		maps.Copy(cp.VerifiedPins, n.VerifiedPins)
 	}
 	cp.Cutoffs = slices.Clone(n.Cutoffs)
+	cp.FeedbackLiterals = slices.Clone(n.FeedbackLiterals)
 	cp.VerifiedFixedExamples = slices.Clone(n.VerifiedFixedExamples)
 	return &cp
 }

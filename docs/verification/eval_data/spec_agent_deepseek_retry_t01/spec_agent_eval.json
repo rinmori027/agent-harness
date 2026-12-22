@@ -1,0 +1,63 @@
+{
+  "generated_at": "2026-12-22T04:45:57.979655Z",
+  "model_name": "deepseek/deepseek-flash",
+  "tasks": [
+    {
+      "task_id": "T01_tenant_context_upgrade",
+      "model_name": "deepseek/deepseek-flash",
+      "managed_repos": 3,
+      "drafted": true,
+      "isolated_roots": [
+        "baseline_billing-svc",
+        "baseline_order-svc",
+        "baseline_platform-idl",
+        "baseline_platform-sdk"
+      ],
+      "clause_count": 9,
+      "spec_json_bytes": 11211,
+      "reference_diff_lines": 105,
+      "spec_clauses_per_repo": 3,
+      "baseline_self_check_passed": false,
+      "baseline_violations": [
+        "preserve clause \"C5-rpc-error-shape-preserved\" FAILED on baseline: # github.com/acme/order-svc/internal/order [github.com/acme/order-svc/internal/order.test]\ninternal/order/zz_spec_retry_test.go:15:50: undefined: types.TenantContext\ninternal/order/zz_spec_retry_test.go:18:52: undefined: types.TenantContext\ninternal/order/zz_spec_retry_test.go:26:84: rpcErr.Retryable undefined (type *types.RPCError has no field or method Retryable)\nFAIL\tgithub.com/acme/order-svc/i...",
+        "preserve clause \"C9-existing-test-suite-green\" FAILED on baseline: [order-svc] # github.com/acme/order-svc/internal/order [github.com/acme/order-svc/internal/order.test]\ninternal/order/zz_spec_corr_test.go:35:169: tr.lastCtx.CorrelationID undefined (type types.RequestContext has no field or method CorrelationID)\nFAIL\tgithub.com/acme/order-svc/internal/order [build failed]\nFAIL"
+      ],
+      "reference_passed": false,
+      "over_constrained_clauses": [
+        "C6-order-inventory-rpc-and-validation-preserved: # github.com/acme/order-svc/internal/order [github.com/acme/order-svc/internal/order.test]\ninternal/order/zz_spec_pres_test.go:20:58: undefined: types.RequestContext\ninternal/order/zz_spec_pres_test.go:24:60: undefined: types.RequestContext\nFAIL\tgithub.com/acme/order-svc/internal/order [build failed]\nFAIL",
+        "C7-trace-caller-correlation-preserved: [order-svc] # github.com/acme/order-svc/internal/order [github.com/acme/order-svc/internal/order.test]\ninternal/order/zz_spec_corr_test.go:17:16: undefined: types.RequestContext\ninternal/order/zz_spec_corr_test.go:19:59: undefined: types.RequestContext\ninternal/order/zz_spec_corr_test.go:23:60: undefined: types.RequestContext\nFAIL\tgithub.com/acme/order-svc/internal/order [build failed]\nFAIL",
+        "C9-existing-test-suite-green: [order-svc] # github.com/acme/order-svc/internal/order [github.com/acme/order-svc/internal/order.test]\ninternal/order/zz_spec_corr_test.go:17:16: undefined: types.RequestContext\ninternal/order/zz_spec_corr_test.go:19:59: undefined: types.RequestContext\ninternal/order/zz_spec_corr_test.go:23:60: undefined: types.RequestContext\nFAIL\tgithub.com/acme/order-svc/internal/order [build failed]\nFAIL"
+      ],
+      "semantic_faults_total": 5,
+      "semantic_faults_detected": 5,
+      "strength_rate": 1,
+      "llm_calls": 12,
+      "tool_calls": 22,
+      "input_tokens": 64194,
+      "output_tokens": 7028,
+      "total_tokens": 71222,
+      "estimated_cost_usd": 0.007346304,
+      "duration_seconds": 77.670399833,
+      "drafted_clauses": [
+        "C1-sdk-tenantcontext-boundary(delta:check_rpc_tenant_invariant)",
+        "C2-order-rpc-tenant-propagation(delta:check_rpc_tenant_invariant)",
+        "C3-billing-rpc-tenant-propagation(delta:check_rpc_tenant_invariant)",
+        "C4-http-order-tenant-forwarding(invariant:check_http_tenant_forwarded)",
+        "C5-rpc-error-shape-preserved(preserve:check_rpc_error_retryable)",
+        "C6-order-inventory-rpc-and-validation-preserved(preserve:check_order_preserve_rpc_and_validation)",
+        "C7-trace-caller-correlation-preserved(invariant:check_rpc_correlation_preserved)",
+        "C8-http-response-payloads-preserved(preserve:check_http_trace_and_amount_preserved)",
+        "C9-existing-test-suite-green(preserve:check_rpc_correlation_preserved)"
+      ]
+    }
+  ],
+  "draft_success_count": 1,
+  "baseline_self_check_passes": 0,
+  "reference_zero_fp_count": 0,
+  "total_semantic_faults": 5,
+  "total_semantic_detected": 5,
+  "overall_strength_rate": 1,
+  "strength_ci95_low": 0.5655175313406071,
+  "strength_ci95_high": 1,
+  "total_cost_usd": 0.007346304
+}

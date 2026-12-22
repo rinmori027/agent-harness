@@ -1,0 +1,215 @@
+{
+  "generated_at": "2026-12-22T04:41:15.379473Z",
+  "model_name": "deepseek/deepseek-flash",
+  "tasks": [
+    {
+      "task_id": "T01_tenant_context_upgrade",
+      "model_name": "deepseek/deepseek-flash",
+      "managed_repos": 3,
+      "drafted": false,
+      "draft_error": "spec agent loop failed: model call 1: model transport failed\nsend completion request: Post \"https://api.deepseek.com/chat/completions\": EOF",
+      "clause_count": 0,
+      "spec_json_bytes": 0,
+      "reference_diff_lines": 105,
+      "spec_clauses_per_repo": 0,
+      "baseline_self_check_passed": false,
+      "reference_passed": false,
+      "semantic_faults_total": 0,
+      "semantic_faults_detected": 0,
+      "strength_rate": 0,
+      "llm_calls": 0,
+      "tool_calls": 0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "total_tokens": 0,
+      "estimated_cost_usd": 0,
+      "duration_seconds": 1.139907417
+    },
+    {
+      "task_id": "T02_billing_mandatory_tenant_header",
+      "model_name": "deepseek/deepseek-flash",
+      "managed_repos": 1,
+      "drafted": true,
+      "isolated_roots": [
+        "baseline_billing-svc",
+        "baseline_order-svc",
+        "baseline_platform-idl",
+        "baseline_platform-sdk"
+      ],
+      "clause_count": 6,
+      "spec_json_bytes": 7528,
+      "reference_diff_lines": 5,
+      "spec_clauses_per_repo": 6,
+      "baseline_self_check_passed": false,
+      "baseline_violations": [
+        "preserve clause \"C6-rpc-error-retryable-semantics-preserved\" FAILED on baseline: # github.com/acme/order-svc/internal/order [github.com/acme/order-svc/internal/order.test]\ninternal/order/zz_spec_retry_test.go:15:50: undefined: types.TenantContext\ninternal/order/zz_spec_retry_test.go:18:52: undefined: types.TenantContext\ninternal/order/zz_spec_retry_test.go:26:84: rpcErr.Retryable undefined (type *types.RPCError has no field or method Retryable)\nFAIL\tgithub.com/acme/order-svc/i..."
+      ],
+      "reference_passed": false,
+      "over_constrained_clauses": [
+        "C6-rpc-error-retryable-semantics-preserved: # github.com/acme/order-svc/internal/order [github.com/acme/order-svc/internal/order.test]\ninternal/order/zz_spec_retry_test.go:15:50: undefined: types.TenantContext\ninternal/order/zz_spec_retry_test.go:18:52: undefined: types.TenantContext\ninternal/order/zz_spec_retry_test.go:26:84: rpcErr.Retryable undefined (type *types.RPCError has no field or method Retryable)\nFAIL\tgithub.com/acme/order-svc/i..."
+      ],
+      "semantic_faults_total": 5,
+      "semantic_faults_detected": 5,
+      "strength_rate": 1,
+      "llm_calls": 12,
+      "tool_calls": 22,
+      "input_tokens": 55901,
+      "output_tokens": 3128,
+      "total_tokens": 59029,
+      "estimated_cost_usd": 0.004934552,
+      "duration_seconds": 43.276890084,
+      "drafted_clauses": [
+        "C1-order-charge-forwards-tenant-header(delta:check_http_tenant_forwarded)",
+        "C2-billing-charge-requires-tenant-header(delta:check_billing_rejects_missing_tenant)",
+        "C3-tenant-header-invariant-end-to-end(invariant:check_http_tenant_forwarded)",
+        "C4-trace-id-and-receipt-preserved(preserve:check_http_trace_and_amount_preserved)",
+        "C5-order-validation-and-reserve-rpc-preserved(preserve:check_order_preserve_rpc_and_validation)",
+        "C6-rpc-error-retryable-semantics-preserved(preserve:check_rpc_error_retryable)"
+      ]
+    },
+    {
+      "task_id": "T06_idl_rename_trace_to_correlation_id",
+      "model_name": "deepseek/deepseek-flash",
+      "managed_repos": 3,
+      "drafted": true,
+      "isolated_roots": [
+        "baseline_billing-svc",
+        "baseline_order-svc",
+        "baseline_platform-idl",
+        "baseline_platform-sdk"
+      ],
+      "clause_count": 9,
+      "spec_json_bytes": 9168,
+      "reference_diff_lines": 18,
+      "spec_clauses_per_repo": 3,
+      "baseline_self_check_passed": false,
+      "baseline_violations": [
+        "preserve clause \"C2-sdk-unary-fields-preserved\" FAILED on baseline: # github.com/acme/order-svc/internal/order [github.com/acme/order-svc/internal/order.test]\ninternal/order/zz_spec_retry_test.go:15:50: undefined: types.TenantContext\ninternal/order/zz_spec_retry_test.go:18:52: undefined: types.TenantContext\ninternal/order/zz_spec_retry_test.go:26:84: rpcErr.Retryable undefined (type *types.RPCError has no field or method Retryable)\nFAIL\tgithub.com/acme/order-svc/i...",
+        "preserve clause \"C3-sdk-stream-fields-preserved\" FAILED on baseline: [platform-sdk] # github.com/acme/platform-sdk/client_test [github.com/acme/platform-sdk/client.test]\nclient/zz_spec_tenant_test.go:18:19: undefined: types.TenantContext\nclient/zz_spec_tenant_test.go:19:19: undefined: types.TenantContext\nclient/zz_spec_tenant_test.go:22:62: undefined: types.TenantContext\nclient/zz_spec_tenant_test.go:26:64: undefined: types.TenantContext\nclient/zz_spec_tenant_test.go:43:49: undef...",
+        "preserve clause \"C7-billing-http-trace-header-preserved\" FAILED on baseline: missing X-Tenant-ID returned HTTP 200 instead of 400"
+      ],
+      "reference_passed": false,
+      "over_constrained_clauses": [
+        "C2-sdk-unary-fields-preserved: # github.com/acme/order-svc/internal/order [github.com/acme/order-svc/internal/order.test]\ninternal/order/zz_spec_retry_test.go:15:50: undefined: types.TenantContext\ninternal/order/zz_spec_retry_test.go:18:52: undefined: types.TenantContext\ninternal/order/zz_spec_retry_test.go:26:84: rpcErr.Retryable undefined (type *types.RPCError has no field or method Retryable)\nFAIL\tgithub.com/acme/order-svc/i...",
+        "C3-sdk-stream-fields-preserved: [platform-sdk] # github.com/acme/platform-sdk/client_test [github.com/acme/platform-sdk/client.test]\nclient/zz_spec_tenant_test.go:18:19: undefined: types.TenantContext\nclient/zz_spec_tenant_test.go:19:19: undefined: types.TenantContext\nclient/zz_spec_tenant_test.go:22:62: undefined: types.TenantContext\nclient/zz_spec_tenant_test.go:26:64: undefined: types.TenantContext\nclient/zz_spec_tenant_test.go:43:49: undef...",
+        "C7-billing-http-trace-header-preserved: missing X-Tenant-ID returned HTTP 200 instead of 400"
+      ],
+      "semantic_faults_total": 5,
+      "semantic_faults_detected": 5,
+      "strength_rate": 1,
+      "llm_calls": 11,
+      "tool_calls": 21,
+      "input_tokens": 57807,
+      "output_tokens": 3914,
+      "total_tokens": 61721,
+      "estimated_cost_usd": 0.005282256,
+      "duration_seconds": 91.521449166,
+      "drafted_clauses": [
+        "C1-correlation-id-exported-field(delta:check_rpc_correlation_preserved)",
+        "C2-sdk-unary-fields-preserved(preserve:check_rpc_error_retryable)",
+        "C3-sdk-stream-fields-preserved(preserve:check_rpc_tenant_invariant)",
+        "C4-order-rpc-correlation-and-caller(delta:check_rpc_correlation_preserved)",
+        "C5-billing-rpc-correlation(delta:check_rpc_correlation_preserved)",
+        "C6-order-http-trace-header-preserved(preserve:check_http_trace_and_amount_preserved)",
+        "C7-billing-http-trace-header-preserved(preserve:check_billing_rejects_missing_tenant)",
+        "C8-order-rpc-method-and-validation-preserved(preserve:check_order_preserve_rpc_and_validation)",
+        "I1-correlation-id-end-to-end(invariant:check_rpc_correlation_preserved)"
+      ]
+    },
+    {
+      "task_id": "T08_billing_http_currency_required",
+      "model_name": "deepseek/deepseek-flash",
+      "managed_repos": 1,
+      "drafted": true,
+      "isolated_roots": [
+        "baseline_billing-svc",
+        "baseline_order-svc",
+        "baseline_platform-idl",
+        "baseline_platform-sdk"
+      ],
+      "clause_count": 5,
+      "spec_json_bytes": 5558,
+      "reference_diff_lines": 1,
+      "spec_clauses_per_repo": 5,
+      "baseline_self_check_passed": false,
+      "baseline_violations": [
+        "preserve clause \"T08-C2-order-http-tenant-header-forwarded\" FAILED on baseline: expected X-Tenant-ID=\"ten-0-655a\", got \"\"",
+        "preserve clause \"T08-C5-order-rpc-error-retryable-and-validation\" FAILED on baseline: # github.com/acme/order-svc/internal/order [github.com/acme/order-svc/internal/order.test]\ninternal/order/zz_spec_retry_test.go:15:50: undefined: types.TenantContext\ninternal/order/zz_spec_retry_test.go:18:52: undefined: types.TenantContext\ninternal/order/zz_spec_retry_test.go:26:84: rpcErr.Retryable undefined (type *types.RPCError has no field or method Retryable)\nFAIL\tgithub.com/acme/order-svc/i..."
+      ],
+      "reference_passed": false,
+      "over_constrained_clauses": [
+        "T08-C2-order-http-tenant-header-forwarded: expected X-Tenant-ID=\"ten-0-43ec\", got \"\"",
+        "T08-C5-order-rpc-error-retryable-and-validation: # github.com/acme/order-svc/internal/order [github.com/acme/order-svc/internal/order.test]\ninternal/order/zz_spec_retry_test.go:15:50: undefined: types.TenantContext\ninternal/order/zz_spec_retry_test.go:18:52: undefined: types.TenantContext\ninternal/order/zz_spec_retry_test.go:26:84: rpcErr.Retryable undefined (type *types.RPCError has no field or method Retryable)\nFAIL\tgithub.com/acme/order-svc/i..."
+      ],
+      "semantic_faults_total": 5,
+      "semantic_faults_detected": 5,
+      "strength_rate": 1,
+      "llm_calls": 12,
+      "tool_calls": 15,
+      "input_tokens": 51211,
+      "output_tokens": 2201,
+      "total_tokens": 53412,
+      "estimated_cost_usd": 0.0038126200000000005,
+      "duration_seconds": 33.684625125,
+      "drafted_clauses": [
+        "T08-C1-order-svc-charge-body-currency-usd(delta:check_http_currency_usd)",
+        "T08-C2-order-http-tenant-header-forwarded(preserve:check_http_tenant_forwarded)",
+        "T08-C3-order-http-trace-amount-receipt-preserved(preserve:check_http_trace_and_amount_preserved)",
+        "T08-C4-charge-currency-required-invariant(invariant:check_http_currency_usd)",
+        "T08-C5-order-rpc-error-retryable-and-validation(preserve:check_rpc_error_retryable)"
+      ]
+    },
+    {
+      "task_id": "T10_combined_tenant_and_header",
+      "model_name": "deepseek/deepseek-flash",
+      "managed_repos": 3,
+      "drafted": true,
+      "isolated_roots": [
+        "baseline_billing-svc",
+        "baseline_order-svc",
+        "baseline_platform-idl",
+        "baseline_platform-sdk"
+      ],
+      "clause_count": 9,
+      "spec_json_bytes": 8982,
+      "reference_diff_lines": 114,
+      "spec_clauses_per_repo": 3,
+      "baseline_self_check_passed": true,
+      "reference_passed": false,
+      "over_constrained_clauses": [
+        "T10-C6-correlation-id-renamed: [order-svc] # github.com/acme/order-svc/internal/order [github.com/acme/order-svc/internal/order.test]\ninternal/order/zz_spec_corr_test.go:17:16: undefined: types.RequestContext\ninternal/order/zz_spec_corr_test.go:19:59: undefined: types.RequestContext\ninternal/order/zz_spec_corr_test.go:23:60: undefined: types.RequestContext\nFAIL\tgithub.com/acme/order-svc/internal/order [build failed]\nFAIL",
+        "T10-C8-order-rpc-method-and-validation-preserved: # github.com/acme/order-svc/internal/order [github.com/acme/order-svc/internal/order.test]\ninternal/order/zz_spec_pres_test.go:20:58: undefined: types.RequestContext\ninternal/order/zz_spec_pres_test.go:24:60: undefined: types.RequestContext\nFAIL\tgithub.com/acme/order-svc/internal/order [build failed]\nFAIL"
+      ],
+      "semantic_faults_total": 5,
+      "semantic_faults_detected": 5,
+      "strength_rate": 1,
+      "llm_calls": 12,
+      "tool_calls": 24,
+      "input_tokens": 69308,
+      "output_tokens": 4573,
+      "total_tokens": 73881,
+      "estimated_cost_usd": 0.006102068,
+      "duration_seconds": 96.609494625,
+      "drafted_clauses": [
+        "T10-C1-tenant-context-rpc(delta:check_rpc_tenant_invariant)",
+        "T10-C2-empty-tenant-unauthorized(delta:check_rpc_tenant_invariant)",
+        "T10-C3-rpc-error-retryable-flag(delta:check_rpc_error_retryable)",
+        "T10-C4-billing-http-requires-tenant-header(delta:check_billing_rejects_missing_tenant)",
+        "T10-C5-order-http-forwards-tenant-header(delta:check_http_tenant_forwarded)",
+        "T10-C6-correlation-id-renamed(delta:check_rpc_correlation_preserved)",
+        "T10-C7-http-trace-and-amount-preserved(preserve:check_http_trace_and_amount_preserved)",
+        "T10-C8-order-rpc-method-and-validation-preserved(preserve:check_order_preserve_rpc_and_validation)",
+        "T10-C9-end-to-end-tenant-trace-invariant(invariant:check_rpc_tenant_invariant)"
+      ]
+    }
+  ],
+  "draft_success_count": 4,
+  "baseline_self_check_passes": 1,
+  "reference_zero_fp_count": 0,
+  "total_semantic_faults": 20,
+  "total_semantic_detected": 20,
+  "overall_strength_rate": 1,
+  "strength_ci95_low": 0.8388748398148705,
+  "strength_ci95_high": 1,
+  "total_cost_usd": 0.020131496000000002
+}

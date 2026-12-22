@@ -147,6 +147,12 @@ func TestFrozen_RequireSpecialReceipt(t *testing.T) {
 	if !strings.Contains(orderNode.AttentionReason, "I10") {
 		t.Fatalf("expected I10 in AttentionReason, got %q", orderNode.AttentionReason)
 	}
+	if err := coord.Approve(ctx, multirepo.RepoOrder, "reviewer", "checked independently"); err != nil {
+		t.Fatal(err)
+	}
+	if n := coord.State().Nodes[multirepo.RepoOrder]; n.Status != workflow.StatusVerified || len(n.VerifiedFixedExamples) > 0 {
+		t.Fatal("review must replace fixed-example judgment")
+	}
 }
 
 func TestVerificationStep2_WeakenedAssertionRoutesToNeedsAttention(t *testing.T) {

@@ -210,6 +210,9 @@ func (m Manifest) Validate() error {
 		if c.ExecutionLevel() != LevelChangeSet && (c.ExecutionLevel() != LevelNode || len(c.Scope) != 1) {
 			return fmt.Errorf("invalid execution level or scope for clause %s", c.ID)
 		}
+		if len(c.ChangedTests) > 0 && c.Kind != KindDelta {
+			return fmt.Errorf("only delta clauses can replace baseline tests: %s", c.ID)
+		}
 		switch c.Kind {
 		case KindPreserve, KindDelta, KindInvariant, KindExample:
 		default:
@@ -341,20 +344,23 @@ func (m Manifest) RenderMarkdown() string {
 	fmt.Fprintf(&b, "- Summary: %s\n\n", m.Summary)
 
 	b.WriteString("## Clauses\n\n")
-	b.WriteString("| ID | Kind | Boundary | Scope | Resampleable | Summary |\n")
-	b.WriteString("|---|---|---|---|---|---|\n")
+	b.WriteString("| ID | Kind | Level | Boundary | Scope | Resampleable | Summary |\n")
+	b.WriteString("|---|---|---|---|---|---|---|\n")
 	for _, c := range m.Clauses {
 		resamp := "yes"
 		if c.IsFixedExample() {
 			resamp = "no (fixed example)"
 		}
-		fmt.Fprintf(&b, "| `%s` | `%s` | `%s` | `%s` | %s | %s |\n",
-			c.ID, c.Kind, c.Boundary, strings.Join(c.Scope, ", "), resamp, c.Summary)
+		fmt.Fprintf(&b, "| `%s` | `%s` | `%s` | `%s` | `%s` | %s | %s |\n",
+			c.ID, c.Kind, c.ExecutionLevel(), c.Boundary, strings.Join(c.Scope, ", "), resamp, c.Summary)
 	}
 	b.WriteString("\n## Concrete Examples (Human Review View)\n\n")
 	for _, c := range m.Clauses {
 		fmt.Fprintf(&b, "### `%s` (`%s` on `%s`)\n", c.ID, c.Kind, c.Boundary)
 		fmt.Fprintf(&b, "- **Requirement**: %s\n", c.Summary)
+		if len(c.ChangedTests) > 0 {
+			fmt.Fprintf(&b, "- Replaced baseline tests: %s\n", strings.Join(c.ChangedTests, ", "))
+		}
 		if c.ExampleView != "" {
 			fmt.Fprintf(&b, "- **Example**: %s\n", c.ExampleView)
 		}

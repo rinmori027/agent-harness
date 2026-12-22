@@ -141,20 +141,33 @@ func (c *Coordinator) executeUnitAttempt(ctx context.Context, u unitRunRequest) 
 	for rid, mr := range c.repos {
 		allBaselineRepos[rid] = mr.BaselineDir
 	}
+	// A node sees only its own candidate, its compile dependencies and
+	// external services at their active revisions. Managed downstreams have
+	// no candidate until the release barrier.
+	external := map[string]string{}
+	if activeSpec != nil {
+		st := c.State()
+		for id, r := range c.repos {
+			if r.Source.Kind != workflow.KindExternal {
+				continue
+			}
+			if dir := upDirs[id]; dir != "" {
+				external[id] = dir
+				continue
+			}
+			dir := filepath.Join(runRoot, "external", id)
+			if err := c.cas.RestoreToNewDir(ctx, st.Nodes[id].ActiveArtifactID, dir); err != nil {
+				return unitOutcome{}, fmt.Errorf("restore service %s: %w", id, err)
+			}
+			external[id] = dir
+		}
+	}
 	buildCandRepos := func(m nodeRunRequest) map[string]string {
-		cand := make(map[string]string, len(c.repos))
-		for rid, mr := range c.repos {
-			cand[rid] = mr.BaselineDir
+		cand := memberUp(m.RepoID)
+		for id, dir := range external {
+			cand[id] = dir
 		}
-		for rid, dir := range upDirs {
-			cand[rid] = dir
-		}
-		for rid, dir := range ws.dirs {
-			cand[rid] = dir
-		}
-		for rid, dir := range memberUp(m.RepoID) {
-			cand[rid] = dir
-		}
+		cand[m.RepoID] = ws.dirs[m.RepoID]
 		return cand
 	}
 
@@ -506,7 +519,7 @@ func (c *Coordinator) executeUnitAttempt(ctx context.Context, u unitRunRequest) 
 	}
 	if activeSpec != nil {
 		// Principle: hide samples, NEVER hide requirements! Give implementer the full ChangeSpec clauses.
-		userPrompt += "\n\nChangeSpec Requirements (satisfy all clauses; call report_spec_gap if ambiguous or unsatisfiable):\n" + activeSpec.RenderMarkdown()
+		userPrompt += "\n\nChangeSpec requirements: implement the obligations of your repositories. Node checks run locally. Changeset checks run at release after downstream migrations. Pending downstream work is expected. Call report_spec_gap for ambiguous or unsatisfiable requirements:\n" + activeSpec.RenderMarkdown()
 	}
 	history := []agent.Message{
 		{Role: agent.RoleSystem, Content: contextmgr.BuildSystemPrefix(baseSystem, target, migrationContract, callSites)},

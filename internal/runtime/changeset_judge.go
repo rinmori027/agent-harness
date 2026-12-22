@@ -48,6 +48,16 @@ func (c *Coordinator) judgeChangeSet(ctx context.Context, m changespec.Manifest,
 	if out.Status == gate.StatusPass {
 		return nil
 	}
+	if len(result.Clauses) == 0 {
+		// Execution failures cannot identify a responsible repository.
+		result.Clauses = []changespec.ClauseResult{{ClauseID: ids[0]}}
+	}
+	if out.EvidenceRef == "" {
+		out.EvidenceRef, err = c.cas.PutBlob(ctx, []byte(out.Detail))
+		if err != nil {
+			return err
+		}
+	}
 	for _, cr := range result.Clauses {
 		if cr.Passed {
 			continue
@@ -66,6 +76,9 @@ func (c *Coordinator) judgeChangeSet(ctx context.Context, m changespec.Manifest,
 			}
 		}
 		reason := fmt.Sprintf("changeset clause %s failed; evidence %s", cr.ClauseID, out.EvidenceRef)
+		if result.SpecID == "" {
+			reason = fmt.Sprintf("changeset verification could not run; evidence %s", out.EvidenceRef)
+		}
 		if err := c.appendEvent(ctx, workflow.EventReleaseFailed, workflow.ReleaseFailedPayload{ReleaseAttempt: attempt, FailedRepoID: target, Reason: reason, ManualReview: manual, SpecEvidence: out.EvidenceRef}); err != nil {
 			return err
 		}

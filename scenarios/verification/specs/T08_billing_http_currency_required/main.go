@@ -12,7 +12,7 @@ import (
 )
 
 func main() {
-	specrunner.Run(map[string]specrunner.Check{
+	specrunner.Run(orderchecks.Services, map[string]specrunner.Check{
 		"check_http_currency_usd":                 {Generator: "gen_random_orders", InputKind: "http_order", Validate: orderchecks.ValidateOrder, HTTP: runHTTPCurrencyUSD},
 		"check_http_trace_and_amount_preserved":   {Generator: "gen_random_orders", InputKind: "http_order", Validate: orderchecks.ValidateOrder, HTTP: orderchecks.RunHTTPTraceAndAmountPreserved},
 		"check_order_preserve_rpc_and_validation": {Generator: "gen_random_orders", Staged: orderchecks.RunOrderPreserveRPCAndValidation},
@@ -28,7 +28,7 @@ func runHTTPCurrencyUSD(c specrunner.Clause, seed int64, samples int, svc *specr
 	for _, ord := range orders {
 		cr.SamplesRun++
 		svc.Proxy.Reset()
-		status, body, err := specrunner.PostJSON(hc, svc.OrderURL+"/v1/orders", nil, ord)
+		status, body, err := specrunner.PostJSON(hc, svc.CallerURL+"/v1/orders", nil, ord)
 		recs := svc.Proxy.Recorded()
 		if err != nil || status != http.StatusOK || len(recs) == 0 {
 			cr.Passed = false

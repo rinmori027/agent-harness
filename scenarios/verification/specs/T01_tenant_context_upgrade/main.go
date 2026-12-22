@@ -7,7 +7,7 @@ import (
 )
 
 func main() {
-	specrunner.Run(map[string]specrunner.Check{
+	specrunner.Run(orderchecks.Services, map[string]specrunner.Check{
 		"check_rpc_tenant_invariant":  {Generator: "gen_random_tenant_requests", Staged: orderchecks.RunRPCTenantInvariant},
 		"check_http_tenant_forwarded": {Generator: "gen_random_orders", InputKind: "http_order", Validate: orderchecks.ValidateOrder, HTTP: orderchecks.RunHTTPTenantForwarded},
 		"check_rpc_error_retryable":   {Generator: "gen_invalid_order", Staged: runRPCErrorRetryable},

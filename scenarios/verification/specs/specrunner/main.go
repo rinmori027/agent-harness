@@ -180,17 +180,22 @@ func (c *respCap) Write(b []byte) (int, error) {
 	return c.ResponseWriter.Write(b)
 }
 
+// ServicePair describes two HTTP processes connected by the recording proxy.
+type ServicePair struct {
+	Caller, Callee         string
+	CallerMain, CalleeMain string
+	DownstreamFlag         string
+}
 type LiveServices struct {
-	tmpDir      string
-	billingCmd  *exec.Cmd
-	orderCmd    *exec.Cmd
-	BillingURL  string
-	OrderURL    string
-	Proxy       *recordingProxy
-	buildErrMsg string
+	tmpDir    string
+	calleeCmd *exec.Cmd
+	callerCmd *exec.Cmd
+	CalleeURL string
+	CallerURL string
+	Proxy     *recordingProxy
 }
 
-func launchServices(ctx context.Context, repos map[string]string, cacheDir string) (*LiveServices, error) {
+func (pair ServicePair) launch(ctx context.Context, repos map[string]string, cacheDir string) (*LiveServices, error) {
 	tmpDir, err := os.MkdirTemp("", "spec-svcs-*")
 	if err != nil {
 		return nil, err
@@ -204,6 +209,9 @@ func launchServices(ctx context.Context, repos map[string]string, cacheDir strin
 	}
 
 	buildBin := func(repoID, mainPkg, outName string) (string, error) {
+		if repos[repoID] == "" {
+			return "", fmt.Errorf("service %s absent from candidate", repoID)
+		}
 		bin := filepath.Join(tmpDir, outName)
 		cmd := exec.CommandContext(ctx, "go", "build", "-o", bin, mainPkg)
 		cmd.Dir = repos[repoID]
@@ -214,56 +222,56 @@ func launchServices(ctx context.Context, repos map[string]string, cacheDir strin
 		return bin, nil
 	}
 
-	billingBin, err := buildBin("billing-svc", "./cmd/billing-svc", "billing-svc")
+	calleeBin, err := buildBin(pair.Callee, pair.CalleeMain, "callee")
 	if err != nil {
 		ls.close()
 		return nil, err
 	}
-	orderBin, err := buildBin("order-svc", "./cmd/order-svc", "order-svc")
+	callerBin, err := buildBin(pair.Caller, pair.CallerMain, "caller")
 	if err != nil {
 		ls.close()
 		return nil, err
 	}
 
-	billingPort, err := freePort()
+	calleePort, err := freePort()
 	if err != nil {
 		ls.close()
 		return nil, err
 	}
-	billingAddr := fmt.Sprintf("127.0.0.1:%d", billingPort)
-	ls.BillingURL = "http://" + billingAddr
-	ls.billingCmd = exec.CommandContext(ctx, billingBin, "-addr", billingAddr)
-	if err := ls.billingCmd.Start(); err != nil {
+	calleeAddr := fmt.Sprintf("127.0.0.1:%d", calleePort)
+	ls.CalleeURL = "http://" + calleeAddr
+	ls.calleeCmd = exec.CommandContext(ctx, calleeBin, "-addr", calleeAddr)
+	if err := ls.calleeCmd.Start(); err != nil {
 		ls.close()
 		return nil, err
 	}
-	if err := waitTCP(billingAddr, 5*time.Second); err != nil {
+	if err := waitTCP(calleeAddr, 5*time.Second); err != nil {
 		ls.close()
-		return nil, fmt.Errorf("billing-svc not ready: %w", err)
+		return nil, fmt.Errorf("callee not ready: %w", err)
 	}
 
-	Proxy, err := startProxy(ls.BillingURL)
+	proxy, err := startProxy(ls.CalleeURL)
 	if err != nil {
 		ls.close()
 		return nil, err
 	}
-	ls.Proxy = Proxy
+	ls.Proxy = proxy
 
-	orderPort, err := freePort()
+	callerPort, err := freePort()
 	if err != nil {
 		ls.close()
 		return nil, err
 	}
-	orderAddr := fmt.Sprintf("127.0.0.1:%d", orderPort)
-	ls.OrderURL = "http://" + orderAddr
-	ls.orderCmd = exec.CommandContext(ctx, orderBin, "-addr", orderAddr, "-billing-url", Proxy.url())
-	if err := ls.orderCmd.Start(); err != nil {
+	callerAddr := fmt.Sprintf("127.0.0.1:%d", callerPort)
+	ls.CallerURL = "http://" + callerAddr
+	ls.callerCmd = exec.CommandContext(ctx, callerBin, "-addr", callerAddr, pair.DownstreamFlag, proxy.url())
+	if err := ls.callerCmd.Start(); err != nil {
 		ls.close()
 		return nil, err
 	}
-	if err := waitTCP(orderAddr, 5*time.Second); err != nil {
+	if err := waitTCP(callerAddr, 5*time.Second); err != nil {
 		ls.close()
-		return nil, fmt.Errorf("order-svc not ready: %w", err)
+		return nil, fmt.Errorf("caller not ready: %w", err)
 	}
 	return ls, nil
 }
@@ -272,13 +280,13 @@ func (ls *LiveServices) close() {
 	if ls == nil {
 		return
 	}
-	if ls.orderCmd != nil && ls.orderCmd.Process != nil {
-		_ = ls.orderCmd.Process.Kill()
-		_, _ = ls.orderCmd.Process.Wait()
+	if ls.callerCmd != nil && ls.callerCmd.Process != nil {
+		_ = ls.callerCmd.Process.Kill()
+		_, _ = ls.callerCmd.Process.Wait()
 	}
-	if ls.billingCmd != nil && ls.billingCmd.Process != nil {
-		_ = ls.billingCmd.Process.Kill()
-		_, _ = ls.billingCmd.Process.Wait()
+	if ls.calleeCmd != nil && ls.calleeCmd.Process != nil {
+		_ = ls.calleeCmd.Process.Kill()
+		_, _ = ls.calleeCmd.Process.Wait()
 	}
 	if ls.Proxy != nil {
 		ls.Proxy.close()
@@ -297,7 +305,7 @@ type Check struct {
 	Staged               func(context.Context, RunConfig, Clause, int64, int) ClauseResult
 }
 
-func Run(checks map[string]Check) {
+func Run(pair ServicePair, checks map[string]Check) {
 	cfgPath := os.Getenv("SPEC_CONFIG_PATH")
 	if cfgPath == "" {
 		fmt.Fprintln(os.Stderr, "SPEC_CONFIG_PATH is required")
@@ -346,17 +354,17 @@ func Run(checks map[string]Check) {
 	var candSvc *LiveServices
 	var candSvcErr error
 	if needCandHTTP {
-		candSvc, candSvcErr = launchServices(ctx, cfg.CandidateRepos, cfg.GoCacheDir)
+		candSvc, candSvcErr = pair.launch(ctx, cfg.CandidateRepos, cfg.GoCacheDir)
 		defer candSvc.close()
 	}
 
 	var baseSvcA, baseSvcB *LiveServices
 	if needBaseHTTP {
 		var errA, errB error
-		baseSvcA, errA = launchServices(ctx, cfg.BaselineRepos, cfg.GoCacheDir)
+		baseSvcA, errA = pair.launch(ctx, cfg.BaselineRepos, cfg.GoCacheDir)
 		defer baseSvcA.close()
 		if errA == nil {
-			baseSvcB, errB = launchServices(ctx, cfg.BaselineRepos, cfg.GoCacheDir)
+			baseSvcB, errB = pair.launch(ctx, cfg.BaselineRepos, cfg.GoCacheDir)
 			defer baseSvcB.close()
 		}
 		if errA != nil || errB != nil {

@@ -9,7 +9,7 @@ import (
 )
 
 func main() {
-	specrunner.Run(map[string]specrunner.Check{
+	specrunner.Run(orderchecks.Services, map[string]specrunner.Check{
 		"check_rpc_correlation_preserved":       {Generator: "gen_random_traces", Staged: runRPCCorrelationPreserved},
 		"check_http_trace_and_amount_preserved": {Generator: "gen_random_orders", InputKind: "http_order", Validate: orderchecks.ValidateOrder, HTTP: orderchecks.RunHTTPTraceAndAmountPreserved},
 		"check_http_preserve_diff":              {Generator: "gen_random_orders", InputKind: "http_order", Validate: orderchecks.ValidateOrder, Diff: orderchecks.RunHTTPPreserveDiff},

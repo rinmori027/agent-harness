@@ -21,7 +21,7 @@ func RunHTTPTenantForwarded(c specrunner.Clause, seed int64, samples int, svc *s
 	for _, ord := range orders {
 		cr.SamplesRun++
 		svc.Proxy.Reset()
-		status, body, err := specrunner.PostJSON(hc, svc.OrderURL+"/v1/orders", nil, ord)
+		status, body, err := specrunner.PostJSON(hc, svc.CallerURL+"/v1/orders", nil, ord)
 		recs := svc.Proxy.Recorded()
 		if err != nil || status != http.StatusOK {
 			cr.Passed = false
@@ -44,7 +44,7 @@ func RunHTTPTenantForwarded(c specrunner.Clause, seed int64, samples int, svc *s
 			if cr.Counterexample == nil {
 				cr.Counterexample = &specrunner.Counterexample{Input: ord, Expected: "downstream POST /v1/charge", Actual: "no downstream HTTP call observed"}
 				cr.ResponsibleRepo = "order-svc"
-				cr.Detail = "no downstream call observed by recording Proxy"
+				cr.Detail = "no downstream call observed by recording proxy"
 			}
 			continue
 		}
@@ -77,7 +77,7 @@ func RunHTTPTraceAndAmountPreserved(c specrunner.Clause, seed int64, samples int
 	for _, ord := range orders {
 		cr.SamplesRun++
 		svc.Proxy.Reset()
-		status, body, err := specrunner.PostJSON(hc, svc.OrderURL+"/v1/orders", nil, ord)
+		status, body, err := specrunner.PostJSON(hc, svc.CallerURL+"/v1/orders", nil, ord)
 		recs := svc.Proxy.Recorded()
 		if err != nil || status != http.StatusOK || len(recs) == 0 {
 			cr.Passed = false
@@ -126,6 +126,7 @@ func RunHTTPTraceAndAmountPreserved(c specrunner.Clause, seed int64, samples int
 						gotTrace, chargeBody.InvoiceID, chargeBody.AmountCent, outResp.BillingReceipt),
 					ObservedDownstream: recs,
 				}
+				cr.ResponsibleRepo = "order-svc"
 				cr.Detail = "preserved downstream trace/amount/invoice/receipt contract violated"
 			}
 			continue
@@ -151,8 +152,8 @@ func RunHTTPPreserveDiff(c specrunner.Clause, seed int64, samples int, candSvc, 
 	learnN := min(3, len(orders))
 	noiseSet := map[string]bool{}
 	for i := 0; i < learnN; i++ {
-		_, bodyA, errA := specrunner.PostJSON(hc, baseA.OrderURL+"/v1/orders", nil, orders[i])
-		_, bodyB, errB := specrunner.PostJSON(hc, baseB.OrderURL+"/v1/orders", nil, orders[i])
+		_, bodyA, errA := specrunner.PostJSON(hc, baseA.CallerURL+"/v1/orders", nil, orders[i])
+		_, bodyB, errB := specrunner.PostJSON(hc, baseB.CallerURL+"/v1/orders", nil, orders[i])
 		if errA == nil && errB == nil {
 			var ja, jb any
 			if json.Unmarshal(bodyA, &ja) == nil && json.Unmarshal(bodyB, &jb) == nil {
@@ -168,8 +169,8 @@ func RunHTTPPreserveDiff(c specrunner.Clause, seed int64, samples int, candSvc, 
 	// Step 2: Replay every generated input to baseline and candidate, compare after filtering noise.
 	for _, ord := range orders {
 		cr.SamplesRun++
-		stBase, bBase, errBase := specrunner.PostJSON(hc, baseA.OrderURL+"/v1/orders", nil, ord)
-		stCand, bCand, errCand := specrunner.PostJSON(hc, candSvc.OrderURL+"/v1/orders", nil, ord)
+		stBase, bBase, errBase := specrunner.PostJSON(hc, baseA.CallerURL+"/v1/orders", nil, ord)
+		stCand, bCand, errCand := specrunner.PostJSON(hc, candSvc.CallerURL+"/v1/orders", nil, ord)
 		if errBase != nil || errCand != nil || stBase != stCand {
 			cr.Passed = false
 			if cr.Counterexample == nil {

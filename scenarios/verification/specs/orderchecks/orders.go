@@ -8,6 +8,8 @@ import (
 	"strings"
 )
 
+var Services = specrunner.ServicePair{Caller: "order-svc", CallerMain: "./cmd/order-svc", Callee: "billing-svc", CalleeMain: "./cmd/billing-svc", DownstreamFlag: "-billing-url"}
+
 type OrderReq struct {
 	OrderID    string `json:"OrderID"`
 	TenantID   string `json:"TenantID"`

@@ -12,7 +12,7 @@ import (
 )
 
 func main() {
-	specrunner.Run(map[string]specrunner.Check{
+	specrunner.Run(orderchecks.Services, map[string]specrunner.Check{
 		"check_rpc_tenant_invariant":            {Generator: "gen_random_tenant_requests", Staged: orderchecks.RunRPCTenantInvariant},
 		"check_billing_rejects_missing_tenant":  {Generator: "gen_charge_without_tenant", InputKind: "http_charge", Validate: validateCharge, HTTP: runBillingRejectsMissingTenant},
 		"check_http_tenant_forwarded":           {Generator: "gen_random_orders", InputKind: "http_order", Validate: orderchecks.ValidateOrder, HTTP: orderchecks.RunHTTPTenantForwarded},
@@ -40,7 +40,7 @@ func runBillingRejectsMissingTenant(c specrunner.Clause, seed int64, samples int
 			payload = in.Body
 			headers = in.Headers
 		}
-		status, body, err := specrunner.PostJSON(hc, svc.BillingURL+"/v1/charge", headers, payload)
+		status, body, err := specrunner.PostJSON(hc, svc.CalleeURL+"/v1/charge", headers, payload)
 		if err != nil || status != http.StatusBadRequest {
 			cr.Passed = false
 			if cr.Counterexample == nil {

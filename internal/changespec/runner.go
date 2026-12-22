@@ -29,6 +29,8 @@ type ServiceConfig struct {
 // RunConfig is serialized to JSON and passed to an executable Go spec module
 // via the SPEC_CONFIG_PATH environment variable.
 type RunConfig struct {
+	ProposalKind   string                   `json:"proposal_kind,omitempty"`
+	ProposalInput  json.RawMessage          `json:"proposal_input,omitempty"`
 	SpecID         string                   `json:"spec_id"`
 	TaskID         string                   `json:"task_id,omitempty"`
 	Mode           string                   `json:"mode"` // "repair" | "judge" | "selfcheck"
@@ -43,6 +45,8 @@ type RunConfig struct {
 
 // RunRequest configures one execution of a ChangeSpec's executable Go module.
 type RunRequest struct {
+	ProposalKind   string
+	ProposalInput  json.RawMessage
 	Backend        execution.Executor // optional; defaults to execution.Local{}
 	Manifest       Manifest
 	Mode           string // "repair" | "judge" | "selfcheck"
@@ -179,6 +183,7 @@ func RunSpecModule(ctx context.Context, req RunRequest) (SpecRunResult, []byte, 
 	}
 
 	runCfg := RunConfig{
+		ProposalKind: req.ProposalKind, ProposalInput: req.ProposalInput,
 		SpecID:         req.Manifest.ID,
 		TaskID:         req.Manifest.TaskID,
 		Mode:           mode,
@@ -231,6 +236,18 @@ func runDockerSpec(ctx context.Context, req RunRequest, cfg RunConfig, module, t
 		return SpecRunResult{}, nil, err
 	}
 	mounts := []execution.ReadOnlyMount{{Name: "spec", HostDir: module}, {Name: "config", HostDir: cfgDir}}
+	// Mount only the two local dependencies used by the reviewed fixture modules.
+	mod, _ := os.ReadFile(filepath.Join(module, "go.mod"))
+	for _, name := range []string{"specrunner", "orderchecks"} {
+		if bytes.Contains(mod, []byte("=> ../"+name+"\n")) {
+			dir := filepath.Join(filepath.Dir(module), name)
+			info, err := os.Lstat(dir)
+			if err != nil || !info.IsDir() {
+				return SpecRunResult{}, nil, fmt.Errorf("invalid specification library %s", name)
+			}
+			mounts = append(mounts, execution.ReadOnlyMount{Name: name, HostDir: dir})
+		}
+	}
 	for _, repos := range []map[string]string{cfg.BaselineRepos, cfg.CandidateRepos} {
 		for id, dir := range repos {
 			name := fmt.Sprintf("repo-%d", len(mounts))
@@ -283,6 +300,28 @@ func parseSpecResult(cfg RunConfig, stdout, stderr []byte, runErr error) (SpecRu
 	}
 	if result.Mode == "" {
 		result.Mode = cfg.Mode
+	}
+	// A missing clause, a fabricated kind, or a zero-sample pass is never evidence.
+	expected := map[string]ClauseKind{}
+	for _, cl := range cfg.Clauses {
+		expected[cl.ID] = cl.Kind
+	}
+	if result.SpecID != cfg.SpecID || result.Seed != cfg.Seed || result.Mode != cfg.Mode {
+		return SpecRunResult{}, combined, fmt.Errorf("spec result does not match request")
+	}
+	result.SamplesRun, result.SamplesPassed = 0, 0
+	for _, cr := range result.Clauses {
+		kind, ok := expected[cr.ClauseID]
+		if !ok || cr.Kind != kind || cr.SamplesRun <= 0 || cr.SamplesPassed < 0 || cr.SamplesPassed > cr.SamplesRun || cr.Passed != (cr.SamplesPassed == cr.SamplesRun) {
+			return SpecRunResult{}, combined, fmt.Errorf("invalid result for clause %q", cr.ClauseID)
+		}
+		delete(expected, cr.ClauseID)
+		result.SamplesRun += cr.SamplesRun
+		result.SamplesPassed += cr.SamplesPassed
+		result.Passed = result.Passed && cr.Passed
+	}
+	if len(expected) > 0 {
+		return SpecRunResult{}, combined, fmt.Errorf("spec omitted %d clauses", len(expected))
 	}
 	if runErr != nil {
 		result.Passed = false

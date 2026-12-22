@@ -3,7 +3,7 @@
   "id": "spec-T06-rename-correlation-id",
   "task_id": "T06_idl_rename_trace_to_correlation_id",
   "summary": "Pure field rename RequestContext.TraceID -> CorrelationID across platform-sdk, billing-svc, and order-svc while preserving all HTTP and RPC observable behavior.",
-  "module_dir": "../specrunner",
+  "module_dir": ".",
   "approved": true,
   "approved_by": "handwritten-baseline",
   "clauses": [

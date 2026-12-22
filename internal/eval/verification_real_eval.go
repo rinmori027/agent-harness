@@ -527,7 +527,7 @@ func RunBreakerAgentEval(ctx context.Context, cfg BreakerEvalConfig) (BreakerEva
 		return res
 	}
 
-	// 1. Evaluate 3 reference solutions (must be 0 false positives!).
+	// 1. Evaluate 3 reference solutions.
 	refTasks := []string{
 		"T02_billing_mandatory_tenant_header",
 		"T08_billing_http_currency_required",
@@ -619,7 +619,7 @@ func FormatBreakerEvalMarkdown(rep BreakerEvalReport) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "# Breaker Agent Evaluation (%s)\n\n", rep.ModelName)
 	fmt.Fprintf(&b, "- Generated: `%s`\n", rep.GeneratedAt.Format(time.RFC3339))
-	fmt.Fprintf(&b, "- Reference False Positives: **%d/%d (0%% guaranteed when ChangeSpec is sound)**\n",
+	fmt.Fprintf(&b, "- Reference False Positives: **%d/%d**\n",
 		rep.ReferenceFalsePositives, rep.ReferencesTotal)
 	fmt.Fprintf(&b, "- Legacy-Escaped Fault Marginal Detection: **%d/%d (%.1f%%, 95%% Wilson CI [%.1f%%, %.1f%%])**\n",
 		rep.FaultsDetected, rep.FaultsTotal, rep.DetectionRate*100, rep.DetectionCI95Low*100, rep.DetectionCI95High*100)

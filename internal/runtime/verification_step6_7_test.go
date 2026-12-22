@@ -66,7 +66,7 @@ func TestStep6_BreakerAgentZeroFalsePositivesAndConditionalBugDetection(t *testi
 		"kind":      "http_order",
 		"input": map[string]any{
 			"OrderID":    "ord-edge-small",
-			"TenantID":   "tenant-breaker-99",
+			"TenantID":   " ten-7 ",
 			"TraceID":    "trace-breaker-1",
 			"SKU":        "sku-1",
 			"Quantity":   1,
@@ -128,6 +128,19 @@ func TestStep6_BreakerAgentZeroFalsePositivesAndConditionalBugDetection(t *testi
 		t.Fatal(err)
 	}
 
+	verify, closeVerifier, err := runtime.NewDefaultBreakerVerifier(ctx, manifest, seedWS.Repos, faultWS.Repos, seedDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer closeVerifier()
+	var large runtime.BreakerProposal
+	if err := json.Unmarshal(smallOrderProposal, &large); err != nil {
+		t.Fatal(err)
+	}
+	large.Input = []byte(strings.Replace(string(large.Input), "250", "2250", 1))
+	if bad, detail, _, err := verify(ctx, large); err != nil || bad {
+		t.Fatalf("proposed large order should pass: %v %s", err, detail)
+	}
 	faultModel := &scriptedRepliesModel{
 		replies: []agent.Reply{
 			{ToolCalls: []agent.ToolCall{{ID: "b2", Name: "propose_counterexample", Arguments: string(smallOrderProposal)}}},

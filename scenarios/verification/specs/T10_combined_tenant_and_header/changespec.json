@@ -3,7 +3,7 @@
   "id": "spec-T10-combined-tenant-and-header",
   "task_id": "T10_combined_tenant_and_header",
   "summary": "Combined TenantContext migration across platform-sdk/billing-svc/order-svc plus mandatory X-Tenant-ID HTTP 400 enforcement on billing-svc and header forwarding on order-svc.",
-  "module_dir": "../specrunner",
+  "module_dir": ".",
   "approved": true,
   "approved_by": "handwritten-baseline",
   "clauses": [

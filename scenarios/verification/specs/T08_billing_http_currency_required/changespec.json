@@ -3,7 +3,7 @@
   "id": "spec-T08-http-currency-usd",
   "task_id": "T08_billing_http_currency_required",
   "summary": "order-svc must include currency='USD' in POST /v1/charge payload for all orders while preserving trace forwarding, amount calculation, receipt, and inventory RPC behavior.",
-  "module_dir": "../specrunner",
+  "module_dir": ".",
   "approved": true,
   "approved_by": "handwritten-baseline",
   "clauses": [

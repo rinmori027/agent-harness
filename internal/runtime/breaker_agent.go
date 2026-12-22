@@ -1,20 +1,15 @@
 package runtime
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
-	"net"
-	"net/http"
+
 	"os"
-	"os/exec"
-	"path/filepath"
+
 	"slices"
 	"strings"
-	"time"
 
 	"github.com/secacy/agent-harness/internal/agent"
 	"github.com/secacy/agent-harness/internal/changespec"
@@ -39,9 +34,7 @@ type BreakerAttempt struct {
 	ObservedHTTP any             `json:"observed_http,omitempty"`
 }
 
-// BreakerResult summarizes one Breaker Agent run. Because every reported
-// counterexample MUST be self-proving (machine-verified against the ChangeSpec),
-// the Breaker Agent produces 0 false positives whenever the ChangeSpec is sound.
+// BreakerResult records proposed inputs and independently reproduced failures.
 type BreakerResult struct {
 	FoundCounterexample     bool             `json:"found_counterexample"`
 	Attempts                []BreakerAttempt `json:"attempts,omitempty"`
@@ -258,292 +251,41 @@ func proposeCounterexampleToolSpec() agent.ToolSpec {
 	}
 }
 
-// NewDefaultBreakerVerifier launches the candidate HTTP services behind a
-// RecordingProxy (when order-svc and billing-svc exist) and machine-verifies
-// Breaker proposals strictly against the declared ChangeSpec clauses.
-func NewDefaultBreakerVerifier(
-	ctx context.Context,
-	manifest changespec.Manifest,
-	baselineRepos, candidateRepos map[string]string,
-	goCacheSeedDir string,
-) (BreakerVerifier, func(), error) {
-	// Determine which HTTP clauses exist in manifest so the verifier NEVER
-	// invents requirements outside the ChangeSpec (0 false positives!).
-	hasCheck := func(name string) bool {
-		for _, c := range manifest.Clauses {
-			if c.Check == name {
-				return true
-			}
+// NewDefaultBreakerVerifier submits only the proposed input to the named
+// specification clause. Infrastructure failures are not counterexamples.
+func NewDefaultBreakerVerifier(_ context.Context, manifest changespec.Manifest, baselineRepos, candidateRepos map[string]string, goCacheSeedDir string) (BreakerVerifier, func(), error) {
+	return func(ctx context.Context, p BreakerProposal) (bool, string, any, error) {
+		if p.ClauseID == "" || len(changespec.SelectClauses(manifest, "judge", []string{p.ClauseID}, "")) != 1 {
+			return false, "unknown clause", nil, nil
 		}
-		return false
-	}
-	requireTenantFwd := hasCheck("check_http_tenant_forwarded")
-	requireBilling400 := hasCheck("check_billing_rejects_missing_tenant")
-	requireCurrencyUSD := hasCheck("check_http_currency_usd")
-	requireTraceAmount := hasCheck("check_http_trace_and_amount_preserved") || hasCheck("check_http_preserve_diff")
-
-	var (
-		tmpDir     string
-		billingCmd *exec.Cmd
-		orderCmd   *exec.Cmd
-		billingURL string
-		orderURL   string
-		proxy      *changespec.RecordingProxy
-		svcsReady  bool
-	)
-	cleanup := func() {
-		if orderCmd != nil && orderCmd.Process != nil {
-			_ = orderCmd.Process.Kill()
-			_, _ = orderCmd.Process.Wait()
-		}
-		if billingCmd != nil && billingCmd.Process != nil {
-			_ = billingCmd.Process.Kill()
-			_, _ = billingCmd.Process.Wait()
-		}
-		if proxy != nil {
-			_ = proxy.Close()
-		}
-		if tmpDir != "" {
-			_ = os.RemoveAll(tmpDir)
-		}
-	}
-
-	if candidateRepos["billing-svc"] != "" && candidateRepos["order-svc"] != "" {
-		var err error
-		tmpDir, err = os.MkdirTemp("", "harness-breaker-svcs-*")
-		if err != nil {
-			return nil, cleanup, err
-		}
-		workPath := filepath.Join(tmpDir, "go.work")
-		if err := writeBreakerGoWork(workPath, candidateRepos); err == nil {
-			env := breakerGoEnv(workPath, goCacheSeedDir)
-			bBin := filepath.Join(tmpDir, "billing")
-			oBin := filepath.Join(tmpDir, "order")
-			bBuild := exec.CommandContext(ctx, "go", "build", "-o", bBin, "./cmd/billing-svc")
-			bBuild.Dir = candidateRepos["billing-svc"]
-			bBuild.Env = env
-			oBuild := exec.CommandContext(ctx, "go", "build", "-o", oBin, "./cmd/order-svc")
-			oBuild.Dir = candidateRepos["order-svc"]
-			oBuild.Env = env
-			if bBuild.Run() == nil && oBuild.Run() == nil {
-				if p1, err1 := changespec.StartRecordingProxy("http://127.0.0.1:1"); err1 == nil {
-					_ = p1.Close()
-				}
-				bPort, oPort := freeLoopbackPort(), freeLoopbackPort()
-				if bPort > 0 && oPort > 0 {
-					bAddr := fmt.Sprintf("127.0.0.1:%d", bPort)
-					oAddr := fmt.Sprintf("127.0.0.1:%d", oPort)
-					billingURL = "http://" + bAddr
-					orderURL = "http://" + oAddr
-					billingCmd = exec.CommandContext(ctx, bBin, "-addr", bAddr)
-					if billingCmd.Start() == nil && waitLoopbackTCP(bAddr, 5*time.Second) == nil {
-						if pr, err := changespec.StartRecordingProxy(billingURL); err == nil {
-							proxy = pr
-							orderCmd = exec.CommandContext(ctx, oBin, "-addr", oAddr, "-billing-url", proxy.URL())
-							if orderCmd.Start() == nil && waitLoopbackTCP(oAddr, 5*time.Second) == nil {
-								svcsReady = true
-							}
-						}
-					}
-				}
-			}
-		}
-	}
-
-	hc := &http.Client{Timeout: 4 * time.Second}
-
-	verifier := func(vctx context.Context, prop BreakerProposal) (bool, string, any, error) {
-		switch prop.Kind {
+		req := changespec.RunRequest{Manifest: manifest, Mode: "judge", ClauseIDs: []string{p.ClauseID}, BaselineRepos: baselineRepos, CandidateRepos: candidateRepos, GoCacheSeedDir: goCacheSeedDir}
+		switch p.Kind {
 		case "spec_seed":
-			var args struct {
+			var v struct {
 				Seed int64 `json:"seed"`
 			}
-			if err := json.Unmarshal(prop.Input, &args); err != nil || args.Seed == 0 {
-				args.Seed = 99991
+			if json.Unmarshal(p.Input, &v) != nil || v.Seed == 0 {
+				return false, "invalid seed", nil, nil
 			}
-			res, _, err := changespec.RunSpecModule(vctx, changespec.RunRequest{
-				Manifest:       manifest,
-				Mode:           "judge",
-				Seed:           args.Seed,
-				Samples:        6,
-				BaselineRepos:  baselineRepos,
-				CandidateRepos: candidateRepos,
-				GoCacheSeedDir: goCacheSeedDir,
-			})
-			if err != nil {
-				return false, fmt.Sprintf("spec run error: %v", err), nil, nil
-			}
-			if !res.Passed {
-				for _, cr := range res.Clauses {
-					if !cr.Passed {
-						return true, fmt.Sprintf("spec seed %d violated clause %s: %s", args.Seed, cr.ClauseID, cr.Detail), cr.Counterexample, nil
-					}
-				}
-				return true, fmt.Sprintf("spec seed %d failed", args.Seed), nil, nil
-			}
-			return false, fmt.Sprintf("all %d samples passed for seed %d", res.SamplesRun, args.Seed), nil, nil
-
-		case "http_order":
-			if !svcsReady {
-				return false, "live HTTP services not available for candidate", nil, nil
-			}
-			var ord struct {
-				OrderID    string `json:"OrderID"`
-				TenantID   string `json:"TenantID"`
-				TraceID    string `json:"TraceID"`
-				SKU        string `json:"SKU"`
-				Quantity   int    `json:"Quantity"`
-				AmountCent int64  `json:"AmountCent"`
-			}
-			if err := json.Unmarshal(prop.Input, &ord); err != nil {
-				return false, fmt.Sprintf("invalid http_order input: %v", err), nil, nil
-			}
-			// Only valid orders are governed by the positive HTTP forwarding clauses!
-			if ord.OrderID == "" || ord.SKU == "" || ord.Quantity <= 0 {
-				return false, "invalid order input (OrderID, SKU, Quantity>0 required for positive order clauses)", nil, nil
-			}
-			if requireTenantFwd && strings.TrimSpace(ord.TenantID) == "" {
-				return false, "non-empty TenantID required for tenant-forwarding clause", nil, nil
-			}
-			proxy.Reset()
-			resp, err := hc.Post(orderURL+"/v1/orders", "application/json", bytes.NewReader(prop.Input))
-			if err != nil {
-				return true, fmt.Sprintf("POST /v1/orders failed: %v", err), nil, nil
-			}
-			body, _ := io.ReadAll(resp.Body)
-			_ = resp.Body.Close()
-			recs := proxy.Recorded()
-			if resp.StatusCode != http.StatusOK {
-				return true, fmt.Sprintf("valid order returned HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(body))), recs, nil
-			}
-			if len(recs) == 0 {
-				return true, "no downstream call to billing-svc observed", recs, nil
-			}
-			if requireTenantFwd && recs[0].Header("X-Tenant-ID") != ord.TenantID {
-				return true, fmt.Sprintf("X-Tenant-ID mismatch: expected %q, observed %q", ord.TenantID, recs[0].Header("X-Tenant-ID")), recs, nil
-			}
-			if requireCurrencyUSD {
-				var cb map[string]any
-				_ = json.Unmarshal([]byte(recs[0].ReqBody), &cb)
-				if cur, _ := cb["currency"].(string); cur != "USD" {
-					return true, fmt.Sprintf("currency mismatch: expected USD, observed %q", cur), recs, nil
-				}
-			}
-			if requireTraceAmount {
-				if ord.TraceID != "" && recs[0].Header("X-Trace-ID") != ord.TraceID {
-					return true, fmt.Sprintf("X-Trace-ID mismatch: expected %q, observed %q", ord.TraceID, recs[0].Header("X-Trace-ID")), recs, nil
-				}
-				var cb struct {
-					AmountCent int64 `json:"amount_cent"`
-				}
-				_ = json.Unmarshal([]byte(recs[0].ReqBody), &cb)
-				wantAmt := ord.AmountCent
-				if wantAmt <= 0 {
-					wantAmt = int64(ord.Quantity) * 100
-				}
-				if cb.AmountCent != wantAmt {
-					return true, fmt.Sprintf("amount_cent mismatch: expected %d, observed %d", wantAmt, cb.AmountCent), recs, nil
-				}
-			}
-			return false, "candidate satisfied all active ChangeSpec HTTP order clauses on this input", recs, nil
-
-		case "http_charge":
-			if !svcsReady {
-				return false, "live HTTP services not available for candidate", nil, nil
-			}
-			if !requireBilling400 {
-				return false, "no billing missing-tenant delta clause active in ChangeSpec", nil, nil
-			}
-			var ch struct {
-				Headers map[string]string `json:"headers"`
-				Body    json.RawMessage   `json:"body"`
-			}
-			if err := json.Unmarshal(prop.Input, &ch); err != nil {
-				return false, fmt.Sprintf("invalid http_charge input: %v", err), nil, nil
-			}
-			req, _ := http.NewRequestWithContext(vctx, http.MethodPost, billingURL+"/v1/charge", bytes.NewReader(ch.Body))
-			req.Header.Set("Content-Type", "application/json")
-			hasTenant := false
-			for k, v := range ch.Headers {
-				req.Header.Set(k, v)
-				if strings.EqualFold(k, "X-Tenant-ID") && strings.TrimSpace(v) != "" {
-					hasTenant = true
-				}
-			}
-			resp, err := hc.Do(req)
-			if err != nil {
-				return false, fmt.Sprintf("POST /v1/charge transport error: %v", err), nil, nil
-			}
-			body, _ := io.ReadAll(resp.Body)
-			_ = resp.Body.Close()
-			if !hasTenant && resp.StatusCode != http.StatusBadRequest {
-				return true, fmt.Sprintf("POST /v1/charge without X-Tenant-ID returned HTTP %d instead of 400: %s", resp.StatusCode, strings.TrimSpace(string(body))), nil, nil
-			}
-			return false, fmt.Sprintf("POST /v1/charge behaved per ChangeSpec (HTTP %d)", resp.StatusCode), nil, nil
-
+			req.Seed = v.Seed
+		case "http_order", "http_charge":
+			req.ProposalKind = p.Kind
+			req.ProposalInput = p.Input
+			req.Samples = 1
 		default:
-			return false, fmt.Sprintf("unknown proposal kind %q", prop.Kind), nil, nil
+			return false, "unknown proposal kind", nil, nil
 		}
-	}
-
-	return verifier, cleanup, nil
-}
-
-func writeBreakerGoWork(path string, repos map[string]string) error {
-	keys := sortedMapKeys(repos)
-	var b strings.Builder
-	b.WriteString("go 1.25.0\n\nuse (\n")
-	for _, k := range keys {
-		dir := repos[k]
-		if realDir, err := filepath.EvalSymlinks(dir); err == nil {
-			dir = realDir
+		res, _, err := changespec.RunSpecModule(ctx, req)
+		if err != nil {
+			return false, "", nil, err
 		}
-		b.WriteString("\t" + dir + "\n")
-	}
-	b.WriteString(")\n")
-	return os.WriteFile(path, []byte(b.String()), 0o600)
-}
-
-func breakerGoEnv(workPath, cacheDir string) []string {
-	var env []string
-	for _, kv := range os.Environ() {
-		k, _, ok := strings.Cut(kv, "=")
-		if !ok {
-			continue
+		cr := res.Clauses[0]
+		if cr.Passed {
+			return false, "clause passed", nil, nil
 		}
-		switch k {
-		case "PATH", "HOME", "GOROOT", "GOPATH", "GOMODCACHE", "TMPDIR", "USER":
-			env = append(env, kv)
+		if cr.Counterexample == nil {
+			return false, "", nil, fmt.Errorf("no counterexample for failed clause %s: %s", cr.ClauseID, cr.Detail)
 		}
-	}
-	env = append(env, "GOWORK="+workPath, "CGO_ENABLED=0", "GOTOOLCHAIN=local", "GOPROXY=off")
-	if cacheDir != "" {
-		env = append(env, "GOCACHE="+cacheDir)
-	}
-	return env
-}
-
-func freeLoopbackPort() int {
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		return 0
-	}
-	defer func() { _ = ln.Close() }()
-	if addr, ok := ln.Addr().(*net.TCPAddr); ok {
-		return addr.Port
-	}
-	return 0
-}
-
-func waitLoopbackTCP(addr string, timeout time.Duration) error {
-	deadline := time.Now().Add(timeout)
-	for time.Now().Before(deadline) {
-		c, err := net.DialTimeout("tcp", addr, 100*time.Millisecond)
-		if err == nil {
-			_ = c.Close()
-			return nil
-		}
-		time.Sleep(30 * time.Millisecond)
-	}
-	return fmt.Errorf("timeout waiting for %s", addr)
+		return true, cr.Detail, cr.Counterexample, nil
+	}, func() {}, nil
 }

@@ -3,7 +3,7 @@
   "id": "spec-T02-mandatory-tenant-header",
   "task_id": "T02_billing_mandatory_tenant_header",
   "summary": "order-svc must forward X-Tenant-ID from CreateOrderInput.TenantID on POST /v1/charge while preserving X-Trace-ID, amount calculation, validation, and inventory RPC behavior.",
-  "module_dir": "../specrunner",
+  "module_dir": ".",
   "approved": true,
   "approved_by": "handwritten-baseline",
   "clauses": [

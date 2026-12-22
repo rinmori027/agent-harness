@@ -3,7 +3,7 @@
   "id": "spec-T01-tenant-context",
   "task_id": "T01_tenant_context_upgrade",
   "summary": "Migrate platform-sdk, billing-svc, and order-svc to mandatory TenantContext and non-retryable validation errors while propagating tenant across all RPC and HTTP downstream calls.",
-  "module_dir": "../specrunner",
+  "module_dir": ".",
   "approved": true,
   "approved_by": "handwritten-baseline",
   "clauses": [

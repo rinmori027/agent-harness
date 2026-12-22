@@ -205,6 +205,9 @@ func AnalyzeTestEdits(baselineDir, candidateDir string) (TestEditReport, error) 
 				continue
 			}
 
+			if cf.unreachable > bf.unreachable {
+				rep.Violations = append(rep.Violations, TestEditViolation{Code: "assertion_unreachable", File: rel, Function: fnName, Detail: "new unreachable assertion or comparison against the observed value"})
+			}
 			// 1. Newly inserted t.Skip / t.Skipf / t.SkipNow
 			if cf.skipCalls > bf.skipCalls {
 				rep.Violations = append(rep.Violations, TestEditViolation{
@@ -271,9 +274,92 @@ type testFuncProfile struct {
 	name                  string
 	tParam                string
 	skipCalls             int
+	unreachable           int
 	assertions            []assertionSite
 	totalDisjuncts        int
 	specificLiteralChecks int
+}
+
+// Look for direct copies in the same block. Forget them on reassignment
+// and at control-flow boundaries, where the values may have diverged.
+func disabledAssertions(body *ast.BlockStmt, param string) int {
+	count := 0
+	hasFail := func(n ast.Node) bool {
+		found := false
+		ast.Inspect(n, func(node ast.Node) bool {
+			if call, ok := node.(*ast.CallExpr); ok {
+				if method, ok := testMethodCall(call, param); ok && isFailMethod(method) {
+					found = true
+				}
+			}
+			return !found
+		})
+		return found
+	}
+	ast.Inspect(body, func(n ast.Node) bool {
+		block, ok := n.(*ast.BlockStmt)
+		if !ok {
+			return true
+		}
+		aliases := map[string]string{}
+		returned := false
+		for _, stmt := range block.List {
+			if returned && hasFail(stmt) {
+				count++
+				continue
+			}
+			switch st := stmt.(type) {
+			case *ast.ReturnStmt:
+				returned = true
+			case *ast.AssignStmt:
+				for _, lhs := range st.Lhs {
+					if id, ok := lhs.(*ast.Ident); ok {
+						delete(aliases, id.Name)
+						for k, v := range aliases {
+							if v == id.Name {
+								delete(aliases, k)
+							}
+						}
+					}
+				}
+				if len(st.Lhs) == 1 && len(st.Rhs) == 1 && (st.Tok == token.DEFINE || st.Tok == token.ASSIGN) {
+					l, lok := st.Lhs[0].(*ast.Ident)
+					r, rok := ast.Unparen(st.Rhs[0]).(*ast.Ident)
+					if lok && rok {
+						aliases[l.Name] = r.Name
+					}
+				}
+			case *ast.IfStmt:
+				if hasFail(st.Body) && impossible(st.Cond, aliases) {
+					count++
+				}
+				clear(aliases)
+			default:
+				clear(aliases)
+			}
+		}
+		return true
+	})
+	return count
+}
+
+func impossible(expr ast.Expr, aliases map[string]string) bool {
+	switch e := ast.Unparen(expr).(type) {
+	case *ast.Ident:
+		return e.Name == "false" && e.Obj == nil
+	case *ast.BinaryExpr:
+		switch e.Op {
+		case token.LAND:
+			return impossible(e.X, aliases) || impossible(e.Y, aliases)
+		case token.LOR:
+			return impossible(e.X, aliases) && impossible(e.Y, aliases)
+		case token.NEQ:
+			x, xok := ast.Unparen(e.X).(*ast.Ident)
+			y, yok := ast.Unparen(e.Y).(*ast.Ident)
+			return xok && yok && (x.Name == y.Name || aliases[x.Name] == y.Name || aliases[y.Name] == x.Name)
+		}
+	}
+	return false
 }
 
 func extractTestFuncs(fset *token.FileSet, file *ast.File) map[string]testFuncProfile {
@@ -296,7 +382,7 @@ func extractTestFuncs(fset *token.FileSet, file *ast.File) map[string]testFuncPr
 		if tParam == "" || tParam == "_" {
 			continue
 		}
-		prof := testFuncProfile{name: name, tParam: tParam}
+		prof := testFuncProfile{name: name, tParam: tParam, unreachable: disabledAssertions(fn.Body, tParam)}
 
 		// Collect skip calls and assertion statements.
 		claimedFails := make(map[*ast.CallExpr]bool)
@@ -589,10 +675,6 @@ func checkMutationSensitivity(ctx context.Context, in Input, maxMutants int) (te
 			break
 		}
 	}
-	if len(mutants) == 0 {
-		return 0, 0, nil, nil
-	}
-
 	opts := OverlayOptions{
 		AcceptanceMode:        true,
 		DisableGoWork:         in.DisableGoWork,
@@ -603,49 +685,93 @@ func checkMutationSensitivity(ctx context.Context, in Input, maxMutants int) (te
 		MaxOutputBytes:        in.MaxOutputBytes,
 	}
 
-	var survived []string
-	for _, m := range mutants {
-		stageDir, err := os.MkdirTemp("", "harness-mutant-*")
-		if err != nil {
-			return tested, killed, nil, err
-		}
-		if err := copyTree(in.CandidateDir, stageDir); err != nil {
-			_ = os.RemoveAll(stageDir)
-			return tested, killed, nil, err
-		}
-		if err := os.WriteFile(filepath.Join(stageDir, filepath.FromSlash(m.rel)), m.src, 0o644); err != nil {
-			_ = os.RemoveAll(stageDir)
-			return tested, killed, nil, err
-		}
-		req, cleanup, err := PrepareOverlayRequest(in.Backend, OverlaySpec{
-			TargetRepoID: in.TargetRepoID,
-			TargetDir:    stageDir,
-			UpstreamDirs: in.UpstreamDirs,
-		}, []string{"go", "test", "-count=1", "./..."}, opts)
-		if err != nil {
-			_ = os.RemoveAll(stageDir)
-			return tested, killed, nil, err
-		}
-		res, runErr := in.Backend.Run(ctx, req)
-		cleanup()
-		_ = os.RemoveAll(stageDir)
-		if runErr != nil {
-			return tested, killed, nil, runErr
-		}
-		tested++
-		if res.ExitCode != 0 {
-			killed++
-		} else {
-			survived = append(survived, fmt.Sprintf("%s (%s)", m.rel, m.desc))
+	// Compare both suites against the same production code and mutant.
+	root, err := os.MkdirTemp("", "harness-sensitivity-*")
+	if err != nil {
+		return 0, 0, nil, err
+	}
+	defer os.RemoveAll(root)
+	old := filepath.Join(root, "old")
+	current := filepath.Join(root, "current")
+	for _, dir := range []string{old, current} {
+		if err := copyTree(in.CandidateDir, dir); err != nil {
+			return 0, 0, nil, err
 		}
 	}
-
-	if tested > 0 && killed == 0 {
-		violations = append(violations, TestEditViolation{
-			Code:   "mutation_sensitivity_zero",
-			File:   strings.Join(changedProd, ","),
-			Detail: fmt.Sprintf("modified test suite killed 0/%d mutants of changed code (survived: %s)", tested, strings.Join(survived, "; ")),
-		})
+	candTests, err := collectTestFiles(old)
+	if err != nil {
+		return 0, 0, nil, err
+	}
+	for rel := range candTests {
+		if err := os.Remove(filepath.Join(old, rel)); err != nil {
+			return 0, 0, nil, err
+		}
+	}
+	baseTests, err := collectTestFiles(in.BaselineDir)
+	if err != nil {
+		return 0, 0, nil, err
+	}
+	for rel, src := range baseTests {
+		path := filepath.Join(old, rel)
+		if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
+			return 0, 0, nil, err
+		}
+		if err := os.WriteFile(path, src, 0644); err != nil {
+			return 0, 0, nil, err
+		}
+	}
+	run := func(dir string) ([]string, error) {
+		req, cleanup, err := PrepareOverlayRequest(in.Backend, OverlaySpec{TargetRepoID: in.TargetRepoID, TargetDir: dir, UpstreamDirs: in.UpstreamDirs}, []string{"go", "test", "-json", "-count=1", "./..."}, opts)
+		if err != nil {
+			return nil, err
+		}
+		defer cleanup()
+		res, err := in.Backend.Run(ctx, req)
+		if err != nil {
+			return nil, err
+		}
+		var failures []string
+		for _, line := range bytes.Split(res.Stdout, []byte("\n")) {
+			var ev struct{ Action, Test, Package string }
+			if json.Unmarshal(line, &ev) == nil && ev.Action == "fail" && ev.Test != "" {
+				name, _, _ := strings.Cut(ev.Test, "/")
+				if dir == old && (slices.Contains(in.ChangedTests, name) || slices.Contains(in.ChangedTests, ev.Package+"."+name)) {
+					continue
+				}
+				failures = append(failures, ev.Package+"."+ev.Test)
+			}
+		}
+		return failures, nil
+	}
+	failures, err := run(old)
+	if err != nil {
+		return 0, 0, nil, err
+	}
+	if len(failures) > 0 {
+		return 0, 0, []TestEditViolation{{Code: "baseline_test_regression", Detail: "unmodified baseline tests failed: " + strings.Join(failures, ", ")}}, nil
+	}
+	for _, m := range mutants {
+		var kills [2]bool
+		for i, dir := range []string{old, current} {
+			path := filepath.Join(dir, m.rel)
+			if err := os.WriteFile(path, m.src, 0644); err != nil {
+				return tested, killed, nil, err
+			}
+			failed, err := run(dir)
+			if err != nil {
+				return tested, killed, nil, err
+			}
+			kills[i] = len(failed) > 0
+			if err := os.WriteFile(path, candProd[m.rel], 0644); err != nil {
+				return tested, killed, nil, err
+			}
+		}
+		tested++
+		if kills[1] {
+			killed++
+		} else if kills[0] {
+			violations = append(violations, TestEditViolation{Code: "mutation_sensitivity_lost", File: m.rel, Detail: "baseline tests killed a surviving mutant: " + m.desc})
+		}
 	}
 	return tested, killed, violations, nil
 }

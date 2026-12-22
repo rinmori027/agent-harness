@@ -31,6 +31,8 @@ const (
 
 // Clause declares one verifiable contract item on an observable boundary.
 type Clause struct {
+	// ChangedTests lists baseline tests whose behavior this approved delta replaces.
+	ChangedTests []string   `json:"changed_tests,omitempty"`
 	Level        string     `json:"level,omitempty"`
 	ID           string     `json:"id"`
 	Kind         ClauseKind `json:"kind"`

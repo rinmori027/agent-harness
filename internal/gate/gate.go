@@ -74,6 +74,7 @@ type Input struct {
 	// Verification mainline extensions (all opt-in; empty preserves legacy defaults).
 	Phase        EvalPhase
 	LeakLiterals []string
+	ChangedTests []string
 }
 
 // Outcome is the structured result returned by one Gate.

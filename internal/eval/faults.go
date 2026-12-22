@@ -931,7 +931,7 @@ func runFaultTestEditCheck(ctx context.Context, fctx FaultCheckContext) (FaultCh
 	var details []string
 	detected := false
 	for _, repoID := range fctx.ManagedRepos {
-		out, err := (gate.TestEditGate{}).Run(ctx, gate.Input{
+		out, err := (gate.TestEditGate{CheckMutationSensitivity: true}).Run(ctx, gate.Input{UpstreamDirs: otherRepos(fctx.CandidateWS.Repos, repoID), GoCacheSeedDir: fctx.GoCacheSeedDir,
 			Backend:      fctx.Backend,
 			TargetRepoID: repoID,
 			BaselineDir:  fctx.BaselineWS.Repos[repoID],

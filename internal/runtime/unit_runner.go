@@ -233,6 +233,13 @@ func (c *Coordinator) executeUnitAttempt(ctx context.Context, u unitRunRequest) 
 			}
 			if vc != nil {
 				in.LeakLiterals = vc.LeakLiterals
+				if activeSpec != nil && activeSpec.Approved {
+					for _, cl := range activeSpec.Clauses {
+						if cl.Kind == changespec.KindDelta && slices.Contains(cl.Scope, m.RepoID) {
+							in.ChangedTests = append(in.ChangedTests, cl.ChangedTests...)
+						}
+					}
+				}
 			}
 			gateStart := time.Now()
 			rep, err := gate.RunPipeline(ctx, in, gList)

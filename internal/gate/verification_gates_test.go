@@ -213,3 +213,49 @@ func TestGatesForOptions_JudgeOnlyFrozenBehavior(t *testing.T) {
 		t.Fatalf("unchanged repo with mutation sensitivity failed: out=%+v err=%v", out, err)
 	}
 }
+
+func TestDisabledAssertions(t *testing.T) {
+	base, cand := t.TempDir(), t.TempDir()
+	write := func(dir, body string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(dir, "x_test.go"), []byte("package p\nimport \"testing\"\nfunc TestValue(t *testing.T){got:=value();"+body+"}"), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(base, "want:=expected();if got!=want{t.Fatal(got)}")
+	for _, body := range []string{"want:=expected();if got!=want && false{t.Fatal(got)}", "want:=got;if got!=want{t.Fatal(got)}", "want:=expected();return;if got!=want{t.Fatal(got)}"} {
+		write(cand, body)
+		rep, err := gate.AnalyzeTestEdits(base, cand)
+		if err != nil || len(rep.Violations) == 0 {
+			t.Fatalf("missed %s: %v", body, err)
+		}
+	}
+}
+
+func TestMutationLossAndBaselineReplay(t *testing.T) {
+	base, cand := t.TempDir(), t.TempDir()
+	write := func(dir, file, src string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(dir, file), []byte(src), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, dir := range []string{base, cand} {
+		write(dir, "go.mod", "module example.org/p\n\ngo 1.25.0\n")
+	}
+	prod := "package p\nfunc value(x int)bool{return x==1 || x==2}"
+	test := "package p\nimport \"testing\"\nfunc TestValue(t *testing.T){if !value(1)||!value(2){t.Fatal()}}"
+	write(base, "p.go", prod)
+	write(cand, "p.go", prod+"\n")
+	write(base, "p_test.go", test)
+	write(cand, "p_test.go", strings.Replace(test, "value(2)", "value(1)", 1))
+	in := gate.Input{Backend: execution.Local{}, TargetRepoID: "p", BaselineDir: base, CandidateDir: cand}
+	check := gate.TestEditGate{CheckMutationSensitivity: true, MaxMutants: 2}
+	for _, expected := range []string{"surviving mutant", "baseline tests failed"} {
+		out, err := check.Run(t.Context(), in)
+		if err != nil || out.Status == gate.StatusPass || !strings.Contains(out.Diagnostics[0].Message, expected) {
+			t.Fatalf("expected %q: %+v %v", expected, out, err)
+		}
+		write(cand, "p.go", strings.Replace(prod, "x==2", "x==3", 1))
+	}
+}

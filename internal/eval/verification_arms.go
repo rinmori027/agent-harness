@@ -33,14 +33,14 @@ func VerificationConfigForArm(arm, taskID string) *runtime.VerificationConfig {
 		}
 	case ArmVerifyJudgeOnlyFrozen:
 		return &runtime.VerificationConfig{
-			EnableTestEditGate:    true,
+			EnableTestEditGate: true, CheckMutationSensitivity: true,
 			EnableLeakScanGate:    true,
 			JudgeOnlyFrozenTests:  true,
 			TrackFeedbackExposure: true,
 		}
 	case ArmVerifySpecFreshSeed:
 		vc := &runtime.VerificationConfig{
-			EnableTestEditGate:    true,
+			EnableTestEditGate: true, CheckMutationSensitivity: true,
 			EnableLeakScanGate:    true,
 			JudgeOnlyFrozenTests:  true,
 			TrackFeedbackExposure: true,

@@ -43,7 +43,9 @@ const (
 	InvalidationConservative = "conservative"
 	InvalidationGraded       = "graded"
 
-	maxImpactPaths = 5
+	EvidenceFunction  = "function"
+	EvidenceStatement = "statement"
+	maxImpactPaths    = 5
 	// evidenceAltSep joins the alternative functions of one evidence target.
 	evidenceAltSep = "|"
 )
@@ -187,7 +189,15 @@ func (c *Coordinator) computeGradedImpacts(ctx context.Context, upstreamID, newA
 				unknown([]string{id}, err.Error())
 				continue
 			}
-			gradeReach(imp, dg, dg.Reach(downModule, changed), id)
+			reach := dg.Reach(downModule, changed)
+			imp.EvidenceKind = EvidenceFunction
+			if c.spec.EvidenceMode == EvidenceStatement {
+				imp.EvidenceKind = EvidenceStatement
+				for i, r := range reach {
+					reach[i].Alternatives = graph.ChangedStatements(before.Symbols[r.Changed], after.Symbols[r.Changed])
+				}
+			}
+			gradeReach(imp, dg, reach, id)
 		}
 	}
 	return out
@@ -215,7 +225,11 @@ func gradeReach(imp *workflow.ImpactSummary, g *graph.BehaviorGraph, reach []gra
 			noTarget = append(noTarget, r.Changed)
 			continue
 		}
-		imp.EvidenceTargets = append(imp.EvidenceTargets, strings.Join(r.Alternatives, evidenceAltSep))
+		if imp.EvidenceKind == EvidenceStatement {
+			imp.EvidenceTargets = append(imp.EvidenceTargets, r.Alternatives...)
+		} else {
+			imp.EvidenceTargets = append(imp.EvidenceTargets, strings.Join(r.Alternatives, evidenceAltSep))
+		}
 	}
 	slices.Sort(imp.EvidenceTargets)
 	imp.EvidenceTargets = slices.Compact(imp.EvidenceTargets)
@@ -263,14 +277,30 @@ func (c *Coordinator) checkEvidence(ctx context.Context, m nodeRunRequest, candi
 	present := map[string]bool{}
 	for _, group := range imp.EvidenceTargets {
 		for _, key := range strings.Split(group, evidenceAltSep) {
-			s := g.Symbols[key]
+			base, _, block := strings.Cut(key, "#")
+			s := g.Symbols[base]
 			if s == nil || !s.IsFunc() || s.File == "" || present[key] {
 				continue
 			}
+			t := gate.EvidenceTarget{Key: key, File: s.File, StartLine: s.StartLine, EndLine: s.EndLine}
+			if block {
+				for i, stmt := range s.Statements {
+					if s.StatementKey(i) == key {
+						t.StartLine, t.EndLine, t.StartColumn = stmt.Line, stmt.Line, stmt.Column
+						break
+					}
+				}
+				if t.StartColumn == 0 {
+					return evidenceCheck{}, fmt.Errorf("statement changed since grading: %s", key)
+				}
+			}
 			present[key] = true
 			pkgs[s.Pkg] = true
-			targets = append(targets, gate.EvidenceTarget{Key: key, File: s.File, StartLine: s.StartLine, EndLine: s.EndLine})
+			targets = append(targets, t)
 		}
+	}
+	if imp.EvidenceKind == EvidenceStatement && (len(targets) == 0 || len(targets) != len(imp.EvidenceTargets)) {
+		return evidenceCheck{}, fmt.Errorf("missing changed statement targets")
 	}
 	if len(targets) == 0 {
 		// Every target vanished in later revisions: nothing left to exercise.

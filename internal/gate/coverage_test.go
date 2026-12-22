@@ -75,3 +75,14 @@ func TestParseCoverProfile(t *testing.T) {
 		t.Fatal("garbage must not parse")
 	}
 }
+
+func TestSameLineBranchCoverage(t *testing.T) {
+	blocks, err := gate.ParseCoverProfile([]byte("mode: set\na.go:4.1,4.15 1 1\na.go:4.15,4.30 1 0\na.go:4.31,4.40 1 1\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := gate.CoveredTargets(blocks, []gate.EvidenceTarget{{Key: "error", File: "a.go", StartLine: 4, EndLine: 4, StartColumn: 16}})
+	if got["error"] {
+		t.Fatal("adjacent blocks credited an unexecuted return")
+	}
+}

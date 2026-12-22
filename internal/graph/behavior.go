@@ -50,9 +50,10 @@ type BehaviorSymbol struct {
 	// Pkg is the import path of the declaring package.
 	Pkg string `json:"pkg"`
 	// File is the coverage-profile style file name (import path + "/" + base).
-	File      string `json:"file,omitempty"`
-	StartLine int    `json:"start_line,omitempty"`
-	EndLine   int    `json:"end_line,omitempty"`
+	File       string      `json:"file,omitempty"`
+	Statements []Statement `json:"-"`
+	StartLine  int         `json:"start_line,omitempty"`
+	EndLine    int         `json:"end_line,omitempty"`
 }
 
 // IsFunc reports whether the symbol has executable statements of its own.
@@ -254,7 +255,7 @@ func (g *BehaviorGraph) addPackage(p *packages.Package, pkgModule map[string]str
 					key, kind = memberSymbolKey(p.PkgPath, named.Obj().Name(), d.Name.Name), "method"
 
 				}
-				add(&BehaviorSymbol{Key: key, Kind: kind, Hash: hashString(text), File: file, StartLine: sl, EndLine: el}, refsIn(d))
+				add(&BehaviorSymbol{Key: key, Kind: kind, Statements: statements(p.Fset, info, d), Hash: hashString(text), File: file, StartLine: sl, EndLine: el}, refsIn(d))
 				pkgSymbols = append(pkgSymbols, key)
 			case *ast.GenDecl:
 				for _, spec := range d.Specs {

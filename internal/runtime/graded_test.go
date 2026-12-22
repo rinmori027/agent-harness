@@ -215,3 +215,28 @@ func TestRuntime_GradedInvalidationCutoffEvidenceAndReview(t *testing.T) {
 		t.Fatalf("invariants: %v", v)
 	}
 }
+
+func TestStatementEvidenceRejectsUntestedBranch(t *testing.T) {
+	ctx := context.Background()
+	dirs, rev := buildGradedFixture(t)
+	branch := strings.Replace(gradedCoreGreet, "return DefaultPrefix", `if name == "" { return "missing" }; return DefaultPrefix`, 1)
+	spec := runtime.ChangeSetSpec{ID: "branch", StateDir: filepath.Join(t.TempDir(), "state"), Invalidation: runtime.InvalidationGraded, EvidenceMode: runtime.EvidenceStatement, Repos: []runtime.RepoSource{
+		{ID: "core-lib", Kind: workflow.KindExternal, Dir: dirs["core-lib"], TargetDir: rev(branch)},
+		{ID: "helper-lib", Kind: workflow.KindAgentManaged, Dir: dirs["helper-lib"]},
+	}}
+	c, err := runtime.Open(ctx, spec, runtime.Options{Backend: execution.Local{}, ModelFactory: func(string, int) (agent.Model, error) { return &scriptedModel{profile: testBudgetProfile()}, nil }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	if st, err := c.Run(ctx); err != nil || !workflow.AllReadyForRelease(st) {
+		t.Fatalf("%v %+v", err, st.Nodes["helper-lib"])
+	}
+	if err := c.IngestUpstreamRevision(ctx, "core-lib", rev(strings.Replace(branch, "missing", "empty", 1)), ""); err != nil {
+		t.Fatal(err)
+	}
+	st, err := c.Run(ctx)
+	if n := st.Nodes["helper-lib"]; err != nil || n.Status != workflow.StatusNeedsAttention || !strings.Contains(n.AttentionReason, "not executed") {
+		t.Fatalf("%v %+v", err, n)
+	}
+}

@@ -14,10 +14,11 @@ import (
 // evidence that a behavior change it is exposed to was exercised. File is the
 // coverage-profile file name (import path + "/" + base name).
 type EvidenceTarget struct {
-	Key       string
-	File      string
-	StartLine int
-	EndLine   int
+	Key         string
+	File        string
+	StartColumn int
+	StartLine   int
+	EndLine     int
 }
 
 // EvidenceResult reports which targets the candidate's tests executed.
@@ -79,10 +80,12 @@ func CoverageEvidence(ctx context.Context, in Input, coverPkgs []string, targets
 
 // CoverBlock is one line of a Go coverage profile.
 type CoverBlock struct {
-	File      string
-	StartLine int
-	EndLine   int
-	Count     int
+	File        string
+	StartColumn int
+	StartLine   int
+	EndLine     int
+	EndColumn   int
+	Count       int
 }
 
 // ParseCoverProfile parses `go test -coverprofile` output ("mode:" header
@@ -110,13 +113,17 @@ func ParseCoverProfile(data []byte) ([]CoverBlock, error) {
 		if !ok {
 			return nil, fmt.Errorf("malformed coverage range %q", fields[0])
 		}
-		sl, err1 := strconv.Atoi(strings.SplitN(start, ".", 2)[0])
-		el, err2 := strconv.Atoi(strings.SplitN(end, ".", 2)[0])
+		slStr, scStr, _ := strings.Cut(start, ".")
+		elStr, ecStr, _ := strings.Cut(end, ".")
+		sl, err1 := strconv.Atoi(slStr)
+		startCol, err4 := strconv.Atoi(scStr)
+		endCol, err5 := strconv.Atoi(ecStr)
+		el, err2 := strconv.Atoi(elStr)
 		cnt, err3 := strconv.Atoi(fields[2])
-		if err1 != nil || err2 != nil || err3 != nil {
+		if err1 != nil || err2 != nil || err3 != nil || err4 != nil || err5 != nil || startCol < 1 || endCol < 1 {
 			return nil, fmt.Errorf("malformed coverage line %q", line)
 		}
-		out = append(out, CoverBlock{File: line[:colon], StartLine: sl, EndLine: el, Count: cnt})
+		out = append(out, CoverBlock{File: line[:colon], StartLine: sl, EndLine: el, StartColumn: startCol, EndColumn: endCol, Count: cnt})
 	}
 	if err := sc.Err(); err != nil {
 		return nil, err
@@ -134,6 +141,9 @@ func CoveredTargets(blocks []CoverBlock, targets []EvidenceTarget) map[string]bo
 	for _, t := range targets {
 		out[t.Key] = false
 		for _, b := range blocks {
+			if t.StartColumn > 0 && ((b.StartLine == t.StartLine && b.StartColumn > t.StartColumn) || (b.EndLine == t.StartLine && b.EndColumn <= t.StartColumn)) {
+				continue
+			}
 			if b.Count > 0 && b.File == t.File && b.StartLine <= t.EndLine && b.EndLine >= t.StartLine {
 				out[t.Key] = true
 				break

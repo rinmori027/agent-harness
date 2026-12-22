@@ -206,3 +206,20 @@ func (*Concrete) Run(input int) int {
 		t.Fatal("missing direct call")
 	}
 }
+
+func TestChangedStatementTargetsOnlyErrorBranch(t *testing.T) {
+	root, ws := behaviorFixture(t)
+	get := func(msg string) *BehaviorSymbol {
+		dir := sdkVariant(t, root, msg, "return 10", `if Limit == 0 { panic("`+msg+`") }; return 10`)
+		g, err := BuildBehaviorGraph(context.Background(), ws(dir)[0], ws(dir), true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return g.Symbols["example.com/sdk.rate"]
+	}
+	a, b := get("old"), get("new")
+	got := ChangedStatements(a, b)
+	if len(got) != 1 || got[0] != b.StatementKey(1) {
+		t.Fatalf("%v %+v", got, b.Statements)
+	}
+}

@@ -72,6 +72,7 @@ type ImpactSummary struct {
 	BehaviorReached []string `json:"behavior_reached,omitempty"`
 	// EvidenceTargets are the functions the downstream's tests must execute for
 	// a green re-verification to count as evidence about the changed behavior.
+	EvidenceKind    string   `json:"evidence_kind,omitempty"`
 	EvidenceTargets []string `json:"evidence_targets,omitempty"`
 	// Paths explain the reach (downstream symbol -> ... -> changed symbol).
 	Paths []string `json:"paths,omitempty"`
@@ -148,6 +149,9 @@ func mergeImpact(prev, next *ImpactSummary) *ImpactSummary {
 	m.HasSemanticRisk = prev.HasSemanticRisk || next.HasSemanticRisk
 	if gradeRank(prev.Grade) > gradeRank(next.Grade) {
 		m.Grade = prev.Grade
+	}
+	if gradeRank(prev.Grade) > gradeRank(next.Grade) {
+		m.EvidenceKind = prev.EvidenceKind
 	}
 	m.Cutoff = false
 	if prev.Summary != "" && prev.Summary != next.Summary {

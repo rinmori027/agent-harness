@@ -149,6 +149,7 @@ type ChangeSetSpec struct {
 	// none is cut off without gates, behavior needs coverage evidence). See
 	// graded.go.
 	Invalidation string `json:"invalidation,omitempty"`
+	EvidenceMode string `json:"evidence_mode,omitempty"`
 	// Verification optionally enables scalable-verification gates, leakage
 	// accounting (I10), ChangeSpec execution, breaker agent, and risk triage.
 	Verification *VerificationConfig `json:"verification,omitempty"`
@@ -250,6 +251,11 @@ func (s *ChangeSetSpec) Validate() error {
 	case "", SpeculationOff, SpeculationInterfaceFirst:
 	default:
 		return fmt.Errorf("spec.speculation %q must be %s or %s", s.Speculation, SpeculationOff, SpeculationInterfaceFirst)
+	}
+	switch s.EvidenceMode {
+	case "", EvidenceFunction, EvidenceStatement:
+	default:
+		return fmt.Errorf("invalid evidence_mode %q", s.EvidenceMode)
 	}
 	switch s.Invalidation {
 	case "", InvalidationConservative, InvalidationGraded:

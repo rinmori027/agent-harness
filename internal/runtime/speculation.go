@@ -33,6 +33,7 @@ import (
 //     exactly which exported symbols changed after it speculated.
 
 const (
+	PublicationStaged         = "staged"
 	SpeculationOff            = "off"
 	SpeculationInterfaceFirst = "interface_first"
 
@@ -257,3 +258,5 @@ func sortedPinKeys(m map[string]workflow.SpecPin) []string {
 	slices.Sort(out)
 	return out
 }
+
+const interfaceStagePrompt = `INTERFACE-FIRST: In this first submission change only the exported API and the minimum call sites needed for compilation. Use compiling stubs for unfinished behavior. Do not implement the full change or run the test suite yet. Stop when the API builds. The harness will compile and publish it automatically, then request implementation in this conversation.`

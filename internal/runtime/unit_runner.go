@@ -502,7 +502,8 @@ func (c *Coordinator) executeUnitAttempt(ctx context.Context, u unitRunRequest) 
 		tools = append(tools, reportSpecGapSpec())
 	}
 	publisher := len(lead.InterfaceFor) > 0
-	if publisher {
+	staged := publisher && c.spec.InterfacePublication == PublicationStaged
+	if publisher && !staged {
 		inner = &interfaceExecutor{inner: inner, publish: func(pctx context.Context) (string, bool, error) {
 			return c.publishUnitInterface(pctx, u, ws, memberUp)
 		}}
@@ -517,7 +518,9 @@ func (c *Coordinator) executeUnitAttempt(ctx context.Context, u unitRunRequest) 
 	} else {
 		userPrompt = fmt.Sprintf("Adapt repository %q to the updated upstream contracts and ensure all builds and tests pass.", lead.RepoID)
 	}
-	if publisher {
+	if staged {
+		userPrompt += "\n\n" + interfaceStagePrompt
+	} else if publisher {
 		baseSystem += "\n\n" + interfaceFirstPrompt(lead.InterfaceFor)
 	}
 	if basis := unitSpecBasis(u); len(basis) > 0 {
@@ -536,7 +539,13 @@ func (c *Coordinator) executeUnitAttempt(ctx context.Context, u unitRunRequest) 
 	}
 
 	// Resume from an interrupted Continuation (mid-round or between rounds).
-	startRound := 1
+	// Round zero is a compile-only submission. Its checkpoint cannot be
+	// mistaken for a completed implementation when a worker is restarted.
+	firstRound := 1
+	if staged {
+		firstRound = 0
+	}
+	startRound := firstRound
 	skipLLMFirstRound := false
 	var resumeCont *agent.Continuation
 	if lead.ResumeCP != nil && lead.ResumeCP.ContinuationCAS != "" {
@@ -553,18 +562,18 @@ func (c *Coordinator) executeUnitAttempt(ctx context.Context, u unitRunRequest) 
 			if cont, err = agent.ResolveModelInterruption(cont); err != nil {
 				return unitOutcome{}, fmt.Errorf("resolve model interruption: %w", err)
 			}
-			startRound = max(1, lead.ResumeCP.Round)
+			startRound = max(firstRound, lead.ResumeCP.Round)
 			resumeCont = &cont
 		case agent.PhaseToolInFlight:
 			// Workspace was restored to the exact pre-tool snapshot, so replay is safe.
 			if cont, err = agent.ResolveToolInterruption(cont); err != nil {
 				return unitOutcome{}, fmt.Errorf("resolve tool interruption: %w", err)
 			}
-			startRound = max(1, lead.ResumeCP.Round)
+			startRound = max(firstRound, lead.ResumeCP.Round)
 			resumeCont = &cont
 		case agent.PhaseDone:
-			cpRound := max(1, lead.ResumeCP.Round)
-			if failed, fb := unitGateFailedAt(u, cpRound); failed {
+			cpRound := max(firstRound, lead.ResumeCP.Round)
+			if failed, fb := unitGateFailedAt(u, cpRound); cpRound > 0 && failed {
 				// Round cpRound finished and failed its gates before the crash.
 				startRound = cpRound + 1
 				history = append(sanitizeHistoryForNextRound(cont.Result.Messages), agent.Message{
@@ -578,7 +587,7 @@ func (c *Coordinator) executeUnitAttempt(ctx context.Context, u unitRunRequest) 
 				history = sanitizeHistoryForNextRound(cont.Result.Messages)
 			}
 		default:
-			startRound = max(1, lead.ResumeCP.Round)
+			startRound = max(firstRound, lead.ResumeCP.Round)
 			resumeCont = &cont
 		}
 	}
@@ -594,6 +603,7 @@ func (c *Coordinator) executeUnitAttempt(ctx context.Context, u unitRunRequest) 
 	}
 	var lastFeedback string
 
+	var publisherModel agent.Model
 	for round := startRound; round <= c.spec.MaxRoundsPerNode; round++ {
 		if err := ctx.Err(); err != nil {
 			return unitOutcome{}, err
@@ -610,9 +620,16 @@ func (c *Coordinator) executeUnitAttempt(ctx context.Context, u unitRunRequest) 
 					history[0].Content = contextmgr.BuildSystemPrefix(baseSystem, target, migrationContract, freshSites)
 				}
 			}
-			managedModel, err := c.unitModel(ctx, lead, round, ctxMgr)
-			if err != nil {
-				return unitOutcome{}, err
+			managedModel := publisherModel
+			if managedModel == nil {
+				managedModel, err = c.unitModel(ctx, lead, round, ctxMgr)
+				if err != nil {
+					return unitOutcome{}, err
+				}
+			}
+			publisherModel = nil
+			if round == 0 {
+				publisherModel = managedModel
 			}
 			curRound := round
 			loop := agent.Loop{
@@ -658,6 +675,19 @@ func (c *Coordinator) executeUnitAttempt(ctx context.Context, u unitRunRequest) 
 			}
 		}
 
+		if round == 0 {
+			msg, ok, err := c.publishUnitInterface(ctx, u, ws, memberUp)
+			if err != nil {
+				return unitOutcome{}, err
+			}
+			if !ok {
+				// A broken stub must never become a speculation source. Continue
+				// without overlap so a compile failure cannot block normal repair.
+				msg += "\nProceed without publication. Fix the errors and complete the implementation and tests now."
+			}
+			history = append(sanitizeHistoryForNextRound(resMessages), agent.Message{Role: agent.RoleUser, Content: msg})
+			continue
+		}
 		// Independent verification of EVERY member (never trusting the agent).
 		passed, feedback, evRefs, humanAttn, err := runGates(round, gate.PhaseRepair)
 		if err != nil {

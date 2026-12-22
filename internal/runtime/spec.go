@@ -141,7 +141,8 @@ type ChangeSetSpec struct {
 	// is verified) or "interface_first" (upstreams publish a compiling
 	// interface early; downstreams start speculatively against it). See
 	// speculation.go.
-	Speculation string `json:"speculation,omitempty"`
+	Speculation          string `json:"speculation,omitempty"`
+	InterfacePublication string `json:"interface_publication,omitempty"`
 	// Invalidation selects how an upstream revision invalidates verified (or
 	// speculative) downstreams: "conservative" (default: every downstream is
 	// re-verified; exported-API overlap needs review) or "graded" (symbol-level
@@ -246,6 +247,15 @@ func (s *ChangeSetSpec) Validate() error {
 	}
 	if s.MaxUnitRepos < 0 {
 		return errors.New("spec.max_unit_repos must be >= 0")
+	}
+	switch s.InterfacePublication {
+	case "", "manual":
+	case PublicationStaged:
+		if s.Speculation != SpeculationInterfaceFirst {
+			return fmt.Errorf("staged publication requires interface_first speculation")
+		}
+	default:
+		return fmt.Errorf("invalid interface_publication %q", s.InterfacePublication)
 	}
 	switch s.Speculation {
 	case "", SpeculationOff, SpeculationInterfaceFirst:

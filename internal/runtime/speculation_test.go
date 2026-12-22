@@ -313,3 +313,44 @@ func TestRuntime_InterfaceFirstSpeculationMissRepairsWithInterfaceDiff(t *testin
 		t.Fatal("verification must clear SpecMisses")
 	}
 }
+
+func TestStagedInterfacePublication(t *testing.T) {
+	ctx := context.Background()
+	spec := speculationSpec(t, "staged")
+	spec.InterfacePublication = runtime.PublicationStaged
+	started := make(chan struct{})
+	c, err := runtime.Open(ctx, spec, runtime.Options{Backend: execution.Local{}, ModelFactory: func(id string, attempt int) (agent.Model, error) {
+		if id == "app-svc" {
+			if attempt == 1 {
+				close(started)
+			}
+			return &scriptedModel{profile: testBudgetProfile(), steps: []func([]agent.Message) (agent.Reply, error){
+				func([]agent.Message) (agent.Reply, error) { return reply(appSpeculativeEdits()...) },
+			}}, nil
+		}
+		return &scriptedModel{profile: testBudgetProfile(), steps: []func([]agent.Message) (agent.Reply, error){
+			func([]agent.Message) (agent.Reply, error) {
+				return reply(replaceCall("stub", "helper.go", helperV1, helperStub), replaceCall("test", "helper_test.go", helperTestV1, helperTestV2))
+			},
+			func([]agent.Message) (agent.Reply, error) {
+				return agent.Reply{Content: "API ready", Finish: agent.FinishStop}, nil
+			},
+			func(msgs []agent.Message) (agent.Reply, error) {
+				select {
+				case <-started:
+				case <-time.After(time.Minute):
+					return agent.Reply{}, fmt.Errorf("downstream did not start")
+				}
+				return reply(replaceCall("impl", "helper.go", helperStub, helperImpl))
+			},
+		}}, nil
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	st, err := c.Run(ctx)
+	if err != nil || !workflow.AllReadyForRelease(st) || st.Speculation == nil || st.Speculation.Confirmed != 1 {
+		t.Fatalf("%v %+v %+v", err, st.Speculation, st.Nodes["helper-lib"])
+	}
+}

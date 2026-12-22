@@ -79,7 +79,7 @@ Usage:
   harness eval    --spec-sim [--out <dir>] [--unsafe-local]
   harness eval    --cascading [--tasks all|C01,C02] [--arms runtime,single,adaptive,spec,adaptive_spec,spec_graded] [--repeats 5] [--budget 44] [--concurrency 3] [--out <dir>] [--unsafe-local]
   harness eval    --faults [--tasks all|T01,T02,T06,T08,T10] [--checks purity,go_test,frozen_tests,contract,test_edit,leak_scan,spec] [--concurrency 4] [--out <dir>] [--unsafe-local]
-  harness eval    --triage [--concurrency 4] [--out <dir>] [--unsafe-local]
+  harness eval    --triage [--trials <report,...>] [--audit-state <dir,...>] [--out <dir>]
 
 Environment (.env supported automatically):
   DEEPSEEK_API_KEY   DeepSeek API key (required for provider=deepseek)
@@ -452,6 +452,8 @@ func sortedStringKeys[V any](m map[string]V) []string {
 func cmdEval(ctx context.Context, args []string) error {
 	fs := flag.NewFlagSet("eval", flag.ContinueOnError)
 	faultsMode := fs.Bool("faults", false, "run deterministic verification fault-corpus detection matrix")
+	trialReports := fs.String("trials", "", "comma-separated eval_report.json paths for triage")
+	auditStates := fs.String("audit-state", "", "comma-separated ChangeSet state directories for triage")
 	triageMode := fs.Bool("triage", false, "run deterministic residual-risk triage calibration & tradeoff curve")
 	verifySpecMode := fs.Bool("verify-spec", false, "run real-model information-isolated Spec Agent eval (V-H3/V-H4)")
 	verifyBreakerMode := fs.Bool("verify-breaker", false, "run real-model Breaker Agent eval on references & escaped faults (V-H6)")
@@ -479,6 +481,19 @@ func cmdEval(ctx context.Context, args []string) error {
 		return err
 	}
 
+	if *triageMode {
+		cal, err := eval.RunTriageCalibration(ctx, *trialReports, *auditStates)
+		if err != nil {
+			return err
+		}
+		jsonPath, mdPath, err := eval.WriteCalibrationReport(*outDir, cal)
+		if err != nil {
+			return err
+		}
+		fmt.Print(runtime.FormatCalibrationMarkdown(cal))
+		fmt.Fprintf(os.Stderr, "\nSaved risk triage calibration reports:\n  JSON: %s\n  MD:   %s\n", jsonPath, mdPath)
+		return nil
+	}
 	var arms []string
 	for _, tok := range strings.Split(*armsFlag, ",") {
 		switch strings.ToLower(strings.TrimSpace(tok)) {
@@ -598,20 +613,6 @@ func cmdEval(ctx context.Context, args []string) error {
 		}
 		fmt.Print(eval.FormatFaultMatrixMarkdown(rep))
 		fmt.Fprintf(os.Stderr, "\nSaved fault detection matrix reports:\n  JSON: %s\n  MD:   %s\n", jsonPath, mdPath)
-		return nil
-	}
-
-	if *triageMode {
-		cal, err := eval.RunCorpusTriageCalibration(ctx, backend, max(1, *concurrency))
-		if err != nil {
-			return err
-		}
-		jsonPath, mdPath, err := eval.WriteCalibrationReport(*outDir, cal)
-		if err != nil {
-			return err
-		}
-		fmt.Print(runtime.FormatCalibrationMarkdown(cal))
-		fmt.Fprintf(os.Stderr, "\nSaved risk triage calibration reports:\n  JSON: %s\n  MD:   %s\n", jsonPath, mdPath)
 		return nil
 	}
 

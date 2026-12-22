@@ -82,16 +82,16 @@ func ArmGranularity(arm string) (string, bool) {
 
 // RunConfig controls a fair multi-repo A/B evaluation run.
 type RunConfig struct {
-	Backend               execution.Executor
-	ModelFactory          func() (agent.Model, error)
-	Tasks                 []TaskSpec
-	Arms                  []string // defaults to [ArmBaseline, ArmRuntime]
-	Repeats               int      // defaults to 1
-	TotalModelCallBudget  int      // equal call cap shared by both Arm A and Arm B (default 24)
-	MaxRounds             int      // equal max verification-repair rounds for both arms (default 3)
-	Concurrency           int      // runtime DAG concurrency (default 2)
-	TimeoutPerRun         time.Duration
-	Progress              func(msg string)
+	Backend              execution.Executor
+	ModelFactory         func() (agent.Model, error)
+	Tasks                []TaskSpec
+	Arms                 []string // defaults to [ArmBaseline, ArmRuntime]
+	Repeats              int      // defaults to 1
+	TotalModelCallBudget int      // equal call cap shared by both Arm A and Arm B (default 24)
+	MaxRounds            int      // equal max verification-repair rounds for both arms (default 3)
+	Concurrency          int      // runtime DAG concurrency (default 2)
+	TimeoutPerRun        time.Duration
+	Progress             func(msg string)
 }
 
 // DeepSeek published token pricing (USD per 1M tokens) used to compute
@@ -123,25 +123,25 @@ func EstimateCacheAdjustedCostUSD(inputTokens, outputTokens, cacheHitTokens, cac
 
 // TrialResult records exact end-to-end metrics for one (task, arm, repeat) run.
 type TrialResult struct {
-	TaskID              string  `json:"task_id"`
-	TaskTitle           string  `json:"task_title"`
-	Arm                 string  `json:"arm"`
-	Repeat              int     `json:"repeat"`
-	OverlayPassed       bool    `json:"overlay_passed"`
-	GoWorkOffPassed     bool    `json:"gowork_off_passed"`
-	IntegrationPassed   bool    `json:"integration_passed"`
-	AllPassed           bool    `json:"all_passed"`
-	LLMCalls            int     `json:"llm_calls"`
-	InputTokens         int64   `json:"input_tokens"`
-	OutputTokens        int64   `json:"output_tokens"`
-	TotalTokens         int64   `json:"total_tokens"`
-	CacheHitTokens      int64   `json:"cache_hit_tokens"`
-	CacheMissTokens     int64   `json:"cache_miss_tokens"`
-	CacheHitRate        float64 `json:"cache_hit_rate"`
-	EstimatedCostUSD    float64 `json:"estimated_cost_usd"`
-	InfraRetries        int     `json:"infra_retries,omitempty"`
-	DurationSeconds     float64 `json:"duration_seconds"`
-	Error               string  `json:"error,omitempty"`
+	TaskID            string  `json:"task_id"`
+	TaskTitle         string  `json:"task_title"`
+	Arm               string  `json:"arm"`
+	Repeat            int     `json:"repeat"`
+	OverlayPassed     bool    `json:"overlay_passed"`
+	GoWorkOffPassed   bool    `json:"gowork_off_passed"`
+	IntegrationPassed bool    `json:"integration_passed"`
+	AllPassed         bool    `json:"all_passed"`
+	LLMCalls          int     `json:"llm_calls"`
+	InputTokens       int64   `json:"input_tokens"`
+	OutputTokens      int64   `json:"output_tokens"`
+	TotalTokens       int64   `json:"total_tokens"`
+	CacheHitTokens    int64   `json:"cache_hit_tokens"`
+	CacheMissTokens   int64   `json:"cache_miss_tokens"`
+	CacheHitRate      float64 `json:"cache_hit_rate"`
+	EstimatedCostUSD  float64 `json:"estimated_cost_usd"`
+	InfraRetries      int     `json:"infra_retries,omitempty"`
+	DurationSeconds   float64 `json:"duration_seconds"`
+	Error             string  `json:"error,omitempty"`
 	// Runtime arms: the work-unit decomposition actually used.
 	Granularity string              `json:"granularity,omitempty"`
 	AgentUnits  int                 `json:"agent_units,omitempty"` // number of agent sessions (work units)
@@ -153,6 +153,7 @@ type TrialResult struct {
 	Invalidation      string                      `json:"invalidation,omitempty"`
 	InvalidationStats *workflow.InvalidationStats `json:"invalidation_stats,omitempty"`
 	// Verification mainline metrics (V-H5 generalization gap & leakage ledger).
+	ApprovedSpec        bool                      `json:"approved_spec,omitempty"`
 	FeedbackExposures   int                       `json:"feedback_exposures,omitempty"`
 	NeedsAttentionCount int                       `json:"needs_attention_count,omitempty"`
 	MaxNodeRounds       int                       `json:"max_node_rounds,omitempty"`
@@ -518,10 +519,10 @@ func runRuntimeTrial(ctx context.Context, cfg RunConfig, task TaskSpec, repeat i
 	start := time.Now()
 	granularity, _ := ArmGranularity(arm)
 	tr := TrialResult{
-		TaskID:      task.ID,
-		TaskTitle:   task.Title,
-		Arm:         arm,
-		Repeat:      repeat,
+		TaskID:       task.ID,
+		TaskTitle:    task.Title,
+		Arm:          arm,
+		Repeat:       repeat,
 		Granularity:  granularity,
 		Speculation:  ArmSpeculation(arm),
 		Invalidation: ArmInvalidation(arm),
@@ -681,6 +682,9 @@ func runRuntimeTrial(ctx context.Context, cfg RunConfig, task TaskSpec, repeat i
 				failedNodes = append(failedNodes, fmt.Sprintf("%s=%s(%s)", id, n.Status, firstReason(reason)))
 			}
 		}
+	}
+	if m := coord.ActiveChangeSpec(); m != nil {
+		tr.ApprovedSpec = m.Approved
 	}
 	for _, exMap := range st.FeedbackExposure {
 		for _, cnt := range exMap {

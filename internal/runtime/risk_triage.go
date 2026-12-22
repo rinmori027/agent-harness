@@ -39,6 +39,7 @@ type RiskSignals struct {
 	InvalidationGrade          workflow.ImpactGrade `json:"invalidation_grade,omitempty"`
 	ReachablePaths             int                  `json:"reachable_paths"`
 	EvidenceMissing            bool                 `json:"evidence_missing"`
+	CoverageMeasured           bool                 `json:"coverage_measured,omitempty"`
 	CoverageRatio              float64              `json:"coverage_ratio"` // [0, 1]
 	RepairRounds               int                  `json:"repair_rounds"`
 	FreshSampleGap             float64              `json:"fresh_sample_gap"` // repair_pass - judge_pass
@@ -139,7 +140,7 @@ func EvaluateRisk(sig RiskSignals, policy TriagePolicy) TriageResult {
 	if sig.EvidenceMissing {
 		elevate(RiskHigh, 45, "coverage evidence missing for reachable behavior change")
 	}
-	if sig.CoverageRatio > 0 && sig.CoverageRatio < 0.50 {
+	if (sig.CoverageMeasured || sig.CoverageRatio > 0) && sig.CoverageRatio < 0.50 {
 		elevate(RiskHigh, 40, fmt.Sprintf("changed-function coverage %.0f%% is below 50%%", sig.CoverageRatio*100))
 	}
 	if sig.RepairRounds >= 3 {
@@ -231,6 +232,9 @@ type CalibrationReport struct {
 // with 95% Wilson CI on both halves, and produces the Miss Rate vs Human Review
 // Rate tradeoff curve on the held-out validation half.
 func CalibrateRiskTriage(dataset []LabeledCandidate) CalibrationReport {
+	if len(dataset) < 2 {
+		return CalibrationReport{CalibrationSize: len(dataset)}
+	}
 	sorted := slices.Clone(dataset)
 	slices.SortFunc(sorted, func(a, b LabeledCandidate) int {
 		if a.IsBuggy != b.IsBuggy {
@@ -327,6 +331,9 @@ func CalibrateRiskTriage(dataset []LabeledCandidate) CalibrationReport {
 
 // FormatCalibrationMarkdown renders the calibration & tradeoff curve report.
 func FormatCalibrationMarkdown(rep CalibrationReport) string {
+	if rep.ValidationSize == 0 {
+		return "Insufficient observations for held-out calibration. Supply --trials or --audit-state.\n"
+	}
 	var b strings.Builder
 	b.WriteString("# Residual Risk Triage Calibration & Tradeoff Curve\n\n")
 	fmt.Fprintf(&b, "- Split: **%d** calibration items / **%d** held-out validation items\n\n", rep.CalibrationSize, rep.ValidationSize)

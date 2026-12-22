@@ -2,8 +2,11 @@ package runtime
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"os/exec"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/secacy/agent-harness/internal/changespec"
@@ -47,14 +50,15 @@ func (c *Coordinator) applyRiskTriageAndEvidenceBundle(
 			UpstreamDirs:   memberUp(m.RepoID),
 			GoCacheSeedDir: c.goCacheSeedDir,
 		})
-		covRatio := 1.0
+		covRatio := 0.0
 		var uncovered []string
 		if covErr == nil {
 			covRatio = covSummary.CoverageRatio
 			uncovered = covSummary.Uncovered
 		}
 
-		teRep, _ := gate.AnalyzeTestEdits(m.BaselineDir, workDirs[m.RepoID])
+		lines, files, diffErr := diffSize(ctx, m.BaselineDir, workDirs[m.RepoID])
+		teRep, teErr := gate.AnalyzeTestEdits(m.BaselineDir, workDirs[m.RepoID])
 		var leakRep *gate.LeakScanReport
 		if vc != nil {
 			lr, err := gate.ScanLeakedLiterals(m.BaselineDir, workDirs[m.RepoID], append(slices.Clone(vc.LeakLiterals), c.State().Nodes[m.RepoID].FeedbackLiterals...))
@@ -64,8 +68,8 @@ func (c *Coordinator) applyRiskTriageAndEvidenceBundle(
 		}
 
 		sig := RiskSignals{
-			ChangedFiles:          len(teRep.ChangedTestFiles),
-			EvidenceMissing:       o.EvidenceMissing,
+			DiffLines: lines, ChangedFiles: files, CoverageMeasured: covErr == nil && covSummary.TotalChanged > 0,
+			EvidenceMissing:       o.EvidenceMissing || covErr != nil || teErr != nil || diffErr != nil || leakRep == nil,
 			CoverageRatio:         covRatio,
 			RepairRounds:          rounds,
 			FreshSampleGap:        o.FreshSampleGap,
@@ -79,9 +83,7 @@ func (c *Coordinator) applyRiskTriageAndEvidenceBundle(
 			sig.InvalidationGrade = m.PendingImpact.Grade
 			sig.ReachablePaths = len(m.PendingImpact.Paths)
 		}
-		if exposed, has := workflow.HasExposedFixedExample(st, m.RepoID, o.FixedExamples); has {
-			sig.ExposedFixedExamples = len(exposed)
-		}
+		sig.ExposedFixedExamples = len(st.FeedbackExposure[m.RepoID])
 
 		triage := EvaluateRisk(sig, policy)
 		o.RiskTier = string(triage.Tier)
@@ -131,4 +133,39 @@ func (c *Coordinator) applyRiskTriageAndEvidenceBundle(
 		}
 		out.Members[m.RepoID] = o
 	}
+}
+
+// Count added and deleted lines across the entire workspace, including newly
+// created files. Binary changes contribute to the file count only.
+func diffSize(ctx context.Context, base, candidate string) (int, int, error) {
+	raw, err := exec.CommandContext(ctx, "git", "diff", "--no-index", "--no-ext-diff", "--no-textconv", "--no-renames", "--numstat", "--", base, candidate).Output()
+	var exit *exec.ExitError
+	if err != nil && (!errors.As(err, &exit) || exit.ExitCode() != 1) {
+		return 0, 0, err
+	}
+	lines, files := 0, 0
+	for _, row := range strings.Split(string(raw), "\n") {
+		if row == "" {
+			continue
+		}
+		fields := strings.SplitN(row, "\t", 3)
+		if len(fields) != 3 {
+			return 0, 0, fmt.Errorf("invalid diff statistics")
+		}
+		if strings.Contains(fields[2], "/.git/") {
+			continue
+		}
+		files++
+		for _, f := range fields[:2] {
+			if f == "-" {
+				continue
+			}
+			n, err := strconv.Atoi(f)
+			if err != nil {
+				return 0, 0, err
+			}
+			lines += n
+		}
+	}
+	return lines, files, nil
 }

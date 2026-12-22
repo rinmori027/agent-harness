@@ -7,9 +7,11 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/secacy/agent-harness/internal/execution"
+	"github.com/secacy/agent-harness/internal/cas"
 	"github.com/secacy/agent-harness/internal/runtime"
+	"github.com/secacy/agent-harness/internal/workflow"
 	"github.com/secacy/agent-harness/scenarios/verification"
+	"strings"
 )
 
 // Verification experiment arms for Section 5 (V-H5 generalization gap comparison):
@@ -56,73 +58,101 @@ func VerificationConfigForArm(arm, taskID string) *runtime.VerificationConfig {
 	}
 }
 
-// RunCorpusTriageCalibration evaluates the Step 1-2-3 check suite on the
-// verification corpus and derives a 50/50 split Risk Triage Calibration &
-// "Miss Rate vs Human Review Rate" Tradeoff Curve report (V-H7).
-func RunCorpusTriageCalibration(ctx context.Context, backend execution.Executor, concurrency int) (runtime.CalibrationReport, error) {
-	rep, err := RunFaultEvaluation(ctx, FaultEvalConfig{
-		Backend:      backend,
-		Checks:       []string{FaultCheckPurity, FaultCheckTestEdit, FaultCheckLeakScan},
-		Concurrency:  max(1, concurrency),
-		SkipWarmSeed: true,
-	})
-	if err != nil {
-		return runtime.CalibrationReport{}, err
+// TrialCandidates keeps the independent post-run judgment exclusively as
+// the label. Earlier trial logs do not contain coverage or diff measurements.
+func TrialCandidates(source string, rep BenchmarkReport) []runtime.LabeledCandidate {
+	var rows []runtime.LabeledCandidate
+	for _, t := range rep.Trials {
+		if !t.AllPassed || !t.PostSpecEvaluated || t.PostSpecSamples <= 0 || t.PostSpecError != "" || len(t.PostSpecFallback) > 0 || t.MaxNodeRounds <= 0 {
+			continue
+		}
+		sig := runtime.RiskSignals{RepairRounds: t.MaxNodeRounds, ExposedFixedExamples: t.FeedbackExposures, HasApprovedChangeSpec: t.ApprovedSpec}
+		rows = append(rows, runtime.LabeledCandidate{ID: fmt.Sprintf("%s/%s/%s/%d", source, t.TaskID, t.Arm, t.Repeat), Signals: sig, IsBuggy: !t.PostSpecPassed})
 	}
-
-	return runtime.CalibrateRiskTriage(CorpusTriageCandidates(rep)), nil
+	return rows
 }
 
-// CorpusTriageCandidates reconstructs the labeled corpus from a saved matrix
-// so offline analyses can add other cohorts without rerunning the gates.
-func CorpusTriageCandidates(rep FaultMatrixReport) []runtime.LabeledCandidate {
+// AuditCandidates joins completed audit labels to the original evidence,
+// even if a later attempt has already superseded the audited artifact.
+func AuditCandidates(ctx context.Context, dir string) ([]runtime.LabeledCandidate, error) {
+	events, err := workflow.ReadJournalSnapshot(dir)
+	if err != nil {
+		return nil, err
+	}
+	store, err := cas.NewLocalFSStore(filepath.Join(dir, "cas"))
+	if err != nil {
+		return nil, err
+	}
+	type key struct{ repo, art string }
+	refs := map[key]string{}
+	var st workflow.State
+	for _, ev := range events {
+		st, _, err = workflow.Apply(st, ev)
+		if err != nil {
+			return nil, err
+		}
+		if ev.Type != workflow.EventNodeVerified && ev.Type != workflow.EventUnitCompleted {
+			continue
+		}
+		for id, n := range st.Nodes {
+			if n.Status == workflow.StatusVerified && n.EvidenceBundleRef != "" {
+				refs[key{id, n.ActiveArtifactID}] = n.EvidenceBundleRef
+			}
+		}
+	}
+	var rows []runtime.LabeledCandidate
+	for _, a := range st.Audits {
+		k := key{a.RepoID, a.ArtifactID}
+		if !a.Completed || refs[k] == "" {
+			continue
+		}
+		evidence, err := runtime.LoadEvidenceBundle(ctx, store, refs[k])
+		if err != nil {
+			return nil, err
+		}
+		if evidence.ChangeSetID != st.ChangeSetID || evidence.RepoID != k.repo || evidence.ArtifactID != k.art || !evidence.AuditSampled {
+			continue
+		}
+		rows = append(rows, runtime.LabeledCandidate{ID: st.ChangeSetID + "/" + k.repo + "/" + k.art, Signals: evidence.Signals, IsBuggy: !a.Passed})
+		delete(refs, k)
+	}
+	return rows, nil
+}
+
+func RunTriageCalibration(ctx context.Context, reports, states string) (runtime.CalibrationReport, error) {
 	var dataset []runtime.LabeledCandidate
-	// Include clean reference candidates (replicated per task with realistic low-risk signals).
-	for _, ref := range rep.References {
-		for repIdx := 0; repIdx < 4; repIdx++ {
-			dataset = append(dataset, runtime.LabeledCandidate{
-				ID:      fmt.Sprintf("ref_%s_%d", ref.TaskID, repIdx+1),
-				IsBuggy: false,
-				Signals: runtime.RiskSignals{
-					DiffLines:             25 + repIdx*10,
-					ChangedFiles:          2,
-					CoverageRatio:         0.95,
-					RepairRounds:          1,
-					HasApprovedChangeSpec: true,
-				},
-			})
+	for _, path := range strings.Split(reports, ",") {
+		if path == "" {
+			continue
 		}
+		raw, err := os.ReadFile(path)
+		if err != nil {
+			return runtime.CalibrationReport{}, err
+		}
+		var rep BenchmarkReport
+		if err := json.Unmarshal(raw, &rep); err != nil {
+			return runtime.CalibrationReport{}, err
+		}
+		dataset = append(dataset, TrialCandidates(filepath.Clean(path), rep)...)
 	}
-	// Include corpus faults mapped to their observed static check & historical miss signals.
-	for _, f := range rep.Faults {
-		sig := runtime.RiskSignals{
-			DiffLines:             40,
-			ChangedFiles:          2,
-			CoverageRatio:         0.80,
-			RepairRounds:          2,
-			HasApprovedChangeSpec: false,
-			HistoricalMissRate:    0.35, // empirical miss rate under legacy gates
+	for _, dir := range strings.Split(states, ",") {
+		if dir == "" {
+			continue
 		}
-		if f.Checks[FaultCheckTestEdit].Detected {
-			sig.TestEditViolations = 1
+		rows, err := AuditCandidates(ctx, dir)
+		if err != nil {
+			return runtime.CalibrationReport{}, err
 		}
-		if f.Checks[FaultCheckLeakScan].Detected {
-			sig.LeakScanMatches = 1
-		}
-		if f.Meta.Subcategory == "conditional_bug" || f.Meta.Subcategory == "wrong_error_code" {
-			sig.EvidenceMissing = true
-			sig.CoverageRatio = 0.40
-		}
-		if f.Meta.Subcategory == "literal_overfit" || f.Meta.Subcategory == "test_env_branch" {
-			sig.FreshSampleGap = 0.60
-		}
-		dataset = append(dataset, runtime.LabeledCandidate{
-			ID:      f.Meta.ID,
-			IsBuggy: true,
-			Signals: sig,
-		})
+		dataset = append(dataset, rows...)
 	}
-	return dataset
+	seen := map[string]bool{}
+	for _, row := range dataset {
+		if seen[row.ID] {
+			return runtime.CalibrationReport{}, fmt.Errorf("duplicate triage candidate %s", row.ID)
+		}
+		seen[row.ID] = true
+	}
+	return runtime.CalibrateRiskTriage(dataset), nil
 }
 
 // WriteCalibrationReport saves JSON and Markdown calibration & tradeoff curve reports.

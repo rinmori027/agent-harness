@@ -166,7 +166,7 @@ func RunHTTPPreserveDiff(c specrunner.Clause, seed int64, samples int, candSvc, 
 	}
 	slices.Sort(cr.NoiseFields)
 
-	// Step 2: Replay every generated input to baseline and candidate, compare after filtering noise.
+	// Compare baseline and candidate replays after filtering noise.
 	for _, ord := range orders {
 		cr.SamplesRun++
 		stBase, bBase, errBase := specrunner.PostJSON(hc, baseA.CallerURL+"/v1/orders", nil, ord)

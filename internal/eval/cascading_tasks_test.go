@@ -131,7 +131,10 @@ func TestComputeTimelineMetricsAndWilcoxon(t *testing.T) {
 		mk(6, workflow.EventNodeVerified, t0.Add(6*time.Second), workflow.NodeVerifiedPayload{RepoID: "svc", Attempt: 1}),
 	}
 	tm := ComputeTimelineMetrics(evs, st, runtime.TimingStats{ImpactAnalysisCount: 1, ImpactAnalysisDuration: 500 * time.Millisecond})
-	if tm.GateRuns != 2 || tm.TotalRepairRounds != 2 || tm.CriticalPathSeconds != 6.0 || tm.AvgDownstreamDelaySec != 3.0 {
+	if tm.TotalRepairRounds != 0 || tm.HandoffRepairRounds != 0 || len(tm.RepairRoundsByNode) != 0 {
+		t.Fatalf("first-pass gates counted as repairs: %+v", tm)
+	}
+	if tm.GateRuns != 2 || tm.CriticalPathSeconds != 6.0 || tm.AvgDownstreamDelaySec != 3.0 {
 		t.Fatalf("unexpected timeline metrics: %+v", tm)
 	}
 	n, _, p := WilcoxonSignedRank([]float64{10, 12, 14, 16, 18, 20}, []float64{5, 6, 7, 8, 9, 10})

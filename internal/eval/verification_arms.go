@@ -6,12 +6,12 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/secacy/agent-harness/internal/cas"
 	"github.com/secacy/agent-harness/internal/runtime"
 	"github.com/secacy/agent-harness/internal/workflow"
 	"github.com/secacy/agent-harness/scenarios/verification"
-	"strings"
 )
 
 // Verification experiment arms for Section 5 (V-H5 generalization gap comparison):
@@ -103,7 +103,7 @@ func AuditCandidates(ctx context.Context, dir string) ([]runtime.LabeledCandidat
 	var rows []runtime.LabeledCandidate
 	for _, a := range st.Audits {
 		k := key{a.RepoID, a.ArtifactID}
-		if !a.Completed || refs[k] == "" {
+		if !a.Completed || a.SampleRate <= 0 || refs[k] == "" {
 			continue
 		}
 		evidence, err := runtime.LoadEvidenceBundle(ctx, store, refs[k])

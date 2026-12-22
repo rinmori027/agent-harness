@@ -669,9 +669,6 @@ func runRuntimeTrial(ctx context.Context, cfg RunConfig, task TaskSpec, repeat i
 	var failedNodes []string
 	for _, id := range multirepo.AllRepos {
 		n := st.Nodes[id]
-		if n != nil && n.Status == workflow.StatusNeedsAttention {
-			tr.NeedsAttentionCount++
-		}
 		if n == nil || (n.Status != workflow.StatusVerified && n.Status != workflow.StatusReadyToMerge) {
 			allOverlayVerified = false
 			if n != nil {
@@ -685,11 +682,6 @@ func runRuntimeTrial(ctx context.Context, cfg RunConfig, task TaskSpec, repeat i
 	}
 	if m := coord.ActiveChangeSpec(); m != nil {
 		tr.ApprovedSpec = m.Approved
-	}
-	for _, exMap := range st.FeedbackExposure {
-		for _, cnt := range exMap {
-			tr.FeedbackExposures += cnt
-		}
 	}
 	tr.OverlayPassed = allOverlayVerified
 	if !allOverlayVerified && tr.Error == "" && len(failedNodes) > 0 {
@@ -709,6 +701,18 @@ func runRuntimeTrial(ctx context.Context, cfg RunConfig, task TaskSpec, repeat i
 			relState := coord.State()
 			tr.GoWorkOffPassed = relState.Status == workflow.ChangeSetCompleted
 			tr.IntegrationPassed = relState.ContractMatrix == nil || relState.ContractMatrix.Passed
+		}
+	}
+	// Release-time verification can reopen a node or refer it to a reviewer.
+	st = coord.State()
+	for _, n := range st.Nodes {
+		if n.Status == workflow.StatusNeedsAttention {
+			tr.NeedsAttentionCount++
+		}
+	}
+	for _, exMap := range st.FeedbackExposure {
+		for _, cnt := range exMap {
+			tr.FeedbackExposures += cnt
 		}
 	}
 	tr.AllPassed = tr.OverlayPassed && tr.GoWorkOffPassed && (!task.RequireIntegration || tr.IntegrationPassed)

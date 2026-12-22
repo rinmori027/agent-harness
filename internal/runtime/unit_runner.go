@@ -198,6 +198,7 @@ func (c *Coordinator) executeUnitAttempt(ctx context.Context, u unitRunRequest) 
 		}
 		return nil
 	}
+	gateEvidence := map[string]map[string]string{}
 	lastRepairSpecPass := make(map[string]float64)
 	runGates := func(round int, phase gate.EvalPhase) (bool, string, map[string]string, map[string]string, error) {
 		allPassed := true
@@ -263,6 +264,7 @@ func (c *Coordinator) executeUnitAttempt(ctx context.Context, u unitRunRequest) 
 			if specRes != nil {
 				lastRepairSpecPass[m.RepoID] = specRes.PassRate()
 			}
+			gateEvidence[m.RepoID] = rep.EvidenceRefs
 			evRefs[m.RepoID] = firstEvidenceRef(rep.EvidenceRefs)
 			var disclosed []string
 			if specRes != nil && phase == gate.PhaseRepair {
@@ -354,6 +356,9 @@ func (c *Coordinator) executeUnitAttempt(ctx context.Context, u unitRunRequest) 
 				if err := recordFrozen(m, rep); err != nil {
 					return unitOutcome{}, err
 				}
+				for name, ref := range rep.EvidenceRefs {
+					gateEvidence[id][name] = ref
+				}
 				o.EvidenceRef = firstEvidenceRef(rep.EvidenceRefs)
 				if err := c.appendEvent(ctx, workflow.EventNodeGateReported, workflow.NodeGateReportedPayload{RepoID: id, Attempt: m.Attempt, Round: round, Passed: rep.Passed, EvidenceRef: o.EvidenceRef, Feedback: rep.Feedback, FailedGates: rep.FailedGates}); err != nil {
 					return unitOutcome{}, err
@@ -400,7 +405,7 @@ func (c *Coordinator) executeUnitAttempt(ctx context.Context, u unitRunRequest) 
 		}
 		c.applyEvidence(ctx, u, out, ws.dirs, memberUp)
 		if vc != nil && vc.EnableRiskTriage && !lead.Speculative {
-			c.applyRiskTriageAndEvidenceBundle(ctx, u, out, ws.dirs, memberUp, round, activeSpec)
+			c.applyRiskTriageAndEvidenceBundle(ctx, u, out, ws.dirs, memberUp, round, activeSpec, gateEvidence)
 			holdOnHeldDeps(u, out, c.dag.TransitiveDeps)
 		}
 		return out, nil

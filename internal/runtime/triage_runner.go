@@ -2,6 +2,7 @@ package runtime
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os/exec"
@@ -26,6 +27,7 @@ func (c *Coordinator) applyRiskTriageAndEvidenceBundle(
 	memberUp func(string) map[string]string,
 	rounds int,
 	activeSpec *changespec.Manifest,
+	evidence map[string]map[string]string,
 ) {
 	vc := c.spec.Verification
 	policy := DefaultTriagePolicy()
@@ -58,27 +60,40 @@ func (c *Coordinator) applyRiskTriageAndEvidenceBundle(
 		}
 
 		lines, files, diffErr := diffSize(ctx, m.BaselineDir, workDirs[m.RepoID])
-		teRep, teErr := gate.AnalyzeTestEdits(m.BaselineDir, workDirs[m.RepoID])
-		var leakRep *gate.LeakScanReport
-		if vc != nil {
-			lr, err := gate.ScanLeakedLiterals(m.BaselineDir, workDirs[m.RepoID], append(slices.Clone(vc.LeakLiterals), c.State().Nodes[m.RepoID].FeedbackLiterals...))
-			if err == nil {
-				leakRep = &lr
+		// Prefer the actual acceptance reports, including mutation results and
+		// the frozen-test literal set, over an incomplete static reconstruction.
+		refs := evidence[m.RepoID]
+		read := func(name string, dst any) error {
+			raw, err := c.cas.GetBlob(ctx, refs[name])
+			if err != nil {
+				return err
 			}
+			return json.Unmarshal(raw, dst)
 		}
-
+		var teRep gate.TestEditReport
+		var teErr error
+		if vc.EnableTestEditGate {
+			teErr = read(gate.GateTestEdit, &teRep)
+		} else {
+			teRep, teErr = gate.AnalyzeTestEdits(m.BaselineDir, workDirs[m.RepoID])
+		}
+		var lr gate.LeakScanReport
+		var leakErr error
+		if vc.EnableLeakScanGate {
+			leakErr = read(gate.GateLeakScan, &lr)
+		} else {
+			lr, leakErr = gate.ScanLeakedLiterals(m.BaselineDir, workDirs[m.RepoID], append(slices.Clone(vc.LeakLiterals), st.Nodes[m.RepoID].FeedbackLiterals...))
+		}
 		sig := RiskSignals{
 			DiffLines: lines, ChangedFiles: files, CoverageMeasured: covErr == nil && covSummary.TotalChanged > 0,
-			EvidenceMissing:       o.EvidenceMissing || covErr != nil || teErr != nil || diffErr != nil || leakRep == nil,
+			EvidenceMissing:       o.EvidenceMissing || covErr != nil || teErr != nil || diffErr != nil || leakErr != nil,
 			CoverageRatio:         covRatio,
 			RepairRounds:          rounds,
 			FreshSampleGap:        o.FreshSampleGap,
 			TestEditViolations:    len(teRep.Violations),
 			HasApprovedChangeSpec: activeSpec != nil && activeSpec.Approved,
 		}
-		if leakRep != nil {
-			sig.LeakScanMatches = len(leakRep.Matches)
-		}
+		sig.LeakScanMatches = len(lr.Matches)
 		if m.PendingImpact != nil {
 			sig.InvalidationGrade = m.PendingImpact.Grade
 			sig.ReachablePaths = len(m.PendingImpact.Paths)
@@ -125,8 +140,8 @@ func (c *Coordinator) applyRiskTriageAndEvidenceBundle(
 			Clauses:            clauses,
 			UncoveredFunctions: uncovered,
 			TestEditReport:     &teRep,
-			LeakScanReport:     leakRep,
-			AuditSampled:       auditSampled,
+			LeakScanReport:     &lr, GateEvidenceRefs: refs,
+			AuditSampled: auditSampled,
 		}
 		if ref, err := StoreEvidenceBundle(ctx, c.cas, bundle); err == nil {
 			o.EvidenceBundleRef = ref

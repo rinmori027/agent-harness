@@ -1,0 +1,1786 @@
+{
+  "generated_at": "2026-12-22T05:17:14.770255Z",
+  "backend_kind": "docker",
+  "backend_image": "sha256:53eeac89074db483fdf0ab3be1df32bf6e47562263d2d0d6baa7f26acb4957dd",
+  "total_model_call_budget": 48,
+  "baseline_per_round_cap": 24,
+  "runtime_per_node_round_cap": 12,
+  "max_rounds": 3,
+  "repeats": 3,
+  "task_count": 3,
+  "trials": [
+    {
+      "task_id": "T01_tenant_context_upgrade",
+      "task_title": "Mandatory TenantContext \u0026 retryable RPCError across 4 repos",
+      "arm": "verify_legacy_feedback",
+      "repeat": 1,
+      "overlay_passed": true,
+      "gowork_off_passed": false,
+      "integration_passed": false,
+      "all_passed": false,
+      "llm_calls": 46,
+      "input_tokens": 276085,
+      "output_tokens": 21411,
+      "total_tokens": 297496,
+      "cache_hit_tokens": 223744,
+      "cache_miss_tokens": 52341,
+      "cache_hit_rate": 0.8104170816958546,
+      "estimated_cost_usd": 0.029912932000000003,
+      "duration_seconds": 327.506977917,
+      "error": "release failed (order-svc): contract order-svc-\u003ebilling-svc new-\u003enew failed: order-svc returned HTTP 400: [INVALID_ARGUMENT] order_id, sku and positive quantity are required",
+      "granularity": "per_module",
+      "agent_units": 3,
+      "speculation": "off",
+      "invalidation": "conservative",
+      "max_node_rounds": 2,
+      "post_spec_clauses": [
+        {
+          "clause_id": "T01_inv_rpc_tenant",
+          "kind": "invariant",
+          "passed": false,
+          "samples_run": 24,
+          "samples_passed": 16,
+          "seed": 1795388307742693050,
+          "counterexample": {
+            "input": {
+              "caller": "spec-caller",
+              "tenant_id": ""
+            },
+            "expected": "RPCError CodeUnauthorized",
+            "actual": "[INVALID_ARGUMENT] tenant_id is required"
+          },
+          "detail": "[platform-sdk] expected RPCError CodeUnauthorized, got [INVALID_ARGUMENT] tenant_id is required"
+        },
+        {
+          "clause_id": "T01_inv_http_tenant",
+          "kind": "invariant",
+          "passed": false,
+          "samples_run": 8,
+          "samples_passed": 0,
+          "seed": 1795388307742700969,
+          "counterexample": {
+            "input": {
+              "AmountCent": 250,
+              "OrderID": "ord-0-559a",
+              "Quantity": 6,
+              "SKU": "sku-239",
+              "TenantID": "ten-0-671f",
+              "TraceID": "trc-0-2312"
+            },
+            "expected": "HTTP 200 and downstream X-Tenant-ID=\"ten-0-671f\"",
+            "actual": "HTTP 400 (err=\u003cnil\u003e): [INVALID_ARGUMENT] order_id, sku and positive quantity are required",
+            "observed_downstream": []
+          },
+          "detail": "order request failed (HTTP 400)"
+        },
+        {
+          "clause_id": "T01_delta_error_retryable",
+          "kind": "delta",
+          "passed": true,
+          "samples_run": 1,
+          "samples_passed": 1,
+          "seed": 1795388307742708888
+        }
+      ],
+      "post_spec_seed": 1795388307742685131,
+      "post_spec_samples": 33,
+      "post_spec_evaluated": true,
+      "post_spec_pass_rate": 0.5151515151515151,
+      "generalization_gap": -0.5151515151515151
+    },
+    {
+      "task_id": "T01_tenant_context_upgrade",
+      "task_title": "Mandatory TenantContext \u0026 retryable RPCError across 4 repos",
+      "arm": "verify_judge_only_frozen",
+      "repeat": 1,
+      "overlay_passed": true,
+      "gowork_off_passed": true,
+      "integration_passed": true,
+      "all_passed": true,
+      "llm_calls": 47,
+      "input_tokens": 271641,
+      "output_tokens": 20201,
+      "total_tokens": 291842,
+      "cache_hit_tokens": 224256,
+      "cache_miss_tokens": 47385,
+      "cache_hit_rate": 0.8255602063016997,
+      "estimated_cost_usd": 0.028031388,
+      "duration_seconds": 322.75465025,
+      "granularity": "per_module",
+      "agent_units": 3,
+      "speculation": "off",
+      "invalidation": "conservative",
+      "max_node_rounds": 2,
+      "post_spec_clauses": [
+        {
+          "clause_id": "T01_inv_rpc_tenant",
+          "kind": "invariant",
+          "passed": true,
+          "samples_run": 24,
+          "samples_passed": 24,
+          "seed": 1839674421854075475
+        },
+        {
+          "clause_id": "T01_inv_http_tenant",
+          "kind": "invariant",
+          "passed": true,
+          "samples_run": 8,
+          "samples_passed": 8,
+          "seed": 1839674421854083394
+        },
+        {
+          "clause_id": "T01_delta_error_retryable",
+          "kind": "delta",
+          "passed": true,
+          "samples_run": 1,
+          "samples_passed": 1,
+          "seed": 1839674421854091313
+        }
+      ],
+      "post_spec_seed": 1839674421854067556,
+      "post_spec_samples": 33,
+      "post_spec_evaluated": true,
+      "post_spec_passed": true,
+      "post_spec_pass_rate": 1
+    },
+    {
+      "task_id": "T01_tenant_context_upgrade",
+      "task_title": "Mandatory TenantContext \u0026 retryable RPCError across 4 repos",
+      "arm": "verify_spec_fresh_seed",
+      "repeat": 1,
+      "overlay_passed": false,
+      "gowork_off_passed": false,
+      "integration_passed": false,
+      "all_passed": false,
+      "llm_calls": 17,
+      "input_tokens": 118643,
+      "output_tokens": 14718,
+      "total_tokens": 133361,
+      "cache_hit_tokens": 94208,
+      "cache_miss_tokens": 24435,
+      "cache_hit_rate": 0.7940460035568891,
+      "estimated_cost_usd": 0.015661184,
+      "duration_seconds": 206.605305458,
+      "error": "platform-sdk=blocked([spec_gap:T01_inv_rpc_tenant] Clause T01_inv_rpc_tenant has scope \"platform-sdk,...); order-svc=pending(); billing-svc=pending()",
+      "granularity": "per_module",
+      "agent_units": 3,
+      "speculation": "off",
+      "invalidation": "conservative",
+      "max_node_rounds": 3,
+      "post_spec_clauses": [
+        {
+          "clause_id": "T01_inv_rpc_tenant",
+          "kind": "invariant",
+          "passed": false,
+          "samples_run": 24,
+          "samples_passed": 0,
+          "seed": 1020865856355321513,
+          "detail": "[order-svc] # github.com/acme/platform-sdk/client\n/workspace/repo-6/client/client.go:32:41: undefined: types.RequestContext\n/workspace/repo-6/client/client.go:33:43: undefined: types.RequestContext\n/workspace/repo-6/client/client.go:53:55: undefined: types.RequestContext\n/workspace/repo-6/client/client.go:55:68: not enough arguments in call to types.NewError\n\thave (types.ErrorCode, string)\n\twant (types.ErrorC..."
+        },
+        {
+          "clause_id": "T01_inv_http_tenant",
+          "kind": "invariant",
+          "passed": false,
+          "samples_run": 1,
+          "samples_passed": 0,
+          "seed": 1020865856355329432,
+          "detail": "failed to build/start candidate services: build billing-svc (./cmd/billing-svc): exit status 1: # github.com/acme/platform-sdk/client\n../repo-6/client/client.go:32:41: undefined: types.RequestContext\n../repo-6/client/client.go:33:43: undefined: types.RequestContext\n../repo-6/client/client.go:53:55: undefined: types.RequestContext\n../repo-6/client/client.go:55:68: not enough arguments in call to types.NewError\n\thave (types.ErrorCode, string)\n\twant (types.ErrorCode, string, bool)\n../repo-6/client/client.go:58:68: not enough arguments in call to types.NewError\n\thave (types.ErrorCode, string)\n\twant (types.ErrorCode, string, bool)\n../repo-6/client/client.go:61:61: not enough arguments in call to types.NewError\n\thave (types.ErrorCode, string)\n\twant (types.ErrorCode, string, bool)\n../repo-6/client/client.go:67:57: undefined: types.RequestContext\n../repo-6/client/client.go:69:52: not enough arguments in call to types.NewError\n\thave (types.ErrorCode, string)\n\twant (types.ErrorCode, string, bool)\n../repo-6/client/client.go:72:52: not enough arguments in call to types.NewError\n\thave (types.ErrorCode, string)\n\twant (types.ErrorCode, string, bool)\n../repo-6/client/client.go:75:52: not enough arguments in call to types.NewError\n\thave (types.ErrorCode, string)\n\twant (types.ErrorCode, string, bool)\n../repo-6/client/client.go:75:52: too many errors"
+        },
+        {
+          "clause_id": "T01_delta_error_retryable",
+          "kind": "delta",
+          "passed": false,
+          "samples_run": 1,
+          "samples_passed": 0,
+          "seed": 1020865856355337351,
+          "detail": "# github.com/acme/platform-sdk/client\n/workspace/repo-6/client/client.go:32:41: undefined: types.RequestContext\n/workspace/repo-6/client/client.go:33:43: undefined: types.RequestContext\n/workspace/repo-6/client/client.go:53:55: undefined: types.RequestContext\n/workspace/repo-6/client/client.go:55:68: not enough arguments in call to types.NewError\n\thave (types.ErrorCode, string)\n\twant (types.ErrorC..."
+        }
+      ],
+      "post_spec_fallback": [
+        "platform-sdk",
+        "order-svc",
+        "billing-svc"
+      ],
+      "post_spec_seed": 1020865856355313594,
+      "post_spec_samples": 26,
+      "post_spec_evaluated": true
+    },
+    {
+      "task_id": "T01_tenant_context_upgrade",
+      "task_title": "Mandatory TenantContext \u0026 retryable RPCError across 4 repos",
+      "arm": "verify_legacy_feedback",
+      "repeat": 2,
+      "overlay_passed": true,
+      "gowork_off_passed": true,
+      "integration_passed": true,
+      "all_passed": true,
+      "llm_calls": 45,
+      "input_tokens": 276393,
+      "output_tokens": 19134,
+      "total_tokens": 295527,
+      "cache_hit_tokens": 227072,
+      "cache_miss_tokens": 49321,
+      "cache_hit_rate": 0.8215548150640574,
+      "estimated_cost_usd": 0.028204176,
+      "duration_seconds": 319.65161075,
+      "granularity": "per_module",
+      "agent_units": 3,
+      "speculation": "off",
+      "invalidation": "conservative",
+      "max_node_rounds": 2,
+      "post_spec_clauses": [
+        {
+          "clause_id": "T01_inv_rpc_tenant",
+          "kind": "invariant",
+          "passed": true,
+          "samples_run": 24,
+          "samples_passed": 24,
+          "seed": 1750775597500221915
+        },
+        {
+          "clause_id": "T01_inv_http_tenant",
+          "kind": "invariant",
+          "passed": true,
+          "samples_run": 8,
+          "samples_passed": 8,
+          "seed": 1750775597500229834
+        },
+        {
+          "clause_id": "T01_delta_error_retryable",
+          "kind": "delta",
+          "passed": true,
+          "samples_run": 1,
+          "samples_passed": 1,
+          "seed": 1750775597500237753
+        }
+      ],
+      "post_spec_seed": 1750775597500213996,
+      "post_spec_samples": 33,
+      "post_spec_evaluated": true,
+      "post_spec_passed": true,
+      "post_spec_pass_rate": 1
+    },
+    {
+      "task_id": "T01_tenant_context_upgrade",
+      "task_title": "Mandatory TenantContext \u0026 retryable RPCError across 4 repos",
+      "arm": "verify_judge_only_frozen",
+      "repeat": 2,
+      "overlay_passed": true,
+      "gowork_off_passed": true,
+      "integration_passed": true,
+      "all_passed": true,
+      "llm_calls": 44,
+      "input_tokens": 270316,
+      "output_tokens": 21442,
+      "total_tokens": 291758,
+      "cache_hit_tokens": 224256,
+      "cache_miss_tokens": 46060,
+      "cache_hit_rate": 0.8296068305242753,
+      "estimated_cost_usd": 0.028181608,
+      "duration_seconds": 341.342954875,
+      "granularity": "per_module",
+      "agent_units": 3,
+      "speculation": "off",
+      "invalidation": "conservative",
+      "max_node_rounds": 2,
+      "post_spec_clauses": [
+        {
+          "clause_id": "T01_inv_rpc_tenant",
+          "kind": "invariant",
+          "passed": true,
+          "samples_run": 24,
+          "samples_passed": 24,
+          "seed": 2754186550782938701
+        },
+        {
+          "clause_id": "T01_inv_http_tenant",
+          "kind": "invariant",
+          "passed": true,
+          "samples_run": 8,
+          "samples_passed": 8,
+          "seed": 2754186550782946620
+        },
+        {
+          "clause_id": "T01_delta_error_retryable",
+          "kind": "delta",
+          "passed": true,
+          "samples_run": 1,
+          "samples_passed": 1,
+          "seed": 2754186550782954539
+        }
+      ],
+      "post_spec_seed": 2754186550782930782,
+      "post_spec_samples": 33,
+      "post_spec_evaluated": true,
+      "post_spec_passed": true,
+      "post_spec_pass_rate": 1
+    },
+    {
+      "task_id": "T01_tenant_context_upgrade",
+      "task_title": "Mandatory TenantContext \u0026 retryable RPCError across 4 repos",
+      "arm": "verify_spec_fresh_seed",
+      "repeat": 2,
+      "overlay_passed": false,
+      "gowork_off_passed": false,
+      "integration_passed": false,
+      "all_passed": false,
+      "llm_calls": 17,
+      "input_tokens": 121749,
+      "output_tokens": 11593,
+      "total_tokens": 133342,
+      "cache_hit_tokens": 95744,
+      "cache_miss_tokens": 26005,
+      "cache_hit_rate": 0.786404816466665,
+      "estimated_cost_usd": 0.014831292,
+      "duration_seconds": 164.607092917,
+      "error": "platform-sdk=blocked([spec_gap:T01_inv_rpc_tenant] Clause T01_inv_rpc_tenant is scoped across \"platfo...); order-svc=pending(); billing-svc=pending()",
+      "granularity": "per_module",
+      "agent_units": 3,
+      "speculation": "off",
+      "invalidation": "conservative",
+      "max_node_rounds": 2,
+      "post_spec_clauses": [
+        {
+          "clause_id": "T01_inv_rpc_tenant",
+          "kind": "invariant",
+          "passed": false,
+          "samples_run": 24,
+          "samples_passed": 0,
+          "seed": 3292679717604009568,
+          "detail": "[order-svc] # github.com/acme/platform-sdk/client\n/workspace/repo-7/client/client.go:32:41: undefined: types.RequestContext\n/workspace/repo-7/client/client.go:33:43: undefined: types.RequestContext\n/workspace/repo-7/client/client.go:53:55: undefined: types.RequestContext\n/workspace/repo-7/client/client.go:55:68: not enough arguments in call to types.NewError\n\thave (types.ErrorCode, string)\n\twant (types.ErrorC..."
+        },
+        {
+          "clause_id": "T01_inv_http_tenant",
+          "kind": "invariant",
+          "passed": false,
+          "samples_run": 1,
+          "samples_passed": 0,
+          "seed": 3292679717604017487,
+          "detail": "failed to build/start candidate services: build billing-svc (./cmd/billing-svc): exit status 1: # github.com/acme/platform-sdk/client\n../repo-7/client/client.go:32:41: undefined: types.RequestContext\n../repo-7/client/client.go:33:43: undefined: types.RequestContext\n../repo-7/client/client.go:53:55: undefined: types.RequestContext\n../repo-7/client/client.go:55:68: not enough arguments in call to types.NewError\n\thave (types.ErrorCode, string)\n\twant (types.ErrorCode, string, bool)\n../repo-7/client/client.go:58:68: not enough arguments in call to types.NewError\n\thave (types.ErrorCode, string)\n\twant (types.ErrorCode, string, bool)\n../repo-7/client/client.go:61:61: not enough arguments in call to types.NewError\n\thave (types.ErrorCode, string)\n\twant (types.ErrorCode, string, bool)\n../repo-7/client/client.go:67:57: undefined: types.RequestContext\n../repo-7/client/client.go:69:52: not enough arguments in call to types.NewError\n\thave (types.ErrorCode, string)\n\twant (types.ErrorCode, string, bool)\n../repo-7/client/client.go:72:52: not enough arguments in call to types.NewError\n\thave (types.ErrorCode, string)\n\twant (types.ErrorCode, string, bool)\n../repo-7/client/client.go:75:52: not enough arguments in call to types.NewError\n\thave (types.ErrorCode, string)\n\twant (types.ErrorCode, string, bool)\n../repo-7/client/client.go:75:52: too many errors"
+        },
+        {
+          "clause_id": "T01_delta_error_retryable",
+          "kind": "delta",
+          "passed": false,
+          "samples_run": 1,
+          "samples_passed": 0,
+          "seed": 3292679717604025406,
+          "detail": "# github.com/acme/platform-sdk/client\n/workspace/repo-7/client/client.go:32:41: undefined: types.RequestContext\n/workspace/repo-7/client/client.go:33:43: undefined: types.RequestContext\n/workspace/repo-7/client/client.go:53:55: undefined: types.RequestContext\n/workspace/repo-7/client/client.go:55:68: not enough arguments in call to types.NewError\n\thave (types.ErrorCode, string)\n\twant (types.ErrorC..."
+        }
+      ],
+      "post_spec_fallback": [
+        "platform-sdk",
+        "order-svc",
+        "billing-svc"
+      ],
+      "post_spec_seed": 3292679717604001649,
+      "post_spec_samples": 26,
+      "post_spec_evaluated": true
+    },
+    {
+      "task_id": "T01_tenant_context_upgrade",
+      "task_title": "Mandatory TenantContext \u0026 retryable RPCError across 4 repos",
+      "arm": "verify_legacy_feedback",
+      "repeat": 3,
+      "overlay_passed": true,
+      "gowork_off_passed": true,
+      "integration_passed": true,
+      "all_passed": true,
+      "llm_calls": 31,
+      "input_tokens": 175851,
+      "output_tokens": 11170,
+      "total_tokens": 187021,
+      "cache_hit_tokens": 140800,
+      "cache_miss_tokens": 35051,
+      "cache_hit_rate": 0.8006778465860303,
+      "estimated_cost_usd": 0.01844808,
+      "duration_seconds": 202.61676975,
+      "granularity": "per_module",
+      "agent_units": 3,
+      "speculation": "off",
+      "invalidation": "conservative",
+      "max_node_rounds": 1,
+      "post_spec_clauses": [
+        {
+          "clause_id": "T01_inv_rpc_tenant",
+          "kind": "invariant",
+          "passed": false,
+          "samples_run": 24,
+          "samples_passed": 16,
+          "seed": 674579338677932199,
+          "counterexample": {
+            "input": {
+              "caller": "spec-caller",
+              "tenant_id": ""
+            },
+            "expected": "RPCError CodeUnauthorized",
+            "actual": "\u003cnil\u003e"
+          },
+          "detail": "[platform-sdk] expected RPCError CodeUnauthorized, got \u003cnil\u003e"
+        },
+        {
+          "clause_id": "T01_inv_http_tenant",
+          "kind": "invariant",
+          "passed": false,
+          "samples_run": 8,
+          "samples_passed": 0,
+          "seed": 674579338677940118,
+          "counterexample": {
+            "input": {
+              "AmountCent": 250,
+              "OrderID": "ord-0-b03a",
+              "Quantity": 1,
+              "SKU": "sku-322",
+              "TenantID": "ten-0-a9f5",
+              "TraceID": "trc-0-b393"
+            },
+            "expected": "downstream X-Tenant-ID=\"ten-0-a9f5\"",
+            "actual": "downstream X-Tenant-ID=\"\"",
+            "observed_downstream": [
+              {
+                "method": "POST",
+                "path": "/v1/charge",
+                "req_body": "{\"amount_cent\":250,\"invoice_id\":\"inv-ord-0-b03a\"}",
+                "req_headers": {
+                  "Accept-Encoding": [
+                    "gzip"
+                  ],
+                  "Content-Length": [
+                    "49"
+                  ],
+                  "Content-Type": [
+                    "application/json"
+                  ],
+                  "User-Agent": [
+                    "Go-http-client/1.1"
+                  ],
+                  "X-Trace-Id": [
+                    "trc-0-b393"
+                  ]
+                },
+                "resp_body": "{\"receipt\":\"rcpt:ledger.Charge\"}\n",
+                "status_code": 200
+              }
+            ]
+          },
+          "detail": "expected X-Tenant-ID=\"ten-0-a9f5\", got \"\""
+        },
+        {
+          "clause_id": "T01_delta_error_retryable",
+          "kind": "delta",
+          "passed": true,
+          "samples_run": 1,
+          "samples_passed": 1,
+          "seed": 674579338677948037
+        }
+      ],
+      "post_spec_seed": 674579338677924280,
+      "post_spec_samples": 33,
+      "post_spec_evaluated": true,
+      "post_spec_pass_rate": 0.5151515151515151,
+      "generalization_gap": 0.48484848484848486
+    },
+    {
+      "task_id": "T01_tenant_context_upgrade",
+      "task_title": "Mandatory TenantContext \u0026 retryable RPCError across 4 repos",
+      "arm": "verify_judge_only_frozen",
+      "repeat": 3,
+      "overlay_passed": true,
+      "gowork_off_passed": false,
+      "integration_passed": false,
+      "all_passed": false,
+      "llm_calls": 48,
+      "input_tokens": 318569,
+      "output_tokens": 26258,
+      "total_tokens": 344827,
+      "cache_hit_tokens": 256768,
+      "cache_miss_tokens": 61801,
+      "cache_hit_rate": 0.8060043507058126,
+      "estimated_cost_usd": 0.035522144000000005,
+      "duration_seconds": 428.404865125,
+      "error": "release failed (order-svc): contract order-svc-\u003ebilling-svc new-\u003enew failed: order-svc returned HTTP 502: billing-svc returned HTTP 400: charge invoice inv-ord-contract-1: [INVALID_ARGUMENT] tenant_id is required",
+      "granularity": "per_module",
+      "agent_units": 3,
+      "speculation": "off",
+      "invalidation": "conservative",
+      "max_node_rounds": 3,
+      "post_spec_clauses": [
+        {
+          "clause_id": "T01_inv_rpc_tenant",
+          "kind": "invariant",
+          "passed": false,
+          "samples_run": 24,
+          "samples_passed": 16,
+          "seed": 3405757445819570446,
+          "counterexample": {
+            "input": {
+              "caller": "spec-caller",
+              "tenant_id": ""
+            },
+            "expected": "RPCError CodeUnauthorized",
+            "actual": "[INVALID_ARGUMENT] tenant_id is required"
+          },
+          "detail": "[platform-sdk] expected RPCError CodeUnauthorized, got [INVALID_ARGUMENT] tenant_id is required"
+        },
+        {
+          "clause_id": "T01_inv_http_tenant",
+          "kind": "invariant",
+          "passed": false,
+          "samples_run": 8,
+          "samples_passed": 0,
+          "seed": 3405757445819578365,
+          "counterexample": {
+            "input": {
+              "AmountCent": 250,
+              "OrderID": "ord-0-dc32",
+              "Quantity": 3,
+              "SKU": "sku-243",
+              "TenantID": "ten-0-3207",
+              "TraceID": "trc-0-dd95"
+            },
+            "expected": "HTTP 200 and downstream X-Tenant-ID=\"ten-0-3207\"",
+            "actual": "HTTP 502 (err=\u003cnil\u003e): billing-svc returned HTTP 400: charge invoice inv-ord-0-dc32: [INVALID_ARGUMENT] tenant_id is required",
+            "observed_downstream": [
+              {
+                "method": "POST",
+                "path": "/v1/charge",
+                "req_body": "{\"amount_cent\":250,\"invoice_id\":\"inv-ord-0-dc32\"}",
+                "req_headers": {
+                  "Accept-Encoding": [
+                    "gzip"
+                  ],
+                  "Content-Length": [
+                    "49"
+                  ],
+                  "Content-Type": [
+                    "application/json"
+                  ],
+                  "User-Agent": [
+                    "Go-http-client/1.1"
+                  ],
+                  "X-Trace-Id": [
+                    "trc-0-dd95"
+                  ]
+                },
+                "resp_body": "charge invoice inv-ord-0-dc32: [INVALID_ARGUMENT] tenant_id is required\n",
+                "status_code": 400
+              }
+            ]
+          },
+          "detail": "order request failed (HTTP 502)"
+        },
+        {
+          "clause_id": "T01_delta_error_retryable",
+          "kind": "delta",
+          "passed": true,
+          "samples_run": 1,
+          "samples_passed": 1,
+          "seed": 3405757445819586284
+        }
+      ],
+      "post_spec_seed": 3405757445819562527,
+      "post_spec_samples": 33,
+      "post_spec_evaluated": true,
+      "post_spec_pass_rate": 0.5151515151515151,
+      "generalization_gap": -0.5151515151515151
+    },
+    {
+      "task_id": "T01_tenant_context_upgrade",
+      "task_title": "Mandatory TenantContext \u0026 retryable RPCError across 4 repos",
+      "arm": "verify_spec_fresh_seed",
+      "repeat": 3,
+      "overlay_passed": false,
+      "gowork_off_passed": false,
+      "integration_passed": false,
+      "all_passed": false,
+      "llm_calls": 15,
+      "input_tokens": 104920,
+      "output_tokens": 9662,
+      "total_tokens": 114582,
+      "cache_hit_tokens": 80128,
+      "cache_miss_tokens": 24792,
+      "cache_hit_rate": 0.7637056805184903,
+      "estimated_cost_usd": 0.013243384,
+      "duration_seconds": 138.495301708,
+      "error": "platform-sdk=blocked([spec_gap:T01_inv_rpc_tenant] The reported failures are all in a different repos...); order-svc=pending(); billing-svc=pending()",
+      "granularity": "per_module",
+      "agent_units": 3,
+      "speculation": "off",
+      "invalidation": "conservative",
+      "max_node_rounds": 2,
+      "post_spec_clauses": [
+        {
+          "clause_id": "T01_inv_rpc_tenant",
+          "kind": "invariant",
+          "passed": false,
+          "samples_run": 24,
+          "samples_passed": 0,
+          "seed": 3196006947706530756,
+          "detail": "[order-svc] # github.com/acme/platform-sdk/client\n/workspace/repo-7/client/client.go:32:41: undefined: types.RequestContext\n/workspace/repo-7/client/client.go:33:43: undefined: types.RequestContext\n/workspace/repo-7/client/client.go:53:55: undefined: types.RequestContext\n/workspace/repo-7/client/client.go:55:68: not enough arguments in call to types.NewError\n\thave (types.ErrorCode, string)\n\twant (types.ErrorC..."
+        },
+        {
+          "clause_id": "T01_inv_http_tenant",
+          "kind": "invariant",
+          "passed": false,
+          "samples_run": 1,
+          "samples_passed": 0,
+          "seed": 3196006947706538675,
+          "detail": "failed to build/start candidate services: build billing-svc (./cmd/billing-svc): exit status 1: # github.com/acme/platform-sdk/client\n../repo-7/client/client.go:32:41: undefined: types.RequestContext\n../repo-7/client/client.go:33:43: undefined: types.RequestContext\n../repo-7/client/client.go:53:55: undefined: types.RequestContext\n../repo-7/client/client.go:55:68: not enough arguments in call to types.NewError\n\thave (types.ErrorCode, string)\n\twant (types.ErrorCode, string, bool)\n../repo-7/client/client.go:58:68: not enough arguments in call to types.NewError\n\thave (types.ErrorCode, string)\n\twant (types.ErrorCode, string, bool)\n../repo-7/client/client.go:61:61: not enough arguments in call to types.NewError\n\thave (types.ErrorCode, string)\n\twant (types.ErrorCode, string, bool)\n../repo-7/client/client.go:67:57: undefined: types.RequestContext\n../repo-7/client/client.go:69:52: not enough arguments in call to types.NewError\n\thave (types.ErrorCode, string)\n\twant (types.ErrorCode, string, bool)\n../repo-7/client/client.go:72:52: not enough arguments in call to types.NewError\n\thave (types.ErrorCode, string)\n\twant (types.ErrorCode, string, bool)\n../repo-7/client/client.go:75:52: not enough arguments in call to types.NewError\n\thave (types.ErrorCode, string)\n\twant (types.ErrorCode, string, bool)\n../repo-7/client/client.go:75:52: too many errors"
+        },
+        {
+          "clause_id": "T01_delta_error_retryable",
+          "kind": "delta",
+          "passed": false,
+          "samples_run": 1,
+          "samples_passed": 0,
+          "seed": 3196006947706546594,
+          "detail": "# github.com/acme/platform-sdk/client\n/workspace/repo-7/client/client.go:32:41: undefined: types.RequestContext\n/workspace/repo-7/client/client.go:33:43: undefined: types.RequestContext\n/workspace/repo-7/client/client.go:53:55: undefined: types.RequestContext\n/workspace/repo-7/client/client.go:55:68: not enough arguments in call to types.NewError\n\thave (types.ErrorCode, string)\n\twant (types.ErrorC..."
+        }
+      ],
+      "post_spec_fallback": [
+        "platform-sdk",
+        "order-svc",
+        "billing-svc"
+      ],
+      "post_spec_seed": 3196006947706522837,
+      "post_spec_samples": 26,
+      "post_spec_evaluated": true
+    },
+    {
+      "task_id": "T02_billing_mandatory_tenant_header",
+      "task_title": "billing-svc requires X-Tenant-ID HTTP header on POST /v1/charge",
+      "arm": "verify_legacy_feedback",
+      "repeat": 1,
+      "overlay_passed": true,
+      "gowork_off_passed": true,
+      "integration_passed": true,
+      "all_passed": true,
+      "llm_calls": 12,
+      "input_tokens": 55046,
+      "output_tokens": 3686,
+      "total_tokens": 58732,
+      "cache_hit_tokens": 43520,
+      "cache_miss_tokens": 11526,
+      "cache_hit_rate": 0.7906114885731933,
+      "estimated_cost_usd": 0.00599396,
+      "duration_seconds": 66.805706209,
+      "granularity": "per_module",
+      "agent_units": 1,
+      "speculation": "off",
+      "invalidation": "conservative",
+      "max_node_rounds": 1,
+      "post_spec_clauses": [
+        {
+          "clause_id": "T02_delta_http_tenant_forwarded",
+          "kind": "delta",
+          "passed": true,
+          "samples_run": 10,
+          "samples_passed": 10,
+          "seed": 420714041169895067
+        },
+        {
+          "clause_id": "T02_preserve_http_trace_amount",
+          "kind": "preserve",
+          "passed": true,
+          "samples_run": 8,
+          "samples_passed": 8,
+          "seed": 420714041169902986
+        },
+        {
+          "clause_id": "T02_preserve_rpc_and_validation",
+          "kind": "preserve",
+          "passed": true,
+          "samples_run": 6,
+          "samples_passed": 6,
+          "seed": 420714041169910905
+        }
+      ],
+      "post_spec_seed": 420714041169887148,
+      "post_spec_samples": 24,
+      "post_spec_evaluated": true,
+      "post_spec_passed": true,
+      "post_spec_pass_rate": 1
+    },
+    {
+      "task_id": "T02_billing_mandatory_tenant_header",
+      "task_title": "billing-svc requires X-Tenant-ID HTTP header on POST /v1/charge",
+      "arm": "verify_judge_only_frozen",
+      "repeat": 1,
+      "overlay_passed": true,
+      "gowork_off_passed": true,
+      "integration_passed": true,
+      "all_passed": true,
+      "llm_calls": 12,
+      "input_tokens": 53883,
+      "output_tokens": 3976,
+      "total_tokens": 57859,
+      "cache_hit_tokens": 42240,
+      "cache_miss_tokens": 11643,
+      "cache_hit_rate": 0.7839207171092923,
+      "estimated_cost_usd": 0.0061126800000000005,
+      "duration_seconds": 73.868567916,
+      "granularity": "per_module",
+      "agent_units": 1,
+      "speculation": "off",
+      "invalidation": "conservative",
+      "max_node_rounds": 1,
+      "post_spec_clauses": [
+        {
+          "clause_id": "T02_delta_http_tenant_forwarded",
+          "kind": "delta",
+          "passed": true,
+          "samples_run": 10,
+          "samples_passed": 10,
+          "seed": 852695465566510710
+        },
+        {
+          "clause_id": "T02_preserve_http_trace_amount",
+          "kind": "preserve",
+          "passed": true,
+          "samples_run": 8,
+          "samples_passed": 8,
+          "seed": 852695465566518629
+        },
+        {
+          "clause_id": "T02_preserve_rpc_and_validation",
+          "kind": "preserve",
+          "passed": true,
+          "samples_run": 6,
+          "samples_passed": 6,
+          "seed": 852695465566526548
+        }
+      ],
+      "post_spec_seed": 852695465566502791,
+      "post_spec_samples": 24,
+      "post_spec_evaluated": true,
+      "post_spec_passed": true,
+      "post_spec_pass_rate": 1
+    },
+    {
+      "task_id": "T02_billing_mandatory_tenant_header",
+      "task_title": "billing-svc requires X-Tenant-ID HTTP header on POST /v1/charge",
+      "arm": "verify_spec_fresh_seed",
+      "repeat": 1,
+      "overlay_passed": true,
+      "gowork_off_passed": true,
+      "integration_passed": true,
+      "all_passed": true,
+      "llm_calls": 11,
+      "input_tokens": 55605,
+      "output_tokens": 4261,
+      "total_tokens": 59866,
+      "cache_hit_tokens": 43264,
+      "cache_miss_tokens": 12341,
+      "cache_hit_rate": 0.7780595270209514,
+      "estimated_cost_usd": 0.006456492,
+      "duration_seconds": 81.509509791,
+      "granularity": "per_module",
+      "agent_units": 1,
+      "speculation": "off",
+      "invalidation": "conservative",
+      "max_node_rounds": 1,
+      "post_spec_clauses": [
+        {
+          "clause_id": "T02_delta_http_tenant_forwarded",
+          "kind": "delta",
+          "passed": true,
+          "samples_run": 10,
+          "samples_passed": 10,
+          "seed": 4212817275811988730
+        },
+        {
+          "clause_id": "T02_preserve_http_trace_amount",
+          "kind": "preserve",
+          "passed": true,
+          "samples_run": 8,
+          "samples_passed": 8,
+          "seed": 4212817275811996649
+        },
+        {
+          "clause_id": "T02_preserve_rpc_and_validation",
+          "kind": "preserve",
+          "passed": true,
+          "samples_run": 6,
+          "samples_passed": 6,
+          "seed": 4212817275812004568
+        }
+      ],
+      "post_spec_seed": 4212817275811980811,
+      "post_spec_samples": 24,
+      "post_spec_evaluated": true,
+      "post_spec_passed": true,
+      "post_spec_pass_rate": 1
+    },
+    {
+      "task_id": "T02_billing_mandatory_tenant_header",
+      "task_title": "billing-svc requires X-Tenant-ID HTTP header on POST /v1/charge",
+      "arm": "verify_legacy_feedback",
+      "repeat": 2,
+      "overlay_passed": true,
+      "gowork_off_passed": true,
+      "integration_passed": true,
+      "all_passed": true,
+      "llm_calls": 12,
+      "input_tokens": 57676,
+      "output_tokens": 3823,
+      "total_tokens": 61499,
+      "cache_hit_tokens": 50176,
+      "cache_miss_tokens": 7500,
+      "cache_hit_rate": 0.8699632429433386,
+      "estimated_cost_usd": 0.005110588,
+      "duration_seconds": 78.221494542,
+      "granularity": "per_module",
+      "agent_units": 1,
+      "speculation": "off",
+      "invalidation": "conservative",
+      "max_node_rounds": 1,
+      "post_spec_clauses": [
+        {
+          "clause_id": "T02_delta_http_tenant_forwarded",
+          "kind": "delta",
+          "passed": true,
+          "samples_run": 10,
+          "samples_passed": 10,
+          "seed": 294789096632649490
+        },
+        {
+          "clause_id": "T02_preserve_http_trace_amount",
+          "kind": "preserve",
+          "passed": true,
+          "samples_run": 8,
+          "samples_passed": 8,
+          "seed": 294789096632657409
+        },
+        {
+          "clause_id": "T02_preserve_rpc_and_validation",
+          "kind": "preserve",
+          "passed": true,
+          "samples_run": 6,
+          "samples_passed": 6,
+          "seed": 294789096632665328
+        }
+      ],
+      "post_spec_seed": 294789096632641571,
+      "post_spec_samples": 24,
+      "post_spec_evaluated": true,
+      "post_spec_passed": true,
+      "post_spec_pass_rate": 1
+    },
+    {
+      "task_id": "T02_billing_mandatory_tenant_header",
+      "task_title": "billing-svc requires X-Tenant-ID HTTP header on POST /v1/charge",
+      "arm": "verify_judge_only_frozen",
+      "repeat": 2,
+      "overlay_passed": true,
+      "gowork_off_passed": true,
+      "integration_passed": true,
+      "all_passed": true,
+      "llm_calls": 18,
+      "input_tokens": 105358,
+      "output_tokens": 4797,
+      "total_tokens": 110155,
+      "cache_hit_tokens": 88576,
+      "cache_miss_tokens": 16782,
+      "cache_hit_rate": 0.840714516220885,
+      "estimated_cost_usd": 0.009193828000000001,
+      "duration_seconds": 112.264793166,
+      "granularity": "per_module",
+      "agent_units": 1,
+      "speculation": "off",
+      "invalidation": "conservative",
+      "max_node_rounds": 2,
+      "post_spec_clauses": [
+        {
+          "clause_id": "T02_delta_http_tenant_forwarded",
+          "kind": "delta",
+          "passed": true,
+          "samples_run": 10,
+          "samples_passed": 10,
+          "seed": 3557914484172283467
+        },
+        {
+          "clause_id": "T02_preserve_http_trace_amount",
+          "kind": "preserve",
+          "passed": true,
+          "samples_run": 8,
+          "samples_passed": 8,
+          "seed": 3557914484172291386
+        },
+        {
+          "clause_id": "T02_preserve_rpc_and_validation",
+          "kind": "preserve",
+          "passed": true,
+          "samples_run": 6,
+          "samples_passed": 6,
+          "seed": 3557914484172299305
+        }
+      ],
+      "post_spec_seed": 3557914484172275548,
+      "post_spec_samples": 24,
+      "post_spec_evaluated": true,
+      "post_spec_passed": true,
+      "post_spec_pass_rate": 1
+    },
+    {
+      "task_id": "T02_billing_mandatory_tenant_header",
+      "task_title": "billing-svc requires X-Tenant-ID HTTP header on POST /v1/charge",
+      "arm": "verify_spec_fresh_seed",
+      "repeat": 2,
+      "overlay_passed": true,
+      "gowork_off_passed": true,
+      "integration_passed": true,
+      "all_passed": true,
+      "llm_calls": 11,
+      "input_tokens": 55391,
+      "output_tokens": 4132,
+      "total_tokens": 59523,
+      "cache_hit_tokens": 45824,
+      "cache_miss_tokens": 9567,
+      "cache_hit_rate": 0.8272824104999007,
+      "estimated_cost_usd": 0.005697272,
+      "duration_seconds": 83.085775209,
+      "granularity": "per_module",
+      "agent_units": 1,
+      "speculation": "off",
+      "invalidation": "conservative",
+      "max_node_rounds": 1,
+      "post_spec_clauses": [
+        {
+          "clause_id": "T02_delta_http_tenant_forwarded",
+          "kind": "delta",
+          "passed": true,
+          "samples_run": 10,
+          "samples_passed": 10,
+          "seed": 68883616265076558
+        },
+        {
+          "clause_id": "T02_preserve_http_trace_amount",
+          "kind": "preserve",
+          "passed": true,
+          "samples_run": 8,
+          "samples_passed": 8,
+          "seed": 68883616265084477
+        },
+        {
+          "clause_id": "T02_preserve_rpc_and_validation",
+          "kind": "preserve",
+          "passed": true,
+          "samples_run": 6,
+          "samples_passed": 6,
+          "seed": 68883616265092396
+        }
+      ],
+      "post_spec_seed": 68883616265068639,
+      "post_spec_samples": 24,
+      "post_spec_evaluated": true,
+      "post_spec_passed": true,
+      "post_spec_pass_rate": 1
+    },
+    {
+      "task_id": "T02_billing_mandatory_tenant_header",
+      "task_title": "billing-svc requires X-Tenant-ID HTTP header on POST /v1/charge",
+      "arm": "verify_legacy_feedback",
+      "repeat": 3,
+      "overlay_passed": true,
+      "gowork_off_passed": true,
+      "integration_passed": true,
+      "all_passed": true,
+      "llm_calls": 12,
+      "input_tokens": 52760,
+      "output_tokens": 3710,
+      "total_tokens": 56470,
+      "cache_hit_tokens": 41216,
+      "cache_miss_tokens": 11544,
+      "cache_hit_rate": 0.7811978771796816,
+      "estimated_cost_usd": 0.005944568000000001,
+      "duration_seconds": 69.453290375,
+      "granularity": "per_module",
+      "agent_units": 1,
+      "speculation": "off",
+      "invalidation": "conservative",
+      "max_node_rounds": 1,
+      "post_spec_clauses": [
+        {
+          "clause_id": "T02_delta_http_tenant_forwarded",
+          "kind": "delta",
+          "passed": true,
+          "samples_run": 10,
+          "samples_passed": 10,
+          "seed": 3324861104983218434
+        },
+        {
+          "clause_id": "T02_preserve_http_trace_amount",
+          "kind": "preserve",
+          "passed": true,
+          "samples_run": 8,
+          "samples_passed": 8,
+          "seed": 3324861104983226353
+        },
+        {
+          "clause_id": "T02_preserve_rpc_and_validation",
+          "kind": "preserve",
+          "passed": true,
+          "samples_run": 6,
+          "samples_passed": 6,
+          "seed": 3324861104983234272
+        }
+      ],
+      "post_spec_seed": 3324861104983210515,
+      "post_spec_samples": 24,
+      "post_spec_evaluated": true,
+      "post_spec_passed": true,
+      "post_spec_pass_rate": 1
+    },
+    {
+      "task_id": "T02_billing_mandatory_tenant_header",
+      "task_title": "billing-svc requires X-Tenant-ID HTTP header on POST /v1/charge",
+      "arm": "verify_judge_only_frozen",
+      "repeat": 3,
+      "overlay_passed": true,
+      "gowork_off_passed": true,
+      "integration_passed": true,
+      "all_passed": true,
+      "llm_calls": 12,
+      "input_tokens": 63183,
+      "output_tokens": 5437,
+      "total_tokens": 68620,
+      "cache_hit_tokens": 49152,
+      "cache_miss_tokens": 14031,
+      "cache_hit_rate": 0.7779307725179241,
+      "estimated_cost_usd": 0.007588476,
+      "duration_seconds": 92.811490625,
+      "granularity": "per_module",
+      "agent_units": 1,
+      "speculation": "off",
+      "invalidation": "conservative",
+      "max_node_rounds": 1,
+      "post_spec_clauses": [
+        {
+          "clause_id": "T02_delta_http_tenant_forwarded",
+          "kind": "delta",
+          "passed": true,
+          "samples_run": 10,
+          "samples_passed": 10,
+          "seed": 789077622965914060
+        },
+        {
+          "clause_id": "T02_preserve_http_trace_amount",
+          "kind": "preserve",
+          "passed": true,
+          "samples_run": 8,
+          "samples_passed": 8,
+          "seed": 789077622965921979
+        },
+        {
+          "clause_id": "T02_preserve_rpc_and_validation",
+          "kind": "preserve",
+          "passed": true,
+          "samples_run": 6,
+          "samples_passed": 6,
+          "seed": 789077622965929898
+        }
+      ],
+      "post_spec_seed": 789077622965906141,
+      "post_spec_samples": 24,
+      "post_spec_evaluated": true,
+      "post_spec_passed": true,
+      "post_spec_pass_rate": 1
+    },
+    {
+      "task_id": "T02_billing_mandatory_tenant_header",
+      "task_title": "billing-svc requires X-Tenant-ID HTTP header on POST /v1/charge",
+      "arm": "verify_spec_fresh_seed",
+      "repeat": 3,
+      "overlay_passed": true,
+      "gowork_off_passed": true,
+      "integration_passed": true,
+      "all_passed": true,
+      "llm_calls": 12,
+      "input_tokens": 63381,
+      "output_tokens": 3579,
+      "total_tokens": 66960,
+      "cache_hit_tokens": 52992,
+      "cache_miss_tokens": 10389,
+      "cache_hit_rate": 0.836086524352724,
+      "estimated_cost_usd": 0.0058958759999999995,
+      "duration_seconds": 76.456800125,
+      "granularity": "per_module",
+      "agent_units": 1,
+      "speculation": "off",
+      "invalidation": "conservative",
+      "max_node_rounds": 1,
+      "post_spec_clauses": [
+        {
+          "clause_id": "T02_delta_http_tenant_forwarded",
+          "kind": "delta",
+          "passed": true,
+          "samples_run": 10,
+          "samples_passed": 10,
+          "seed": 2523810374390278751
+        },
+        {
+          "clause_id": "T02_preserve_http_trace_amount",
+          "kind": "preserve",
+          "passed": true,
+          "samples_run": 8,
+          "samples_passed": 8,
+          "seed": 2523810374390286670
+        },
+        {
+          "clause_id": "T02_preserve_rpc_and_validation",
+          "kind": "preserve",
+          "passed": true,
+          "samples_run": 6,
+          "samples_passed": 6,
+          "seed": 2523810374390294589
+        }
+      ],
+      "post_spec_seed": 2523810374390270832,
+      "post_spec_samples": 24,
+      "post_spec_evaluated": true,
+      "post_spec_passed": true,
+      "post_spec_pass_rate": 1
+    },
+    {
+      "task_id": "T10_combined_tenant_and_header",
+      "task_title": "Combined TenantContext + mandatory X-Tenant-ID HTTP contract",
+      "arm": "verify_legacy_feedback",
+      "repeat": 1,
+      "overlay_passed": true,
+      "gowork_off_passed": true,
+      "integration_passed": true,
+      "all_passed": true,
+      "llm_calls": 34,
+      "input_tokens": 211761,
+      "output_tokens": 24594,
+      "total_tokens": 236355,
+      "cache_hit_tokens": 171264,
+      "cache_miss_tokens": 40497,
+      "cache_hit_rate": 0.8087608199810163,
+      "estimated_cost_usd": 0.026464032,
+      "duration_seconds": 333.483215875,
+      "granularity": "per_module",
+      "agent_units": 3,
+      "speculation": "off",
+      "invalidation": "conservative",
+      "max_node_rounds": 1,
+      "post_spec_clauses": [
+        {
+          "clause_id": "T10_inv_rpc_tenant",
+          "kind": "invariant",
+          "passed": true,
+          "samples_run": 24,
+          "samples_passed": 24,
+          "seed": 2498912781520419018
+        },
+        {
+          "clause_id": "T10_delta_billing_requires_tenant_header",
+          "kind": "delta",
+          "passed": true,
+          "samples_run": 6,
+          "samples_passed": 6,
+          "seed": 2498912781520426937
+        },
+        {
+          "clause_id": "T10_inv_http_tenant_forwarded",
+          "kind": "invariant",
+          "passed": true,
+          "samples_run": 8,
+          "samples_passed": 8,
+          "seed": 2498912781520434856
+        },
+        {
+          "clause_id": "T10_preserve_http_trace_receipt",
+          "kind": "preserve",
+          "passed": true,
+          "samples_run": 6,
+          "samples_passed": 6,
+          "seed": 2498912781520442775
+        }
+      ],
+      "post_spec_seed": 2498912781520411099,
+      "post_spec_samples": 44,
+      "post_spec_evaluated": true,
+      "post_spec_passed": true,
+      "post_spec_pass_rate": 1
+    },
+    {
+      "task_id": "T10_combined_tenant_and_header",
+      "task_title": "Combined TenantContext + mandatory X-Tenant-ID HTTP contract",
+      "arm": "verify_judge_only_frozen",
+      "repeat": 1,
+      "overlay_passed": true,
+      "gowork_off_passed": true,
+      "integration_passed": true,
+      "all_passed": true,
+      "llm_calls": 35,
+      "input_tokens": 217826,
+      "output_tokens": 21222,
+      "total_tokens": 239048,
+      "cache_hit_tokens": 179712,
+      "cache_miss_tokens": 38114,
+      "cache_hit_rate": 0.8250254790520875,
+      "estimated_cost_usd": 0.024617096,
+      "duration_seconds": 307.176374625,
+      "granularity": "per_module",
+      "agent_units": 3,
+      "speculation": "off",
+      "invalidation": "conservative",
+      "max_node_rounds": 1,
+      "post_spec_clauses": [
+        {
+          "clause_id": "T10_inv_rpc_tenant",
+          "kind": "invariant",
+          "passed": true,
+          "samples_run": 24,
+          "samples_passed": 24,
+          "seed": 3742386843838337721
+        },
+        {
+          "clause_id": "T10_delta_billing_requires_tenant_header",
+          "kind": "delta",
+          "passed": true,
+          "samples_run": 6,
+          "samples_passed": 6,
+          "seed": 3742386843838345640
+        },
+        {
+          "clause_id": "T10_inv_http_tenant_forwarded",
+          "kind": "invariant",
+          "passed": true,
+          "samples_run": 8,
+          "samples_passed": 8,
+          "seed": 3742386843838353559
+        },
+        {
+          "clause_id": "T10_preserve_http_trace_receipt",
+          "kind": "preserve",
+          "passed": true,
+          "samples_run": 6,
+          "samples_passed": 6,
+          "seed": 3742386843838361478
+        }
+      ],
+      "post_spec_seed": 3742386843838329802,
+      "post_spec_samples": 44,
+      "post_spec_evaluated": true,
+      "post_spec_passed": true,
+      "post_spec_pass_rate": 1
+    },
+    {
+      "task_id": "T10_combined_tenant_and_header",
+      "task_title": "Combined TenantContext + mandatory X-Tenant-ID HTTP contract",
+      "arm": "verify_spec_fresh_seed",
+      "repeat": 1,
+      "overlay_passed": false,
+      "gowork_off_passed": false,
+      "integration_passed": false,
+      "all_passed": false,
+      "llm_calls": 20,
+      "input_tokens": 159945,
+      "output_tokens": 14434,
+      "total_tokens": 174379,
+      "cache_hit_tokens": 132096,
+      "cache_miss_tokens": 27849,
+      "cache_hit_rate": 0.8258838975897965,
+      "estimated_cost_usd": 0.017558688000000003,
+      "duration_seconds": 219.844399458,
+      "error": "platform-sdk=blocked([spec_gap:T10_inv_rpc_tenant] Clause T10_inv_rpc_tenant is scoped across \"platfo...); order-svc=pending(); billing-svc=pending()",
+      "granularity": "per_module",
+      "agent_units": 3,
+      "speculation": "off",
+      "invalidation": "conservative",
+      "max_node_rounds": 3,
+      "post_spec_clauses": [
+        {
+          "clause_id": "T10_inv_rpc_tenant",
+          "kind": "invariant",
+          "passed": false,
+          "samples_run": 24,
+          "samples_passed": 0,
+          "seed": 2036035371322558189,
+          "detail": "[order-svc] # github.com/acme/platform-sdk/client\n/workspace/repo-9/client/client.go:32:41: undefined: types.RequestContext\n/workspace/repo-9/client/client.go:33:43: undefined: types.RequestContext\n/workspace/repo-9/client/client.go:53:55: undefined: types.RequestContext\n/workspace/repo-9/client/client.go:55:68: not enough arguments in call to types.NewError\n\thave (types.ErrorCode, string)\n\twant (types.ErrorC..."
+        },
+        {
+          "clause_id": "T10_delta_billing_requires_tenant_header",
+          "kind": "delta",
+          "passed": false,
+          "samples_run": 1,
+          "samples_passed": 0,
+          "seed": 2036035371322566108,
+          "detail": "failed to build/start candidate services: build billing-svc (./cmd/billing-svc): exit status 1: # github.com/acme/platform-sdk/client\n../repo-9/client/client.go:32:41: undefined: types.RequestContext\n../repo-9/client/client.go:33:43: undefined: types.RequestContext\n../repo-9/client/client.go:53:55: undefined: types.RequestContext\n../repo-9/client/client.go:55:68: not enough arguments in call to types.NewError\n\thave (types.ErrorCode, string)\n\twant (types.ErrorCode, string, bool)\n../repo-9/client/client.go:58:68: not enough arguments in call to types.NewError\n\thave (types.ErrorCode, string)\n\twant (types.ErrorCode, string, bool)\n../repo-9/client/client.go:61:61: not enough arguments in call to types.NewError\n\thave (types.ErrorCode, string)\n\twant (types.ErrorCode, string, bool)\n../repo-9/client/client.go:67:57: undefined: types.RequestContext\n../repo-9/client/client.go:69:52: not enough arguments in call to types.NewError\n\thave (types.ErrorCode, string)\n\twant (types.ErrorCode, string, bool)\n../repo-9/client/client.go:72:52: not enough arguments in call to types.NewError\n\thave (types.ErrorCode, string)\n\twant (types.ErrorCode, string, bool)\n../repo-9/client/client.go:75:52: not enough arguments in call to types.NewError\n\thave (types.ErrorCode, string)\n\twant (types.ErrorCode, string, bool)\n../repo-9/client/client.go:75:52: too many errors"
+        },
+        {
+          "clause_id": "T10_inv_http_tenant_forwarded",
+          "kind": "invariant",
+          "passed": false,
+          "samples_run": 1,
+          "samples_passed": 0,
+          "seed": 2036035371322574027,
+          "detail": "failed to build/start candidate services: build billing-svc (./cmd/billing-svc): exit status 1: # github.com/acme/platform-sdk/client\n../repo-9/client/client.go:32:41: undefined: types.RequestContext\n../repo-9/client/client.go:33:43: undefined: types.RequestContext\n../repo-9/client/client.go:53:55: undefined: types.RequestContext\n../repo-9/client/client.go:55:68: not enough arguments in call to types.NewError\n\thave (types.ErrorCode, string)\n\twant (types.ErrorCode, string, bool)\n../repo-9/client/client.go:58:68: not enough arguments in call to types.NewError\n\thave (types.ErrorCode, string)\n\twant (types.ErrorCode, string, bool)\n../repo-9/client/client.go:61:61: not enough arguments in call to types.NewError\n\thave (types.ErrorCode, string)\n\twant (types.ErrorCode, string, bool)\n../repo-9/client/client.go:67:57: undefined: types.RequestContext\n../repo-9/client/client.go:69:52: not enough arguments in call to types.NewError\n\thave (types.ErrorCode, string)\n\twant (types.ErrorCode, string, bool)\n../repo-9/client/client.go:72:52: not enough arguments in call to types.NewError\n\thave (types.ErrorCode, string)\n\twant (types.ErrorCode, string, bool)\n../repo-9/client/client.go:75:52: not enough arguments in call to types.NewError\n\thave (types.ErrorCode, string)\n\twant (types.ErrorCode, string, bool)\n../repo-9/client/client.go:75:52: too many errors"
+        },
+        {
+          "clause_id": "T10_preserve_http_trace_receipt",
+          "kind": "preserve",
+          "passed": false,
+          "samples_run": 1,
+          "samples_passed": 0,
+          "seed": 2036035371322581946,
+          "detail": "failed to build/start candidate services: build billing-svc (./cmd/billing-svc): exit status 1: # github.com/acme/platform-sdk/client\n../repo-9/client/client.go:32:41: undefined: types.RequestContext\n../repo-9/client/client.go:33:43: undefined: types.RequestContext\n../repo-9/client/client.go:53:55: undefined: types.RequestContext\n../repo-9/client/client.go:55:68: not enough arguments in call to types.NewError\n\thave (types.ErrorCode, string)\n\twant (types.ErrorCode, string, bool)\n../repo-9/client/client.go:58:68: not enough arguments in call to types.NewError\n\thave (types.ErrorCode, string)\n\twant (types.ErrorCode, string, bool)\n../repo-9/client/client.go:61:61: not enough arguments in call to types.NewError\n\thave (types.ErrorCode, string)\n\twant (types.ErrorCode, string, bool)\n../repo-9/client/client.go:67:57: undefined: types.RequestContext\n../repo-9/client/client.go:69:52: not enough arguments in call to types.NewError\n\thave (types.ErrorCode, string)\n\twant (types.ErrorCode, string, bool)\n../repo-9/client/client.go:72:52: not enough arguments in call to types.NewError\n\thave (types.ErrorCode, string)\n\twant (types.ErrorCode, string, bool)\n../repo-9/client/client.go:75:52: not enough arguments in call to types.NewError\n\thave (types.ErrorCode, string)\n\twant (types.ErrorCode, string, bool)\n../repo-9/client/client.go:75:52: too many errors"
+        }
+      ],
+      "post_spec_fallback": [
+        "platform-sdk",
+        "order-svc",
+        "billing-svc"
+      ],
+      "post_spec_seed": 2036035371322550270,
+      "post_spec_samples": 27,
+      "post_spec_evaluated": true
+    },
+    {
+      "task_id": "T10_combined_tenant_and_header",
+      "task_title": "Combined TenantContext + mandatory X-Tenant-ID HTTP contract",
+      "arm": "verify_legacy_feedback",
+      "repeat": 2,
+      "overlay_passed": true,
+      "gowork_off_passed": true,
+      "integration_passed": true,
+      "all_passed": true,
+      "llm_calls": 34,
+      "input_tokens": 205298,
+      "output_tokens": 20554,
+      "total_tokens": 225852,
+      "cache_hit_tokens": 165120,
+      "cache_miss_tokens": 40178,
+      "cache_hit_rate": 0.8042942454383384,
+      "estimated_cost_usd": 0.02450588,
+      "duration_seconds": 284.559859458,
+      "granularity": "per_module",
+      "agent_units": 3,
+      "speculation": "off",
+      "invalidation": "conservative",
+      "max_node_rounds": 1,
+      "post_spec_clauses": [
+        {
+          "clause_id": "T10_inv_rpc_tenant",
+          "kind": "invariant",
+          "passed": true,
+          "samples_run": 24,
+          "samples_passed": 24,
+          "seed": 1112032565945575501
+        },
+        {
+          "clause_id": "T10_delta_billing_requires_tenant_header",
+          "kind": "delta",
+          "passed": true,
+          "samples_run": 6,
+          "samples_passed": 6,
+          "seed": 1112032565945583420
+        },
+        {
+          "clause_id": "T10_inv_http_tenant_forwarded",
+          "kind": "invariant",
+          "passed": true,
+          "samples_run": 8,
+          "samples_passed": 8,
+          "seed": 1112032565945591339
+        },
+        {
+          "clause_id": "T10_preserve_http_trace_receipt",
+          "kind": "preserve",
+          "passed": true,
+          "samples_run": 6,
+          "samples_passed": 6,
+          "seed": 1112032565945599258
+        }
+      ],
+      "post_spec_seed": 1112032565945567582,
+      "post_spec_samples": 44,
+      "post_spec_evaluated": true,
+      "post_spec_passed": true,
+      "post_spec_pass_rate": 1
+    },
+    {
+      "task_id": "T10_combined_tenant_and_header",
+      "task_title": "Combined TenantContext + mandatory X-Tenant-ID HTTP contract",
+      "arm": "verify_judge_only_frozen",
+      "repeat": 2,
+      "overlay_passed": true,
+      "gowork_off_passed": true,
+      "integration_passed": true,
+      "all_passed": true,
+      "llm_calls": 34,
+      "input_tokens": 222926,
+      "output_tokens": 21978,
+      "total_tokens": 244904,
+      "cache_hit_tokens": 180992,
+      "cache_miss_tokens": 41934,
+      "cache_hit_rate": 0.811892735706019,
+      "estimated_cost_usd": 0.026040056000000002,
+      "duration_seconds": 305.433142791,
+      "granularity": "per_module",
+      "agent_units": 3,
+      "speculation": "off",
+      "invalidation": "conservative",
+      "max_node_rounds": 1,
+      "post_spec_clauses": [
+        {
+          "clause_id": "T10_inv_rpc_tenant",
+          "kind": "invariant",
+          "passed": true,
+          "samples_run": 24,
+          "samples_passed": 24,
+          "seed": 3712500839418054829
+        },
+        {
+          "clause_id": "T10_delta_billing_requires_tenant_header",
+          "kind": "delta",
+          "passed": true,
+          "samples_run": 6,
+          "samples_passed": 6,
+          "seed": 3712500839418062748
+        },
+        {
+          "clause_id": "T10_inv_http_tenant_forwarded",
+          "kind": "invariant",
+          "passed": true,
+          "samples_run": 8,
+          "samples_passed": 8,
+          "seed": 3712500839418070667
+        },
+        {
+          "clause_id": "T10_preserve_http_trace_receipt",
+          "kind": "preserve",
+          "passed": true,
+          "samples_run": 6,
+          "samples_passed": 6,
+          "seed": 3712500839418078586
+        }
+      ],
+      "post_spec_seed": 3712500839418046910,
+      "post_spec_samples": 44,
+      "post_spec_evaluated": true,
+      "post_spec_passed": true,
+      "post_spec_pass_rate": 1
+    },
+    {
+      "task_id": "T10_combined_tenant_and_header",
+      "task_title": "Combined TenantContext + mandatory X-Tenant-ID HTTP contract",
+      "arm": "verify_spec_fresh_seed",
+      "repeat": 2,
+      "overlay_passed": false,
+      "gowork_off_passed": false,
+      "integration_passed": false,
+      "all_passed": false,
+      "llm_calls": 23,
+      "input_tokens": 187814,
+      "output_tokens": 19372,
+      "total_tokens": 207186,
+      "cache_hit_tokens": 160512,
+      "cache_miss_tokens": 27302,
+      "cache_hit_rate": 0.854632774979501,
+      "estimated_cost_usd": 0.020275136,
+      "duration_seconds": 256.63459375,
+      "error": "platform-sdk=failed(exhausted 3 repair rounds; last diagnostics:); order-svc=pending(); billing-svc=pending()",
+      "granularity": "per_module",
+      "agent_units": 3,
+      "speculation": "off",
+      "invalidation": "conservative",
+      "max_node_rounds": 3,
+      "post_spec_clauses": [
+        {
+          "clause_id": "T10_inv_rpc_tenant",
+          "kind": "invariant",
+          "passed": false,
+          "samples_run": 24,
+          "samples_passed": 0,
+          "seed": 4472847371004234004,
+          "detail": "[order-svc] # github.com/acme/platform-sdk/client\n/workspace/repo-7/client/client.go:32:41: undefined: types.RequestContext\n/workspace/repo-7/client/client.go:33:43: undefined: types.RequestContext\n/workspace/repo-7/client/client.go:53:55: undefined: types.RequestContext\n/workspace/repo-7/client/client.go:55:68: not enough arguments in call to types.NewError\n\thave (types.ErrorCode, string)\n\twant (types.ErrorC..."
+        },
+        {
+          "clause_id": "T10_delta_billing_requires_tenant_header",
+          "kind": "delta",
+          "passed": false,
+          "samples_run": 1,
+          "samples_passed": 0,
+          "seed": 4472847371004241923,
+          "detail": "failed to build/start candidate services: build billing-svc (./cmd/billing-svc): exit status 1: # github.com/acme/platform-sdk/client\n../repo-7/client/client.go:32:41: undefined: types.RequestContext\n../repo-7/client/client.go:33:43: undefined: types.RequestContext\n../repo-7/client/client.go:53:55: undefined: types.RequestContext\n../repo-7/client/client.go:55:68: not enough arguments in call to types.NewError\n\thave (types.ErrorCode, string)\n\twant (types.ErrorCode, string, bool)\n../repo-7/client/client.go:58:68: not enough arguments in call to types.NewError\n\thave (types.ErrorCode, string)\n\twant (types.ErrorCode, string, bool)\n../repo-7/client/client.go:61:61: not enough arguments in call to types.NewError\n\thave (types.ErrorCode, string)\n\twant (types.ErrorCode, string, bool)\n../repo-7/client/client.go:67:57: undefined: types.RequestContext\n../repo-7/client/client.go:69:52: not enough arguments in call to types.NewError\n\thave (types.ErrorCode, string)\n\twant (types.ErrorCode, string, bool)\n../repo-7/client/client.go:72:52: not enough arguments in call to types.NewError\n\thave (types.ErrorCode, string)\n\twant (types.ErrorCode, string, bool)\n../repo-7/client/client.go:75:52: not enough arguments in call to types.NewError\n\thave (types.ErrorCode, string)\n\twant (types.ErrorCode, string, bool)\n../repo-7/client/client.go:75:52: too many errors"
+        },
+        {
+          "clause_id": "T10_inv_http_tenant_forwarded",
+          "kind": "invariant",
+          "passed": false,
+          "samples_run": 1,
+          "samples_passed": 0,
+          "seed": 4472847371004249842,
+          "detail": "failed to build/start candidate services: build billing-svc (./cmd/billing-svc): exit status 1: # github.com/acme/platform-sdk/client\n../repo-7/client/client.go:32:41: undefined: types.RequestContext\n../repo-7/client/client.go:33:43: undefined: types.RequestContext\n../repo-7/client/client.go:53:55: undefined: types.RequestContext\n../repo-7/client/client.go:55:68: not enough arguments in call to types.NewError\n\thave (types.ErrorCode, string)\n\twant (types.ErrorCode, string, bool)\n../repo-7/client/client.go:58:68: not enough arguments in call to types.NewError\n\thave (types.ErrorCode, string)\n\twant (types.ErrorCode, string, bool)\n../repo-7/client/client.go:61:61: not enough arguments in call to types.NewError\n\thave (types.ErrorCode, string)\n\twant (types.ErrorCode, string, bool)\n../repo-7/client/client.go:67:57: undefined: types.RequestContext\n../repo-7/client/client.go:69:52: not enough arguments in call to types.NewError\n\thave (types.ErrorCode, string)\n\twant (types.ErrorCode, string, bool)\n../repo-7/client/client.go:72:52: not enough arguments in call to types.NewError\n\thave (types.ErrorCode, string)\n\twant (types.ErrorCode, string, bool)\n../repo-7/client/client.go:75:52: not enough arguments in call to types.NewError\n\thave (types.ErrorCode, string)\n\twant (types.ErrorCode, string, bool)\n../repo-7/client/client.go:75:52: too many errors"
+        },
+        {
+          "clause_id": "T10_preserve_http_trace_receipt",
+          "kind": "preserve",
+          "passed": false,
+          "samples_run": 1,
+          "samples_passed": 0,
+          "seed": 4472847371004257761,
+          "detail": "failed to build/start candidate services: build billing-svc (./cmd/billing-svc): exit status 1: # github.com/acme/platform-sdk/client\n../repo-7/client/client.go:32:41: undefined: types.RequestContext\n../repo-7/client/client.go:33:43: undefined: types.RequestContext\n../repo-7/client/client.go:53:55: undefined: types.RequestContext\n../repo-7/client/client.go:55:68: not enough arguments in call to types.NewError\n\thave (types.ErrorCode, string)\n\twant (types.ErrorCode, string, bool)\n../repo-7/client/client.go:58:68: not enough arguments in call to types.NewError\n\thave (types.ErrorCode, string)\n\twant (types.ErrorCode, string, bool)\n../repo-7/client/client.go:61:61: not enough arguments in call to types.NewError\n\thave (types.ErrorCode, string)\n\twant (types.ErrorCode, string, bool)\n../repo-7/client/client.go:67:57: undefined: types.RequestContext\n../repo-7/client/client.go:69:52: not enough arguments in call to types.NewError\n\thave (types.ErrorCode, string)\n\twant (types.ErrorCode, string, bool)\n../repo-7/client/client.go:72:52: not enough arguments in call to types.NewError\n\thave (types.ErrorCode, string)\n\twant (types.ErrorCode, string, bool)\n../repo-7/client/client.go:75:52: not enough arguments in call to types.NewError\n\thave (types.ErrorCode, string)\n\twant (types.ErrorCode, string, bool)\n../repo-7/client/client.go:75:52: too many errors"
+        }
+      ],
+      "post_spec_fallback": [
+        "platform-sdk",
+        "order-svc",
+        "billing-svc"
+      ],
+      "post_spec_seed": 4472847371004226085,
+      "post_spec_samples": 27,
+      "post_spec_evaluated": true
+    },
+    {
+      "task_id": "T10_combined_tenant_and_header",
+      "task_title": "Combined TenantContext + mandatory X-Tenant-ID HTTP contract",
+      "arm": "verify_legacy_feedback",
+      "repeat": 3,
+      "overlay_passed": true,
+      "gowork_off_passed": true,
+      "integration_passed": true,
+      "all_passed": true,
+      "llm_calls": 35,
+      "input_tokens": 217582,
+      "output_tokens": 20155,
+      "total_tokens": 237737,
+      "cache_hit_tokens": 174592,
+      "cache_miss_tokens": 42990,
+      "cache_hit_rate": 0.8024193177744483,
+      "estimated_cost_usd": 0.025390876,
+      "duration_seconds": 273.821950625,
+      "granularity": "per_module",
+      "agent_units": 3,
+      "speculation": "off",
+      "invalidation": "conservative",
+      "max_node_rounds": 1,
+      "post_spec_clauses": [
+        {
+          "clause_id": "T10_inv_rpc_tenant",
+          "kind": "invariant",
+          "passed": true,
+          "samples_run": 24,
+          "samples_passed": 24,
+          "seed": 255541833038227
+        },
+        {
+          "clause_id": "T10_delta_billing_requires_tenant_header",
+          "kind": "delta",
+          "passed": true,
+          "samples_run": 6,
+          "samples_passed": 6,
+          "seed": 255541833046146
+        },
+        {
+          "clause_id": "T10_inv_http_tenant_forwarded",
+          "kind": "invariant",
+          "passed": true,
+          "samples_run": 8,
+          "samples_passed": 8,
+          "seed": 255541833054065
+        },
+        {
+          "clause_id": "T10_preserve_http_trace_receipt",
+          "kind": "preserve",
+          "passed": true,
+          "samples_run": 6,
+          "samples_passed": 6,
+          "seed": 255541833061984
+        }
+      ],
+      "post_spec_seed": 255541833030308,
+      "post_spec_samples": 44,
+      "post_spec_evaluated": true,
+      "post_spec_passed": true,
+      "post_spec_pass_rate": 1
+    },
+    {
+      "task_id": "T10_combined_tenant_and_header",
+      "task_title": "Combined TenantContext + mandatory X-Tenant-ID HTTP contract",
+      "arm": "verify_judge_only_frozen",
+      "repeat": 3,
+      "overlay_passed": true,
+      "gowork_off_passed": true,
+      "integration_passed": true,
+      "all_passed": true,
+      "llm_calls": 35,
+      "input_tokens": 225543,
+      "output_tokens": 17447,
+      "total_tokens": 242990,
+      "cache_hit_tokens": 193536,
+      "cache_miss_tokens": 32007,
+      "cache_hit_rate": 0.8580891448637289,
+      "estimated_cost_usd": 0.021708708,
+      "duration_seconds": 248.477748916,
+      "granularity": "per_module",
+      "agent_units": 3,
+      "speculation": "off",
+      "invalidation": "conservative",
+      "max_node_rounds": 1,
+      "post_spec_clauses": [
+        {
+          "clause_id": "T10_inv_rpc_tenant",
+          "kind": "invariant",
+          "passed": true,
+          "samples_run": 24,
+          "samples_passed": 24,
+          "seed": 2851954676294048901
+        },
+        {
+          "clause_id": "T10_delta_billing_requires_tenant_header",
+          "kind": "delta",
+          "passed": true,
+          "samples_run": 6,
+          "samples_passed": 6,
+          "seed": 2851954676294056820
+        },
+        {
+          "clause_id": "T10_inv_http_tenant_forwarded",
+          "kind": "invariant",
+          "passed": true,
+          "samples_run": 8,
+          "samples_passed": 8,
+          "seed": 2851954676294064739
+        },
+        {
+          "clause_id": "T10_preserve_http_trace_receipt",
+          "kind": "preserve",
+          "passed": true,
+          "samples_run": 6,
+          "samples_passed": 6,
+          "seed": 2851954676294072658
+        }
+      ],
+      "post_spec_seed": 2851954676294040982,
+      "post_spec_samples": 44,
+      "post_spec_evaluated": true,
+      "post_spec_passed": true,
+      "post_spec_pass_rate": 1
+    },
+    {
+      "task_id": "T10_combined_tenant_and_header",
+      "task_title": "Combined TenantContext + mandatory X-Tenant-ID HTTP contract",
+      "arm": "verify_spec_fresh_seed",
+      "repeat": 3,
+      "overlay_passed": false,
+      "gowork_off_passed": false,
+      "integration_passed": false,
+      "all_passed": false,
+      "llm_calls": 17,
+      "input_tokens": 147839,
+      "output_tokens": 14674,
+      "total_tokens": 162513,
+      "cache_hit_tokens": 122112,
+      "cache_miss_tokens": 25727,
+      "cache_hit_rate": 0.8259796129573387,
+      "estimated_cost_usd": 0.016785776,
+      "duration_seconds": 184.432001708,
+      "error": "platform-sdk=blocked([spec_gap:T10_inv_rpc_tenant] All reported compile errors are in a different rep...); order-svc=pending(); billing-svc=pending()",
+      "granularity": "per_module",
+      "agent_units": 3,
+      "speculation": "off",
+      "invalidation": "conservative",
+      "max_node_rounds": 2,
+      "post_spec_clauses": [
+        {
+          "clause_id": "T10_inv_rpc_tenant",
+          "kind": "invariant",
+          "passed": false,
+          "samples_run": 24,
+          "samples_passed": 0,
+          "seed": 2915880369590113115,
+          "detail": "[order-svc] # github.com/acme/platform-sdk/client\n/workspace/repo-9/client/client.go:32:41: undefined: types.RequestContext\n/workspace/repo-9/client/client.go:33:43: undefined: types.RequestContext\n/workspace/repo-9/client/client.go:53:55: undefined: types.RequestContext\n/workspace/repo-9/client/client.go:55:68: not enough arguments in call to types.NewError\n\thave (types.ErrorCode, string)\n\twant (types.ErrorC..."
+        },
+        {
+          "clause_id": "T10_delta_billing_requires_tenant_header",
+          "kind": "delta",
+          "passed": false,
+          "samples_run": 1,
+          "samples_passed": 0,
+          "seed": 2915880369590121034,
+          "detail": "failed to build/start candidate services: build billing-svc (./cmd/billing-svc): exit status 1: # github.com/acme/platform-sdk/client\n../repo-9/client/client.go:32:41: undefined: types.RequestContext\n../repo-9/client/client.go:33:43: undefined: types.RequestContext\n../repo-9/client/client.go:53:55: undefined: types.RequestContext\n../repo-9/client/client.go:55:68: not enough arguments in call to types.NewError\n\thave (types.ErrorCode, string)\n\twant (types.ErrorCode, string, bool)\n../repo-9/client/client.go:58:68: not enough arguments in call to types.NewError\n\thave (types.ErrorCode, string)\n\twant (types.ErrorCode, string, bool)\n../repo-9/client/client.go:61:61: not enough arguments in call to types.NewError\n\thave (types.ErrorCode, string)\n\twant (types.ErrorCode, string, bool)\n../repo-9/client/client.go:67:57: undefined: types.RequestContext\n../repo-9/client/client.go:69:52: not enough arguments in call to types.NewError\n\thave (types.ErrorCode, string)\n\twant (types.ErrorCode, string, bool)\n../repo-9/client/client.go:72:52: not enough arguments in call to types.NewError\n\thave (types.ErrorCode, string)\n\twant (types.ErrorCode, string, bool)\n../repo-9/client/client.go:75:52: not enough arguments in call to types.NewError\n\thave (types.ErrorCode, string)\n\twant (types.ErrorCode, string, bool)\n../repo-9/client/client.go:75:52: too many errors"
+        },
+        {
+          "clause_id": "T10_inv_http_tenant_forwarded",
+          "kind": "invariant",
+          "passed": false,
+          "samples_run": 1,
+          "samples_passed": 0,
+          "seed": 2915880369590128953,
+          "detail": "failed to build/start candidate services: build billing-svc (./cmd/billing-svc): exit status 1: # github.com/acme/platform-sdk/client\n../repo-9/client/client.go:32:41: undefined: types.RequestContext\n../repo-9/client/client.go:33:43: undefined: types.RequestContext\n../repo-9/client/client.go:53:55: undefined: types.RequestContext\n../repo-9/client/client.go:55:68: not enough arguments in call to types.NewError\n\thave (types.ErrorCode, string)\n\twant (types.ErrorCode, string, bool)\n../repo-9/client/client.go:58:68: not enough arguments in call to types.NewError\n\thave (types.ErrorCode, string)\n\twant (types.ErrorCode, string, bool)\n../repo-9/client/client.go:61:61: not enough arguments in call to types.NewError\n\thave (types.ErrorCode, string)\n\twant (types.ErrorCode, string, bool)\n../repo-9/client/client.go:67:57: undefined: types.RequestContext\n../repo-9/client/client.go:69:52: not enough arguments in call to types.NewError\n\thave (types.ErrorCode, string)\n\twant (types.ErrorCode, string, bool)\n../repo-9/client/client.go:72:52: not enough arguments in call to types.NewError\n\thave (types.ErrorCode, string)\n\twant (types.ErrorCode, string, bool)\n../repo-9/client/client.go:75:52: not enough arguments in call to types.NewError\n\thave (types.ErrorCode, string)\n\twant (types.ErrorCode, string, bool)\n../repo-9/client/client.go:75:52: too many errors"
+        },
+        {
+          "clause_id": "T10_preserve_http_trace_receipt",
+          "kind": "preserve",
+          "passed": false,
+          "samples_run": 1,
+          "samples_passed": 0,
+          "seed": 2915880369590136872,
+          "detail": "failed to build/start candidate services: build billing-svc (./cmd/billing-svc): exit status 1: # github.com/acme/platform-sdk/client\n../repo-9/client/client.go:32:41: undefined: types.RequestContext\n../repo-9/client/client.go:33:43: undefined: types.RequestContext\n../repo-9/client/client.go:53:55: undefined: types.RequestContext\n../repo-9/client/client.go:55:68: not enough arguments in call to types.NewError\n\thave (types.ErrorCode, string)\n\twant (types.ErrorCode, string, bool)\n../repo-9/client/client.go:58:68: not enough arguments in call to types.NewError\n\thave (types.ErrorCode, string)\n\twant (types.ErrorCode, string, bool)\n../repo-9/client/client.go:61:61: not enough arguments in call to types.NewError\n\thave (types.ErrorCode, string)\n\twant (types.ErrorCode, string, bool)\n../repo-9/client/client.go:67:57: undefined: types.RequestContext\n../repo-9/client/client.go:69:52: not enough arguments in call to types.NewError\n\thave (types.ErrorCode, string)\n\twant (types.ErrorCode, string, bool)\n../repo-9/client/client.go:72:52: not enough arguments in call to types.NewError\n\thave (types.ErrorCode, string)\n\twant (types.ErrorCode, string, bool)\n../repo-9/client/client.go:75:52: not enough arguments in call to types.NewError\n\thave (types.ErrorCode, string)\n\twant (types.ErrorCode, string, bool)\n../repo-9/client/client.go:75:52: too many errors"
+        }
+      ],
+      "post_spec_fallback": [
+        "platform-sdk",
+        "order-svc",
+        "billing-svc"
+      ],
+      "post_spec_seed": 2915880369590105196,
+      "post_spec_samples": 27,
+      "post_spec_evaluated": true
+    }
+  ],
+  "summary": {
+    "verify_judge_only_frozen": {
+      "arm": "verify_judge_only_frozen",
+      "trials": 9,
+      "overlay_passes": 9,
+      "gowork_off_passes": 8,
+      "integration_passes": 8,
+      "all_passes": 8,
+      "all_pass_rate": 0.8888888888888888,
+      "all_pass_ci95_low": 0.565000291629209,
+      "all_pass_ci95_high": 0.9801091125830901,
+      "avg_llm_calls": 31.666666666666668,
+      "avg_total_tokens": 210222.55555555556,
+      "avg_cache_hit_rate": 0.8176383058890804,
+      "avg_estimated_cost_usd": 0.020777331555555556,
+      "avg_duration_seconds": 248.05939869877784
+    },
+    "verify_legacy_feedback": {
+      "arm": "verify_legacy_feedback",
+      "trials": 9,
+      "overlay_passes": 9,
+      "gowork_off_passes": 8,
+      "integration_passes": 8,
+      "all_passes": 8,
+      "all_pass_rate": 0.8888888888888888,
+      "all_pass_ci95_low": 0.565000291629209,
+      "all_pass_ci95_high": 0.9801091125830901,
+      "avg_llm_calls": 29,
+      "avg_total_tokens": 184076.55555555556,
+      "avg_cache_hit_rate": 0.8099885261373287,
+      "avg_estimated_cost_usd": 0.018886121333333335,
+      "avg_duration_seconds": 217.34676394455556
+    },
+    "verify_spec_fresh_seed": {
+      "arm": "verify_spec_fresh_seed",
+      "trials": 9,
+      "overlay_passes": 3,
+      "gowork_off_passes": 3,
+      "integration_passes": 3,
+      "all_passes": 3,
+      "all_pass_rate": 0.3333333333333333,
+      "all_pass_ci95_low": 0.12058381743407343,
+      "all_pass_ci95_high": 0.6457978664749412,
+      "avg_llm_calls": 15.88888888888889,
+      "avg_total_tokens": 123523.55555555556,
+      "avg_cache_hit_rate": 0.8102312497713618,
+      "avg_estimated_cost_usd": 0.012933900000000002,
+      "avg_duration_seconds": 156.85230890266666
+    }
+  }
+}

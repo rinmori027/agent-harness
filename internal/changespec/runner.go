@@ -29,35 +29,37 @@ type ServiceConfig struct {
 // RunConfig is serialized to JSON and passed to an executable Go spec module
 // via the SPEC_CONFIG_PATH environment variable.
 type RunConfig struct {
-	ProposalKind   string                   `json:"proposal_kind,omitempty"`
-	ProposalInput  json.RawMessage          `json:"proposal_input,omitempty"`
-	SpecID         string                   `json:"spec_id"`
-	TaskID         string                   `json:"task_id,omitempty"`
-	Mode           string                   `json:"mode"` // "repair" | "judge" | "selfcheck"
-	Seed           int64                    `json:"seed"`
-	Samples        int                      `json:"samples"`
-	Clauses        []Clause                 `json:"clauses"`
-	BaselineRepos  map[string]string        `json:"baseline_repos"`
-	CandidateRepos map[string]string        `json:"candidate_repos"`
-	Services       map[string]ServiceConfig `json:"services,omitempty"`
-	GoCacheDir     string                   `json:"go_cache_dir,omitempty"`
+	RecordExchanges bool                     `json:"record_exchanges,omitempty"`
+	ProposalKind    string                   `json:"proposal_kind,omitempty"`
+	ProposalInput   json.RawMessage          `json:"proposal_input,omitempty"`
+	SpecID          string                   `json:"spec_id"`
+	TaskID          string                   `json:"task_id,omitempty"`
+	Mode            string                   `json:"mode"` // "repair" | "judge" | "selfcheck"
+	Seed            int64                    `json:"seed"`
+	Samples         int                      `json:"samples"`
+	Clauses         []Clause                 `json:"clauses"`
+	BaselineRepos   map[string]string        `json:"baseline_repos"`
+	CandidateRepos  map[string]string        `json:"candidate_repos"`
+	Services        map[string]ServiceConfig `json:"services,omitempty"`
+	GoCacheDir      string                   `json:"go_cache_dir,omitempty"`
 }
 
 // RunRequest configures one execution of a ChangeSpec's executable Go module.
 type RunRequest struct {
-	ProposalKind   string
-	ProposalInput  json.RawMessage
-	Backend        execution.Executor // optional; defaults to execution.Local{}
-	Manifest       Manifest
-	Mode           string // "repair" | "judge" | "selfcheck"
-	Seed           int64  // 0 => deterministic repair seed or crypto-random judge seed
-	Samples        int    // <=0 => default 10
-	ClauseIDs      []string
-	RepoScope      string // optional: filter clauses whose Scope contains RepoScope
-	BaselineRepos  map[string]string
-	CandidateRepos map[string]string
-	Services       map[string]ServiceConfig
-	GoCacheSeedDir string
+	RecordExchanges bool
+	ProposalKind    string
+	ProposalInput   json.RawMessage
+	Backend         execution.Executor // optional; defaults to execution.Local{}
+	Manifest        Manifest
+	Mode            string // "repair" | "judge" | "selfcheck"
+	Seed            int64  // 0 => deterministic repair seed or crypto-random judge seed
+	Samples         int    // <=0 => default 10
+	ClauseIDs       []string
+	RepoScope       string // optional: filter clauses whose Scope contains RepoScope
+	BaselineRepos   map[string]string
+	CandidateRepos  map[string]string
+	Services        map[string]ServiceConfig
+	GoCacheSeedDir  string
 }
 
 // FreshRandomSeed returns a cryptographically random positive int64 seed.
@@ -188,7 +190,8 @@ func RunSpecModule(ctx context.Context, req RunRequest) (SpecRunResult, []byte, 
 	}
 
 	runCfg := RunConfig{
-		ProposalKind: req.ProposalKind, ProposalInput: req.ProposalInput,
+		RecordExchanges: req.RecordExchanges,
+		ProposalKind:    req.ProposalKind, ProposalInput: req.ProposalInput,
 		SpecID:         req.Manifest.ID,
 		TaskID:         req.Manifest.TaskID,
 		Mode:           mode,

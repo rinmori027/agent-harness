@@ -208,6 +208,15 @@ func (c *Coordinator) computeGradedImpacts(ctx context.Context, upstreamID, newA
 				continue
 			}
 			reach := dg.Reach(downModule, changed)
+			// An HTTP dependency has no Go call edge across the service boundary.
+			// A reachable service revision cannot be cut off using Go symbols alone.
+			if c.spec.EvidenceMode == EvidenceDifferential && len(reach) == 0 && c.servicePath(id, upstreamID) {
+				imp.Grade, imp.EvidenceKind = workflow.GradeBehavior, EvidenceDifferential
+				imp.ReplayBases = map[string]string{upstreamID: basis}
+				imp.Paths = []string{id + " → service dependency → " + upstreamID}
+				imp.Summary = "service dependency requires differential replay"
+				continue
+			}
 			imp.EvidenceKind = EvidenceFunction
 			if c.spec.EvidenceMode == EvidenceStatement {
 				imp.EvidenceKind = EvidenceStatement
@@ -448,4 +457,16 @@ func holdOnHeldDeps(u unitRunRequest, out unitOutcome, deps func(string) []strin
 			}
 		}
 	}
+}
+
+// servicePath reports whether a path to the upstream includes a runtime edge.
+func (c *Coordinator) servicePath(down, up string) bool {
+	for _, id := range append(c.dag.TransitiveDeps(down), down) {
+		for _, dep := range c.dag.Nodes[id].RuntimeDeps {
+			if dep == up || slices.Contains(c.dag.TransitiveDeps(dep), up) {
+				return true
+			}
+		}
+	}
+	return false
 }

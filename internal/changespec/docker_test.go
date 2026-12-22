@@ -25,7 +25,23 @@ func TestDockerSpecReference(t *testing.T) {
 	if err != nil {
 		t.Skipf("local sandbox image unavailable: %v", err)
 	}
-	backend := &recordingDocker{Executor: docker}
+	verifyRecordedSpec(t, docker)
+}
+
+func TestLocalSpecRecording(t *testing.T) {
+	if testing.Short() {
+		t.Skip("builds both services")
+	}
+	verifyRecordedSpec(t, execution.Local{})
+}
+
+func verifyRecordedSpec(t *testing.T, backend execution.Executor) {
+	t.Helper()
+	docker := backend.Info().Kind == execution.KindDocker
+	tracker := &recordingDocker{Executor: backend}
+	if docker {
+		backend = tracker
+	}
 	const task = "T02_billing_mandatory_tenant_header"
 	path, err := verification.TaskSpecPath(task)
 	if err != nil {
@@ -50,12 +66,18 @@ func TestDockerSpecReference(t *testing.T) {
 		t.Fatal(err)
 	}
 	res, _, err := changespec.RunSpecModule(t.Context(), changespec.RunRequest{
-		Backend: backend, Manifest: spec, Seed: 42, BaselineRepos: base.Repos, CandidateRepos: cand.Repos,
+		RecordExchanges: true, Backend: backend, Manifest: spec, Seed: 42, BaselineRepos: base.Repos, CandidateRepos: cand.Repos,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if backend.calls != 1 || res.Seed != 42 || !res.Passed || res.SamplesRun == 0 {
-		t.Fatalf("Docker calls=%d, result=%+v", backend.calls, res)
+	if (docker && tracker.calls != 1) || res.Seed != 42 || !res.Passed || res.SamplesRun == 0 {
+		t.Fatalf("Docker calls=%d, result=%+v", tracker.calls, res)
 	}
+	for _, cl := range res.Clauses {
+		if cl.ClauseID == "T02_delta_http_tenant_forwarded" && len(cl.Exchanges) >= cl.SamplesRun && cl.Exchanges[0].Header("X-Tenant-ID") != "" {
+			return
+		}
+	}
+	t.Fatal("recording did not preserve all downstream calls across sample resets")
 }

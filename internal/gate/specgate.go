@@ -21,14 +21,15 @@ const GateSpec = "spec"
 //     (never exposed in repair feedback), runs all clauses, logs the seed and
 //     sample pass rates in CAS evidence, and rejects any failing clause.
 type SpecGate struct {
-	Manifest       changespec.Manifest
-	BaselineRepos  map[string]string
-	CandidateRepos map[string]string
-	Services       map[string]ServiceRuntimeConfig
-	ClauseIDs      []string
-	RepoScope      string
-	Seed           int64 // 0 => auto (feedback seed in repair, crypto-random in judge)
-	Samples        int   // default 10
+	RecordExchanges bool
+	Manifest        changespec.Manifest
+	BaselineRepos   map[string]string
+	CandidateRepos  map[string]string
+	Services        map[string]ServiceRuntimeConfig
+	ClauseIDs       []string
+	RepoScope       string
+	Seed            int64 // 0 => auto (feedback seed in repair, crypto-random in judge)
+	Samples         int   // default 10
 	// LastResult optionally captures the parsed SpecRunResult for callers that
 	// compute generalization gap or generator coverage evidence.
 	OnResult func(changespec.SpecRunResult)
@@ -77,17 +78,18 @@ func (g SpecGate) Run(ctx context.Context, in Input) (Outcome, error) {
 	}
 
 	res, rawOut, err := changespec.RunSpecModule(ctx, changespec.RunRequest{
-		Backend:        in.Backend,
-		Manifest:       g.Manifest,
-		Mode:           mode,
-		Seed:           g.Seed,
-		Samples:        g.Samples,
-		ClauseIDs:      g.ClauseIDs,
-		RepoScope:      g.RepoScope,
-		BaselineRepos:  baseRepos,
-		CandidateRepos: candRepos,
-		Services:       svcs,
-		GoCacheSeedDir: in.GoCacheSeedDir,
+		RecordExchanges: g.RecordExchanges,
+		Backend:         in.Backend,
+		Manifest:        g.Manifest,
+		Mode:            mode,
+		Seed:            g.Seed,
+		Samples:         g.Samples,
+		ClauseIDs:       g.ClauseIDs,
+		RepoScope:       g.RepoScope,
+		BaselineRepos:   baseRepos,
+		CandidateRepos:  candRepos,
+		Services:        svcs,
+		GoCacheSeedDir:  in.GoCacheSeedDir,
 	})
 	if err != nil {
 		evRef, _ := storeEvidence(ctx, in.Blobs, rawOut)

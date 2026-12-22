@@ -11,6 +11,7 @@ import (
 
 	"github.com/secacy/agent-harness/internal/changespec"
 	"github.com/secacy/agent-harness/internal/gate"
+	"github.com/secacy/agent-harness/internal/workflow"
 )
 
 // replayEvidence holds the downstream candidate and unaffected inputs fixed.
@@ -26,12 +27,24 @@ func (c *Coordinator) replayEvidence(ctx context.Context, m nodeRunRequest, dir 
 		return evidenceCheck{}, err
 	}
 	defer os.RemoveAll(root)
-	old := maps.Clone(ups)
+	// HTTP service inputs belong to the probe, not to the Go test overlay.
+	current := maps.Clone(ups)
+	for _, id := range sortedKeys(m.PinnedUpstreams) {
+		if id == workflow.SpecNodeID || current[id] != "" {
+			continue
+		}
+		dst := filepath.Join(root, "services", id)
+		if err := c.cas.RestoreToNewDir(ctx, m.PinnedUpstreams[id], dst); err != nil {
+			return evidenceCheck{}, err
+		}
+		current[id] = dst
+	}
+	old := maps.Clone(current)
 	for _, id := range sortedKeys(bases) {
-		if ups[id] == "" {
+		if current[id] == "" {
 			return evidenceCheck{}, fmt.Errorf("missing replay dependency %s", id)
 		}
-		dst := filepath.Join(root, id)
+		dst := filepath.Join(root, "old", id)
 		if err := c.cas.RestoreToNewDir(ctx, bases[id], dst); err != nil {
 			return evidenceCheck{}, err
 		}
@@ -43,9 +56,13 @@ func (c *Coordinator) replayEvidence(ctx context.Context, m nodeRunRequest, dir 
 	report, err := changespec.Replay(func(candidate bool) (changespec.Observation, error) {
 		deps := old
 		if candidate {
-			deps = ups
+			deps = current
 		}
-		in := gate.Input{Backend: c.backend, Blobs: c.cas, TargetRepoID: m.RepoID, CandidateDir: dir, UpstreamDirs: deps, GoCacheSeedDir: c.goCacheSeedDir, BaselinePassed: m.BaselinePassed, Phase: gate.PhaseRepair}
+		compile := map[string]string{}
+		for id := range ups {
+			compile[id] = deps[id]
+		}
+		in := gate.Input{Backend: c.backend, Blobs: c.cas, TargetRepoID: m.RepoID, CandidateDir: dir, UpstreamDirs: compile, GoCacheSeedDir: c.goCacheSeedDir, BaselinePassed: m.BaselinePassed, Phase: gate.PhaseRepair}
 		var obs changespec.Observation
 		test, err := (gate.GoTestGate{}).Run(ctx, in)
 		if err != nil {
@@ -58,7 +75,17 @@ func (c *Coordinator) replayEvidence(ctx context.Context, m nodeRunRequest, dir 
 		obs.Evidence = []string{test.EvidenceRef}
 		obs.Failed = test.Status != gate.StatusPass
 		obs.Tests = map[string][]string{}
-		for k, lines := range gate.ParseGoTestJSON(raw, nil).TestOutputs {
+		summary := gate.ParseGoTestJSON(raw, nil)
+		for k := range summary.Passed {
+			obs.Tests[k.String()] = []string{"pass"}
+		}
+		for k := range summary.Failed {
+			obs.Tests[k.String()] = []string{"fail"}
+		}
+		for k := range summary.Skipped {
+			obs.Tests[k.String()] = []string{"skip"}
+		}
+		for k, lines := range summary.TestOutputs {
 			for _, line := range lines {
 				if strings.HasPrefix(strings.TrimSpace(line), "--- ") {
 					continue
@@ -67,7 +94,7 @@ func (c *Coordinator) replayEvidence(ctx context.Context, m nodeRunRequest, dir 
 			}
 		}
 		if !obs.Failed && manifest != nil && manifest.Approved && len(changespec.SelectClauses(*manifest, "repair", nil, m.RepoID)) > 0 {
-			probe := gate.SpecGate{Manifest: *manifest, RepoScope: m.RepoID, Services: c.spec.Services, BaselineRepos: baseline, CandidateRepos: deps, Seed: 1001, Samples: 8, OnResult: func(res changespec.SpecRunResult) { obs.Clauses = res.Clauses }}
+			probe := gate.SpecGate{RecordExchanges: true, Manifest: *manifest, RepoScope: m.RepoID, Services: c.spec.Services, BaselineRepos: baseline, CandidateRepos: deps, Seed: 1001, Samples: 8, OnResult: func(res changespec.SpecRunResult) { obs.Clauses = res.Clauses }}
 			result, err := probe.Run(ctx, in)
 			if err != nil {
 				return obs, err

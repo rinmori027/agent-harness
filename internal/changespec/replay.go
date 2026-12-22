@@ -32,7 +32,7 @@ func (o Observation) snapshots() map[string]HTTPResponseSnapshot {
 		add("clause/"+c.ClauseID, 0, []any{c.Passed, c.SamplesRun, c.SamplesPassed, c.Detail})
 		for i, e := range c.Exchanges {
 			key := fmt.Sprintf("%s/call/%d", c.ClauseID, i)
-			add(key+"/request", 0, []any{e.Method, e.Path, e.Query, e.ReqBody})
+			add(key+"/request", 0, []any{e.Method, e.Path, e.Query, e.ReqHeaders, e.ReqBody})
 			out[key+"/response"] = HTTPResponseSnapshot{StatusCode: e.StatusCode, Body: []byte(e.RespBody)}
 		}
 	}

@@ -40,18 +40,19 @@ type ServiceConfig struct {
 }
 
 type RunConfig struct {
-	ProposalKind   string                   `json:"proposal_kind"`
-	ProposalInput  json.RawMessage          `json:"proposal_input"`
-	SpecID         string                   `json:"spec_id"`
-	TaskID         string                   `json:"task_id,omitempty"`
-	Mode           string                   `json:"mode"`
-	Seed           int64                    `json:"seed"`
-	Samples        int                      `json:"samples"`
-	Clauses        []Clause                 `json:"clauses"`
-	BaselineRepos  map[string]string        `json:"baseline_repos"`
-	CandidateRepos map[string]string        `json:"candidate_repos"`
-	Services       map[string]ServiceConfig `json:"services,omitempty"`
-	GoCacheDir     string                   `json:"go_cache_dir,omitempty"`
+	RecordExchanges bool                     `json:"record_exchanges,omitempty"`
+	ProposalKind    string                   `json:"proposal_kind"`
+	ProposalInput   json.RawMessage          `json:"proposal_input"`
+	SpecID          string                   `json:"spec_id"`
+	TaskID          string                   `json:"task_id,omitempty"`
+	Mode            string                   `json:"mode"`
+	Seed            int64                    `json:"seed"`
+	Samples         int                      `json:"samples"`
+	Clauses         []Clause                 `json:"clauses"`
+	BaselineRepos   map[string]string        `json:"baseline_repos"`
+	CandidateRepos  map[string]string        `json:"candidate_repos"`
+	Services        map[string]ServiceConfig `json:"services,omitempty"`
+	GoCacheDir      string                   `json:"go_cache_dir,omitempty"`
 }
 
 type Counterexample struct {
@@ -62,16 +63,17 @@ type Counterexample struct {
 }
 
 type ClauseResult struct {
-	ResponsibleRepo string          `json:"responsible_repo,omitempty"`
-	ClauseID        string          `json:"clause_id"`
-	Kind            string          `json:"kind"`
-	Passed          bool            `json:"passed"`
-	SamplesRun      int             `json:"samples_run"`
-	SamplesPassed   int             `json:"samples_passed"`
-	Seed            int64           `json:"seed"`
-	Counterexample  *Counterexample `json:"counterexample,omitempty"`
-	Detail          string          `json:"detail,omitempty"`
-	NoiseFields     []string        `json:"noise_fields,omitempty"`
+	Exchanges       []recordedExchange `json:"exchanges,omitempty"`
+	ResponsibleRepo string             `json:"responsible_repo,omitempty"`
+	ClauseID        string             `json:"clause_id"`
+	Kind            string             `json:"kind"`
+	Passed          bool               `json:"passed"`
+	SamplesRun      int                `json:"samples_run"`
+	SamplesPassed   int                `json:"samples_passed"`
+	Seed            int64              `json:"seed"`
+	Counterexample  *Counterexample    `json:"counterexample,omitempty"`
+	Detail          string             `json:"detail,omitempty"`
+	NoiseFields     []string           `json:"noise_fields,omitempty"`
 }
 
 type SpecRunResult struct {
@@ -85,6 +87,7 @@ type SpecRunResult struct {
 }
 
 type recordedExchange struct {
+	Query      string              `json:"query,omitempty"`
 	Method     string              `json:"method"`
 	Path       string              `json:"path"`
 	ReqHeaders map[string][]string `json:"req_headers"`
@@ -103,10 +106,11 @@ func (e recordedExchange) Header(name string) string {
 }
 
 type recordingProxy struct {
-	ln  net.Listener
-	srv *http.Server
-	mu  sync.Mutex
-	rec []recordedExchange
+	ln      net.Listener
+	srv     *http.Server
+	mu      sync.Mutex
+	rec     []recordedExchange
+	capture *[]recordedExchange
 }
 
 func startProxy(target string) (*recordingProxy, error) {
@@ -131,14 +135,19 @@ func startProxy(target string) (*recordingProxy, error) {
 		capW := &respCap{ResponseWriter: w, status: 200}
 		rp.ServeHTTP(capW, r)
 		p.mu.Lock()
-		p.rec = append(p.rec, recordedExchange{
+		exchange := recordedExchange{
+			Query:      r.URL.RawQuery,
 			Method:     r.Method,
 			Path:       r.URL.Path,
 			ReqHeaders: hdr,
 			ReqBody:    string(body),
 			StatusCode: capW.status,
 			RespBody:   capW.buf.String(),
-		})
+		}
+		p.rec = append(p.rec, exchange)
+		if p.capture != nil {
+			*p.capture = append(*p.capture, exchange)
+		}
 		p.mu.Unlock()
 	})
 	p.srv = &http.Server{Handler: mux}
@@ -390,7 +399,22 @@ func Run(pair ServicePair, checks map[string]Check) {
 			c.Input = cfg.ProposalInput
 			samples = 1
 		}
+		// Individual probes may reset their per-sample buffer. Keep the
+		// complete sequence separately only for differential replay.
+		var exchanges []recordedExchange
+		record := cfg.RecordExchanges && candSvcErr == nil && candSvc != nil && candSvc.Proxy != nil
+		if record {
+			candSvc.Proxy.mu.Lock()
+			candSvc.Proxy.capture = &exchanges
+			candSvc.Proxy.mu.Unlock()
+		}
 		cr := runClause(checks[c.Check], ctx, cfg, c, clauseSeed, samples, candSvc, candSvcErr, baseSvcA, baseSvcB)
+		if record {
+			candSvc.Proxy.mu.Lock()
+			candSvc.Proxy.capture = nil
+			cr.Exchanges = exchanges
+			candSvc.Proxy.mu.Unlock()
+		}
 		res.Clauses = append(res.Clauses, cr)
 		res.SamplesRun += cr.SamplesRun
 		res.SamplesPassed += cr.SamplesPassed

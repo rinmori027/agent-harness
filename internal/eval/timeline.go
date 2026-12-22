@@ -45,7 +45,8 @@ func ComputeTimelineMetrics(events []workflow.Event, st workflow.State, timing r
 	lastEnd := make(map[string]time.Time)
 	activeStart := make(map[string]time.Time)
 	activeDur := make(map[string]time.Duration)
-	reverifyFailedSeen := make(map[string]bool)
+	failed := map[string]workflow.NodeGateReportedPayload{}
+	handoff := map[string]bool{}
 
 	recordStart := func(repoID string, ts time.Time) {
 		if runStart.IsZero() || ts.Before(runStart) {
@@ -92,18 +93,29 @@ func ComputeTimelineMetrics(events []workflow.Event, st workflow.State, timing r
 			if ev.DecodePayload(&p) == nil {
 				tm.GateRuns++
 				tm.GateDurationSeconds += float64(p.DurationMs) / 1000.0
-				if p.Round > 0 {
+				// Confirmation runs in round zero. Judge and repair gates can
+				// report the same round, and a sibling can force an extra run.
+				prev, ok := failed[p.RepoID]
+				retry := ok && prev.Attempt == p.Attempt && prev.Round > 0 && prev.Round < p.Round
+				if p.Round > 0 && (retry || handoff[p.RepoID]) {
 					tm.RepairRoundsByNode[p.RepoID]++
 					tm.TotalRepairRounds++
-					if reverifyFailedSeen[p.RepoID] {
+					if handoff[p.RepoID] {
 						tm.HandoffRepairRounds++
+						delete(handoff, p.RepoID)
 					}
+				}
+				if p.Passed {
+					delete(failed, p.RepoID)
+					delete(handoff, p.RepoID)
+				} else {
+					failed[p.RepoID] = p
 				}
 			}
 		case workflow.EventNodeReverifyFailed:
 			var p workflow.NodeReverifyFailedPayload
 			if ev.DecodePayload(&p) == nil {
-				reverifyFailedSeen[p.RepoID] = true
+				handoff[p.RepoID] = true
 				recordEnd(p.RepoID, ev.Timestamp)
 			}
 		case workflow.EventNodeVerified:
@@ -130,8 +142,8 @@ func ComputeTimelineMetrics(events []workflow.Event, st workflow.State, timing r
 			var p workflow.UnitCompletedPayload
 			if ev.DecodePayload(&p) == nil {
 				for _, m := range p.Members {
-					if m.Status == workflow.StatusStale {
-						reverifyFailedSeen[m.RepoID] = true
+					if _, ok := failed[m.RepoID]; ok && m.Status == workflow.StatusStale {
+						handoff[m.RepoID] = true
 					}
 					recordEnd(m.RepoID, ev.Timestamp)
 				}

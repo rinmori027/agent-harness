@@ -66,20 +66,47 @@ func ChangedStatements(old, cur *BehaviorSymbol) []string {
 	if len(a) > len(b) {
 		return nil
 	}
-	start := 0
-	for start < len(a) && a[start].Hash == b[start].Hash {
-		start++
+	// Match unchanged statements between separate edits. Bound the table for
+	// generated functions and defer to review if the alignment is ambiguous.
+	const maxCells = 1 << 20
+	width := len(b) + 1
+	if len(a)+1 > maxCells/width {
+		return nil
 	}
-	end := len(b)
-	for end > start+len(b)-len(a) && a[end-1-(len(b)-len(a))].Hash == b[end-1].Hash {
-		end--
+	lcs := make([]int, (len(a)+1)*width)
+	for i := len(a) - 1; i >= 0; i-- {
+		for j := len(b) - 1; j >= 0; j-- {
+			k := i*width + j
+			if a[i].Hash == b[j].Hash {
+				lcs[k] = 1 + lcs[k+width+1]
+			} else {
+				lcs[k] = max(lcs[k+width], lcs[k+1])
+			}
+		}
 	}
 	var out []string
-	for i := start; i < end; i++ {
-		if len(a) == len(b) && a[i].Hash == b[i].Hash {
-			continue
+	i, j, oldStart, newStart := 0, 0, 0, 0
+	for i < len(a) && j < len(b) {
+		k := i*width + j
+		if a[i].Hash == b[j].Hash {
+			if lcs[k] == lcs[k+1] || lcs[k] == lcs[k+width] || i-oldStart > j-newStart {
+				return nil
+			}
+			i++
+			j++
+			oldStart, newStart = i, j
+		} else if lcs[k+width] >= lcs[k+1] {
+			i++
+		} else {
+			out = append(out, cur.StatementKey(j))
+			j++
 		}
-		out = append(out, cur.StatementKey(i))
+	}
+	if len(a)-oldStart > len(b)-newStart {
+		return nil
+	}
+	for ; j < len(b); j++ {
+		out = append(out, cur.StatementKey(j))
 	}
 	slices.Sort(out)
 	return out

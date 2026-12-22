@@ -223,3 +223,26 @@ func TestChangedStatementTargetsOnlyErrorBranch(t *testing.T) {
 		t.Fatalf("%v %+v", got, b.Statements)
 	}
 }
+
+func TestChangedStatementsAlignSeparatedEdits(t *testing.T) {
+	symbol := func(hashes ...string) *BehaviorSymbol {
+		s := &BehaviorSymbol{Key: "F", Kind: "func"}
+		for _, h := range hashes {
+			s.Statements = append(s.Statements, Statement{Hash: h})
+		}
+		return s
+	}
+	old := symbol("start", "guard", "error", "return")
+	cur := symbol("start", "inserted", "guard", "changed", "return")
+	if got := ChangedStatements(old, cur); !reflect.DeepEqual(got, []string{cur.StatementKey(1), cur.StatementKey(3)}) {
+		t.Fatalf("unchanged guard must not be targeted: %v", got)
+	}
+	for _, v := range []*BehaviorSymbol{
+		symbol("start", "error", "return", "added"),
+		symbol("start", "guard", "guard", "error", "return"),
+	} {
+		if got := ChangedStatements(old, v); len(got) != 0 {
+			t.Fatalf("deleted or ambiguous target: %v", got)
+		}
+	}
+}

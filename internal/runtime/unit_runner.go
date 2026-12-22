@@ -182,9 +182,12 @@ func (c *Coordinator) executeUnitAttempt(ctx context.Context, u unitRunRequest) 
 			}
 			frozenNames[m.RepoID] = g.FrozenNames
 			var names []string
-			for _, d := range g.FeedbackDiags {
+			for _, d := range rep.Disclosed {
+				if d.Stage != gate.GateFrozenTests {
+					continue
+				}
 				name, _, _ := strings.Cut(d.TestName, "/")
-				if name != "" && slices.Contains(g.FrozenNames, name) && strings.Contains(rep.Feedback, name) && !slices.Contains(names, name) {
+				if name != "" && slices.Contains(g.FrozenNames, name) && !slices.Contains(names, name) {
 					names = append(names, name)
 				}
 			}
@@ -269,20 +272,21 @@ func (c *Coordinator) executeUnitAttempt(ctx context.Context, u unitRunRequest) 
 			var disclosed []string
 			if specRes != nil && phase == gate.PhaseRepair {
 				for _, cr := range specRes.Clauses {
-					if !cr.Passed && cr.Counterexample != nil && strings.Contains(rep.Feedback, "clause "+cr.ClauseID+" (") {
+					if !cr.Passed && cr.Counterexample != nil && slices.ContainsFunc(rep.Disclosed, func(d gate.Diagnostic) bool { return d.Stage == gate.GateSpec && d.TestName == cr.ClauseID }) {
 						disclosed = append(disclosed, gate.CounterexampleLiterals(cr.Counterexample.Input)...)
 					}
 				}
 			}
-			if err := c.appendEvent(ctx, workflow.EventNodeGateReported, workflow.NodeGateReportedPayload{FeedbackLiterals: disclosed,
-				RepoID:      m.RepoID,
-				Attempt:     m.Attempt,
-				Round:       round,
-				Passed:      rep.Passed,
-				EvidenceRef: evRefs[m.RepoID],
-				Feedback:    rep.Feedback,
-				FailedGates: rep.FailedGates,
-				DurationMs:  gateDur.Milliseconds(),
+			if err := c.appendEvent(ctx, workflow.EventNodeGateReported, workflow.NodeGateReportedPayload{
+				FeedbackLiterals: disclosed,
+				RepoID:           m.RepoID,
+				Attempt:          m.Attempt,
+				Round:            round,
+				Passed:           rep.Passed,
+				EvidenceRef:      evRefs[m.RepoID],
+				Feedback:         rep.Feedback,
+				FailedGates:      rep.FailedGates,
+				DurationMs:       gateDur.Milliseconds(),
 			}); err != nil {
 				return false, "", nil, nil, err
 			}

@@ -275,3 +275,26 @@ func match(tenant string,amount int)bool{return tenant==s+"frozen-v2" || amount=
 		t.Fatalf("%+v %v", r, err)
 	}
 }
+
+type feedbackFixture struct{}
+
+func (feedbackFixture) Name() string { return gate.GateFrozenTests }
+func (feedbackFixture) Run(context.Context, gate.Input) (gate.Outcome, error) {
+	ds := make([]gate.Diagnostic, 21)
+	for i := range ds {
+		ds[i] = gate.Diagnostic{Stage: gate.GateFrozenTests, TestName: "TestVisibleLong"}
+	}
+	ds[20].TestName = "TestVisible"
+	return gate.Outcome{Gate: gate.GateFrozenTests, Status: gate.StatusFail, FeedbackDiags: ds}, nil
+}
+func TestDisclosureUsesOnlyRenderedDiagnostics(t *testing.T) {
+	rep, err := gate.RunPipeline(t.Context(), gate.Input{Backend: execution.Local{}, TargetRepoID: "p", CandidateDir: t.TempDir(), BaselineDir: t.TempDir(), BaselinePassed: []gate.TestKey{}}, []gate.Gate{feedbackFixture{}})
+	if err != nil || len(rep.Disclosed) != 20 {
+		t.Fatalf("disclosed=%d err=%v", len(rep.Disclosed), err)
+	}
+	for _, d := range rep.Disclosed {
+		if d.TestName == "TestVisible" {
+			t.Fatal("truncated test counted by name prefix")
+		}
+	}
+}

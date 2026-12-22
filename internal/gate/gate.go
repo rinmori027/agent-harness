@@ -79,7 +79,7 @@ type Input struct {
 
 // Outcome is the structured result returned by one Gate.
 type Outcome struct {
-	FrozenNames   []string     `json:"frozen_names,omitempty"`
+	FrozenNames   []string     `json:"-"`
 	Gate          string       `json:"gate"`
 	Status        Status       `json:"status"`
 	Detail        string       `json:"detail"`
@@ -90,6 +90,9 @@ type Outcome struct {
 
 // PipelineReport aggregates outcomes across all executed gates.
 type PipelineReport struct {
+	// Disclosed holds exactly the diagnostics included in Feedback after
+	// redaction and truncation. The unredacted set is evidence only.
+	Disclosed      []Diagnostic      `json:"-"`
 	Passed         bool              `json:"passed"`
 	Outcomes       []Outcome         `json:"outcomes"`
 	Diagnostics    []Diagnostic      `json:"diagnostics,omitempty"`
@@ -211,7 +214,9 @@ func RunPipeline(ctx context.Context, in Input, gates []Gate) (PipelineReport, e
 		}
 	}
 	if !rep.Passed {
-		rep.Feedback = FormatFeedback(allFeedbackDiags, 20)
+		const limit = 20
+		rep.Disclosed = allFeedbackDiags[:min(limit, len(allFeedbackDiags))]
+		rep.Feedback = FormatFeedback(allFeedbackDiags, limit)
 	}
 	return rep, nil
 }

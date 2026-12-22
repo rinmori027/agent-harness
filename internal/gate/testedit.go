@@ -731,16 +731,15 @@ func checkMutationSensitivity(ctx context.Context, in Input, maxMutants int) (te
 			return nil, err
 		}
 		var failures []string
-		for _, line := range bytes.Split(res.Stdout, []byte("\n")) {
-			var ev struct{ Action, Test, Package string }
-			if json.Unmarshal(line, &ev) == nil && ev.Action == "fail" && ev.Test != "" {
-				name, _, _ := strings.Cut(ev.Test, "/")
-				if dir == old && (slices.Contains(in.ChangedTests, name) || slices.Contains(in.ChangedTests, ev.Package+"."+name)) {
-					continue
-				}
-				failures = append(failures, ev.Package+"."+ev.Test)
+		summary := ParseGoTestJSON(res.Stdout, res.Stderr)
+		for key := range summary.Failed {
+			name, _, _ := strings.Cut(key.Test, "/")
+			if dir == old && (slices.Contains(in.ChangedTests, name) || slices.Contains(in.ChangedTests, key.Package+"."+name)) {
+				continue
 			}
+			failures = append(failures, key.String())
 		}
+		slices.Sort(failures)
 		return failures, nil
 	}
 	failures, err := run(old)

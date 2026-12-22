@@ -30,22 +30,22 @@ type ClauseEvidence struct {
 // EvidenceBundle is the structured human-review artifact stored in CAS and
 // displayed by `harness review --show-evidence` (Section 3.4).
 type EvidenceBundle struct {
-	GeneratedAt        time.Time                  `json:"generated_at"`
-	ChangeSetID        string                     `json:"changeset_id"`
-	RepoID             string                     `json:"repo_id"`
-	Attempt            int                        `json:"attempt"`
-	ArtifactID         string                     `json:"artifact_id"`
-	RiskTier           RiskTier                   `json:"risk_tier"`
-	Decision           TriageDecision             `json:"decision"`
-	RiskReasons        []string                   `json:"risk_reasons,omitempty"`
-	Signals            RiskSignals                `json:"signals"`
-	Clauses            []ClauseEvidence           `json:"clauses,omitempty"`
-	UncoveredFunctions []string                   `json:"uncovered_functions,omitempty"`
-	TestEditReport     *gate.TestEditReport       `json:"test_edit_report,omitempty"`
-	LeakScanReport     *gate.LeakScanReport       `json:"leak_scan_report,omitempty"`
-	BreakerResult      *BreakerResult             `json:"breaker_result,omitempty"`
-	GateEvidenceRefs   map[string]string          `json:"gate_evidence_refs,omitempty"`
-	AuditSampled       bool                       `json:"audit_sampled,omitempty"`
+	GeneratedAt        time.Time            `json:"generated_at"`
+	ChangeSetID        string               `json:"changeset_id"`
+	RepoID             string               `json:"repo_id"`
+	Attempt            int                  `json:"attempt"`
+	ArtifactID         string               `json:"artifact_id"`
+	RiskTier           RiskTier             `json:"risk_tier"`
+	Decision           TriageDecision       `json:"decision"`
+	RiskReasons        []string             `json:"risk_reasons,omitempty"`
+	Signals            RiskSignals          `json:"signals"`
+	Clauses            []ClauseEvidence     `json:"clauses,omitempty"`
+	UncoveredFunctions []string             `json:"uncovered_functions,omitempty"`
+	TestEditReport     *gate.TestEditReport `json:"test_edit_report,omitempty"`
+	LeakScanReport     *gate.LeakScanReport `json:"leak_scan_report,omitempty"`
+	BreakerResult      *BreakerResult       `json:"breaker_result,omitempty"`
+	GateEvidenceRefs   map[string]string    `json:"gate_evidence_refs,omitempty"`
+	AuditSampled       bool                 `json:"audit_sampled,omitempty"`
 }
 
 // StoreEvidenceBundle persists b as a CAS blob and returns its SHA-256 digest.

@@ -229,7 +229,7 @@ func TestStep7_RiskTriageCalibrationTradeoffCurveAndEvidenceBundleAndAudit(t *te
 		Clauses: []runtime.ClauseEvidence{{
 			ClauseID: "T02_delta_http_tenant_forwarded", Kind: changespec.KindDelta,
 			Boundary: "order-svc POST /v1/orders -> billing-svc POST /v1/charge",
-			Summary: "forward X-Tenant-ID", CheckMethod: "check_http_tenant_forwarded",
+			Summary:  "forward X-Tenant-ID", CheckMethod: "check_http_tenant_forwarded",
 			Passed: true, SamplesPassed: 10, SamplesRun: 10, Seed: 42,
 		}},
 		UncoveredFunctions: []string{"order.helperRare"},

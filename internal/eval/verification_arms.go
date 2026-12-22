@@ -16,7 +16,7 @@ import (
 //   - ArmVerifyLegacyFeedback:  fixed frozen tests queried in every repair round (legacy)
 //   - ArmVerifyJudgeOnlyFrozen: fixed frozen tests run once at final judge + TestEdit + LeakScan + I10
 //   - ArmVerifySpecFreshSeed:   ChangeSpec property clauses with counterexample feedback in repair
-//                               + fresh independent random seed at final judge + RiskTriage
+//   - fresh independent random seed at final judge + RiskTriage
 const (
 	ArmVerifyLegacyFeedback  = "verify_legacy_feedback"
 	ArmVerifyJudgeOnlyFrozen = "verify_judge_only_frozen"

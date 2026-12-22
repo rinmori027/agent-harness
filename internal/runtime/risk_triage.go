@@ -192,27 +192,27 @@ type LabeledCandidate struct {
 
 // TierCalibration reports empirical miss rates and 95% Wilson CI for one tier.
 type TierCalibration struct {
-	Tier         RiskTier `json:"tier"`
-	Total        int      `json:"total"`
-	Buggy        int      `json:"buggy"`
-	MissRate     float64  `json:"miss_rate"`
-	CI95Low      float64  `json:"ci95_low"`
-	CI95High     float64  `json:"ci95_high"`
+	Tier     RiskTier `json:"tier"`
+	Total    int      `json:"total"`
+	Buggy    int      `json:"buggy"`
+	MissRate float64  `json:"miss_rate"`
+	CI95Low  float64  `json:"ci95_low"`
+	CI95High float64  `json:"ci95_high"`
 }
 
 // TradeoffPoint represents one operating threshold on the Miss Rate vs Human Review Rate curve.
 type TradeoffPoint struct {
-	PolicyName        string   `json:"policy_name"`
-	MaxAutoTier       RiskTier `json:"max_auto_tier"`
-	Total             int      `json:"total"`
-	AutoApproved      int      `json:"auto_approved"`
-	HumanReviewed     int      `json:"human_reviewed"`
-	HumanReviewRate   float64  `json:"human_review_rate"`
-	EscapedBugs       int      `json:"escaped_bugs"`       // buggy candidates that were auto-approved
-	OverallMissRate   float64  `json:"overall_miss_rate"`  // EscapedBugs / Total
-	AutoMissRate      float64  `json:"auto_miss_rate"`     // EscapedBugs / AutoApproved
-	AutoMissCI95Low   float64  `json:"auto_miss_ci95_low"`
-	AutoMissCI95High  float64  `json:"auto_miss_ci95_high"`
+	PolicyName       string   `json:"policy_name"`
+	MaxAutoTier      RiskTier `json:"max_auto_tier"`
+	Total            int      `json:"total"`
+	AutoApproved     int      `json:"auto_approved"`
+	HumanReviewed    int      `json:"human_reviewed"`
+	HumanReviewRate  float64  `json:"human_review_rate"`
+	EscapedBugs      int      `json:"escaped_bugs"`      // buggy candidates that were auto-approved
+	OverallMissRate  float64  `json:"overall_miss_rate"` // EscapedBugs / Total
+	AutoMissRate     float64  `json:"auto_miss_rate"`    // EscapedBugs / AutoApproved
+	AutoMissCI95Low  float64  `json:"auto_miss_ci95_low"`
+	AutoMissCI95High float64  `json:"auto_miss_ci95_high"`
 }
 
 // CalibrationReport contains the 50/50 split calibration & held-out validation

@@ -345,12 +345,12 @@ type UnitMemberOutcome struct {
 	GapKind           string                    `json:"gap_kind,omitempty"`
 	Feedback          string                    `json:"feedback,omitempty"`
 	DownstreamImpacts map[string]*ImpactSummary `json:"downstream_impacts,omitempty"`
-	APIDigest         string   `json:"api_digest,omitempty"`
-	EvidenceCovered   bool     `json:"evidence_covered,omitempty"`
-	EvidenceMissing   bool     `json:"evidence_missing,omitempty"`
-	FixedExamples     []string `json:"fixed_examples,omitempty"`
-	RiskTier          string   `json:"risk_tier,omitempty"`
-	EvidenceBundleRef string   `json:"evidence_bundle_ref,omitempty"`
+	APIDigest         string                    `json:"api_digest,omitempty"`
+	EvidenceCovered   bool                      `json:"evidence_covered,omitempty"`
+	EvidenceMissing   bool                      `json:"evidence_missing,omitempty"`
+	FixedExamples     []string                  `json:"fixed_examples,omitempty"`
+	RiskTier          string                    `json:"risk_tier,omitempty"`
+	EvidenceBundleRef string                    `json:"evidence_bundle_ref,omitempty"`
 }
 
 // UnitCompletedPayload atomically records the terminal outcome of every member

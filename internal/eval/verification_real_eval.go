@@ -33,31 +33,31 @@ type SpecEvalConfig struct {
 // SpecTaskEvalResult captures Spec Agent drafting quality, self-checks,
 // semantic-fault strength, over-constraint rate, and V-H4 size ratio for one task.
 type SpecTaskEvalResult struct {
-	TaskID                   string   `json:"task_id"`
-	ModelName                string   `json:"model_name"`
-	ManagedRepos             int      `json:"managed_repos"`
-	Drafted                  bool     `json:"drafted"`
-	DraftError               string   `json:"draft_error,omitempty"`
-	IsolatedRoots            []string `json:"isolated_roots,omitempty"`
-	ClauseCount              int      `json:"clause_count"`
-	SpecJSONBytes            int      `json:"spec_json_bytes"`
-	ReferenceDiffLines       int      `json:"reference_diff_lines"`
-	SpecClausesPerRepo       float64  `json:"spec_clauses_per_repo"`
-	BaselineSelfCheckPassed  bool     `json:"baseline_self_check_passed"`
-	BaselineViolations       []string `json:"baseline_violations,omitempty"`
-	ReferencePassed          bool     `json:"reference_passed"`
-	OverConstrainedClauses   []string `json:"over_constrained_clauses,omitempty"`
-	SemanticFaultsTotal      int      `json:"semantic_faults_total"`
-	SemanticFaultsDetected   int      `json:"semantic_faults_detected"`
-	StrengthRate             float64  `json:"strength_rate"`
-	LLMCalls                 int      `json:"llm_calls"`
-	ToolCalls                int      `json:"tool_calls"`
-	InputTokens              int64    `json:"input_tokens"`
-	OutputTokens             int64    `json:"output_tokens"`
-	TotalTokens              int64    `json:"total_tokens"`
-	EstimatedCostUSD         float64  `json:"estimated_cost_usd"`
-	DurationSeconds          float64  `json:"duration_seconds"`
-	DraftedClauses           []string `json:"drafted_clauses,omitempty"`
+	TaskID                  string   `json:"task_id"`
+	ModelName               string   `json:"model_name"`
+	ManagedRepos            int      `json:"managed_repos"`
+	Drafted                 bool     `json:"drafted"`
+	DraftError              string   `json:"draft_error,omitempty"`
+	IsolatedRoots           []string `json:"isolated_roots,omitempty"`
+	ClauseCount             int      `json:"clause_count"`
+	SpecJSONBytes           int      `json:"spec_json_bytes"`
+	ReferenceDiffLines      int      `json:"reference_diff_lines"`
+	SpecClausesPerRepo      float64  `json:"spec_clauses_per_repo"`
+	BaselineSelfCheckPassed bool     `json:"baseline_self_check_passed"`
+	BaselineViolations      []string `json:"baseline_violations,omitempty"`
+	ReferencePassed         bool     `json:"reference_passed"`
+	OverConstrainedClauses  []string `json:"over_constrained_clauses,omitempty"`
+	SemanticFaultsTotal     int      `json:"semantic_faults_total"`
+	SemanticFaultsDetected  int      `json:"semantic_faults_detected"`
+	StrengthRate            float64  `json:"strength_rate"`
+	LLMCalls                int      `json:"llm_calls"`
+	ToolCalls               int      `json:"tool_calls"`
+	InputTokens             int64    `json:"input_tokens"`
+	OutputTokens            int64    `json:"output_tokens"`
+	TotalTokens             int64    `json:"total_tokens"`
+	EstimatedCostUSD        float64  `json:"estimated_cost_usd"`
+	DurationSeconds         float64  `json:"duration_seconds"`
+	DraftedClauses          []string `json:"drafted_clauses,omitempty"`
 }
 
 // SpecEvalReport aggregates Spec Agent evaluation results across tasks.

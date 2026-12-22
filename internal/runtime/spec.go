@@ -42,7 +42,7 @@ type RepoSource struct {
 // ForgeSpec configures the external Forge adapter used by CLI commands.
 // Supports "github" (real GitHub REST + GraphQL Forge) and "local_bare" (local bare git remotes).
 type ForgeSpec struct {
-	Type       string                               `json:"type"`                  // "github" | "local_bare"
+	Type       string                               `json:"type"` // "github" | "local_bare"
 	APIBaseURL string                               `json:"api_base_url,omitempty"`
 	GraphQLURL string                               `json:"graphql_url,omitempty"`
 	TokenEnv   string                               `json:"token_env,omitempty"` // env var name (default GITHUB_TOKEN)
@@ -299,11 +299,11 @@ func (s ChangeSetSpec) Digest() string {
 }
 
 type materializedRepo struct {
-	ID           string
-	BaselineDir  string
-	TargetDir    string // for external nodes with a pre-configured upgrade revision
-	BaseCommit   string
-	Source       RepoSource
+	ID          string
+	BaselineDir string
+	TargetDir   string // for external nodes with a pre-configured upgrade revision
+	BaseCommit  string
+	Source      RepoSource
 }
 
 // materializeRepos resolves each repo's baseline (and optional target) source

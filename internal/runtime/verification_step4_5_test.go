@@ -387,6 +387,7 @@ func main() {
 	}
 	_ = json.Unmarshal(raw, &cfg)
 	type cr struct {
+ Counterexample map[string]any
 		ResponsibleRepo      string `+"`json:\"responsible_repo\"`"+`
 		ClauseID      string `+"`json:\"clause_id\"`"+`
 		Kind          string `+"`json:\"kind\"`"+`
@@ -409,7 +410,9 @@ func main() {
 		out.Clauses = append(out.Clauses, cr{ClauseID: c.ID, Kind: c.Kind, Passed: true, SamplesRun: 4, SamplesPassed: 4, Seed: cfg.Seed})
 		out.SamplesRun += 4
 		out.SamplesPassed += 4
-  if (c.ID=="c_billing_extra" || c.ID=="attributed" || c.ID=="unknown") && cfg.Mode=="judge" {
+  firstRepair:=c.ID=="feedback" && cfg.Mode=="repair" && cfg.Seed==1097
+  if firstRepair || ((c.ID=="c_billing_extra" || c.ID=="attributed" || c.ID=="unknown") && cfg.Mode=="judge") {
+   if firstRepair {out.Clauses[len(out.Clauses)-1].Counterexample=map[string]any{"input":map[string]any{"tenant":"tenant-frozen-v2","amount":250}}}
    if c.ID=="attributed" {out.Clauses[len(out.Clauses)-1].ResponsibleRepo="order-svc"}
    out.Passed=false
    out.Clauses[len(out.Clauses)-1].Passed=false
@@ -500,5 +503,41 @@ func TestChangesetJudgmentRoutesFailures(t *testing.T) {
 				t.Fatal("expected manual review")
 			}
 		})
+	}
+}
+
+func TestRepairCounterexampleFeedsNextLeakScan(t *testing.T) {
+	dir := t.TempDir()
+	for name, body := range map[string]string{"go.mod": "module example.org/svc\n\ngo 1.25.0\n", "check.go": "package svc\nfunc Accept(name string)bool{return false}\n"} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	path := filepath.Join(t.TempDir(), "changespec.json")
+	if err := changespec.SaveManifest(path, changespec.Manifest{Version: 1, ID: "leak", ModuleDir: verdictTestModule(t), Approved: true, Clauses: []changespec.Clause{
+		{ID: "feedback", Kind: changespec.KindDelta, Scope: []string{"svc"}, Boundary: "Accept", Summary: "validate tenant", Generator: "tenant", Check: "check"},
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	spec := runtime.ChangeSetSpec{ID: "leak", StateDir: t.TempDir(), MaxRoundsPerNode: 2, Verification: &runtime.VerificationConfig{ChangeSpecPath: path, EnableLeakScanGate: true}, Repos: []runtime.RepoSource{{ID: "svc", Kind: workflow.KindAgentManaged, Dir: dir}}}
+	model := &scriptedRepliesModel{replies: []agent.Reply{
+		{Content: "done"},
+		{ToolCalls: []agent.ToolCall{replaceTextToolCall("leak", "check.go", "return false", `return name=="tenant-"+"frozen-v2"`)}},
+		{Content: "done"},
+	}}
+	coord, err := runtime.Open(t.Context(), spec, runtime.Options{Backend: execution.Local{}, ModelFactory: func(string, int) (agent.Model, error) {
+		return model, nil
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer coord.Close()
+	st, err := coord.Run(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := st.Nodes["svc"]
+	if n.Status != workflow.StatusNeedsAttention || !strings.Contains(n.AttentionReason, "leak_scan") || strings.Join(n.FeedbackLiterals, ",") != "250,tenant-frozen-v2" {
+		t.Fatalf("status=%s disclosed=%v reason=%s failure=%s", n.Status, n.FeedbackLiterals, n.AttentionReason, n.FailReason)
 	}
 }

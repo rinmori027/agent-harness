@@ -1,0 +1,711 @@
+{
+  "generated_at": "2026-12-21T19:56:06.690991Z",
+  "backend_kind": "docker",
+  "backend_image": "sha256:53eeac89074db483fdf0ab3be1df32bf6e47562263d2d0d6baa7f26acb4957dd",
+  "topology": "cascading_4layer_heterogeneous",
+  "repeats": 3,
+  "concurrency": 3,
+  "points": [
+    {
+      "repo_count": 8,
+      "managed_repos": 7,
+      "topology": "cascading_4layer_heterogeneous",
+      "arm": "multirepo_runtime",
+      "repeat": 1,
+      "call_budget": 70,
+      "repos_passed": 7,
+      "overlay_passed": true,
+      "gowork_off_passed": true,
+      "all_passed": true,
+      "llm_calls": 57,
+      "input_tokens": 196781,
+      "output_tokens": 11140,
+      "total_tokens": 207921,
+      "cache_hit_tokens": 180731,
+      "cache_miss_tokens": 16050,
+      "cache_hit_rate": 0.9184372474984882,
+      "estimated_cost_usd": 0.014233268,
+      "duration_seconds": 70.77677175,
+      "granularity": "per_module",
+      "agent_units": 7,
+      "speculation": "off",
+      "invalidation": "conservative",
+      "timeline": {
+        "gate_runs": 7,
+        "gate_duration_seconds": 3.855,
+        "critical_path_seconds": 59.860605,
+        "node_active_seconds": {
+          "domain-inventory": 16.015369,
+          "domain-ledger": 15.950258999999999,
+          "shared-sdk": 12.238957,
+          "svc-01": 16.522287,
+          "svc-02": 14.721396,
+          "svc-03": 15.742092,
+          "svc-04": 31.572827
+        },
+        "downstream_start_delays_seconds": {
+          "domain-inventory": 12.247544,
+          "domain-ledger": 12.252615,
+          "svc-01": 15.968171,
+          "svc-02": 16.030578,
+          "svc-03": 16.030026,
+          "svc-04": 16.040234
+        },
+        "avg_downstream_start_delay_seconds": 14.761527999999998,
+        "total_node_idle_seconds": 137.56948599999998,
+        "repair_rounds_by_node": {
+          "domain-inventory": 1,
+          "domain-ledger": 1,
+          "shared-sdk": 1,
+          "svc-01": 1,
+          "svc-02": 1,
+          "svc-03": 1,
+          "svc-04": 1
+        },
+        "total_repair_rounds": 7,
+        "handoff_repair_rounds": 0
+      }
+    },
+    {
+      "repo_count": 8,
+      "managed_repos": 7,
+      "topology": "cascading_4layer_heterogeneous",
+      "arm": "multirepo_runtime_adaptive",
+      "repeat": 1,
+      "call_budget": 70,
+      "repos_passed": 7,
+      "overlay_passed": true,
+      "gowork_off_passed": true,
+      "all_passed": true,
+      "llm_calls": 46,
+      "input_tokens": 209598,
+      "output_tokens": 7863,
+      "total_tokens": 217461,
+      "cache_hit_tokens": 190976,
+      "cache_miss_tokens": 18622,
+      "cache_hit_rate": 0.9111537323829426,
+      "estimated_cost_usd": 0.013863948000000001,
+      "duration_seconds": 75.839284167,
+      "granularity": "adaptive",
+      "agent_units": 5,
+      "units": {
+        "unit:shared-sdk": [
+          "shared-sdk",
+          "domain-inventory",
+          "domain-ledger"
+        ]
+      },
+      "speculation": "off",
+      "invalidation": "conservative",
+      "timeline": {
+        "gate_runs": 7,
+        "gate_duration_seconds": 3.689,
+        "critical_path_seconds": 58.348992,
+        "node_active_seconds": {
+          "domain-inventory": 28.2159,
+          "domain-ledger": 28.2159,
+          "shared-sdk": 28.2159,
+          "svc-01": 18.04308,
+          "svc-02": 17.88866,
+          "svc-03": 17.397741,
+          "svc-04": 30.088123
+        },
+        "downstream_start_delays_seconds": {
+          "domain-inventory": 0,
+          "domain-ledger": 0,
+          "svc-01": 28.243969,
+          "svc-02": 28.248899,
+          "svc-03": 28.253979,
+          "svc-04": 28.260869
+        },
+        "avg_downstream_start_delay_seconds": 18.834619333333332,
+        "total_node_idle_seconds": 113.007716,
+        "repair_rounds_by_node": {
+          "domain-inventory": 1,
+          "domain-ledger": 1,
+          "shared-sdk": 1,
+          "svc-01": 1,
+          "svc-02": 1,
+          "svc-03": 1,
+          "svc-04": 1
+        },
+        "total_repair_rounds": 7,
+        "handoff_repair_rounds": 0
+      }
+    },
+    {
+      "repo_count": 8,
+      "managed_repos": 7,
+      "topology": "cascading_4layer_heterogeneous",
+      "arm": "multirepo_runtime_spec",
+      "repeat": 1,
+      "call_budget": 70,
+      "repos_passed": 7,
+      "overlay_passed": true,
+      "gowork_off_passed": true,
+      "all_passed": true,
+      "llm_calls": 61,
+      "input_tokens": 219029,
+      "output_tokens": 9889,
+      "total_tokens": 228918,
+      "cache_hit_tokens": 193408,
+      "cache_miss_tokens": 25621,
+      "cache_hit_rate": 0.8830246223102877,
+      "estimated_cost_usd": 0.016742684,
+      "duration_seconds": 66.467991625,
+      "granularity": "per_module",
+      "agent_units": 7,
+      "speculation": "interface_first",
+      "spec_stats": {
+        "interfaces_published": 2,
+        "speculative_starts": 3,
+        "provisional": 3,
+        "confirmed": 3,
+        "mismatched": 0
+      },
+      "invalidation": "conservative",
+      "timeline": {
+        "gate_runs": 10,
+        "gate_duration_seconds": 6.063,
+        "critical_path_seconds": 55.473093,
+        "node_active_seconds": {
+          "domain-inventory": 18.823344,
+          "domain-ledger": 18.096127,
+          "shared-sdk": 15.617897,
+          "svc-01": 15.823887,
+          "svc-02": 11.981572,
+          "svc-03": 18.33788,
+          "svc-04": 26.223645
+        },
+        "downstream_start_delays_seconds": {
+          "domain-inventory": 10.395048,
+          "domain-ledger": 10.399028,
+          "svc-01": 15.651928999999999,
+          "svc-02": 18.844364,
+          "svc-03": 18.845385,
+          "svc-04": 18.8544
+        },
+        "avg_downstream_start_delay_seconds": 15.498358999999999,
+        "total_node_idle_seconds": 134.61933100000002,
+        "repair_rounds_by_node": {
+          "domain-inventory": 1,
+          "domain-ledger": 1,
+          "shared-sdk": 1,
+          "svc-01": 1,
+          "svc-02": 1,
+          "svc-03": 1,
+          "svc-04": 1
+        },
+        "total_repair_rounds": 7,
+        "handoff_repair_rounds": 0
+      }
+    },
+    {
+      "repo_count": 8,
+      "managed_repos": 7,
+      "topology": "cascading_4layer_heterogeneous",
+      "arm": "multirepo_runtime_adaptive_spec",
+      "repeat": 1,
+      "call_budget": 70,
+      "repos_passed": 7,
+      "overlay_passed": true,
+      "gowork_off_passed": true,
+      "all_passed": true,
+      "llm_calls": 52,
+      "input_tokens": 250987,
+      "output_tokens": 9662,
+      "total_tokens": 260649,
+      "cache_hit_tokens": 227968,
+      "cache_miss_tokens": 23019,
+      "cache_hit_rate": 0.9082860865303781,
+      "estimated_cost_usd": 0.016886464,
+      "duration_seconds": 81.396133042,
+      "granularity": "adaptive",
+      "agent_units": 5,
+      "units": {
+        "unit:shared-sdk": [
+          "shared-sdk",
+          "domain-inventory",
+          "domain-ledger"
+        ]
+      },
+      "speculation": "interface_first",
+      "spec_stats": {
+        "interfaces_published": 3,
+        "speculative_starts": 2,
+        "provisional": 2,
+        "confirmed": 2,
+        "mismatched": 0
+      },
+      "invalidation": "conservative",
+      "timeline": {
+        "gate_runs": 9,
+        "gate_duration_seconds": 5.324000000000001,
+        "critical_path_seconds": 64.047244,
+        "node_active_seconds": {
+          "domain-inventory": 43.126879,
+          "domain-ledger": 43.126879,
+          "shared-sdk": 43.126879,
+          "svc-01": 17.45864,
+          "svc-02": 16.787897,
+          "svc-03": 14.495993,
+          "svc-04": 20.90342
+        },
+        "downstream_start_delays_seconds": {
+          "domain-inventory": 0,
+          "domain-ledger": 0,
+          "svc-01": 33.600164,
+          "svc-02": 33.604178,
+          "svc-03": 43.138746,
+          "svc-04": 43.143824
+        },
+        "avg_downstream_start_delay_seconds": 25.581152,
+        "total_node_idle_seconds": 153.529954,
+        "repair_rounds_by_node": {
+          "domain-inventory": 1,
+          "domain-ledger": 1,
+          "shared-sdk": 1,
+          "svc-01": 1,
+          "svc-02": 1,
+          "svc-03": 1,
+          "svc-04": 1
+        },
+        "total_repair_rounds": 7,
+        "handoff_repair_rounds": 0
+      }
+    },
+    {
+      "repo_count": 8,
+      "managed_repos": 7,
+      "topology": "cascading_4layer_heterogeneous",
+      "arm": "multirepo_runtime",
+      "repeat": 2,
+      "call_budget": 70,
+      "repos_passed": 3,
+      "overlay_passed": false,
+      "gowork_off_passed": false,
+      "all_passed": false,
+      "llm_calls": 31,
+      "input_tokens": 93679,
+      "output_tokens": 6274,
+      "total_tokens": 99953,
+      "cache_hit_tokens": 86016,
+      "cache_miss_tokens": 7663,
+      "cache_hit_rate": 0.9181993829993915,
+      "estimated_cost_usd": 0.007189167999999999,
+      "duration_seconds": 47.672209291,
+      "granularity": "per_module",
+      "agent_units": 7,
+      "speculation": "off",
+      "invalidation": "conservative",
+      "timeline": {
+        "gate_runs": 3,
+        "gate_duration_seconds": 1.8409999999999997,
+        "critical_path_seconds": 40.535525,
+        "node_active_seconds": {
+          "domain-inventory": 15.510238,
+          "domain-ledger": 16.883156,
+          "shared-sdk": 13.681807,
+          "svc-01": 5.508116,
+          "svc-02": 6.202001,
+          "svc-03": 9.941433,
+          "svc-04": 6.246794
+        },
+        "downstream_start_delays_seconds": {
+          "domain-inventory": 13.685596,
+          "domain-ledger": 13.689642,
+          "svc-01": 16.896349999999998,
+          "svc-02": 15.515055,
+          "svc-03": 16.90445,
+          "svc-04": 15.519055999999999
+        },
+        "avg_downstream_start_delay_seconds": 15.368358166666667,
+        "total_node_idle_seconds": 146.960625,
+        "repair_rounds_by_node": {
+          "domain-inventory": 1,
+          "domain-ledger": 1,
+          "shared-sdk": 1
+        },
+        "total_repair_rounds": 3,
+        "handoff_repair_rounds": 0
+      }
+    },
+    {
+      "repo_count": 8,
+      "managed_repos": 7,
+      "topology": "cascading_4layer_heterogeneous",
+      "arm": "multirepo_runtime_adaptive",
+      "repeat": 2,
+      "call_budget": 70,
+      "repos_passed": 0,
+      "overlay_passed": false,
+      "gowork_off_passed": false,
+      "all_passed": false,
+      "llm_calls": 1,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "total_tokens": 0,
+      "cache_hit_tokens": 0,
+      "cache_miss_tokens": 0,
+      "cache_hit_rate": 0,
+      "estimated_cost_usd": 0,
+      "duration_seconds": 21.641154416,
+      "granularity": "adaptive",
+      "agent_units": 5,
+      "units": {
+        "unit:shared-sdk": [
+          "shared-sdk",
+          "domain-inventory",
+          "domain-ledger"
+        ]
+      },
+      "speculation": "off",
+      "invalidation": "conservative",
+      "timeline": {
+        "gate_runs": 0,
+        "gate_duration_seconds": 0,
+        "critical_path_seconds": 8.081943,
+        "node_active_seconds": {
+          "domain-inventory": 8.081943,
+          "domain-ledger": 8.081943,
+          "shared-sdk": 8.081943
+        },
+        "downstream_start_delays_seconds": {
+          "domain-inventory": 0,
+          "domain-ledger": 0
+        },
+        "avg_downstream_start_delay_seconds": 0,
+        "total_node_idle_seconds": 0,
+        "total_repair_rounds": 0,
+        "handoff_repair_rounds": 0
+      }
+    },
+    {
+      "repo_count": 8,
+      "managed_repos": 7,
+      "topology": "cascading_4layer_heterogeneous",
+      "arm": "multirepo_runtime_spec",
+      "repeat": 2,
+      "call_budget": 70,
+      "repos_passed": 0,
+      "overlay_passed": false,
+      "gowork_off_passed": false,
+      "all_passed": false,
+      "llm_calls": 1,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "total_tokens": 0,
+      "cache_hit_tokens": 0,
+      "cache_miss_tokens": 0,
+      "cache_hit_rate": 0,
+      "estimated_cost_usd": 0,
+      "duration_seconds": 9.850245,
+      "granularity": "per_module",
+      "agent_units": 7,
+      "speculation": "interface_first",
+      "invalidation": "conservative",
+      "timeline": {
+        "gate_runs": 0,
+        "gate_duration_seconds": 0,
+        "critical_path_seconds": 2.662195,
+        "node_active_seconds": {
+          "shared-sdk": 2.662195
+        },
+        "avg_downstream_start_delay_seconds": 0,
+        "total_node_idle_seconds": 0,
+        "total_repair_rounds": 0,
+        "handoff_repair_rounds": 0
+      }
+    },
+    {
+      "repo_count": 8,
+      "managed_repos": 7,
+      "topology": "cascading_4layer_heterogeneous",
+      "arm": "multirepo_runtime_adaptive_spec",
+      "repeat": 2,
+      "call_budget": 70,
+      "repos_passed": 0,
+      "overlay_passed": false,
+      "gowork_off_passed": false,
+      "all_passed": false,
+      "llm_calls": 1,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "total_tokens": 0,
+      "cache_hit_tokens": 0,
+      "cache_miss_tokens": 0,
+      "cache_hit_rate": 0,
+      "estimated_cost_usd": 0,
+      "duration_seconds": 21.720580459,
+      "granularity": "adaptive",
+      "agent_units": 5,
+      "units": {
+        "unit:shared-sdk": [
+          "shared-sdk",
+          "domain-inventory",
+          "domain-ledger"
+        ]
+      },
+      "speculation": "interface_first",
+      "invalidation": "conservative",
+      "timeline": {
+        "gate_runs": 0,
+        "gate_duration_seconds": 0,
+        "critical_path_seconds": 8.114769,
+        "node_active_seconds": {
+          "domain-inventory": 8.114769,
+          "domain-ledger": 8.114769,
+          "shared-sdk": 8.114769
+        },
+        "downstream_start_delays_seconds": {
+          "domain-inventory": 0,
+          "domain-ledger": 0
+        },
+        "avg_downstream_start_delay_seconds": 0,
+        "total_node_idle_seconds": 0,
+        "total_repair_rounds": 0,
+        "handoff_repair_rounds": 0
+      }
+    },
+    {
+      "repo_count": 8,
+      "managed_repos": 7,
+      "topology": "cascading_4layer_heterogeneous",
+      "arm": "multirepo_runtime",
+      "repeat": 3,
+      "call_budget": 70,
+      "repos_passed": 0,
+      "overlay_passed": false,
+      "gowork_off_passed": false,
+      "all_passed": false,
+      "llm_calls": 1,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "total_tokens": 0,
+      "cache_hit_tokens": 0,
+      "cache_miss_tokens": 0,
+      "cache_hit_rate": 0,
+      "estimated_cost_usd": 0,
+      "duration_seconds": 9.802796167,
+      "granularity": "per_module",
+      "agent_units": 7,
+      "speculation": "off",
+      "invalidation": "conservative",
+      "timeline": {
+        "gate_runs": 0,
+        "gate_duration_seconds": 0,
+        "critical_path_seconds": 2.683064,
+        "node_active_seconds": {
+          "shared-sdk": 2.683064
+        },
+        "avg_downstream_start_delay_seconds": 0,
+        "total_node_idle_seconds": 0,
+        "total_repair_rounds": 0,
+        "handoff_repair_rounds": 0
+      }
+    },
+    {
+      "repo_count": 8,
+      "managed_repos": 7,
+      "topology": "cascading_4layer_heterogeneous",
+      "arm": "multirepo_runtime_adaptive",
+      "repeat": 3,
+      "call_budget": 70,
+      "repos_passed": 0,
+      "overlay_passed": false,
+      "gowork_off_passed": false,
+      "all_passed": false,
+      "llm_calls": 1,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "total_tokens": 0,
+      "cache_hit_tokens": 0,
+      "cache_miss_tokens": 0,
+      "cache_hit_rate": 0,
+      "estimated_cost_usd": 0,
+      "duration_seconds": 21.666863375,
+      "granularity": "adaptive",
+      "agent_units": 5,
+      "units": {
+        "unit:shared-sdk": [
+          "shared-sdk",
+          "domain-inventory",
+          "domain-ledger"
+        ]
+      },
+      "speculation": "off",
+      "invalidation": "conservative",
+      "timeline": {
+        "gate_runs": 0,
+        "gate_duration_seconds": 0,
+        "critical_path_seconds": 8.035792,
+        "node_active_seconds": {
+          "domain-inventory": 8.035792,
+          "domain-ledger": 8.035792,
+          "shared-sdk": 8.035792
+        },
+        "downstream_start_delays_seconds": {
+          "domain-inventory": 0,
+          "domain-ledger": 0
+        },
+        "avg_downstream_start_delay_seconds": 0,
+        "total_node_idle_seconds": 0,
+        "total_repair_rounds": 0,
+        "handoff_repair_rounds": 0
+      }
+    },
+    {
+      "repo_count": 8,
+      "managed_repos": 7,
+      "topology": "cascading_4layer_heterogeneous",
+      "arm": "multirepo_runtime_spec",
+      "repeat": 3,
+      "call_budget": 70,
+      "repos_passed": 0,
+      "overlay_passed": false,
+      "gowork_off_passed": false,
+      "all_passed": false,
+      "llm_calls": 1,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "total_tokens": 0,
+      "cache_hit_tokens": 0,
+      "cache_miss_tokens": 0,
+      "cache_hit_rate": 0,
+      "estimated_cost_usd": 0,
+      "duration_seconds": 9.982422708,
+      "granularity": "per_module",
+      "agent_units": 7,
+      "speculation": "interface_first",
+      "invalidation": "conservative",
+      "timeline": {
+        "gate_runs": 0,
+        "gate_duration_seconds": 0,
+        "critical_path_seconds": 2.739072,
+        "node_active_seconds": {
+          "shared-sdk": 2.739072
+        },
+        "avg_downstream_start_delay_seconds": 0,
+        "total_node_idle_seconds": 0,
+        "total_repair_rounds": 0,
+        "handoff_repair_rounds": 0
+      }
+    },
+    {
+      "repo_count": 8,
+      "managed_repos": 7,
+      "topology": "cascading_4layer_heterogeneous",
+      "arm": "multirepo_runtime_adaptive_spec",
+      "repeat": 3,
+      "call_budget": 70,
+      "repos_passed": 0,
+      "overlay_passed": false,
+      "gowork_off_passed": false,
+      "all_passed": false,
+      "llm_calls": 1,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "total_tokens": 0,
+      "cache_hit_tokens": 0,
+      "cache_miss_tokens": 0,
+      "cache_hit_rate": 0,
+      "estimated_cost_usd": 0,
+      "duration_seconds": 22.29077225,
+      "granularity": "adaptive",
+      "agent_units": 5,
+      "units": {
+        "unit:shared-sdk": [
+          "shared-sdk",
+          "domain-inventory",
+          "domain-ledger"
+        ]
+      },
+      "speculation": "interface_first",
+      "invalidation": "conservative",
+      "timeline": {
+        "gate_runs": 0,
+        "gate_duration_seconds": 0,
+        "critical_path_seconds": 8.403434,
+        "node_active_seconds": {
+          "domain-inventory": 8.403434,
+          "domain-ledger": 8.403434,
+          "shared-sdk": 8.403434
+        },
+        "downstream_start_delays_seconds": {
+          "domain-inventory": 0,
+          "domain-ledger": 0
+        },
+        "avg_downstream_start_delay_seconds": 0,
+        "total_node_idle_seconds": 0,
+        "total_repair_rounds": 0,
+        "handoff_repair_rounds": 0
+      }
+    }
+  ],
+  "summary": [
+    {
+      "repo_count": 8,
+      "managed_repos": 7,
+      "arm": "multirepo_runtime",
+      "trials": 3,
+      "passes": 1,
+      "pass_rate": 0.3333333333333333,
+      "mean_calls": 29.666666666666668,
+      "std_calls": 28.023799409311604,
+      "mean_total_tokens": 102624.66666666667,
+      "mean_cache_hit_rate": 0.6122122101659598,
+      "mean_cost_usd": 0.007140812,
+      "std_cost_usd": 0.0071167572121724094,
+      "mean_duration_sec": 42.75059240266666,
+      "std_duration_sec": 30.783488418236743
+    },
+    {
+      "repo_count": 8,
+      "managed_repos": 7,
+      "arm": "multirepo_runtime_adaptive",
+      "trials": 3,
+      "passes": 1,
+      "pass_rate": 0.3333333333333333,
+      "mean_calls": 16,
+      "std_calls": 25.98076211353316,
+      "mean_total_tokens": 72487,
+      "mean_cache_hit_rate": 0.3037179107943142,
+      "mean_cost_usd": 0.004621316,
+      "std_cost_usd": 0.008004354109830974,
+      "mean_duration_sec": 39.71576731933333,
+      "std_duration_sec": 31.283885905053204
+    },
+    {
+      "repo_count": 8,
+      "managed_repos": 7,
+      "arm": "multirepo_runtime_spec",
+      "trials": 3,
+      "passes": 1,
+      "pass_rate": 0.3333333333333333,
+      "mean_calls": 21,
+      "std_calls": 34.64101615137755,
+      "mean_total_tokens": 76306,
+      "mean_cache_hit_rate": 0.2943415407700959,
+      "mean_cost_usd": 0.005580894666666667,
+      "std_cost_usd": 0.009666393114356842,
+      "mean_duration_sec": 28.766886444333334,
+      "std_duration_sec": 32.65018172414039
+    },
+    {
+      "repo_count": 8,
+      "managed_repos": 7,
+      "arm": "multirepo_runtime_adaptive_spec",
+      "trials": 3,
+      "passes": 1,
+      "pass_rate": 0.3333333333333333,
+      "mean_calls": 18,
+      "std_calls": 29.444863728670914,
+      "mean_total_tokens": 86883,
+      "mean_cache_hit_rate": 0.3027620288434594,
+      "mean_cost_usd": 0.005628821333333333,
+      "std_cost_usd": 0.009749404536060926,
+      "mean_duration_sec": 41.80249525033334,
+      "std_duration_sec": 34.29028134694876
+    }
+  ]
+}

@@ -1,0 +1,2795 @@
+{
+  "simulation": true,
+  "disclaimer": "MECHANISM SIMULATION ONLY: uses scripted models with synthetic delays and deterministic interface jitter; do not interpret as real LLM speedup.",
+  "generated_at": "2026-12-21T13:46:32.699631Z",
+  "backend_kind": "docker",
+  "interface_delay_seconds": 1,
+  "impl_delay_seconds": 5,
+  "repair_delay_seconds": 2,
+  "points": [
+    {
+      "simulation": true,
+      "depth": 2,
+      "width": 1,
+      "managed_repos": 2,
+      "mismatch_prob": 0,
+      "mode": "off",
+      "concurrency": 4,
+      "all_verified": true,
+      "wall_clock_seconds": 16.783222667,
+      "theoretical_off_model_seconds": 12,
+      "theoretical_spec_model_seconds": 7,
+      "total_model_calls": 4,
+      "timeline": {
+        "gate_runs": 2,
+        "gate_duration_seconds": 1.177,
+        "critical_path_seconds": 16.764211,
+        "node_active_seconds": {
+          "m1_0": 8.435408,
+          "m2_0": 8.32278
+        },
+        "downstream_start_delays_seconds": {
+          "m2_0": 8.441431
+        },
+        "avg_downstream_start_delay_seconds": 8.441431,
+        "total_node_idle_seconds": 8.441431,
+        "repair_rounds_by_node": {
+          "m1_0": 1,
+          "m2_0": 1
+        },
+        "total_repair_rounds": 2,
+        "handoff_repair_rounds": 0
+      }
+    },
+    {
+      "simulation": true,
+      "depth": 2,
+      "width": 1,
+      "managed_repos": 2,
+      "mismatch_prob": 0,
+      "mode": "interface_first",
+      "concurrency": 4,
+      "all_verified": true,
+      "wall_clock_seconds": 11.93542575,
+      "theoretical_off_model_seconds": 12,
+      "theoretical_spec_model_seconds": 7,
+      "total_model_calls": 5,
+      "spec_stats": {
+        "interfaces_published": 1,
+        "speculative_starts": 1,
+        "provisional": 1,
+        "confirmed": 1,
+        "mismatched": 0
+      },
+      "timeline": {
+        "gate_runs": 3,
+        "gate_duration_seconds": 1.5410000000000001,
+        "critical_path_seconds": 11.930788,
+        "node_active_seconds": {
+          "m1_0": 9.035899,
+          "m2_0": 8.740658
+        },
+        "downstream_start_delays_seconds": {
+          "m2_0": 3.172454
+        },
+        "avg_downstream_start_delay_seconds": 3.172454,
+        "total_node_idle_seconds": 3.19013,
+        "repair_rounds_by_node": {
+          "m1_0": 1,
+          "m2_0": 1
+        },
+        "total_repair_rounds": 2,
+        "handoff_repair_rounds": 0
+      }
+    },
+    {
+      "simulation": true,
+      "depth": 2,
+      "width": 1,
+      "managed_repos": 2,
+      "mismatch_prob": 0.25,
+      "mismatch_nodes": [
+        "m1_0"
+      ],
+      "mode": "off",
+      "concurrency": 4,
+      "all_verified": true,
+      "wall_clock_seconds": 16.9500475,
+      "theoretical_off_model_seconds": 12,
+      "theoretical_spec_model_seconds": 7,
+      "total_model_calls": 4,
+      "timeline": {
+        "gate_runs": 2,
+        "gate_duration_seconds": 1.1150000000000002,
+        "critical_path_seconds": 16.932155,
+        "node_active_seconds": {
+          "m1_0": 8.171136,
+          "m2_0": 8.750067
+        },
+        "downstream_start_delays_seconds": {
+          "m2_0": 8.182088
+        },
+        "avg_downstream_start_delay_seconds": 8.182088,
+        "total_node_idle_seconds": 8.182088,
+        "repair_rounds_by_node": {
+          "m1_0": 1,
+          "m2_0": 1
+        },
+        "total_repair_rounds": 2,
+        "handoff_repair_rounds": 0
+      }
+    },
+    {
+      "simulation": true,
+      "depth": 2,
+      "width": 1,
+      "managed_repos": 2,
+      "mismatch_prob": 0.25,
+      "mismatch_nodes": [
+        "m1_0"
+      ],
+      "mode": "interface_first",
+      "concurrency": 4,
+      "all_verified": true,
+      "wall_clock_seconds": 16.626213667000002,
+      "theoretical_off_model_seconds": 12,
+      "theoretical_spec_model_seconds": 7,
+      "total_model_calls": 7,
+      "spec_stats": {
+        "interfaces_published": 1,
+        "speculative_starts": 1,
+        "provisional": 1,
+        "confirmed": 0,
+        "mismatched": 1
+      },
+      "timeline": {
+        "gate_runs": 4,
+        "gate_duration_seconds": 2.0229999999999997,
+        "critical_path_seconds": 16.617186,
+        "node_active_seconds": {
+          "m1_0": 9.3476,
+          "m2_0": 13.096936
+        },
+        "downstream_start_delays_seconds": {
+          "m2_0": 3.48563
+        },
+        "avg_downstream_start_delay_seconds": 3.48563,
+        "total_node_idle_seconds": 3.52025,
+        "repair_rounds_by_node": {
+          "m1_0": 1,
+          "m2_0": 2
+        },
+        "total_repair_rounds": 3,
+        "handoff_repair_rounds": 1
+      }
+    },
+    {
+      "simulation": true,
+      "depth": 2,
+      "width": 1,
+      "managed_repos": 2,
+      "mismatch_prob": 0.5,
+      "mismatch_nodes": [
+        "m1_0"
+      ],
+      "mode": "off",
+      "concurrency": 4,
+      "all_verified": true,
+      "wall_clock_seconds": 16.440867875,
+      "theoretical_off_model_seconds": 12,
+      "theoretical_spec_model_seconds": 7,
+      "total_model_calls": 4,
+      "timeline": {
+        "gate_runs": 2,
+        "gate_duration_seconds": 1,
+        "critical_path_seconds": 16.426702,
+        "node_active_seconds": {
+          "m1_0": 8.123213,
+          "m2_0": 8.299563
+        },
+        "downstream_start_delays_seconds": {
+          "m2_0": 8.127139
+        },
+        "avg_downstream_start_delay_seconds": 8.127139,
+        "total_node_idle_seconds": 8.127139,
+        "repair_rounds_by_node": {
+          "m1_0": 1,
+          "m2_0": 1
+        },
+        "total_repair_rounds": 2,
+        "handoff_repair_rounds": 0
+      }
+    },
+    {
+      "simulation": true,
+      "depth": 2,
+      "width": 1,
+      "managed_repos": 2,
+      "mismatch_prob": 0.5,
+      "mismatch_nodes": [
+        "m1_0"
+      ],
+      "mode": "interface_first",
+      "concurrency": 4,
+      "all_verified": true,
+      "wall_clock_seconds": 16.463459625,
+      "theoretical_off_model_seconds": 12,
+      "theoretical_spec_model_seconds": 7,
+      "total_model_calls": 7,
+      "spec_stats": {
+        "interfaces_published": 1,
+        "speculative_starts": 1,
+        "provisional": 1,
+        "confirmed": 0,
+        "mismatched": 1
+      },
+      "timeline": {
+        "gate_runs": 4,
+        "gate_duration_seconds": 2.128,
+        "critical_path_seconds": 16.444739,
+        "node_active_seconds": {
+          "m1_0": 9.116244,
+          "m2_0": 13.16971
+        },
+        "downstream_start_delays_seconds": {
+          "m2_0": 3.258962
+        },
+        "avg_downstream_start_delay_seconds": 3.258962,
+        "total_node_idle_seconds": 3.275029,
+        "repair_rounds_by_node": {
+          "m1_0": 1,
+          "m2_0": 2
+        },
+        "total_repair_rounds": 3,
+        "handoff_repair_rounds": 1
+      }
+    },
+    {
+      "simulation": true,
+      "depth": 2,
+      "width": 1,
+      "managed_repos": 2,
+      "mismatch_prob": 1,
+      "mismatch_nodes": [
+        "m1_0"
+      ],
+      "mode": "off",
+      "concurrency": 4,
+      "all_verified": true,
+      "wall_clock_seconds": 16.603056125,
+      "theoretical_off_model_seconds": 12,
+      "theoretical_spec_model_seconds": 7,
+      "total_model_calls": 4,
+      "timeline": {
+        "gate_runs": 2,
+        "gate_duration_seconds": 1.13,
+        "critical_path_seconds": 16.591431,
+        "node_active_seconds": {
+          "m1_0": 8.29918,
+          "m2_0": 8.283446
+        },
+        "downstream_start_delays_seconds": {
+          "m2_0": 8.307985
+        },
+        "avg_downstream_start_delay_seconds": 8.307985,
+        "total_node_idle_seconds": 8.307985,
+        "repair_rounds_by_node": {
+          "m1_0": 1,
+          "m2_0": 1
+        },
+        "total_repair_rounds": 2,
+        "handoff_repair_rounds": 0
+      }
+    },
+    {
+      "simulation": true,
+      "depth": 2,
+      "width": 1,
+      "managed_repos": 2,
+      "mismatch_prob": 1,
+      "mismatch_nodes": [
+        "m1_0"
+      ],
+      "mode": "interface_first",
+      "concurrency": 4,
+      "all_verified": true,
+      "wall_clock_seconds": 16.194914208,
+      "theoretical_off_model_seconds": 12,
+      "theoretical_spec_model_seconds": 7,
+      "total_model_calls": 7,
+      "spec_stats": {
+        "interfaces_published": 1,
+        "speculative_starts": 1,
+        "provisional": 1,
+        "confirmed": 0,
+        "mismatched": 1
+      },
+      "timeline": {
+        "gate_runs": 4,
+        "gate_duration_seconds": 2.017,
+        "critical_path_seconds": 16.179104,
+        "node_active_seconds": {
+          "m1_0": 8.922816,
+          "m2_0": 13.111872
+        },
+        "downstream_start_delays_seconds": {
+          "m2_0": 3.051535
+        },
+        "avg_downstream_start_delay_seconds": 3.051535,
+        "total_node_idle_seconds": 3.067232,
+        "repair_rounds_by_node": {
+          "m1_0": 1,
+          "m2_0": 2
+        },
+        "total_repair_rounds": 3,
+        "handoff_repair_rounds": 1
+      }
+    },
+    {
+      "simulation": true,
+      "depth": 2,
+      "width": 2,
+      "managed_repos": 4,
+      "mismatch_prob": 0,
+      "mode": "off",
+      "concurrency": 5,
+      "all_verified": true,
+      "wall_clock_seconds": 17.991736167,
+      "theoretical_off_model_seconds": 12,
+      "theoretical_spec_model_seconds": 7,
+      "total_model_calls": 8,
+      "timeline": {
+        "gate_runs": 4,
+        "gate_duration_seconds": 2.692,
+        "critical_path_seconds": 17.984725,
+        "node_active_seconds": {
+          "m1_0": 8.8401,
+          "m1_1": 8.886812,
+          "m2_0": 9.040197,
+          "m2_1": 9.077801
+        },
+        "downstream_start_delays_seconds": {
+          "m2_0": 8.898935999999999,
+          "m2_1": 8.902919
+        },
+        "avg_downstream_start_delay_seconds": 8.9009275,
+        "total_node_idle_seconds": 17.81387,
+        "repair_rounds_by_node": {
+          "m1_0": 1,
+          "m1_1": 1,
+          "m2_0": 1,
+          "m2_1": 1
+        },
+        "total_repair_rounds": 4,
+        "handoff_repair_rounds": 0
+      }
+    },
+    {
+      "simulation": true,
+      "depth": 2,
+      "width": 2,
+      "managed_repos": 4,
+      "mismatch_prob": 0,
+      "mode": "interface_first",
+      "concurrency": 5,
+      "all_verified": true,
+      "wall_clock_seconds": 13.512533666,
+      "theoretical_off_model_seconds": 12,
+      "theoretical_spec_model_seconds": 7,
+      "total_model_calls": 10,
+      "spec_stats": {
+        "interfaces_published": 2,
+        "speculative_starts": 2,
+        "provisional": 2,
+        "confirmed": 2,
+        "mismatched": 0
+      },
+      "timeline": {
+        "gate_runs": 6,
+        "gate_duration_seconds": 3.7020000000000004,
+        "critical_path_seconds": 13.508207,
+        "node_active_seconds": {
+          "m1_0": 9.941627,
+          "m1_1": 9.892156,
+          "m2_0": 9.612595,
+          "m2_1": 9.614937
+        },
+        "downstream_start_delays_seconds": {
+          "m2_0": 3.872872,
+          "m2_1": 3.877002
+        },
+        "avg_downstream_start_delay_seconds": 3.874937,
+        "total_node_idle_seconds": 7.788149,
+        "repair_rounds_by_node": {
+          "m1_0": 1,
+          "m1_1": 1,
+          "m2_0": 1,
+          "m2_1": 1
+        },
+        "total_repair_rounds": 4,
+        "handoff_repair_rounds": 0
+      }
+    },
+    {
+      "simulation": true,
+      "depth": 2,
+      "width": 2,
+      "managed_repos": 4,
+      "mismatch_prob": 0.25,
+      "mismatch_nodes": [
+        "m1_0"
+      ],
+      "mode": "off",
+      "concurrency": 5,
+      "all_verified": true,
+      "wall_clock_seconds": 18.27762725,
+      "theoretical_off_model_seconds": 12,
+      "theoretical_spec_model_seconds": 7,
+      "total_model_calls": 8,
+      "timeline": {
+        "gate_runs": 4,
+        "gate_duration_seconds": 2.907,
+        "critical_path_seconds": 18.272714,
+        "node_active_seconds": {
+          "m1_0": 9.07075,
+          "m1_1": 9.032461,
+          "m2_0": 9.19104,
+          "m2_1": 9.160209
+        },
+        "downstream_start_delays_seconds": {
+          "m2_0": 9.07782,
+          "m2_1": 9.082773
+        },
+        "avg_downstream_start_delay_seconds": 9.0802965,
+        "total_node_idle_seconds": 18.172155,
+        "repair_rounds_by_node": {
+          "m1_0": 1,
+          "m1_1": 1,
+          "m2_0": 1,
+          "m2_1": 1
+        },
+        "total_repair_rounds": 4,
+        "handoff_repair_rounds": 0
+      }
+    },
+    {
+      "simulation": true,
+      "depth": 2,
+      "width": 2,
+      "managed_repos": 4,
+      "mismatch_prob": 0.25,
+      "mismatch_nodes": [
+        "m1_0"
+      ],
+      "mode": "interface_first",
+      "concurrency": 5,
+      "all_verified": true,
+      "wall_clock_seconds": 18.649674292,
+      "theoretical_off_model_seconds": 12,
+      "theoretical_spec_model_seconds": 7,
+      "total_model_calls": 14,
+      "spec_stats": {
+        "interfaces_published": 2,
+        "speculative_starts": 2,
+        "provisional": 2,
+        "confirmed": 0,
+        "mismatched": 2
+      },
+      "timeline": {
+        "gate_runs": 8,
+        "gate_duration_seconds": 4.87,
+        "critical_path_seconds": 18.639884,
+        "node_active_seconds": {
+          "m1_0": 10.066856,
+          "m1_1": 10.080422,
+          "m2_0": 14.621928,
+          "m2_1": 14.592265
+        },
+        "downstream_start_delays_seconds": {
+          "m2_0": 3.968137,
+          "m2_1": 3.972217
+        },
+        "avg_downstream_start_delay_seconds": 3.970177,
+        "total_node_idle_seconds": 8.008518,
+        "repair_rounds_by_node": {
+          "m1_0": 1,
+          "m1_1": 1,
+          "m2_0": 2,
+          "m2_1": 2
+        },
+        "total_repair_rounds": 6,
+        "handoff_repair_rounds": 2
+      }
+    },
+    {
+      "simulation": true,
+      "depth": 2,
+      "width": 2,
+      "managed_repos": 4,
+      "mismatch_prob": 0.5,
+      "mismatch_nodes": [
+        "m1_0"
+      ],
+      "mode": "off",
+      "concurrency": 5,
+      "all_verified": true,
+      "wall_clock_seconds": 18.177439042,
+      "theoretical_off_model_seconds": 12,
+      "theoretical_spec_model_seconds": 7,
+      "total_model_calls": 8,
+      "timeline": {
+        "gate_runs": 4,
+        "gate_duration_seconds": 2.6439999999999997,
+        "critical_path_seconds": 18.1685,
+        "node_active_seconds": {
+          "m1_0": 9.040689,
+          "m1_1": 8.999547,
+          "m2_0": 9.117874,
+          "m2_1": 9.085563
+        },
+        "downstream_start_delays_seconds": {
+          "m2_0": 9.046479,
+          "m2_1": 9.050526
+        },
+        "avg_downstream_start_delay_seconds": 9.0485025,
+        "total_node_idle_seconds": 18.109446,
+        "repair_rounds_by_node": {
+          "m1_0": 1,
+          "m1_1": 1,
+          "m2_0": 1,
+          "m2_1": 1
+        },
+        "total_repair_rounds": 4,
+        "handoff_repair_rounds": 0
+      }
+    },
+    {
+      "simulation": true,
+      "depth": 2,
+      "width": 2,
+      "managed_repos": 4,
+      "mismatch_prob": 0.5,
+      "mismatch_nodes": [
+        "m1_0"
+      ],
+      "mode": "interface_first",
+      "concurrency": 5,
+      "all_verified": true,
+      "wall_clock_seconds": 18.405562167,
+      "theoretical_off_model_seconds": 12,
+      "theoretical_spec_model_seconds": 7,
+      "total_model_calls": 14,
+      "spec_stats": {
+        "interfaces_published": 2,
+        "speculative_starts": 2,
+        "provisional": 2,
+        "confirmed": 0,
+        "mismatched": 2
+      },
+      "timeline": {
+        "gate_runs": 8,
+        "gate_duration_seconds": 4.509,
+        "critical_path_seconds": 18.389714,
+        "node_active_seconds": {
+          "m1_0": 9.828608,
+          "m1_1": 9.861152,
+          "m2_0": 14.482474,
+          "m2_1": 14.529123
+        },
+        "downstream_start_delays_seconds": {
+          "m2_0": 3.828596,
+          "m2_1": 3.838485
+        },
+        "avg_downstream_start_delay_seconds": 3.8335405,
+        "total_node_idle_seconds": 7.72248,
+        "repair_rounds_by_node": {
+          "m1_0": 1,
+          "m1_1": 1,
+          "m2_0": 2,
+          "m2_1": 2
+        },
+        "total_repair_rounds": 6,
+        "handoff_repair_rounds": 2
+      }
+    },
+    {
+      "simulation": true,
+      "depth": 2,
+      "width": 2,
+      "managed_repos": 4,
+      "mismatch_prob": 1,
+      "mismatch_nodes": [
+        "m1_0",
+        "m1_1"
+      ],
+      "mode": "off",
+      "concurrency": 5,
+      "all_verified": true,
+      "wall_clock_seconds": 18.161810042,
+      "theoretical_off_model_seconds": 12,
+      "theoretical_spec_model_seconds": 7,
+      "total_model_calls": 8,
+      "timeline": {
+        "gate_runs": 4,
+        "gate_duration_seconds": 2.6959999999999997,
+        "critical_path_seconds": 18.150861,
+        "node_active_seconds": {
+          "m1_0": 8.931277,
+          "m1_1": 8.957681000000001,
+          "m2_0": 9.148063,
+          "m2_1": 9.177607
+        },
+        "downstream_start_delays_seconds": {
+          "m2_0": 8.965216999999999,
+          "m2_1": 8.969205
+        },
+        "avg_downstream_start_delay_seconds": 8.967210999999999,
+        "total_node_idle_seconds": 17.946569,
+        "repair_rounds_by_node": {
+          "m1_0": 1,
+          "m1_1": 1,
+          "m2_0": 1,
+          "m2_1": 1
+        },
+        "total_repair_rounds": 4,
+        "handoff_repair_rounds": 0
+      }
+    },
+    {
+      "simulation": true,
+      "depth": 2,
+      "width": 2,
+      "managed_repos": 4,
+      "mismatch_prob": 1,
+      "mismatch_nodes": [
+        "m1_0",
+        "m1_1"
+      ],
+      "mode": "interface_first",
+      "concurrency": 5,
+      "all_verified": true,
+      "wall_clock_seconds": 18.732512125,
+      "theoretical_off_model_seconds": 12,
+      "theoretical_spec_model_seconds": 7,
+      "total_model_calls": 14,
+      "spec_stats": {
+        "interfaces_published": 2,
+        "speculative_starts": 2,
+        "provisional": 2,
+        "confirmed": 0,
+        "mismatched": 2
+      },
+      "timeline": {
+        "gate_runs": 8,
+        "gate_duration_seconds": 4.584,
+        "critical_path_seconds": 18.721676,
+        "node_active_seconds": {
+          "m1_0": 9.847397,
+          "m1_1": 9.891063,
+          "m2_0": 14.757128,
+          "m2_1": 14.793235
+        },
+        "downstream_start_delays_seconds": {
+          "m2_0": 3.90462,
+          "m2_1": 3.908607
+        },
+        "avg_downstream_start_delay_seconds": 3.9066134999999997,
+        "total_node_idle_seconds": 7.8537669999999995,
+        "repair_rounds_by_node": {
+          "m1_0": 1,
+          "m1_1": 1,
+          "m2_0": 2,
+          "m2_1": 2
+        },
+        "total_repair_rounds": 6,
+        "handoff_repair_rounds": 2
+      }
+    },
+    {
+      "simulation": true,
+      "depth": 3,
+      "width": 1,
+      "managed_repos": 3,
+      "mismatch_prob": 0,
+      "mode": "off",
+      "concurrency": 4,
+      "all_verified": true,
+      "wall_clock_seconds": 25.025389875,
+      "theoretical_off_model_seconds": 18,
+      "theoretical_spec_model_seconds": 8,
+      "total_model_calls": 6,
+      "timeline": {
+        "gate_runs": 3,
+        "gate_duration_seconds": 1.524,
+        "critical_path_seconds": 25.014976,
+        "node_active_seconds": {
+          "m1_0": 8.4429,
+          "m2_0": 8.19285,
+          "m3_0": 8.353374
+        },
+        "downstream_start_delays_seconds": {
+          "m2_0": 8.457213,
+          "m3_0": 8.204389
+        },
+        "avg_downstream_start_delay_seconds": 8.330801000000001,
+        "total_node_idle_seconds": 25.118814999999998,
+        "repair_rounds_by_node": {
+          "m1_0": 1,
+          "m2_0": 1,
+          "m3_0": 1
+        },
+        "total_repair_rounds": 3,
+        "handoff_repair_rounds": 0
+      }
+    },
+    {
+      "simulation": true,
+      "depth": 3,
+      "width": 1,
+      "managed_repos": 3,
+      "mismatch_prob": 0,
+      "mode": "interface_first",
+      "concurrency": 4,
+      "all_verified": true,
+      "wall_clock_seconds": 15.156993667,
+      "theoretical_off_model_seconds": 18,
+      "theoretical_spec_model_seconds": 8,
+      "total_model_calls": 8,
+      "spec_stats": {
+        "interfaces_published": 2,
+        "speculative_starts": 2,
+        "provisional": 2,
+        "confirmed": 2,
+        "mismatched": 0
+      },
+      "timeline": {
+        "gate_runs": 5,
+        "gate_duration_seconds": 2.405,
+        "critical_path_seconds": 15.152206,
+        "node_active_seconds": {
+          "m1_0": 8.851173,
+          "m2_0": 9.492921,
+          "m3_0": 8.847806
+        },
+        "downstream_start_delays_seconds": {
+          "m2_0": 3.09608,
+          "m3_0": 3.194889
+        },
+        "avg_downstream_start_delay_seconds": 3.1454845000000002,
+        "total_node_idle_seconds": 9.415754,
+        "repair_rounds_by_node": {
+          "m1_0": 1,
+          "m2_0": 1,
+          "m3_0": 1
+        },
+        "total_repair_rounds": 3,
+        "handoff_repair_rounds": 0
+      }
+    },
+    {
+      "simulation": true,
+      "depth": 3,
+      "width": 1,
+      "managed_repos": 3,
+      "mismatch_prob": 0.25,
+      "mismatch_nodes": [
+        "m1_0"
+      ],
+      "mode": "off",
+      "concurrency": 4,
+      "all_verified": true,
+      "wall_clock_seconds": 25.254314,
+      "theoretical_off_model_seconds": 18,
+      "theoretical_spec_model_seconds": 8,
+      "total_model_calls": 6,
+      "timeline": {
+        "gate_runs": 3,
+        "gate_duration_seconds": 1.6069999999999998,
+        "critical_path_seconds": 25.240159,
+        "node_active_seconds": {
+          "m1_0": 8.230562,
+          "m2_0": 8.534154000000001,
+          "m3_0": 8.44514
+        },
+        "downstream_start_delays_seconds": {
+          "m2_0": 8.247145,
+          "m3_0": 8.547874
+        },
+        "avg_downstream_start_delay_seconds": 8.3975095,
+        "total_node_idle_seconds": 25.042164,
+        "repair_rounds_by_node": {
+          "m1_0": 1,
+          "m2_0": 1,
+          "m3_0": 1
+        },
+        "total_repair_rounds": 3,
+        "handoff_repair_rounds": 0
+      }
+    },
+    {
+      "simulation": true,
+      "depth": 3,
+      "width": 1,
+      "managed_repos": 3,
+      "mismatch_prob": 0.25,
+      "mismatch_nodes": [
+        "m1_0"
+      ],
+      "mode": "interface_first",
+      "concurrency": 4,
+      "all_verified": true,
+      "wall_clock_seconds": 17.675204917,
+      "theoretical_off_model_seconds": 18,
+      "theoretical_spec_model_seconds": 8,
+      "total_model_calls": 10,
+      "spec_stats": {
+        "interfaces_published": 2,
+        "speculative_starts": 2,
+        "provisional": 2,
+        "confirmed": 0,
+        "mismatched": 2
+      },
+      "timeline": {
+        "gate_runs": 6,
+        "gate_duration_seconds": 2.965,
+        "critical_path_seconds": 17.670945,
+        "node_active_seconds": {
+          "m1_0": 9.089733,
+          "m2_0": 13.925165,
+          "m3_0": 8.818265
+        },
+        "downstream_start_delays_seconds": {
+          "m2_0": 3.213885,
+          "m3_0": 3.159595
+        },
+        "avg_downstream_start_delay_seconds": 3.18674,
+        "total_node_idle_seconds": 12.094247,
+        "repair_rounds_by_node": {
+          "m1_0": 1,
+          "m2_0": 2,
+          "m3_0": 1
+        },
+        "total_repair_rounds": 4,
+        "handoff_repair_rounds": 1
+      }
+    },
+    {
+      "simulation": true,
+      "depth": 3,
+      "width": 1,
+      "managed_repos": 3,
+      "mismatch_prob": 0.5,
+      "mismatch_nodes": [
+        "m1_0"
+      ],
+      "mode": "off",
+      "concurrency": 4,
+      "all_verified": true,
+      "wall_clock_seconds": 24.963631833,
+      "theoretical_off_model_seconds": 18,
+      "theoretical_spec_model_seconds": 8,
+      "total_model_calls": 6,
+      "timeline": {
+        "gate_runs": 3,
+        "gate_duration_seconds": 1.7959999999999998,
+        "critical_path_seconds": 24.942335,
+        "node_active_seconds": {
+          "m1_0": 8.170225,
+          "m2_0": 8.263017,
+          "m3_0": 8.483072
+        },
+        "downstream_start_delays_seconds": {
+          "m2_0": 8.184534,
+          "m3_0": 8.274729
+        },
+        "avg_downstream_start_delay_seconds": 8.2296315,
+        "total_node_idle_seconds": 24.643797,
+        "repair_rounds_by_node": {
+          "m1_0": 1,
+          "m2_0": 1,
+          "m3_0": 1
+        },
+        "total_repair_rounds": 3,
+        "handoff_repair_rounds": 0
+      }
+    },
+    {
+      "simulation": true,
+      "depth": 3,
+      "width": 1,
+      "managed_repos": 3,
+      "mismatch_prob": 0.5,
+      "mismatch_nodes": [
+        "m1_0"
+      ],
+      "mode": "interface_first",
+      "concurrency": 4,
+      "all_verified": true,
+      "wall_clock_seconds": 17.717121,
+      "theoretical_off_model_seconds": 18,
+      "theoretical_spec_model_seconds": 8,
+      "total_model_calls": 10,
+      "spec_stats": {
+        "interfaces_published": 2,
+        "speculative_starts": 2,
+        "provisional": 2,
+        "confirmed": 0,
+        "mismatched": 2
+      },
+      "timeline": {
+        "gate_runs": 6,
+        "gate_duration_seconds": 2.9139999999999997,
+        "critical_path_seconds": 17.712444,
+        "node_active_seconds": {
+          "m1_0": 8.9971,
+          "m2_0": 14.011533,
+          "m3_0": 8.804099
+        },
+        "downstream_start_delays_seconds": {
+          "m2_0": 3.176864,
+          "m3_0": 3.243281
+        },
+        "avg_downstream_start_delay_seconds": 3.2100725,
+        "total_node_idle_seconds": 12.108218,
+        "repair_rounds_by_node": {
+          "m1_0": 1,
+          "m2_0": 2,
+          "m3_0": 1
+        },
+        "total_repair_rounds": 4,
+        "handoff_repair_rounds": 1
+      }
+    },
+    {
+      "simulation": true,
+      "depth": 3,
+      "width": 1,
+      "managed_repos": 3,
+      "mismatch_prob": 1,
+      "mismatch_nodes": [
+        "m1_0",
+        "m2_0"
+      ],
+      "mode": "off",
+      "concurrency": 4,
+      "all_verified": true,
+      "wall_clock_seconds": 25.025364833,
+      "theoretical_off_model_seconds": 18,
+      "theoretical_spec_model_seconds": 8,
+      "total_model_calls": 6,
+      "timeline": {
+        "gate_runs": 3,
+        "gate_duration_seconds": 1.7029999999999998,
+        "critical_path_seconds": 25.011476,
+        "node_active_seconds": {
+          "m1_0": 8.306272,
+          "m2_0": 8.340847,
+          "m3_0": 8.344191
+        },
+        "downstream_start_delays_seconds": {
+          "m2_0": 8.321338,
+          "m3_0": 8.345947
+        },
+        "avg_downstream_start_delay_seconds": 8.3336425,
+        "total_node_idle_seconds": 24.988623,
+        "repair_rounds_by_node": {
+          "m1_0": 1,
+          "m2_0": 1,
+          "m3_0": 1
+        },
+        "total_repair_rounds": 3,
+        "handoff_repair_rounds": 0
+      }
+    },
+    {
+      "simulation": true,
+      "depth": 3,
+      "width": 1,
+      "managed_repos": 3,
+      "mismatch_prob": 1,
+      "mismatch_nodes": [
+        "m1_0",
+        "m2_0"
+      ],
+      "mode": "interface_first",
+      "concurrency": 4,
+      "all_verified": true,
+      "wall_clock_seconds": 21.970915292,
+      "theoretical_off_model_seconds": 18,
+      "theoretical_spec_model_seconds": 8,
+      "total_model_calls": 12,
+      "spec_stats": {
+        "interfaces_published": 2,
+        "speculative_starts": 2,
+        "provisional": 2,
+        "confirmed": 0,
+        "mismatched": 2
+      },
+      "timeline": {
+        "gate_runs": 7,
+        "gate_duration_seconds": 3.3020000000000005,
+        "critical_path_seconds": 21.953581,
+        "node_active_seconds": {
+          "m1_0": 8.983884,
+          "m2_0": 13.78225,
+          "m3_0": 13.369467
+        },
+        "downstream_start_delays_seconds": {
+          "m2_0": 3.181437,
+          "m3_0": 3.202193
+        },
+        "avg_downstream_start_delay_seconds": 3.191815,
+        "total_node_idle_seconds": 11.780092999999999,
+        "repair_rounds_by_node": {
+          "m1_0": 1,
+          "m2_0": 2,
+          "m3_0": 2
+        },
+        "total_repair_rounds": 5,
+        "handoff_repair_rounds": 2
+      }
+    },
+    {
+      "simulation": true,
+      "depth": 3,
+      "width": 2,
+      "managed_repos": 6,
+      "mismatch_prob": 0,
+      "mode": "off",
+      "concurrency": 7,
+      "all_verified": true,
+      "wall_clock_seconds": 27.417763875,
+      "theoretical_off_model_seconds": 18,
+      "theoretical_spec_model_seconds": 8,
+      "total_model_calls": 12,
+      "timeline": {
+        "gate_runs": 6,
+        "gate_duration_seconds": 4.018,
+        "critical_path_seconds": 27.40987,
+        "node_active_seconds": {
+          "m1_0": 8.959963,
+          "m1_1": 8.985534,
+          "m2_0": 9.001441,
+          "m2_1": 8.981544,
+          "m3_0": 9.40799,
+          "m3_1": 9.365203
+        },
+        "downstream_start_delays_seconds": {
+          "m2_0": 8.992226,
+          "m2_1": 8.996344,
+          "m3_0": 9.00136,
+          "m3_1": 9.005316
+        },
+        "avg_downstream_start_delay_seconds": 8.9988115,
+        "total_node_idle_seconds": 54.008814,
+        "repair_rounds_by_node": {
+          "m1_0": 1,
+          "m1_1": 1,
+          "m2_0": 1,
+          "m2_1": 1,
+          "m3_0": 1,
+          "m3_1": 1
+        },
+        "total_repair_rounds": 6,
+        "handoff_repair_rounds": 0
+      }
+    },
+    {
+      "simulation": true,
+      "depth": 3,
+      "width": 2,
+      "managed_repos": 6,
+      "mismatch_prob": 0,
+      "mode": "interface_first",
+      "concurrency": 7,
+      "all_verified": true,
+      "wall_clock_seconds": 19.43959375,
+      "theoretical_off_model_seconds": 18,
+      "theoretical_spec_model_seconds": 8,
+      "total_model_calls": 16,
+      "spec_stats": {
+        "interfaces_published": 4,
+        "speculative_starts": 4,
+        "provisional": 4,
+        "confirmed": 4,
+        "mismatched": 0
+      },
+      "timeline": {
+        "gate_runs": 10,
+        "gate_duration_seconds": 6.534000000000001,
+        "critical_path_seconds": 19.435327,
+        "node_active_seconds": {
+          "m1_0": 10.539423,
+          "m1_1": 10.56455,
+          "m2_0": 11.409893,
+          "m2_1": 11.436535,
+          "m3_0": 10.559175,
+          "m3_1": 10.573416
+        },
+        "downstream_start_delays_seconds": {
+          "m2_0": 4.043956,
+          "m2_1": 4.04806,
+          "m3_0": 4.801961,
+          "m3_1": 4.8058119999999995
+        },
+        "avg_downstream_start_delay_seconds": 4.424947250000001,
+        "total_node_idle_seconds": 25.860053,
+        "repair_rounds_by_node": {
+          "m1_0": 1,
+          "m1_1": 1,
+          "m2_0": 1,
+          "m2_1": 1,
+          "m3_0": 1,
+          "m3_1": 1
+        },
+        "total_repair_rounds": 6,
+        "handoff_repair_rounds": 0
+      }
+    },
+    {
+      "simulation": true,
+      "depth": 3,
+      "width": 2,
+      "managed_repos": 6,
+      "mismatch_prob": 0.25,
+      "mismatch_nodes": [
+        "m1_0"
+      ],
+      "mode": "off",
+      "concurrency": 7,
+      "all_verified": true,
+      "wall_clock_seconds": 27.369615083,
+      "theoretical_off_model_seconds": 18,
+      "theoretical_spec_model_seconds": 8,
+      "total_model_calls": 12,
+      "timeline": {
+        "gate_runs": 6,
+        "gate_duration_seconds": 3.922,
+        "critical_path_seconds": 27.358764,
+        "node_active_seconds": {
+          "m1_0": 8.968451,
+          "m1_1": 8.995908,
+          "m2_0": 9.009146,
+          "m2_1": 9.016787,
+          "m3_0": 9.263074,
+          "m3_1": 9.32474
+        },
+        "downstream_start_delays_seconds": {
+          "m2_0": 9.000553,
+          "m2_1": 9.004597,
+          "m3_0": 9.020603,
+          "m3_1": 9.024542
+        },
+        "avg_downstream_start_delay_seconds": 9.012573750000001,
+        "total_node_idle_seconds": 54.08391399999999,
+        "repair_rounds_by_node": {
+          "m1_0": 1,
+          "m1_1": 1,
+          "m2_0": 1,
+          "m2_1": 1,
+          "m3_0": 1,
+          "m3_1": 1
+        },
+        "total_repair_rounds": 6,
+        "handoff_repair_rounds": 0
+      }
+    },
+    {
+      "simulation": true,
+      "depth": 3,
+      "width": 2,
+      "managed_repos": 6,
+      "mismatch_prob": 0.25,
+      "mismatch_nodes": [
+        "m1_0"
+      ],
+      "mode": "interface_first",
+      "concurrency": 7,
+      "all_verified": true,
+      "wall_clock_seconds": 20.252377792,
+      "theoretical_off_model_seconds": 18,
+      "theoretical_spec_model_seconds": 8,
+      "total_model_calls": 20,
+      "spec_stats": {
+        "interfaces_published": 4,
+        "speculative_starts": 4,
+        "provisional": 4,
+        "confirmed": 0,
+        "mismatched": 4
+      },
+      "timeline": {
+        "gate_runs": 12,
+        "gate_duration_seconds": 7.2989999999999995,
+        "critical_path_seconds": 20.247222,
+        "node_active_seconds": {
+          "m1_0": 10.112932,
+          "m1_1": 10.130263,
+          "m2_0": 15.628704,
+          "m2_1": 15.682049,
+          "m3_0": 10.497827000000001,
+          "m3_1": 10.470806
+        },
+        "downstream_start_delays_seconds": {
+          "m2_0": 3.880055,
+          "m2_1": 3.884108,
+          "m3_0": 4.054683,
+          "m3_1": 4.058548
+        },
+        "avg_downstream_start_delay_seconds": 3.9693485,
+        "total_node_idle_seconds": 27.332776000000003,
+        "repair_rounds_by_node": {
+          "m1_0": 1,
+          "m1_1": 1,
+          "m2_0": 2,
+          "m2_1": 2,
+          "m3_0": 1,
+          "m3_1": 1
+        },
+        "total_repair_rounds": 8,
+        "handoff_repair_rounds": 2
+      }
+    },
+    {
+      "simulation": true,
+      "depth": 3,
+      "width": 2,
+      "managed_repos": 6,
+      "mismatch_prob": 0.5,
+      "mismatch_nodes": [
+        "m1_0",
+        "m1_1"
+      ],
+      "mode": "off",
+      "concurrency": 7,
+      "all_verified": true,
+      "wall_clock_seconds": 28.304044417,
+      "theoretical_off_model_seconds": 18,
+      "theoretical_spec_model_seconds": 8,
+      "total_model_calls": 12,
+      "timeline": {
+        "gate_runs": 6,
+        "gate_duration_seconds": 4.672000000000001,
+        "critical_path_seconds": 28.294162,
+        "node_active_seconds": {
+          "m1_0": 9.391542,
+          "m1_1": 9.431158,
+          "m2_0": 9.352803,
+          "m2_1": 9.300562,
+          "m3_0": 9.443525,
+          "m3_1": 9.472064
+        },
+        "downstream_start_delays_seconds": {
+          "m2_0": 9.447427,
+          "m2_1": 9.451347,
+          "m3_0": 9.361868,
+          "m3_1": 9.365848
+        },
+        "avg_downstream_start_delay_seconds": 9.4066225,
+        "total_node_idle_seconds": 56.553698999999995,
+        "repair_rounds_by_node": {
+          "m1_0": 1,
+          "m1_1": 1,
+          "m2_0": 1,
+          "m2_1": 1,
+          "m3_0": 1,
+          "m3_1": 1
+        },
+        "total_repair_rounds": 6,
+        "handoff_repair_rounds": 0
+      }
+    },
+    {
+      "simulation": true,
+      "depth": 3,
+      "width": 2,
+      "managed_repos": 6,
+      "mismatch_prob": 0.5,
+      "mismatch_nodes": [
+        "m1_0",
+        "m1_1"
+      ],
+      "mode": "interface_first",
+      "concurrency": 7,
+      "all_verified": true,
+      "wall_clock_seconds": 20.181946875,
+      "theoretical_off_model_seconds": 18,
+      "theoretical_spec_model_seconds": 8,
+      "total_model_calls": 20,
+      "spec_stats": {
+        "interfaces_published": 4,
+        "speculative_starts": 4,
+        "provisional": 4,
+        "confirmed": 0,
+        "mismatched": 4
+      },
+      "timeline": {
+        "gate_runs": 12,
+        "gate_duration_seconds": 7.134000000000001,
+        "critical_path_seconds": 20.177063,
+        "node_active_seconds": {
+          "m1_0": 10.177087,
+          "m1_1": 10.23427,
+          "m2_0": 15.731213,
+          "m2_1": 15.654455,
+          "m3_0": 10.532049,
+          "m3_1": 10.502051
+        },
+        "downstream_start_delays_seconds": {
+          "m2_0": 3.801549,
+          "m2_1": 3.810516,
+          "m3_0": 3.942206,
+          "m3_1": 3.946222
+        },
+        "avg_downstream_start_delay_seconds": 3.87512325,
+        "total_node_idle_seconds": 26.994428999999997,
+        "repair_rounds_by_node": {
+          "m1_0": 1,
+          "m1_1": 1,
+          "m2_0": 2,
+          "m2_1": 2,
+          "m3_0": 1,
+          "m3_1": 1
+        },
+        "total_repair_rounds": 8,
+        "handoff_repair_rounds": 2
+      }
+    },
+    {
+      "simulation": true,
+      "depth": 3,
+      "width": 2,
+      "managed_repos": 6,
+      "mismatch_prob": 1,
+      "mismatch_nodes": [
+        "m1_0",
+        "m1_1",
+        "m2_0",
+        "m2_1"
+      ],
+      "mode": "off",
+      "concurrency": 7,
+      "all_verified": true,
+      "wall_clock_seconds": 27.66930525,
+      "theoretical_off_model_seconds": 18,
+      "theoretical_spec_model_seconds": 8,
+      "total_model_calls": 12,
+      "timeline": {
+        "gate_runs": 6,
+        "gate_duration_seconds": 3.9240000000000004,
+        "critical_path_seconds": 27.657077,
+        "node_active_seconds": {
+          "m1_0": 9.009642,
+          "m1_1": 8.968822,
+          "m2_0": 9.302597,
+          "m2_1": 9.327951,
+          "m3_0": 9.302438,
+          "m3_1": 9.249738
+        },
+        "downstream_start_delays_seconds": {
+          "m2_0": 9.013427,
+          "m2_1": 9.017404,
+          "m3_0": 9.332376,
+          "m3_1": 9.336394
+        },
+        "avg_downstream_start_delay_seconds": 9.17490025,
+        "total_node_idle_seconds": 54.758704,
+        "repair_rounds_by_node": {
+          "m1_0": 1,
+          "m1_1": 1,
+          "m2_0": 1,
+          "m2_1": 1,
+          "m3_0": 1,
+          "m3_1": 1
+        },
+        "total_repair_rounds": 6,
+        "handoff_repair_rounds": 0
+      }
+    },
+    {
+      "simulation": true,
+      "depth": 3,
+      "width": 2,
+      "managed_repos": 6,
+      "mismatch_prob": 1,
+      "mismatch_nodes": [
+        "m1_0",
+        "m1_1",
+        "m2_0",
+        "m2_1"
+      ],
+      "mode": "interface_first",
+      "concurrency": 7,
+      "all_verified": true,
+      "wall_clock_seconds": 26.076016625,
+      "theoretical_off_model_seconds": 18,
+      "theoretical_spec_model_seconds": 8,
+      "total_model_calls": 24,
+      "spec_stats": {
+        "interfaces_published": 4,
+        "speculative_starts": 4,
+        "provisional": 4,
+        "confirmed": 0,
+        "mismatched": 4
+      },
+      "timeline": {
+        "gate_runs": 14,
+        "gate_duration_seconds": 8.972,
+        "critical_path_seconds": 26.066367,
+        "node_active_seconds": {
+          "m1_0": 10.393081,
+          "m1_1": 10.418991,
+          "m2_0": 16.02201,
+          "m2_1": 15.989529,
+          "m3_0": 16.588281,
+          "m3_1": 16.560376
+        },
+        "downstream_start_delays_seconds": {
+          "m2_0": 3.791585,
+          "m2_1": 3.7964219999999997,
+          "m3_0": 4.094723,
+          "m3_1": 4.103683
+        },
+        "avg_downstream_start_delay_seconds": 3.94660325,
+        "total_node_idle_seconds": 26.580559,
+        "repair_rounds_by_node": {
+          "m1_0": 1,
+          "m1_1": 1,
+          "m2_0": 2,
+          "m2_1": 2,
+          "m3_0": 2,
+          "m3_1": 2
+        },
+        "total_repair_rounds": 10,
+        "handoff_repair_rounds": 4
+      }
+    },
+    {
+      "simulation": true,
+      "depth": 4,
+      "width": 1,
+      "managed_repos": 4,
+      "mismatch_prob": 0,
+      "mode": "off",
+      "concurrency": 5,
+      "all_verified": true,
+      "wall_clock_seconds": 33.195888584,
+      "theoretical_off_model_seconds": 24,
+      "theoretical_spec_model_seconds": 9,
+      "total_model_calls": 8,
+      "timeline": {
+        "gate_runs": 4,
+        "gate_duration_seconds": 2.132,
+        "critical_path_seconds": 33.191325,
+        "node_active_seconds": {
+          "m1_0": 8.087168,
+          "m2_0": 8.221341,
+          "m3_0": 8.349662,
+          "m4_0": 8.480887
+        },
+        "downstream_start_delays_seconds": {
+          "m2_0": 8.110229,
+          "m3_0": 8.238813,
+          "m4_0": 8.361396
+        },
+        "avg_downstream_start_delay_seconds": 8.236812666666667,
+        "total_node_idle_seconds": 49.169709,
+        "repair_rounds_by_node": {
+          "m1_0": 1,
+          "m2_0": 1,
+          "m3_0": 1,
+          "m4_0": 1
+        },
+        "total_repair_rounds": 4,
+        "handoff_repair_rounds": 0
+      }
+    },
+    {
+      "simulation": true,
+      "depth": 4,
+      "width": 1,
+      "managed_repos": 4,
+      "mismatch_prob": 0,
+      "mode": "interface_first",
+      "concurrency": 5,
+      "all_verified": true,
+      "wall_clock_seconds": 24.653896709,
+      "theoretical_off_model_seconds": 24,
+      "theoretical_spec_model_seconds": 9,
+      "total_model_calls": 11,
+      "spec_stats": {
+        "interfaces_published": 3,
+        "speculative_starts": 2,
+        "provisional": 2,
+        "confirmed": 2,
+        "mismatched": 0
+      },
+      "timeline": {
+        "gate_runs": 6,
+        "gate_duration_seconds": 3.144,
+        "critical_path_seconds": 24.634508,
+        "node_active_seconds": {
+          "m1_0": 9.019551,
+          "m2_0": 9.576284,
+          "m3_0": 9.665848,
+          "m4_0": 8.526135
+        },
+        "downstream_start_delays_seconds": {
+          "m2_0": 3.231787,
+          "m3_0": 3.18539,
+          "m4_0": 9.691196
+        },
+        "avg_downstream_start_delay_seconds": 5.3694576666666665,
+        "total_node_idle_seconds": 25.788256,
+        "repair_rounds_by_node": {
+          "m1_0": 1,
+          "m2_0": 1,
+          "m3_0": 1,
+          "m4_0": 1
+        },
+        "total_repair_rounds": 4,
+        "handoff_repair_rounds": 0
+      }
+    },
+    {
+      "simulation": true,
+      "depth": 4,
+      "width": 1,
+      "managed_repos": 4,
+      "mismatch_prob": 0.25,
+      "mismatch_nodes": [
+        "m1_0"
+      ],
+      "mode": "off",
+      "concurrency": 5,
+      "all_verified": true,
+      "wall_clock_seconds": 33.366428375,
+      "theoretical_off_model_seconds": 24,
+      "theoretical_spec_model_seconds": 9,
+      "total_model_calls": 8,
+      "timeline": {
+        "gate_runs": 4,
+        "gate_duration_seconds": 2.0170000000000003,
+        "critical_path_seconds": 33.351209,
+        "node_active_seconds": {
+          "m1_0": 8.355266,
+          "m2_0": 8.198552,
+          "m3_0": 8.323476,
+          "m4_0": 8.422306
+        },
+        "downstream_start_delays_seconds": {
+          "m2_0": 8.367798,
+          "m3_0": 8.212167,
+          "m4_0": 8.348938
+        },
+        "avg_downstream_start_delay_seconds": 8.309634333333333,
+        "total_node_idle_seconds": 49.876666,
+        "repair_rounds_by_node": {
+          "m1_0": 1,
+          "m2_0": 1,
+          "m3_0": 1,
+          "m4_0": 1
+        },
+        "total_repair_rounds": 4,
+        "handoff_repair_rounds": 0
+      }
+    },
+    {
+      "simulation": true,
+      "depth": 4,
+      "width": 1,
+      "managed_repos": 4,
+      "mismatch_prob": 0.25,
+      "mismatch_nodes": [
+        "m1_0"
+      ],
+      "mode": "interface_first",
+      "concurrency": 5,
+      "all_verified": true,
+      "wall_clock_seconds": 25.681578292,
+      "theoretical_off_model_seconds": 24,
+      "theoretical_spec_model_seconds": 9,
+      "total_model_calls": 13,
+      "spec_stats": {
+        "interfaces_published": 3,
+        "speculative_starts": 2,
+        "provisional": 2,
+        "confirmed": 0,
+        "mismatched": 2
+      },
+      "timeline": {
+        "gate_runs": 7,
+        "gate_duration_seconds": 3.542,
+        "critical_path_seconds": 25.651367,
+        "node_active_seconds": {
+          "m1_0": 9.081666,
+          "m2_0": 13.618473,
+          "m3_0": 9.609954,
+          "m4_0": 8.446409
+        },
+        "downstream_start_delays_seconds": {
+          "m2_0": 3.034789,
+          "m3_0": 3.122799,
+          "m4_0": 11.04737
+        },
+        "avg_downstream_start_delay_seconds": 5.734986,
+        "total_node_idle_seconds": 27.850185000000003,
+        "repair_rounds_by_node": {
+          "m1_0": 1,
+          "m2_0": 2,
+          "m3_0": 1,
+          "m4_0": 1
+        },
+        "total_repair_rounds": 5,
+        "handoff_repair_rounds": 1
+      }
+    },
+    {
+      "simulation": true,
+      "depth": 4,
+      "width": 1,
+      "managed_repos": 4,
+      "mismatch_prob": 0.5,
+      "mismatch_nodes": [
+        "m1_0",
+        "m2_0"
+      ],
+      "mode": "off",
+      "concurrency": 5,
+      "all_verified": true,
+      "wall_clock_seconds": 33.4741155,
+      "theoretical_off_model_seconds": 24,
+      "theoretical_spec_model_seconds": 9,
+      "total_model_calls": 8,
+      "timeline": {
+        "gate_runs": 4,
+        "gate_duration_seconds": 2.262,
+        "critical_path_seconds": 33.45788,
+        "node_active_seconds": {
+          "m1_0": 8.24567,
+          "m2_0": 8.331047,
+          "m3_0": 8.399365,
+          "m4_0": 8.435859
+        },
+        "downstream_start_delays_seconds": {
+          "m2_0": 8.256179,
+          "m3_0": 8.349878,
+          "m4_0": 8.415964
+        },
+        "avg_downstream_start_delay_seconds": 8.340673666666667,
+        "total_node_idle_seconds": 49.884257,
+        "repair_rounds_by_node": {
+          "m1_0": 1,
+          "m2_0": 1,
+          "m3_0": 1,
+          "m4_0": 1
+        },
+        "total_repair_rounds": 4,
+        "handoff_repair_rounds": 0
+      }
+    },
+    {
+      "simulation": true,
+      "depth": 4,
+      "width": 1,
+      "managed_repos": 4,
+      "mismatch_prob": 0.5,
+      "mismatch_nodes": [
+        "m1_0",
+        "m2_0"
+      ],
+      "mode": "interface_first",
+      "concurrency": 5,
+      "all_verified": true,
+      "wall_clock_seconds": 31.841247292,
+      "theoretical_off_model_seconds": 24,
+      "theoretical_spec_model_seconds": 9,
+      "total_model_calls": 15,
+      "spec_stats": {
+        "interfaces_published": 3,
+        "speculative_starts": 2,
+        "provisional": 2,
+        "confirmed": 0,
+        "mismatched": 2
+      },
+      "timeline": {
+        "gate_runs": 8,
+        "gate_duration_seconds": 4.3950000000000005,
+        "critical_path_seconds": 31.826774,
+        "node_active_seconds": {
+          "m1_0": 9.092966,
+          "m2_0": 13.981739,
+          "m3_0": 14.715593,
+          "m4_0": 9.029614
+        },
+        "downstream_start_delays_seconds": {
+          "m2_0": 3.120892,
+          "m3_0": 3.222774,
+          "m4_0": 16.453494
+        },
+        "avg_downstream_start_delay_seconds": 7.599053333333333,
+        "total_node_idle_seconds": 34.003985,
+        "repair_rounds_by_node": {
+          "m1_0": 1,
+          "m2_0": 2,
+          "m3_0": 2,
+          "m4_0": 1
+        },
+        "total_repair_rounds": 6,
+        "handoff_repair_rounds": 2
+      }
+    },
+    {
+      "simulation": true,
+      "depth": 4,
+      "width": 1,
+      "managed_repos": 4,
+      "mismatch_prob": 1,
+      "mismatch_nodes": [
+        "m1_0",
+        "m2_0",
+        "m3_0"
+      ],
+      "mode": "off",
+      "concurrency": 5,
+      "all_verified": true,
+      "wall_clock_seconds": 34.197709875,
+      "theoretical_off_model_seconds": 24,
+      "theoretical_spec_model_seconds": 9,
+      "total_model_calls": 8,
+      "timeline": {
+        "gate_runs": 4,
+        "gate_duration_seconds": 2.508,
+        "critical_path_seconds": 34.189616,
+        "node_active_seconds": {
+          "m1_0": 8.444401,
+          "m2_0": 8.366347,
+          "m3_0": 8.510951,
+          "m4_0": 8.817091
+        },
+        "downstream_start_delays_seconds": {
+          "m2_0": 8.463745,
+          "m3_0": 8.383665,
+          "m4_0": 8.525115
+        },
+        "avg_downstream_start_delay_seconds": 8.457508333333333,
+        "total_node_idle_seconds": 50.683679999999995,
+        "repair_rounds_by_node": {
+          "m1_0": 1,
+          "m2_0": 1,
+          "m3_0": 1,
+          "m4_0": 1
+        },
+        "total_repair_rounds": 4,
+        "handoff_repair_rounds": 0
+      }
+    },
+    {
+      "simulation": true,
+      "depth": 4,
+      "width": 1,
+      "managed_repos": 4,
+      "mismatch_prob": 1,
+      "mismatch_nodes": [
+        "m1_0",
+        "m2_0",
+        "m3_0"
+      ],
+      "mode": "interface_first",
+      "concurrency": 5,
+      "all_verified": true,
+      "wall_clock_seconds": 31.106854334,
+      "theoretical_off_model_seconds": 24,
+      "theoretical_spec_model_seconds": 9,
+      "total_model_calls": 15,
+      "spec_stats": {
+        "interfaces_published": 3,
+        "speculative_starts": 2,
+        "provisional": 2,
+        "confirmed": 0,
+        "mismatched": 2
+      },
+      "timeline": {
+        "gate_runs": 8,
+        "gate_duration_seconds": 4.164,
+        "critical_path_seconds": 31.101009,
+        "node_active_seconds": {
+          "m1_0": 9.22503,
+          "m2_0": 14.104875,
+          "m3_0": 14.261047,
+          "m4_0": 8.51096
+        },
+        "downstream_start_delays_seconds": {
+          "m2_0": 3.378817,
+          "m3_0": 3.305185,
+          "m4_0": 15.906047000000001
+        },
+        "avg_downstream_start_delay_seconds": 7.530016333333333,
+        "total_node_idle_seconds": 34.307486,
+        "repair_rounds_by_node": {
+          "m1_0": 1,
+          "m2_0": 2,
+          "m3_0": 2,
+          "m4_0": 1
+        },
+        "total_repair_rounds": 6,
+        "handoff_repair_rounds": 2
+      }
+    },
+    {
+      "simulation": true,
+      "depth": 4,
+      "width": 2,
+      "managed_repos": 8,
+      "mismatch_prob": 0,
+      "mode": "off",
+      "concurrency": 9,
+      "all_verified": true,
+      "wall_clock_seconds": 37.11227925,
+      "theoretical_off_model_seconds": 24,
+      "theoretical_spec_model_seconds": 9,
+      "total_model_calls": 16,
+      "timeline": {
+        "gate_runs": 8,
+        "gate_duration_seconds": 5.33,
+        "critical_path_seconds": 37.101421,
+        "node_active_seconds": {
+          "m1_0": 9.076696,
+          "m1_1": 9.036161,
+          "m2_0": 9.024048,
+          "m2_1": 9.053415,
+          "m3_0": 9.2859,
+          "m3_1": 9.305163,
+          "m4_0": 9.634195,
+          "m4_1": 9.592673
+        },
+        "downstream_start_delays_seconds": {
+          "m2_0": 9.086412,
+          "m2_1": 9.090429,
+          "m3_0": 9.059476,
+          "m3_1": 9.063397,
+          "m4_0": 9.309447,
+          "m4_1": 9.31342
+        },
+        "avg_downstream_start_delay_seconds": 9.1537635,
+        "total_node_idle_seconds": 109.438762,
+        "repair_rounds_by_node": {
+          "m1_0": 1,
+          "m1_1": 1,
+          "m2_0": 1,
+          "m2_1": 1,
+          "m3_0": 1,
+          "m3_1": 1,
+          "m4_0": 1,
+          "m4_1": 1
+        },
+        "total_repair_rounds": 8,
+        "handoff_repair_rounds": 0
+      }
+    },
+    {
+      "simulation": true,
+      "depth": 4,
+      "width": 2,
+      "managed_repos": 8,
+      "mismatch_prob": 0,
+      "mode": "interface_first",
+      "concurrency": 9,
+      "all_verified": true,
+      "wall_clock_seconds": 29.209766709,
+      "theoretical_off_model_seconds": 24,
+      "theoretical_spec_model_seconds": 9,
+      "total_model_calls": 22,
+      "spec_stats": {
+        "interfaces_published": 6,
+        "speculative_starts": 4,
+        "provisional": 4,
+        "confirmed": 4,
+        "mismatched": 0
+      },
+      "timeline": {
+        "gate_runs": 12,
+        "gate_duration_seconds": 7.272,
+        "critical_path_seconds": 29.203295,
+        "node_active_seconds": {
+          "m1_0": 10.149703,
+          "m1_1": 10.192199,
+          "m2_0": 10.356091,
+          "m2_1": 10.340935,
+          "m3_0": 11.557408,
+          "m3_1": 11.577142,
+          "m4_0": 9.720965,
+          "m4_1": 9.691976
+        },
+        "downstream_start_delays_seconds": {
+          "m2_0": 3.942226,
+          "m2_1": 3.950164,
+          "m3_0": 3.935232,
+          "m3_1": 3.939205,
+          "m4_0": 11.588812,
+          "m4_1": 11.592713
+        },
+        "avg_downstream_start_delay_seconds": 6.491392,
+        "total_node_idle_seconds": 62.714510000000004,
+        "repair_rounds_by_node": {
+          "m1_0": 1,
+          "m1_1": 1,
+          "m2_0": 1,
+          "m2_1": 1,
+          "m3_0": 1,
+          "m3_1": 1,
+          "m4_0": 1,
+          "m4_1": 1
+        },
+        "total_repair_rounds": 8,
+        "handoff_repair_rounds": 0
+      }
+    },
+    {
+      "simulation": true,
+      "depth": 4,
+      "width": 2,
+      "managed_repos": 8,
+      "mismatch_prob": 0.25,
+      "mismatch_nodes": [
+        "m1_0",
+        "m1_1"
+      ],
+      "mode": "off",
+      "concurrency": 9,
+      "all_verified": true,
+      "wall_clock_seconds": 37.05662325,
+      "theoretical_off_model_seconds": 24,
+      "theoretical_spec_model_seconds": 9,
+      "total_model_calls": 16,
+      "timeline": {
+        "gate_runs": 8,
+        "gate_duration_seconds": 5.243,
+        "critical_path_seconds": 37.045026,
+        "node_active_seconds": {
+          "m1_0": 8.8915,
+          "m1_1": 8.90779,
+          "m2_0": 9.158711,
+          "m2_1": 9.114958,
+          "m3_0": 9.308237,
+          "m3_1": 9.256832,
+          "m4_0": 9.593222,
+          "m4_1": 9.633397
+        },
+        "downstream_start_delays_seconds": {
+          "m2_0": 8.911938,
+          "m2_1": 8.915842,
+          "m3_0": 9.164813,
+          "m3_1": 9.169965,
+          "m4_0": 9.316893,
+          "m4_1": 9.321945
+        },
+        "avg_downstream_start_delay_seconds": 9.133566,
+        "total_node_idle_seconds": 108.83183299999999,
+        "repair_rounds_by_node": {
+          "m1_0": 1,
+          "m1_1": 1,
+          "m2_0": 1,
+          "m2_1": 1,
+          "m3_0": 1,
+          "m3_1": 1,
+          "m4_0": 1,
+          "m4_1": 1
+        },
+        "total_repair_rounds": 8,
+        "handoff_repair_rounds": 0
+      }
+    },
+    {
+      "simulation": true,
+      "depth": 4,
+      "width": 2,
+      "managed_repos": 8,
+      "mismatch_prob": 0.25,
+      "mismatch_nodes": [
+        "m1_0",
+        "m1_1"
+      ],
+      "mode": "interface_first",
+      "concurrency": 9,
+      "all_verified": true,
+      "wall_clock_seconds": 30.129382541,
+      "theoretical_off_model_seconds": 24,
+      "theoretical_spec_model_seconds": 9,
+      "total_model_calls": 26,
+      "spec_stats": {
+        "interfaces_published": 6,
+        "speculative_starts": 4,
+        "provisional": 4,
+        "confirmed": 0,
+        "mismatched": 4
+      },
+      "timeline": {
+        "gate_runs": 14,
+        "gate_duration_seconds": 8.391,
+        "critical_path_seconds": 30.122302,
+        "node_active_seconds": {
+          "m1_0": 10.229146,
+          "m1_1": 10.18324,
+          "m2_0": 15.668203,
+          "m2_1": 15.641431,
+          "m3_0": 11.424938,
+          "m3_1": 11.307808,
+          "m4_0": 9.73167,
+          "m4_1": 9.687775
+        },
+        "downstream_start_delays_seconds": {
+          "m2_0": 3.9679320000000002,
+          "m2_1": 3.9718809999999998,
+          "m3_0": 4.008097,
+          "m3_1": 4.012079,
+          "m4_0": 12.402749,
+          "m4_1": 12.406744
+        },
+        "avg_downstream_start_delay_seconds": 6.794913666666666,
+        "total_node_idle_seconds": 66.817552,
+        "repair_rounds_by_node": {
+          "m1_0": 1,
+          "m1_1": 1,
+          "m2_0": 2,
+          "m2_1": 2,
+          "m3_0": 1,
+          "m3_1": 1,
+          "m4_0": 1,
+          "m4_1": 1
+        },
+        "total_repair_rounds": 10,
+        "handoff_repair_rounds": 2
+      }
+    },
+    {
+      "simulation": true,
+      "depth": 4,
+      "width": 2,
+      "managed_repos": 8,
+      "mismatch_prob": 0.5,
+      "mismatch_nodes": [
+        "m1_0",
+        "m1_1",
+        "m2_0"
+      ],
+      "mode": "off",
+      "concurrency": 9,
+      "all_verified": true,
+      "wall_clock_seconds": 37.366536209,
+      "theoretical_off_model_seconds": 24,
+      "theoretical_spec_model_seconds": 9,
+      "total_model_calls": 16,
+      "timeline": {
+        "gate_runs": 8,
+        "gate_duration_seconds": 5.375999999999999,
+        "critical_path_seconds": 37.36224,
+        "node_active_seconds": {
+          "m1_0": 8.865304,
+          "m1_1": 8.912448,
+          "m2_0": 9.175223,
+          "m2_1": 9.140365,
+          "m3_0": 9.459807,
+          "m3_1": 9.430465,
+          "m4_0": 9.777998,
+          "m4_1": 9.759419
+        },
+        "downstream_start_delays_seconds": {
+          "m2_0": 8.928991,
+          "m2_1": 8.934039,
+          "m3_0": 9.177629,
+          "m3_1": 9.181765,
+          "m4_0": 9.464576,
+          "m4_1": 9.469604
+        },
+        "avg_downstream_start_delay_seconds": 9.192767333333334,
+        "total_node_idle_seconds": 109.283324,
+        "repair_rounds_by_node": {
+          "m1_0": 1,
+          "m1_1": 1,
+          "m2_0": 1,
+          "m2_1": 1,
+          "m3_0": 1,
+          "m3_1": 1,
+          "m4_0": 1,
+          "m4_1": 1
+        },
+        "total_repair_rounds": 8,
+        "handoff_repair_rounds": 0
+      }
+    },
+    {
+      "simulation": true,
+      "depth": 4,
+      "width": 2,
+      "managed_repos": 8,
+      "mismatch_prob": 0.5,
+      "mismatch_nodes": [
+        "m1_0",
+        "m1_1",
+        "m2_0"
+      ],
+      "mode": "interface_first",
+      "concurrency": 9,
+      "all_verified": true,
+      "wall_clock_seconds": 36.935320208,
+      "theoretical_off_model_seconds": 24,
+      "theoretical_spec_model_seconds": 9,
+      "total_model_calls": 30,
+      "spec_stats": {
+        "interfaces_published": 6,
+        "speculative_starts": 4,
+        "provisional": 4,
+        "confirmed": 0,
+        "mismatched": 4
+      },
+      "timeline": {
+        "gate_runs": 16,
+        "gate_duration_seconds": 10.819999999999999,
+        "critical_path_seconds": 36.924276,
+        "node_active_seconds": {
+          "m1_0": 10.53634,
+          "m1_1": 10.466198,
+          "m2_0": 16.638647,
+          "m2_1": 16.709672,
+          "m3_0": 17.14138,
+          "m3_1": 17.196352,
+          "m4_0": 9.822594,
+          "m4_1": 9.732497
+        },
+        "downstream_start_delays_seconds": {
+          "m2_0": 4.07155,
+          "m2_1": 4.075558,
+          "m3_0": 4.1280660000000005,
+          "m3_1": 4.131933,
+          "m4_0": 18.889898,
+          "m4_1": 18.893982
+        },
+        "avg_downstream_start_delay_seconds": 9.031831166666667,
+        "total_node_idle_seconds": 82.259364,
+        "repair_rounds_by_node": {
+          "m1_0": 1,
+          "m1_1": 1,
+          "m2_0": 2,
+          "m2_1": 2,
+          "m3_0": 2,
+          "m3_1": 2,
+          "m4_0": 1,
+          "m4_1": 1
+        },
+        "total_repair_rounds": 12,
+        "handoff_repair_rounds": 4
+      }
+    },
+    {
+      "simulation": true,
+      "depth": 4,
+      "width": 2,
+      "managed_repos": 8,
+      "mismatch_prob": 1,
+      "mismatch_nodes": [
+        "m1_0",
+        "m1_1",
+        "m2_0",
+        "m2_1",
+        "m3_0",
+        "m3_1"
+      ],
+      "mode": "off",
+      "concurrency": 9,
+      "all_verified": true,
+      "wall_clock_seconds": 36.65973775,
+      "theoretical_off_model_seconds": 24,
+      "theoretical_spec_model_seconds": 9,
+      "total_model_calls": 16,
+      "timeline": {
+        "gate_runs": 8,
+        "gate_duration_seconds": 4.993,
+        "critical_path_seconds": 36.650168,
+        "node_active_seconds": {
+          "m1_0": 8.894316,
+          "m1_1": 8.832444,
+          "m2_0": 9.026057,
+          "m2_1": 9.032025,
+          "m3_0": 9.13643,
+          "m3_1": 9.179746,
+          "m4_0": 9.471206,
+          "m4_1": 9.497292
+        },
+        "downstream_start_delays_seconds": {
+          "m2_0": 8.906512,
+          "m2_1": 8.911495,
+          "m3_0": 9.036114,
+          "m3_1": 9.040175,
+          "m4_0": 9.19247,
+          "m4_1": 9.197295
+        },
+        "avg_downstream_start_delay_seconds": 9.047343499999998,
+        "total_node_idle_seconds": 108.037768,
+        "repair_rounds_by_node": {
+          "m1_0": 1,
+          "m1_1": 1,
+          "m2_0": 1,
+          "m2_1": 1,
+          "m3_0": 1,
+          "m3_1": 1,
+          "m4_0": 1,
+          "m4_1": 1
+        },
+        "total_repair_rounds": 8,
+        "handoff_repair_rounds": 0
+      }
+    },
+    {
+      "simulation": true,
+      "depth": 4,
+      "width": 2,
+      "managed_repos": 8,
+      "mismatch_prob": 1,
+      "mismatch_nodes": [
+        "m1_0",
+        "m1_1",
+        "m2_0",
+        "m2_1",
+        "m3_0",
+        "m3_1"
+      ],
+      "mode": "interface_first",
+      "concurrency": 9,
+      "all_verified": true,
+      "wall_clock_seconds": 35.280437583,
+      "theoretical_off_model_seconds": 24,
+      "theoretical_spec_model_seconds": 9,
+      "total_model_calls": 30,
+      "spec_stats": {
+        "interfaces_published": 6,
+        "speculative_starts": 4,
+        "provisional": 4,
+        "confirmed": 0,
+        "mismatched": 4
+      },
+      "timeline": {
+        "gate_runs": 16,
+        "gate_duration_seconds": 9.291,
+        "critical_path_seconds": 35.273108,
+        "node_active_seconds": {
+          "m1_0": 10.02673,
+          "m1_1": 10.066535,
+          "m2_0": 15.638634,
+          "m2_1": 15.640564,
+          "m3_0": 16.915167,
+          "m3_1": 16.910655,
+          "m4_0": 9.581448,
+          "m4_1": 9.534616
+        },
+        "downstream_start_delays_seconds": {
+          "m2_0": 3.743715,
+          "m2_1": 3.747796,
+          "m3_0": 3.924034,
+          "m3_1": 3.9278779999999998,
+          "m4_0": 18.012027,
+          "m4_1": 18.016134
+        },
+        "avg_downstream_start_delay_seconds": 8.561930666666667,
+        "total_node_idle_seconds": 76.448749,
+        "repair_rounds_by_node": {
+          "m1_0": 1,
+          "m1_1": 1,
+          "m2_0": 2,
+          "m2_1": 2,
+          "m3_0": 2,
+          "m3_1": 2,
+          "m4_0": 1,
+          "m4_1": 1
+        },
+        "total_repair_rounds": 12,
+        "handoff_repair_rounds": 4
+      }
+    }
+  ],
+  "comparisons": [
+    {
+      "depth": 2,
+      "width": 1,
+      "mismatch_prob": 0,
+      "off_wall_seconds": 16.783222667,
+      "spec_wall_seconds": 11.93542575,
+      "wall_ratio_spec_over_off": 0.7111522016250206,
+      "theoretical_model_ratio": 0.5833333333333334,
+      "off_critical_seconds": 16.764211,
+      "spec_critical_seconds": 11.930788,
+      "off_avg_downstream_delay_seconds": 8.441431,
+      "spec_avg_downstream_delay_seconds": 3.172454,
+      "off_model_calls": 4,
+      "spec_model_calls": 5,
+      "extra_model_calls": 1,
+      "off_gate_runs": 2,
+      "spec_gate_runs": 3,
+      "confirmed": 1,
+      "mismatched": 0,
+      "all_verified": true
+    },
+    {
+      "depth": 2,
+      "width": 1,
+      "mismatch_prob": 0.25,
+      "off_wall_seconds": 16.9500475,
+      "spec_wall_seconds": 16.626213667000002,
+      "wall_ratio_spec_over_off": 0.980894812654655,
+      "theoretical_model_ratio": 0.5833333333333334,
+      "off_critical_seconds": 16.932155,
+      "spec_critical_seconds": 16.617186,
+      "off_avg_downstream_delay_seconds": 8.182088,
+      "spec_avg_downstream_delay_seconds": 3.48563,
+      "off_model_calls": 4,
+      "spec_model_calls": 7,
+      "extra_model_calls": 3,
+      "off_gate_runs": 2,
+      "spec_gate_runs": 4,
+      "confirmed": 0,
+      "mismatched": 1,
+      "all_verified": true
+    },
+    {
+      "depth": 2,
+      "width": 1,
+      "mismatch_prob": 0.5,
+      "off_wall_seconds": 16.440867875,
+      "spec_wall_seconds": 16.463459625,
+      "wall_ratio_spec_over_off": 1.001374121498437,
+      "theoretical_model_ratio": 0.5833333333333334,
+      "off_critical_seconds": 16.426702,
+      "spec_critical_seconds": 16.444739,
+      "off_avg_downstream_delay_seconds": 8.127139,
+      "spec_avg_downstream_delay_seconds": 3.258962,
+      "off_model_calls": 4,
+      "spec_model_calls": 7,
+      "extra_model_calls": 3,
+      "off_gate_runs": 2,
+      "spec_gate_runs": 4,
+      "confirmed": 0,
+      "mismatched": 1,
+      "all_verified": true
+    },
+    {
+      "depth": 2,
+      "width": 1,
+      "mismatch_prob": 1,
+      "off_wall_seconds": 16.603056125,
+      "spec_wall_seconds": 16.194914208,
+      "wall_ratio_spec_over_off": 0.9754176632345752,
+      "theoretical_model_ratio": 0.5833333333333334,
+      "off_critical_seconds": 16.591431,
+      "spec_critical_seconds": 16.179104,
+      "off_avg_downstream_delay_seconds": 8.307985,
+      "spec_avg_downstream_delay_seconds": 3.051535,
+      "off_model_calls": 4,
+      "spec_model_calls": 7,
+      "extra_model_calls": 3,
+      "off_gate_runs": 2,
+      "spec_gate_runs": 4,
+      "confirmed": 0,
+      "mismatched": 1,
+      "all_verified": true
+    },
+    {
+      "depth": 2,
+      "width": 2,
+      "mismatch_prob": 0,
+      "off_wall_seconds": 17.991736167,
+      "spec_wall_seconds": 13.512533666,
+      "wall_ratio_spec_over_off": 0.7510411191324802,
+      "theoretical_model_ratio": 0.5833333333333334,
+      "off_critical_seconds": 17.984725,
+      "spec_critical_seconds": 13.508207,
+      "off_avg_downstream_delay_seconds": 8.9009275,
+      "spec_avg_downstream_delay_seconds": 3.874937,
+      "off_model_calls": 8,
+      "spec_model_calls": 10,
+      "extra_model_calls": 2,
+      "off_gate_runs": 4,
+      "spec_gate_runs": 6,
+      "confirmed": 2,
+      "mismatched": 0,
+      "all_verified": true
+    },
+    {
+      "depth": 2,
+      "width": 2,
+      "mismatch_prob": 0.25,
+      "off_wall_seconds": 18.27762725,
+      "spec_wall_seconds": 18.649674292,
+      "wall_ratio_spec_over_off": 1.020355324950617,
+      "theoretical_model_ratio": 0.5833333333333334,
+      "off_critical_seconds": 18.272714,
+      "spec_critical_seconds": 18.639884,
+      "off_avg_downstream_delay_seconds": 9.0802965,
+      "spec_avg_downstream_delay_seconds": 3.970177,
+      "off_model_calls": 8,
+      "spec_model_calls": 14,
+      "extra_model_calls": 6,
+      "off_gate_runs": 4,
+      "spec_gate_runs": 8,
+      "confirmed": 0,
+      "mismatched": 2,
+      "all_verified": true
+    },
+    {
+      "depth": 2,
+      "width": 2,
+      "mismatch_prob": 0.5,
+      "off_wall_seconds": 18.177439042,
+      "spec_wall_seconds": 18.405562167,
+      "wall_ratio_spec_over_off": 1.0125497945267707,
+      "theoretical_model_ratio": 0.5833333333333334,
+      "off_critical_seconds": 18.1685,
+      "spec_critical_seconds": 18.389714,
+      "off_avg_downstream_delay_seconds": 9.0485025,
+      "spec_avg_downstream_delay_seconds": 3.8335405,
+      "off_model_calls": 8,
+      "spec_model_calls": 14,
+      "extra_model_calls": 6,
+      "off_gate_runs": 4,
+      "spec_gate_runs": 8,
+      "confirmed": 0,
+      "mismatched": 2,
+      "all_verified": true
+    },
+    {
+      "depth": 2,
+      "width": 2,
+      "mismatch_prob": 1,
+      "off_wall_seconds": 18.161810042,
+      "spec_wall_seconds": 18.732512125,
+      "wall_ratio_spec_over_off": 1.031423194146411,
+      "theoretical_model_ratio": 0.5833333333333334,
+      "off_critical_seconds": 18.150861,
+      "spec_critical_seconds": 18.721676,
+      "off_avg_downstream_delay_seconds": 8.967210999999999,
+      "spec_avg_downstream_delay_seconds": 3.9066134999999997,
+      "off_model_calls": 8,
+      "spec_model_calls": 14,
+      "extra_model_calls": 6,
+      "off_gate_runs": 4,
+      "spec_gate_runs": 8,
+      "confirmed": 0,
+      "mismatched": 2,
+      "all_verified": true
+    },
+    {
+      "depth": 3,
+      "width": 1,
+      "mismatch_prob": 0,
+      "off_wall_seconds": 25.025389875,
+      "spec_wall_seconds": 15.156993667,
+      "wall_ratio_spec_over_off": 0.6056646367032874,
+      "theoretical_model_ratio": 0.4444444444444444,
+      "off_critical_seconds": 25.014976,
+      "spec_critical_seconds": 15.152206,
+      "off_avg_downstream_delay_seconds": 8.330801000000001,
+      "spec_avg_downstream_delay_seconds": 3.1454845000000002,
+      "off_model_calls": 6,
+      "spec_model_calls": 8,
+      "extra_model_calls": 2,
+      "off_gate_runs": 3,
+      "spec_gate_runs": 5,
+      "confirmed": 2,
+      "mismatched": 0,
+      "all_verified": true
+    },
+    {
+      "depth": 3,
+      "width": 1,
+      "mismatch_prob": 0.25,
+      "off_wall_seconds": 25.254314,
+      "spec_wall_seconds": 17.675204917,
+      "wall_ratio_spec_over_off": 0.6998885385285064,
+      "theoretical_model_ratio": 0.4444444444444444,
+      "off_critical_seconds": 25.240159,
+      "spec_critical_seconds": 17.670945,
+      "off_avg_downstream_delay_seconds": 8.3975095,
+      "spec_avg_downstream_delay_seconds": 3.18674,
+      "off_model_calls": 6,
+      "spec_model_calls": 10,
+      "extra_model_calls": 4,
+      "off_gate_runs": 3,
+      "spec_gate_runs": 6,
+      "confirmed": 0,
+      "mismatched": 2,
+      "all_verified": true
+    },
+    {
+      "depth": 3,
+      "width": 1,
+      "mismatch_prob": 0.5,
+      "off_wall_seconds": 24.963631833,
+      "spec_wall_seconds": 17.717121,
+      "wall_ratio_spec_over_off": 0.7097172846692654,
+      "theoretical_model_ratio": 0.4444444444444444,
+      "off_critical_seconds": 24.942335,
+      "spec_critical_seconds": 17.712444,
+      "off_avg_downstream_delay_seconds": 8.2296315,
+      "spec_avg_downstream_delay_seconds": 3.2100725,
+      "off_model_calls": 6,
+      "spec_model_calls": 10,
+      "extra_model_calls": 4,
+      "off_gate_runs": 3,
+      "spec_gate_runs": 6,
+      "confirmed": 0,
+      "mismatched": 2,
+      "all_verified": true
+    },
+    {
+      "depth": 3,
+      "width": 1,
+      "mismatch_prob": 1,
+      "off_wall_seconds": 25.025364833,
+      "spec_wall_seconds": 21.970915292,
+      "wall_ratio_spec_over_off": 0.877945853681533,
+      "theoretical_model_ratio": 0.4444444444444444,
+      "off_critical_seconds": 25.011476,
+      "spec_critical_seconds": 21.953581,
+      "off_avg_downstream_delay_seconds": 8.3336425,
+      "spec_avg_downstream_delay_seconds": 3.191815,
+      "off_model_calls": 6,
+      "spec_model_calls": 12,
+      "extra_model_calls": 6,
+      "off_gate_runs": 3,
+      "spec_gate_runs": 7,
+      "confirmed": 0,
+      "mismatched": 2,
+      "all_verified": true
+    },
+    {
+      "depth": 3,
+      "width": 2,
+      "mismatch_prob": 0,
+      "off_wall_seconds": 27.417763875,
+      "spec_wall_seconds": 19.43959375,
+      "wall_ratio_spec_over_off": 0.7090145585404711,
+      "theoretical_model_ratio": 0.4444444444444444,
+      "off_critical_seconds": 27.40987,
+      "spec_critical_seconds": 19.435327,
+      "off_avg_downstream_delay_seconds": 8.9988115,
+      "spec_avg_downstream_delay_seconds": 4.424947250000001,
+      "off_model_calls": 12,
+      "spec_model_calls": 16,
+      "extra_model_calls": 4,
+      "off_gate_runs": 6,
+      "spec_gate_runs": 10,
+      "confirmed": 4,
+      "mismatched": 0,
+      "all_verified": true
+    },
+    {
+      "depth": 3,
+      "width": 2,
+      "mismatch_prob": 0.25,
+      "off_wall_seconds": 27.369615083,
+      "spec_wall_seconds": 20.252377792,
+      "wall_ratio_spec_over_off": 0.7399584440841952,
+      "theoretical_model_ratio": 0.4444444444444444,
+      "off_critical_seconds": 27.358764,
+      "spec_critical_seconds": 20.247222,
+      "off_avg_downstream_delay_seconds": 9.012573750000001,
+      "spec_avg_downstream_delay_seconds": 3.9693485,
+      "off_model_calls": 12,
+      "spec_model_calls": 20,
+      "extra_model_calls": 8,
+      "off_gate_runs": 6,
+      "spec_gate_runs": 12,
+      "confirmed": 0,
+      "mismatched": 4,
+      "all_verified": true
+    },
+    {
+      "depth": 3,
+      "width": 2,
+      "mismatch_prob": 0.5,
+      "off_wall_seconds": 28.304044417,
+      "spec_wall_seconds": 20.181946875,
+      "wall_ratio_spec_over_off": 0.7130410968009329,
+      "theoretical_model_ratio": 0.4444444444444444,
+      "off_critical_seconds": 28.294162,
+      "spec_critical_seconds": 20.177063,
+      "off_avg_downstream_delay_seconds": 9.4066225,
+      "spec_avg_downstream_delay_seconds": 3.87512325,
+      "off_model_calls": 12,
+      "spec_model_calls": 20,
+      "extra_model_calls": 8,
+      "off_gate_runs": 6,
+      "spec_gate_runs": 12,
+      "confirmed": 0,
+      "mismatched": 4,
+      "all_verified": true
+    },
+    {
+      "depth": 3,
+      "width": 2,
+      "mismatch_prob": 1,
+      "off_wall_seconds": 27.66930525,
+      "spec_wall_seconds": 26.076016625,
+      "wall_ratio_spec_over_off": 0.9424167462607324,
+      "theoretical_model_ratio": 0.4444444444444444,
+      "off_critical_seconds": 27.657077,
+      "spec_critical_seconds": 26.066367,
+      "off_avg_downstream_delay_seconds": 9.17490025,
+      "spec_avg_downstream_delay_seconds": 3.94660325,
+      "off_model_calls": 12,
+      "spec_model_calls": 24,
+      "extra_model_calls": 12,
+      "off_gate_runs": 6,
+      "spec_gate_runs": 14,
+      "confirmed": 0,
+      "mismatched": 4,
+      "all_verified": true
+    },
+    {
+      "depth": 4,
+      "width": 1,
+      "mismatch_prob": 0,
+      "off_wall_seconds": 33.195888584,
+      "spec_wall_seconds": 24.653896709,
+      "wall_ratio_spec_over_off": 0.742679222055314,
+      "theoretical_model_ratio": 0.375,
+      "off_critical_seconds": 33.191325,
+      "spec_critical_seconds": 24.634508,
+      "off_avg_downstream_delay_seconds": 8.236812666666667,
+      "spec_avg_downstream_delay_seconds": 5.3694576666666665,
+      "off_model_calls": 8,
+      "spec_model_calls": 11,
+      "extra_model_calls": 3,
+      "off_gate_runs": 4,
+      "spec_gate_runs": 6,
+      "confirmed": 2,
+      "mismatched": 0,
+      "all_verified": true
+    },
+    {
+      "depth": 4,
+      "width": 1,
+      "mismatch_prob": 0.25,
+      "off_wall_seconds": 33.366428375,
+      "spec_wall_seconds": 25.681578292,
+      "wall_ratio_spec_over_off": 0.7696831678646817,
+      "theoretical_model_ratio": 0.375,
+      "off_critical_seconds": 33.351209,
+      "spec_critical_seconds": 25.651367,
+      "off_avg_downstream_delay_seconds": 8.309634333333333,
+      "spec_avg_downstream_delay_seconds": 5.734986,
+      "off_model_calls": 8,
+      "spec_model_calls": 13,
+      "extra_model_calls": 5,
+      "off_gate_runs": 4,
+      "spec_gate_runs": 7,
+      "confirmed": 0,
+      "mismatched": 2,
+      "all_verified": true
+    },
+    {
+      "depth": 4,
+      "width": 1,
+      "mismatch_prob": 0.5,
+      "off_wall_seconds": 33.4741155,
+      "spec_wall_seconds": 31.841247292,
+      "wall_ratio_spec_over_off": 0.9512199744904386,
+      "theoretical_model_ratio": 0.375,
+      "off_critical_seconds": 33.45788,
+      "spec_critical_seconds": 31.826774,
+      "off_avg_downstream_delay_seconds": 8.340673666666667,
+      "spec_avg_downstream_delay_seconds": 7.599053333333333,
+      "off_model_calls": 8,
+      "spec_model_calls": 15,
+      "extra_model_calls": 7,
+      "off_gate_runs": 4,
+      "spec_gate_runs": 8,
+      "confirmed": 0,
+      "mismatched": 2,
+      "all_verified": true
+    },
+    {
+      "depth": 4,
+      "width": 1,
+      "mismatch_prob": 1,
+      "off_wall_seconds": 34.197709875,
+      "spec_wall_seconds": 31.106854334,
+      "wall_ratio_spec_over_off": 0.9096180547674758,
+      "theoretical_model_ratio": 0.375,
+      "off_critical_seconds": 34.189616,
+      "spec_critical_seconds": 31.101009,
+      "off_avg_downstream_delay_seconds": 8.457508333333333,
+      "spec_avg_downstream_delay_seconds": 7.530016333333333,
+      "off_model_calls": 8,
+      "spec_model_calls": 15,
+      "extra_model_calls": 7,
+      "off_gate_runs": 4,
+      "spec_gate_runs": 8,
+      "confirmed": 0,
+      "mismatched": 2,
+      "all_verified": true
+    },
+    {
+      "depth": 4,
+      "width": 2,
+      "mismatch_prob": 0,
+      "off_wall_seconds": 37.11227925,
+      "spec_wall_seconds": 29.209766709,
+      "wall_ratio_spec_over_off": 0.7870647478219759,
+      "theoretical_model_ratio": 0.375,
+      "off_critical_seconds": 37.101421,
+      "spec_critical_seconds": 29.203295,
+      "off_avg_downstream_delay_seconds": 9.1537635,
+      "spec_avg_downstream_delay_seconds": 6.491392,
+      "off_model_calls": 16,
+      "spec_model_calls": 22,
+      "extra_model_calls": 6,
+      "off_gate_runs": 8,
+      "spec_gate_runs": 12,
+      "confirmed": 4,
+      "mismatched": 0,
+      "all_verified": true
+    },
+    {
+      "depth": 4,
+      "width": 2,
+      "mismatch_prob": 0.25,
+      "off_wall_seconds": 37.05662325,
+      "spec_wall_seconds": 30.129382541,
+      "wall_ratio_spec_over_off": 0.813063358140707,
+      "theoretical_model_ratio": 0.375,
+      "off_critical_seconds": 37.045026,
+      "spec_critical_seconds": 30.122302,
+      "off_avg_downstream_delay_seconds": 9.133566,
+      "spec_avg_downstream_delay_seconds": 6.794913666666666,
+      "off_model_calls": 16,
+      "spec_model_calls": 26,
+      "extra_model_calls": 10,
+      "off_gate_runs": 8,
+      "spec_gate_runs": 14,
+      "confirmed": 0,
+      "mismatched": 4,
+      "all_verified": true
+    },
+    {
+      "depth": 4,
+      "width": 2,
+      "mismatch_prob": 0.5,
+      "off_wall_seconds": 37.366536209,
+      "spec_wall_seconds": 36.935320208,
+      "wall_ratio_spec_over_off": 0.988459834794745,
+      "theoretical_model_ratio": 0.375,
+      "off_critical_seconds": 37.36224,
+      "spec_critical_seconds": 36.924276,
+      "off_avg_downstream_delay_seconds": 9.192767333333334,
+      "spec_avg_downstream_delay_seconds": 9.031831166666667,
+      "off_model_calls": 16,
+      "spec_model_calls": 30,
+      "extra_model_calls": 14,
+      "off_gate_runs": 8,
+      "spec_gate_runs": 16,
+      "confirmed": 0,
+      "mismatched": 4,
+      "all_verified": true
+    },
+    {
+      "depth": 4,
+      "width": 2,
+      "mismatch_prob": 1,
+      "off_wall_seconds": 36.65973775,
+      "spec_wall_seconds": 35.280437583,
+      "wall_ratio_spec_over_off": 0.9623756128206347,
+      "theoretical_model_ratio": 0.375,
+      "off_critical_seconds": 36.650168,
+      "spec_critical_seconds": 35.273108,
+      "off_avg_downstream_delay_seconds": 9.047343499999998,
+      "spec_avg_downstream_delay_seconds": 8.561930666666667,
+      "off_model_calls": 16,
+      "spec_model_calls": 30,
+      "extra_model_calls": 14,
+      "off_gate_runs": 8,
+      "spec_gate_runs": 16,
+      "confirmed": 0,
+      "mismatched": 4,
+      "all_verified": true
+    }
+  ]
+}

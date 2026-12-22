@@ -1,0 +1,3360 @@
+{
+  "generated_at": "2026-12-21T19:27:06.934867Z",
+  "backend_kind": "docker",
+  "backend_image": "sha256:53eeac89074db483fdf0ab3be1df32bf6e47562263d2d0d6baa7f26acb4957dd",
+  "topology": "cascading_4layer_5repo (core-idl -\u003e shared-sdk -\u003e domain-ledger -\u003e {svc-checkout, svc-invoice})",
+  "total_model_call_budget": 60,
+  "max_rounds": 3,
+  "concurrency": 3,
+  "repeats": 5,
+  "task_count": 3,
+  "trials": [
+    {
+      "task_id": "C01_leak_tenant_context",
+      "category": "type_leak",
+      "task_title": "Replace RequestContext with TenantContext across 4 layers",
+      "arm": "multirepo_runtime_spec",
+      "repeat": 1,
+      "overlay_passed": true,
+      "gowork_off_passed": true,
+      "all_passed": true,
+      "llm_calls": 43,
+      "input_tokens": 163520,
+      "output_tokens": 6530,
+      "total_tokens": 170050,
+      "cache_hit_tokens": 149886,
+      "cache_miss_tokens": 13634,
+      "cache_hit_rate": 0.916621819960861,
+      "estimated_cost_usd": 0.010756928,
+      "duration_seconds": 62.510447583,
+      "granularity": "per_module",
+      "agent_units": 4,
+      "speculation": "interface_first",
+      "spec_stats": {
+        "interfaces_published": 2,
+        "speculative_starts": 3,
+        "provisional": 3,
+        "confirmed": 3,
+        "mismatched": 0
+      },
+      "invalidation": "conservative",
+      "timeline": {
+        "gate_runs": 7,
+        "gate_duration_seconds": 3.888,
+        "critical_path_seconds": 48.453419,
+        "node_active_seconds": {
+          "domain-ledger": 20.763077,
+          "shared-sdk": 19.616835000000002,
+          "svc-checkout": 17.383891,
+          "svc-invoice": 15.30314
+        },
+        "downstream_start_delays_seconds": {
+          "domain-ledger": 14.531865,
+          "svc-checkout": 16.524763,
+          "svc-invoice": 16.528651
+        },
+        "avg_downstream_start_delay_seconds": 15.861759666666666,
+        "total_node_idle_seconds": 76.673205,
+        "repair_rounds_by_node": {
+          "domain-ledger": 1,
+          "shared-sdk": 1,
+          "svc-checkout": 1,
+          "svc-invoice": 1
+        },
+        "total_repair_rounds": 4,
+        "handoff_repair_rounds": 0
+      },
+      "edge_truth": [
+        {
+          "from": "shared-sdk",
+          "to": "domain-ledger",
+          "predicted_propagates": true,
+          "predicted_merged": true,
+          "actual_propagates": true,
+          "actual_symbols": [
+            "example.com/orch/shared-sdk/client.Dispatch"
+          ]
+        },
+        {
+          "from": "domain-ledger",
+          "to": "svc-checkout",
+          "predicted_propagates": true,
+          "predicted_merged": true,
+          "actual_propagates": true,
+          "actual_symbols": [
+            "example.com/orch/domain-ledger/ledger.Post"
+          ]
+        },
+        {
+          "from": "shared-sdk",
+          "to": "svc-checkout",
+          "predicted_propagates": true,
+          "predicted_merged": true,
+          "actual_propagates": true,
+          "actual_symbols": [
+            "example.com/orch/shared-sdk/client.Dispatch"
+          ]
+        },
+        {
+          "from": "domain-ledger",
+          "to": "svc-invoice",
+          "predicted_propagates": true,
+          "predicted_merged": false,
+          "actual_propagates": true,
+          "actual_symbols": [
+            "example.com/orch/domain-ledger/ledger.Post"
+          ]
+        },
+        {
+          "from": "shared-sdk",
+          "to": "svc-invoice",
+          "predicted_propagates": true,
+          "predicted_merged": false,
+          "actual_propagates": true,
+          "actual_symbols": [
+            "example.com/orch/shared-sdk/client.Dispatch"
+          ]
+        }
+      ]
+    },
+    {
+      "task_id": "C01_leak_tenant_context",
+      "category": "type_leak",
+      "task_title": "Replace RequestContext with TenantContext across 4 layers",
+      "arm": "multirepo_runtime_spec_graded",
+      "repeat": 1,
+      "overlay_passed": true,
+      "gowork_off_passed": true,
+      "all_passed": true,
+      "llm_calls": 43,
+      "input_tokens": 157079,
+      "output_tokens": 6392,
+      "total_tokens": 163471,
+      "cache_hit_tokens": 144510,
+      "cache_miss_tokens": 12569,
+      "cache_hit_rate": 0.9199829385213809,
+      "estimated_cost_usd": 0.01025024,
+      "duration_seconds": 55.45047375,
+      "granularity": "per_module",
+      "agent_units": 4,
+      "speculation": "interface_first",
+      "spec_stats": {
+        "interfaces_published": 2,
+        "speculative_starts": 3,
+        "provisional": 3,
+        "confirmed": 3,
+        "mismatched": 0
+      },
+      "invalidation": "graded",
+      "timeline": {
+        "gate_runs": 7,
+        "gate_duration_seconds": 4.025,
+        "critical_path_seconds": 41.44338,
+        "node_active_seconds": {
+          "domain-ledger": 18.81832,
+          "shared-sdk": 16.421132,
+          "svc-checkout": 16.675508,
+          "svc-invoice": 16.649764
+        },
+        "downstream_start_delays_seconds": {
+          "domain-ledger": 11.852371,
+          "svc-checkout": 12.90521,
+          "svc-invoice": 12.909142
+        },
+        "avg_downstream_start_delay_seconds": 12.555574333333334,
+        "total_node_idle_seconds": 61.410854,
+        "repair_rounds_by_node": {
+          "domain-ledger": 1,
+          "shared-sdk": 1,
+          "svc-checkout": 1,
+          "svc-invoice": 1
+        },
+        "total_repair_rounds": 4,
+        "handoff_repair_rounds": 0
+      },
+      "edge_truth": [
+        {
+          "from": "shared-sdk",
+          "to": "domain-ledger",
+          "predicted_propagates": true,
+          "predicted_merged": true,
+          "actual_propagates": true,
+          "actual_symbols": [
+            "example.com/orch/shared-sdk/client.Dispatch"
+          ]
+        },
+        {
+          "from": "domain-ledger",
+          "to": "svc-checkout",
+          "predicted_propagates": true,
+          "predicted_merged": true,
+          "actual_propagates": true,
+          "actual_symbols": [
+            "example.com/orch/domain-ledger/ledger.Post"
+          ]
+        },
+        {
+          "from": "shared-sdk",
+          "to": "svc-checkout",
+          "predicted_propagates": true,
+          "predicted_merged": true,
+          "actual_propagates": true,
+          "actual_symbols": [
+            "example.com/orch/shared-sdk/client.Dispatch"
+          ]
+        },
+        {
+          "from": "domain-ledger",
+          "to": "svc-invoice",
+          "predicted_propagates": true,
+          "predicted_merged": false,
+          "actual_propagates": true,
+          "actual_symbols": [
+            "example.com/orch/domain-ledger/ledger.Post"
+          ]
+        },
+        {
+          "from": "shared-sdk",
+          "to": "svc-invoice",
+          "predicted_propagates": true,
+          "predicted_merged": false,
+          "actual_propagates": true,
+          "actual_symbols": [
+            "example.com/orch/shared-sdk/client.Dispatch"
+          ]
+        }
+      ]
+    },
+    {
+      "task_id": "C01_leak_tenant_context",
+      "category": "type_leak",
+      "task_title": "Replace RequestContext with TenantContext across 4 layers",
+      "arm": "multirepo_runtime_spec",
+      "repeat": 2,
+      "overlay_passed": true,
+      "gowork_off_passed": true,
+      "all_passed": true,
+      "llm_calls": 47,
+      "input_tokens": 183032,
+      "output_tokens": 7862,
+      "total_tokens": 190894,
+      "cache_hit_tokens": 169470,
+      "cache_miss_tokens": 13562,
+      "cache_hit_rate": 0.9259036671183181,
+      "estimated_cost_usd": 0.01184456,
+      "duration_seconds": 63.701136917,
+      "granularity": "per_module",
+      "agent_units": 4,
+      "speculation": "interface_first",
+      "spec_stats": {
+        "interfaces_published": 2,
+        "speculative_starts": 1,
+        "provisional": 1,
+        "confirmed": 1,
+        "mismatched": 0
+      },
+      "invalidation": "conservative",
+      "timeline": {
+        "gate_runs": 5,
+        "gate_duration_seconds": 2.692,
+        "critical_path_seconds": 49.672098,
+        "node_active_seconds": {
+          "domain-ledger": 20.416753,
+          "shared-sdk": 19.909354,
+          "svc-checkout": 17.661968,
+          "svc-invoice": 17.593958
+        },
+        "downstream_start_delays_seconds": {
+          "domain-ledger": 11.575234,
+          "svc-checkout": 20.434896,
+          "svc-invoice": 20.438867
+        },
+        "avg_downstream_start_delay_seconds": 17.482998999999996,
+        "total_node_idle_seconds": 75.612185,
+        "repair_rounds_by_node": {
+          "domain-ledger": 1,
+          "shared-sdk": 1,
+          "svc-checkout": 1,
+          "svc-invoice": 1
+        },
+        "total_repair_rounds": 4,
+        "handoff_repair_rounds": 0
+      },
+      "edge_truth": [
+        {
+          "from": "shared-sdk",
+          "to": "domain-ledger",
+          "predicted_propagates": true,
+          "predicted_merged": true,
+          "actual_propagates": true,
+          "actual_symbols": [
+            "example.com/orch/shared-sdk/client.Dispatch"
+          ]
+        },
+        {
+          "from": "domain-ledger",
+          "to": "svc-checkout",
+          "predicted_propagates": true,
+          "predicted_merged": true,
+          "actual_propagates": true,
+          "actual_symbols": [
+            "example.com/orch/domain-ledger/ledger.Post"
+          ]
+        },
+        {
+          "from": "shared-sdk",
+          "to": "svc-checkout",
+          "predicted_propagates": true,
+          "predicted_merged": true,
+          "actual_propagates": true,
+          "actual_symbols": [
+            "example.com/orch/shared-sdk/client.Dispatch"
+          ]
+        },
+        {
+          "from": "domain-ledger",
+          "to": "svc-invoice",
+          "predicted_propagates": true,
+          "predicted_merged": false,
+          "actual_propagates": true,
+          "actual_symbols": [
+            "example.com/orch/domain-ledger/ledger.Post"
+          ]
+        },
+        {
+          "from": "shared-sdk",
+          "to": "svc-invoice",
+          "predicted_propagates": true,
+          "predicted_merged": false,
+          "actual_propagates": true,
+          "actual_symbols": [
+            "example.com/orch/shared-sdk/client.Dispatch"
+          ]
+        }
+      ]
+    },
+    {
+      "task_id": "C01_leak_tenant_context",
+      "category": "type_leak",
+      "task_title": "Replace RequestContext with TenantContext across 4 layers",
+      "arm": "multirepo_runtime_spec_graded",
+      "repeat": 2,
+      "overlay_passed": true,
+      "gowork_off_passed": true,
+      "all_passed": true,
+      "llm_calls": 38,
+      "input_tokens": 152998,
+      "output_tokens": 7944,
+      "total_tokens": 160942,
+      "cache_hit_tokens": 140286,
+      "cache_miss_tokens": 12712,
+      "cache_hit_rate": 0.9169139465875371,
+      "estimated_cost_usd": 0.010823848,
+      "duration_seconds": 55.426114917,
+      "granularity": "per_module",
+      "agent_units": 4,
+      "speculation": "interface_first",
+      "spec_stats": {
+        "interfaces_published": 2,
+        "speculative_starts": 3,
+        "provisional": 3,
+        "confirmed": 3,
+        "mismatched": 0
+      },
+      "invalidation": "graded",
+      "timeline": {
+        "gate_runs": 7,
+        "gate_duration_seconds": 3.795,
+        "critical_path_seconds": 41.404388,
+        "node_active_seconds": {
+          "domain-ledger": 18.759321,
+          "shared-sdk": 16.267559,
+          "svc-checkout": 16.561669,
+          "svc-invoice": 18.088493
+        },
+        "downstream_start_delays_seconds": {
+          "domain-ledger": 10.518649,
+          "svc-checkout": 12.783369,
+          "svc-invoice": 12.78746
+        },
+        "avg_downstream_start_delay_seconds": 12.029826,
+        "total_node_idle_seconds": 57.163854,
+        "repair_rounds_by_node": {
+          "domain-ledger": 1,
+          "shared-sdk": 1,
+          "svc-checkout": 1,
+          "svc-invoice": 1
+        },
+        "total_repair_rounds": 4,
+        "handoff_repair_rounds": 0
+      },
+      "edge_truth": [
+        {
+          "from": "shared-sdk",
+          "to": "domain-ledger",
+          "predicted_propagates": true,
+          "predicted_merged": true,
+          "actual_propagates": true,
+          "actual_symbols": [
+            "example.com/orch/shared-sdk/client.Dispatch"
+          ]
+        },
+        {
+          "from": "domain-ledger",
+          "to": "svc-checkout",
+          "predicted_propagates": true,
+          "predicted_merged": true,
+          "actual_propagates": true,
+          "actual_symbols": [
+            "example.com/orch/domain-ledger/ledger.Post"
+          ]
+        },
+        {
+          "from": "shared-sdk",
+          "to": "svc-checkout",
+          "predicted_propagates": true,
+          "predicted_merged": true,
+          "actual_propagates": true,
+          "actual_symbols": [
+            "example.com/orch/shared-sdk/client.Dispatch"
+          ]
+        },
+        {
+          "from": "domain-ledger",
+          "to": "svc-invoice",
+          "predicted_propagates": true,
+          "predicted_merged": false,
+          "actual_propagates": true,
+          "actual_symbols": [
+            "example.com/orch/domain-ledger/ledger.Post"
+          ]
+        },
+        {
+          "from": "shared-sdk",
+          "to": "svc-invoice",
+          "predicted_propagates": true,
+          "predicted_merged": false,
+          "actual_propagates": true,
+          "actual_symbols": [
+            "example.com/orch/shared-sdk/client.Dispatch"
+          ]
+        }
+      ]
+    },
+    {
+      "task_id": "C01_leak_tenant_context",
+      "category": "type_leak",
+      "task_title": "Replace RequestContext with TenantContext across 4 layers",
+      "arm": "multirepo_runtime_spec",
+      "repeat": 3,
+      "overlay_passed": true,
+      "gowork_off_passed": true,
+      "all_passed": true,
+      "llm_calls": 44,
+      "input_tokens": 167369,
+      "output_tokens": 6731,
+      "total_tokens": 174100,
+      "cache_hit_tokens": 154238,
+      "cache_miss_tokens": 13131,
+      "cache_hit_rate": 0.9215446110092071,
+      "estimated_cost_usd": 0.010822364,
+      "duration_seconds": 60.678099833,
+      "granularity": "per_module",
+      "agent_units": 4,
+      "speculation": "interface_first",
+      "spec_stats": {
+        "interfaces_published": 2,
+        "speculative_starts": 1,
+        "provisional": 1,
+        "confirmed": 1,
+        "mismatched": 0
+      },
+      "invalidation": "conservative",
+      "timeline": {
+        "gate_runs": 5,
+        "gate_duration_seconds": 2.6380000000000003,
+        "critical_path_seconds": 46.348377,
+        "node_active_seconds": {
+          "domain-ledger": 18.647163,
+          "shared-sdk": 18.603448,
+          "svc-checkout": 17.00782,
+          "svc-invoice": 17.207078
+        },
+        "downstream_start_delays_seconds": {
+          "domain-ledger": 10.474949,
+          "svc-checkout": 18.662548,
+          "svc-invoice": 18.66635
+        },
+        "avg_downstream_start_delay_seconds": 15.934615666666668,
+        "total_node_idle_seconds": 68.763795,
+        "repair_rounds_by_node": {
+          "domain-ledger": 1,
+          "shared-sdk": 1,
+          "svc-checkout": 1,
+          "svc-invoice": 1
+        },
+        "total_repair_rounds": 4,
+        "handoff_repair_rounds": 0
+      },
+      "edge_truth": [
+        {
+          "from": "shared-sdk",
+          "to": "domain-ledger",
+          "predicted_propagates": true,
+          "predicted_merged": true,
+          "actual_propagates": true,
+          "actual_symbols": [
+            "example.com/orch/shared-sdk/client.Dispatch"
+          ]
+        },
+        {
+          "from": "domain-ledger",
+          "to": "svc-checkout",
+          "predicted_propagates": true,
+          "predicted_merged": true,
+          "actual_propagates": true,
+          "actual_symbols": [
+            "example.com/orch/domain-ledger/ledger.Post"
+          ]
+        },
+        {
+          "from": "shared-sdk",
+          "to": "svc-checkout",
+          "predicted_propagates": true,
+          "predicted_merged": true,
+          "actual_propagates": true,
+          "actual_symbols": [
+            "example.com/orch/shared-sdk/client.Dispatch"
+          ]
+        },
+        {
+          "from": "domain-ledger",
+          "to": "svc-invoice",
+          "predicted_propagates": true,
+          "predicted_merged": false,
+          "actual_propagates": true,
+          "actual_symbols": [
+            "example.com/orch/domain-ledger/ledger.Post"
+          ]
+        },
+        {
+          "from": "shared-sdk",
+          "to": "svc-invoice",
+          "predicted_propagates": true,
+          "predicted_merged": false,
+          "actual_propagates": true,
+          "actual_symbols": [
+            "example.com/orch/shared-sdk/client.Dispatch"
+          ]
+        }
+      ]
+    },
+    {
+      "task_id": "C01_leak_tenant_context",
+      "category": "type_leak",
+      "task_title": "Replace RequestContext with TenantContext across 4 layers",
+      "arm": "multirepo_runtime_spec_graded",
+      "repeat": 3,
+      "overlay_passed": true,
+      "gowork_off_passed": true,
+      "all_passed": true,
+      "llm_calls": 44,
+      "input_tokens": 168180,
+      "output_tokens": 7326,
+      "total_tokens": 175506,
+      "cache_hit_tokens": 154494,
+      "cache_miss_tokens": 13686,
+      "cache_hit_rate": 0.9186229040313949,
+      "estimated_cost_usd": 0.011234832,
+      "duration_seconds": 61.580700209,
+      "granularity": "per_module",
+      "agent_units": 4,
+      "speculation": "interface_first",
+      "spec_stats": {
+        "interfaces_published": 1,
+        "speculative_starts": 1,
+        "provisional": 1,
+        "confirmed": 1,
+        "mismatched": 0
+      },
+      "invalidation": "graded",
+      "timeline": {
+        "gate_runs": 5,
+        "gate_duration_seconds": 2.6700000000000004,
+        "critical_path_seconds": 47.606883,
+        "node_active_seconds": {
+          "domain-ledger": 16.399229,
+          "shared-sdk": 17.094316,
+          "svc-checkout": 14.737877,
+          "svc-invoice": 19.5372
+        },
+        "downstream_start_delays_seconds": {
+          "domain-ledger": 11.646407,
+          "svc-checkout": 16.419224,
+          "svc-invoice": 16.423276
+        },
+        "avg_downstream_start_delay_seconds": 14.829635666666666,
+        "total_node_idle_seconds": 67.796472,
+        "repair_rounds_by_node": {
+          "domain-ledger": 1,
+          "shared-sdk": 1,
+          "svc-checkout": 1,
+          "svc-invoice": 1
+        },
+        "total_repair_rounds": 4,
+        "handoff_repair_rounds": 0
+      },
+      "edge_truth": [
+        {
+          "from": "shared-sdk",
+          "to": "domain-ledger",
+          "predicted_propagates": true,
+          "predicted_merged": true,
+          "actual_propagates": true,
+          "actual_symbols": [
+            "example.com/orch/shared-sdk/client.Dispatch"
+          ]
+        },
+        {
+          "from": "domain-ledger",
+          "to": "svc-checkout",
+          "predicted_propagates": true,
+          "predicted_merged": true,
+          "actual_propagates": true,
+          "actual_symbols": [
+            "example.com/orch/domain-ledger/ledger.Post"
+          ]
+        },
+        {
+          "from": "shared-sdk",
+          "to": "svc-checkout",
+          "predicted_propagates": true,
+          "predicted_merged": true,
+          "actual_propagates": true,
+          "actual_symbols": [
+            "example.com/orch/shared-sdk/client.Dispatch"
+          ]
+        },
+        {
+          "from": "domain-ledger",
+          "to": "svc-invoice",
+          "predicted_propagates": true,
+          "predicted_merged": false,
+          "actual_propagates": true,
+          "actual_symbols": [
+            "example.com/orch/domain-ledger/ledger.Post"
+          ]
+        },
+        {
+          "from": "shared-sdk",
+          "to": "svc-invoice",
+          "predicted_propagates": true,
+          "predicted_merged": false,
+          "actual_propagates": true,
+          "actual_symbols": [
+            "example.com/orch/shared-sdk/client.Dispatch"
+          ]
+        }
+      ]
+    },
+    {
+      "task_id": "C01_leak_tenant_context",
+      "category": "type_leak",
+      "task_title": "Replace RequestContext with TenantContext across 4 layers",
+      "arm": "multirepo_runtime_spec",
+      "repeat": 4,
+      "overlay_passed": true,
+      "gowork_off_passed": true,
+      "all_passed": true,
+      "llm_calls": 45,
+      "input_tokens": 179814,
+      "output_tokens": 7651,
+      "total_tokens": 187465,
+      "cache_hit_tokens": 165502,
+      "cache_miss_tokens": 14312,
+      "cache_hit_rate": 0.920406642419389,
+      "estimated_cost_usd": 0.011854836,
+      "duration_seconds": 61.184008667,
+      "granularity": "per_module",
+      "agent_units": 4,
+      "speculation": "interface_first",
+      "spec_stats": {
+        "interfaces_published": 2,
+        "speculative_starts": 3,
+        "provisional": 3,
+        "confirmed": 3,
+        "mismatched": 0
+      },
+      "invalidation": "conservative",
+      "timeline": {
+        "gate_runs": 7,
+        "gate_duration_seconds": 3.8400000000000007,
+        "critical_path_seconds": 47.279946,
+        "node_active_seconds": {
+          "domain-ledger": 19.533453,
+          "shared-sdk": 17.950496,
+          "svc-checkout": 18.341702,
+          "svc-invoice": 18.776627
+        },
+        "downstream_start_delays_seconds": {
+          "domain-ledger": 12.864924,
+          "svc-checkout": 15.62428,
+          "svc-invoice": 15.628253
+        },
+        "avg_downstream_start_delay_seconds": 14.705819,
+        "total_node_idle_seconds": 69.891112,
+        "repair_rounds_by_node": {
+          "domain-ledger": 1,
+          "shared-sdk": 1,
+          "svc-checkout": 1,
+          "svc-invoice": 1
+        },
+        "total_repair_rounds": 4,
+        "handoff_repair_rounds": 0
+      },
+      "edge_truth": [
+        {
+          "from": "shared-sdk",
+          "to": "domain-ledger",
+          "predicted_propagates": true,
+          "predicted_merged": true,
+          "actual_propagates": true,
+          "actual_symbols": [
+            "example.com/orch/shared-sdk/client.Dispatch"
+          ]
+        },
+        {
+          "from": "domain-ledger",
+          "to": "svc-checkout",
+          "predicted_propagates": true,
+          "predicted_merged": true,
+          "actual_propagates": true,
+          "actual_symbols": [
+            "example.com/orch/domain-ledger/ledger.Post"
+          ]
+        },
+        {
+          "from": "shared-sdk",
+          "to": "svc-checkout",
+          "predicted_propagates": true,
+          "predicted_merged": true,
+          "actual_propagates": true,
+          "actual_symbols": [
+            "example.com/orch/shared-sdk/client.Dispatch"
+          ]
+        },
+        {
+          "from": "domain-ledger",
+          "to": "svc-invoice",
+          "predicted_propagates": true,
+          "predicted_merged": false,
+          "actual_propagates": true,
+          "actual_symbols": [
+            "example.com/orch/domain-ledger/ledger.Post"
+          ]
+        },
+        {
+          "from": "shared-sdk",
+          "to": "svc-invoice",
+          "predicted_propagates": true,
+          "predicted_merged": false,
+          "actual_propagates": true,
+          "actual_symbols": [
+            "example.com/orch/shared-sdk/client.Dispatch"
+          ]
+        }
+      ]
+    },
+    {
+      "task_id": "C01_leak_tenant_context",
+      "category": "type_leak",
+      "task_title": "Replace RequestContext with TenantContext across 4 layers",
+      "arm": "multirepo_runtime_spec_graded",
+      "repeat": 4,
+      "overlay_passed": true,
+      "gowork_off_passed": true,
+      "all_passed": true,
+      "llm_calls": 44,
+      "input_tokens": 166061,
+      "output_tokens": 6477,
+      "total_tokens": 172538,
+      "cache_hit_tokens": 152830,
+      "cache_miss_tokens": 13231,
+      "cache_hit_rate": 0.9203244590843124,
+      "estimated_cost_usd": 0.01070426,
+      "duration_seconds": 60.996561875,
+      "granularity": "per_module",
+      "agent_units": 4,
+      "speculation": "interface_first",
+      "spec_stats": {
+        "interfaces_published": 2,
+        "speculative_starts": 3,
+        "provisional": 3,
+        "confirmed": 3,
+        "mismatched": 0
+      },
+      "invalidation": "graded",
+      "timeline": {
+        "gate_runs": 7,
+        "gate_duration_seconds": 3.7620000000000005,
+        "critical_path_seconds": 46.960616,
+        "node_active_seconds": {
+          "domain-ledger": 19.591521,
+          "shared-sdk": 18.329645,
+          "svc-checkout": 15.249227,
+          "svc-invoice": 17.506423
+        },
+        "downstream_start_delays_seconds": {
+          "domain-ledger": 15.575606,
+          "svc-checkout": 13.859843,
+          "svc-invoice": 13.864836
+        },
+        "avg_downstream_start_delay_seconds": 14.433428333333334,
+        "total_node_idle_seconds": 74.497088,
+        "repair_rounds_by_node": {
+          "domain-ledger": 1,
+          "shared-sdk": 1,
+          "svc-checkout": 1,
+          "svc-invoice": 1
+        },
+        "total_repair_rounds": 4,
+        "handoff_repair_rounds": 0
+      },
+      "edge_truth": [
+        {
+          "from": "shared-sdk",
+          "to": "domain-ledger",
+          "predicted_propagates": true,
+          "predicted_merged": true,
+          "actual_propagates": true,
+          "actual_symbols": [
+            "example.com/orch/shared-sdk/client.Dispatch"
+          ]
+        },
+        {
+          "from": "domain-ledger",
+          "to": "svc-checkout",
+          "predicted_propagates": true,
+          "predicted_merged": true,
+          "actual_propagates": true,
+          "actual_symbols": [
+            "example.com/orch/domain-ledger/ledger.Post"
+          ]
+        },
+        {
+          "from": "shared-sdk",
+          "to": "svc-checkout",
+          "predicted_propagates": true,
+          "predicted_merged": true,
+          "actual_propagates": true,
+          "actual_symbols": [
+            "example.com/orch/shared-sdk/client.Dispatch"
+          ]
+        },
+        {
+          "from": "domain-ledger",
+          "to": "svc-invoice",
+          "predicted_propagates": true,
+          "predicted_merged": false,
+          "actual_propagates": true,
+          "actual_symbols": [
+            "example.com/orch/domain-ledger/ledger.Post"
+          ]
+        },
+        {
+          "from": "shared-sdk",
+          "to": "svc-invoice",
+          "predicted_propagates": true,
+          "predicted_merged": false,
+          "actual_propagates": true,
+          "actual_symbols": [
+            "example.com/orch/shared-sdk/client.Dispatch"
+          ]
+        }
+      ]
+    },
+    {
+      "task_id": "C01_leak_tenant_context",
+      "category": "type_leak",
+      "task_title": "Replace RequestContext with TenantContext across 4 layers",
+      "arm": "multirepo_runtime_spec",
+      "repeat": 5,
+      "overlay_passed": true,
+      "gowork_off_passed": true,
+      "all_passed": true,
+      "llm_calls": 39,
+      "input_tokens": 146262,
+      "output_tokens": 6348,
+      "total_tokens": 152610,
+      "cache_hit_tokens": 133630,
+      "cache_miss_tokens": 12632,
+      "cache_hit_rate": 0.9136344368325334,
+      "estimated_cost_usd": 0.00994476,
+      "duration_seconds": 56.980416583,
+      "granularity": "per_module",
+      "agent_units": 4,
+      "speculation": "interface_first",
+      "spec_stats": {
+        "interfaces_published": 2,
+        "speculative_starts": 3,
+        "provisional": 3,
+        "confirmed": 3,
+        "mismatched": 0
+      },
+      "invalidation": "conservative",
+      "timeline": {
+        "gate_runs": 7,
+        "gate_duration_seconds": 3.8220000000000005,
+        "critical_path_seconds": 42.978384,
+        "node_active_seconds": {
+          "domain-ledger": 19.186738,
+          "shared-sdk": 15.925424,
+          "svc-checkout": 16.19994,
+          "svc-invoice": 14.657911
+        },
+        "downstream_start_delays_seconds": {
+          "domain-ledger": 11.709484,
+          "svc-checkout": 15.058298,
+          "svc-invoice": 15.062171
+        },
+        "avg_downstream_start_delay_seconds": 13.943317666666667,
+        "total_node_idle_seconds": 65.28196700000001,
+        "repair_rounds_by_node": {
+          "domain-ledger": 1,
+          "shared-sdk": 1,
+          "svc-checkout": 1,
+          "svc-invoice": 1
+        },
+        "total_repair_rounds": 4,
+        "handoff_repair_rounds": 0
+      },
+      "edge_truth": [
+        {
+          "from": "shared-sdk",
+          "to": "domain-ledger",
+          "predicted_propagates": true,
+          "predicted_merged": true,
+          "actual_propagates": true,
+          "actual_symbols": [
+            "example.com/orch/shared-sdk/client.Dispatch"
+          ]
+        },
+        {
+          "from": "domain-ledger",
+          "to": "svc-checkout",
+          "predicted_propagates": true,
+          "predicted_merged": true,
+          "actual_propagates": true,
+          "actual_symbols": [
+            "example.com/orch/domain-ledger/ledger.Post"
+          ]
+        },
+        {
+          "from": "shared-sdk",
+          "to": "svc-checkout",
+          "predicted_propagates": true,
+          "predicted_merged": true,
+          "actual_propagates": true,
+          "actual_symbols": [
+            "example.com/orch/shared-sdk/client.Dispatch"
+          ]
+        },
+        {
+          "from": "domain-ledger",
+          "to": "svc-invoice",
+          "predicted_propagates": true,
+          "predicted_merged": false,
+          "actual_propagates": true,
+          "actual_symbols": [
+            "example.com/orch/domain-ledger/ledger.Post"
+          ]
+        },
+        {
+          "from": "shared-sdk",
+          "to": "svc-invoice",
+          "predicted_propagates": true,
+          "predicted_merged": false,
+          "actual_propagates": true,
+          "actual_symbols": [
+            "example.com/orch/shared-sdk/client.Dispatch"
+          ]
+        }
+      ]
+    },
+    {
+      "task_id": "C01_leak_tenant_context",
+      "category": "type_leak",
+      "task_title": "Replace RequestContext with TenantContext across 4 layers",
+      "arm": "multirepo_runtime_spec_graded",
+      "repeat": 5,
+      "overlay_passed": true,
+      "gowork_off_passed": true,
+      "all_passed": true,
+      "llm_calls": 41,
+      "input_tokens": 167648,
+      "output_tokens": 8524,
+      "total_tokens": 176172,
+      "cache_hit_tokens": 154240,
+      "cache_miss_tokens": 13408,
+      "cache_hit_rate": 0.9200229051345676,
+      "estimated_cost_usd": 0.01165304,
+      "duration_seconds": 60.855208,
+      "granularity": "per_module",
+      "agent_units": 4,
+      "speculation": "interface_first",
+      "spec_stats": {
+        "interfaces_published": 2,
+        "speculative_starts": 3,
+        "provisional": 3,
+        "confirmed": 3,
+        "mismatched": 0
+      },
+      "invalidation": "graded",
+      "timeline": {
+        "gate_runs": 7,
+        "gate_duration_seconds": 3.819,
+        "critical_path_seconds": 46.921701,
+        "node_active_seconds": {
+          "domain-ledger": 18.341744,
+          "shared-sdk": 20.072539,
+          "svc-checkout": 18.246861,
+          "svc-invoice": 20.942164
+        },
+        "downstream_start_delays_seconds": {
+          "domain-ledger": 13.734477,
+          "svc-checkout": 12.232315,
+          "svc-invoice": 12.236348
+        },
+        "avg_downstream_start_delay_seconds": 12.73438,
+        "total_node_idle_seconds": 65.705724,
+        "repair_rounds_by_node": {
+          "domain-ledger": 1,
+          "shared-sdk": 1,
+          "svc-checkout": 1,
+          "svc-invoice": 1
+        },
+        "total_repair_rounds": 4,
+        "handoff_repair_rounds": 0
+      },
+      "edge_truth": [
+        {
+          "from": "shared-sdk",
+          "to": "domain-ledger",
+          "predicted_propagates": true,
+          "predicted_merged": true,
+          "actual_propagates": true,
+          "actual_symbols": [
+            "example.com/orch/shared-sdk/client.Dispatch",
+            "example.com/orch/shared-sdk/client.Envelope"
+          ]
+        },
+        {
+          "from": "domain-ledger",
+          "to": "svc-checkout",
+          "predicted_propagates": true,
+          "predicted_merged": true,
+          "actual_propagates": true,
+          "actual_symbols": [
+            "example.com/orch/domain-ledger/ledger.Post"
+          ]
+        },
+        {
+          "from": "shared-sdk",
+          "to": "svc-checkout",
+          "predicted_propagates": true,
+          "predicted_merged": true,
+          "actual_propagates": true,
+          "actual_symbols": [
+            "example.com/orch/shared-sdk/client.Dispatch"
+          ]
+        },
+        {
+          "from": "domain-ledger",
+          "to": "svc-invoice",
+          "predicted_propagates": true,
+          "predicted_merged": false,
+          "actual_propagates": true,
+          "actual_symbols": [
+            "example.com/orch/domain-ledger/ledger.Post"
+          ]
+        },
+        {
+          "from": "shared-sdk",
+          "to": "svc-invoice",
+          "predicted_propagates": true,
+          "predicted_merged": false,
+          "actual_propagates": true,
+          "actual_symbols": [
+            "example.com/orch/shared-sdk/client.Dispatch"
+          ]
+        }
+      ]
+    },
+    {
+      "task_id": "C04_thread_audit_region",
+      "category": "param_thread",
+      "task_title": "Thread required region parameter from leaf services through ledger \u0026 SDK to FormatAudit",
+      "arm": "multirepo_runtime_spec",
+      "repeat": 1,
+      "overlay_passed": true,
+      "gowork_off_passed": true,
+      "all_passed": true,
+      "llm_calls": 40,
+      "input_tokens": 129072,
+      "output_tokens": 6095,
+      "total_tokens": 135167,
+      "cache_hit_tokens": 118656,
+      "cache_miss_tokens": 10416,
+      "cache_hit_rate": 0.9193008553365564,
+      "estimated_cost_usd": 0.008798748,
+      "duration_seconds": 53.436826834,
+      "granularity": "per_module",
+      "agent_units": 4,
+      "speculation": "interface_first",
+      "spec_stats": {
+        "interfaces_published": 2,
+        "speculative_starts": 3,
+        "provisional": 3,
+        "confirmed": 3,
+        "mismatched": 0
+      },
+      "invalidation": "conservative",
+      "timeline": {
+        "gate_runs": 7,
+        "gate_duration_seconds": 3.6399999999999997,
+        "critical_path_seconds": 40.771171,
+        "node_active_seconds": {
+          "domain-ledger": 16.836012,
+          "shared-sdk": 17.573493,
+          "svc-checkout": 17.628081,
+          "svc-invoice": 15.258433
+        },
+        "downstream_start_delays_seconds": {
+          "domain-ledger": 12.536466,
+          "svc-checkout": 10.594388,
+          "svc-invoice": 10.598519
+        },
+        "avg_downstream_start_delay_seconds": 11.243124333333332,
+        "total_node_idle_seconds": 58.828147,
+        "repair_rounds_by_node": {
+          "domain-ledger": 1,
+          "shared-sdk": 1,
+          "svc-checkout": 1,
+          "svc-invoice": 1
+        },
+        "total_repair_rounds": 4,
+        "handoff_repair_rounds": 0
+      },
+      "edge_truth": [
+        {
+          "from": "shared-sdk",
+          "to": "domain-ledger",
+          "predicted_propagates": false,
+          "predicted_merged": false,
+          "actual_propagates": true,
+          "actual_symbols": [
+            "example.com/orch/shared-sdk/client.Dispatch"
+          ]
+        },
+        {
+          "from": "domain-ledger",
+          "to": "svc-checkout",
+          "predicted_propagates": false,
+          "predicted_merged": false,
+          "actual_propagates": true,
+          "actual_symbols": [
+            "example.com/orch/domain-ledger/ledger.Post"
+          ]
+        },
+        {
+          "from": "shared-sdk",
+          "to": "svc-checkout",
+          "predicted_propagates": false,
+          "predicted_merged": false,
+          "actual_propagates": true,
+          "actual_symbols": [
+            "example.com/orch/shared-sdk/client.Dispatch"
+          ]
+        },
+        {
+          "from": "domain-ledger",
+          "to": "svc-invoice",
+          "predicted_propagates": false,
+          "predicted_merged": false,
+          "actual_propagates": true,
+          "actual_symbols": [
+            "example.com/orch/domain-ledger/ledger.Post"
+          ]
+        },
+        {
+          "from": "shared-sdk",
+          "to": "svc-invoice",
+          "predicted_propagates": false,
+          "predicted_merged": false,
+          "actual_propagates": true,
+          "actual_symbols": [
+            "example.com/orch/shared-sdk/client.Dispatch"
+          ]
+        }
+      ]
+    },
+    {
+      "task_id": "C04_thread_audit_region",
+      "category": "param_thread",
+      "task_title": "Thread required region parameter from leaf services through ledger \u0026 SDK to FormatAudit",
+      "arm": "multirepo_runtime_spec_graded",
+      "repeat": 1,
+      "overlay_passed": true,
+      "gowork_off_passed": true,
+      "all_passed": true,
+      "llm_calls": 43,
+      "input_tokens": 146411,
+      "output_tokens": 7500,
+      "total_tokens": 153911,
+      "cache_hit_tokens": 134144,
+      "cache_miss_tokens": 12267,
+      "cache_hit_rate": 0.9162153116910615,
+      "estimated_cost_usd": 0.010340792000000001,
+      "duration_seconds": 62.994140375,
+      "granularity": "per_module",
+      "agent_units": 4,
+      "speculation": "interface_first",
+      "spec_stats": {
+        "interfaces_published": 2,
+        "speculative_starts": 1,
+        "provisional": 1,
+        "confirmed": 1,
+        "mismatched": 0
+      },
+      "invalidation": "graded",
+      "timeline": {
+        "gate_runs": 5,
+        "gate_duration_seconds": 2.663,
+        "critical_path_seconds": 50.162276,
+        "node_active_seconds": {
+          "domain-ledger": 21.048036,
+          "shared-sdk": 17.665467,
+          "svc-checkout": 18.081448,
+          "svc-invoice": 17.179236
+        },
+        "downstream_start_delays_seconds": {
+          "domain-ledger": 11.013925,
+          "svc-checkout": 21.066903,
+          "svc-invoice": 21.070814
+        },
+        "avg_downstream_start_delay_seconds": 17.717214,
+        "total_node_idle_seconds": 75.19300999999999,
+        "repair_rounds_by_node": {
+          "domain-ledger": 1,
+          "shared-sdk": 1,
+          "svc-checkout": 1,
+          "svc-invoice": 1
+        },
+        "total_repair_rounds": 4,
+        "handoff_repair_rounds": 0
+      },
+      "edge_truth": [
+        {
+          "from": "shared-sdk",
+          "to": "domain-ledger",
+          "predicted_propagates": false,
+          "predicted_merged": false,
+          "actual_propagates": true,
+          "actual_symbols": [
+            "example.com/orch/shared-sdk/client.Dispatch"
+          ]
+        },
+        {
+          "from": "domain-ledger",
+          "to": "svc-checkout",
+          "predicted_propagates": false,
+          "predicted_merged": false,
+          "actual_propagates": true,
+          "actual_symbols": [
+            "example.com/orch/domain-ledger/ledger.Post"
+          ]
+        },
+        {
+          "from": "shared-sdk",
+          "to": "svc-checkout",
+          "predicted_propagates": false,
+          "predicted_merged": false,
+          "actual_propagates": true,
+          "actual_symbols": [
+            "example.com/orch/shared-sdk/client.Dispatch"
+          ]
+        },
+        {
+          "from": "domain-ledger",
+          "to": "svc-invoice",
+          "predicted_propagates": false,
+          "predicted_merged": false,
+          "actual_propagates": true,
+          "actual_symbols": [
+            "example.com/orch/domain-ledger/ledger.Post"
+          ]
+        },
+        {
+          "from": "shared-sdk",
+          "to": "svc-invoice",
+          "predicted_propagates": false,
+          "predicted_merged": false,
+          "actual_propagates": true,
+          "actual_symbols": [
+            "example.com/orch/shared-sdk/client.Dispatch"
+          ]
+        }
+      ]
+    },
+    {
+      "task_id": "C04_thread_audit_region",
+      "category": "param_thread",
+      "task_title": "Thread required region parameter from leaf services through ledger \u0026 SDK to FormatAudit",
+      "arm": "multirepo_runtime_spec",
+      "repeat": 2,
+      "overlay_passed": true,
+      "gowork_off_passed": true,
+      "all_passed": true,
+      "llm_calls": 43,
+      "input_tokens": 151302,
+      "output_tokens": 7105,
+      "total_tokens": 158407,
+      "cache_hit_tokens": 137984,
+      "cache_miss_tokens": 13318,
+      "cache_hit_rate": 0.9119773697637837,
+      "estimated_cost_usd": 0.010576692,
+      "duration_seconds": 57.9696835,
+      "granularity": "per_module",
+      "agent_units": 4,
+      "speculation": "interface_first",
+      "spec_stats": {
+        "interfaces_published": 2,
+        "speculative_starts": 3,
+        "provisional": 3,
+        "confirmed": 3,
+        "mismatched": 0
+      },
+      "invalidation": "conservative",
+      "timeline": {
+        "gate_runs": 7,
+        "gate_duration_seconds": 3.7680000000000007,
+        "critical_path_seconds": 45.362615,
+        "node_active_seconds": {
+          "domain-ledger": 19.969334,
+          "shared-sdk": 16.836381,
+          "svc-checkout": 19.588009,
+          "svc-invoice": 15.598702
+        },
+        "downstream_start_delays_seconds": {
+          "domain-ledger": 12.037686,
+          "svc-checkout": 13.7171,
+          "svc-invoice": 13.721189
+        },
+        "avg_downstream_start_delay_seconds": 13.158658333333335,
+        "total_node_idle_seconds": 63.605036999999996,
+        "repair_rounds_by_node": {
+          "domain-ledger": 1,
+          "shared-sdk": 1,
+          "svc-checkout": 1,
+          "svc-invoice": 1
+        },
+        "total_repair_rounds": 4,
+        "handoff_repair_rounds": 0
+      },
+      "edge_truth": [
+        {
+          "from": "shared-sdk",
+          "to": "domain-ledger",
+          "predicted_propagates": false,
+          "predicted_merged": false,
+          "actual_propagates": true,
+          "actual_symbols": [
+            "example.com/orch/shared-sdk/client.Dispatch"
+          ]
+        },
+        {
+          "from": "domain-ledger",
+          "to": "svc-checkout",
+          "predicted_propagates": false,
+          "predicted_merged": false,
+          "actual_propagates": true,
+          "actual_symbols": [
+            "example.com/orch/domain-ledger/ledger.Post"
+          ]
+        },
+        {
+          "from": "shared-sdk",
+          "to": "svc-checkout",
+          "predicted_propagates": false,
+          "predicted_merged": false,
+          "actual_propagates": true,
+          "actual_symbols": [
+            "example.com/orch/shared-sdk/client.Dispatch"
+          ]
+        },
+        {
+          "from": "domain-ledger",
+          "to": "svc-invoice",
+          "predicted_propagates": false,
+          "predicted_merged": false,
+          "actual_propagates": true,
+          "actual_symbols": [
+            "example.com/orch/domain-ledger/ledger.Post"
+          ]
+        },
+        {
+          "from": "shared-sdk",
+          "to": "svc-invoice",
+          "predicted_propagates": false,
+          "predicted_merged": false,
+          "actual_propagates": true,
+          "actual_symbols": [
+            "example.com/orch/shared-sdk/client.Dispatch"
+          ]
+        }
+      ]
+    },
+    {
+      "task_id": "C04_thread_audit_region",
+      "category": "param_thread",
+      "task_title": "Thread required region parameter from leaf services through ledger \u0026 SDK to FormatAudit",
+      "arm": "multirepo_runtime_spec_graded",
+      "repeat": 2,
+      "overlay_passed": true,
+      "gowork_off_passed": true,
+      "all_passed": true,
+      "llm_calls": 46,
+      "input_tokens": 166451,
+      "output_tokens": 7187,
+      "total_tokens": 173638,
+      "cache_hit_tokens": 152832,
+      "cache_miss_tokens": 13619,
+      "cache_hit_rate": 0.9181801250818559,
+      "estimated_cost_usd": 0.011111156,
+      "duration_seconds": 55.831909292,
+      "granularity": "per_module",
+      "agent_units": 4,
+      "speculation": "interface_first",
+      "spec_stats": {
+        "interfaces_published": 2,
+        "speculative_starts": 3,
+        "provisional": 3,
+        "confirmed": 3,
+        "mismatched": 0
+      },
+      "invalidation": "graded",
+      "timeline": {
+        "gate_runs": 7,
+        "gate_duration_seconds": 4.085999999999999,
+        "critical_path_seconds": 43.324193,
+        "node_active_seconds": {
+          "domain-ledger": 18.89017,
+          "shared-sdk": 16.255984,
+          "svc-checkout": 18.17184,
+          "svc-invoice": 18.242976
+        },
+        "downstream_start_delays_seconds": {
+          "domain-ledger": 11.940963,
+          "svc-checkout": 13.127219,
+          "svc-invoice": 13.131002
+        },
+        "avg_downstream_start_delay_seconds": 12.733061333333334,
+        "total_node_idle_seconds": 62.137932000000006,
+        "repair_rounds_by_node": {
+          "domain-ledger": 1,
+          "shared-sdk": 1,
+          "svc-checkout": 1,
+          "svc-invoice": 1
+        },
+        "total_repair_rounds": 4,
+        "handoff_repair_rounds": 0
+      },
+      "edge_truth": [
+        {
+          "from": "shared-sdk",
+          "to": "domain-ledger",
+          "predicted_propagates": false,
+          "predicted_merged": false,
+          "actual_propagates": true,
+          "actual_symbols": [
+            "example.com/orch/shared-sdk/client.Dispatch"
+          ]
+        },
+        {
+          "from": "domain-ledger",
+          "to": "svc-checkout",
+          "predicted_propagates": false,
+          "predicted_merged": false,
+          "actual_propagates": true,
+          "actual_symbols": [
+            "example.com/orch/domain-ledger/ledger.Post"
+          ]
+        },
+        {
+          "from": "shared-sdk",
+          "to": "svc-checkout",
+          "predicted_propagates": false,
+          "predicted_merged": false,
+          "actual_propagates": true,
+          "actual_symbols": [
+            "example.com/orch/shared-sdk/client.Dispatch"
+          ]
+        },
+        {
+          "from": "domain-ledger",
+          "to": "svc-invoice",
+          "predicted_propagates": false,
+          "predicted_merged": false,
+          "actual_propagates": true,
+          "actual_symbols": [
+            "example.com/orch/domain-ledger/ledger.Post"
+          ]
+        },
+        {
+          "from": "shared-sdk",
+          "to": "svc-invoice",
+          "predicted_propagates": false,
+          "predicted_merged": false,
+          "actual_propagates": true,
+          "actual_symbols": [
+            "example.com/orch/shared-sdk/client.Dispatch"
+          ]
+        }
+      ]
+    },
+    {
+      "task_id": "C04_thread_audit_region",
+      "category": "param_thread",
+      "task_title": "Thread required region parameter from leaf services through ledger \u0026 SDK to FormatAudit",
+      "arm": "multirepo_runtime_spec",
+      "repeat": 3,
+      "overlay_passed": true,
+      "gowork_off_passed": true,
+      "all_passed": true,
+      "llm_calls": 42,
+      "input_tokens": 144401,
+      "output_tokens": 6922,
+      "total_tokens": 151323,
+      "cache_hit_tokens": 133376,
+      "cache_miss_tokens": 11025,
+      "cache_hit_rate": 0.9236501132263627,
+      "estimated_cost_usd": 0.009728768,
+      "duration_seconds": 56.825720125,
+      "granularity": "per_module",
+      "agent_units": 4,
+      "speculation": "interface_first",
+      "spec_stats": {
+        "interfaces_published": 2,
+        "speculative_starts": 3,
+        "provisional": 3,
+        "confirmed": 3,
+        "mismatched": 0
+      },
+      "invalidation": "conservative",
+      "timeline": {
+        "gate_runs": 7,
+        "gate_duration_seconds": 3.6639999999999997,
+        "critical_path_seconds": 44.227796,
+        "node_active_seconds": {
+          "domain-ledger": 18.444644,
+          "shared-sdk": 16.181181,
+          "svc-checkout": 19.004091,
+          "svc-invoice": 16.659797
+        },
+        "downstream_start_delays_seconds": {
+          "domain-ledger": 11.975442,
+          "svc-checkout": 13.240046,
+          "svc-invoice": 13.244025
+        },
+        "avg_downstream_start_delay_seconds": 12.819837666666666,
+        "total_node_idle_seconds": 62.456463,
+        "repair_rounds_by_node": {
+          "domain-ledger": 1,
+          "shared-sdk": 1,
+          "svc-checkout": 1,
+          "svc-invoice": 1
+        },
+        "total_repair_rounds": 4,
+        "handoff_repair_rounds": 0
+      },
+      "edge_truth": [
+        {
+          "from": "shared-sdk",
+          "to": "domain-ledger",
+          "predicted_propagates": false,
+          "predicted_merged": false,
+          "actual_propagates": true,
+          "actual_symbols": [
+            "example.com/orch/shared-sdk/client.Dispatch"
+          ]
+        },
+        {
+          "from": "domain-ledger",
+          "to": "svc-checkout",
+          "predicted_propagates": false,
+          "predicted_merged": false,
+          "actual_propagates": true,
+          "actual_symbols": [
+            "example.com/orch/domain-ledger/ledger.Post"
+          ]
+        },
+        {
+          "from": "shared-sdk",
+          "to": "svc-checkout",
+          "predicted_propagates": false,
+          "predicted_merged": false,
+          "actual_propagates": true,
+          "actual_symbols": [
+            "example.com/orch/shared-sdk/client.Dispatch"
+          ]
+        },
+        {
+          "from": "domain-ledger",
+          "to": "svc-invoice",
+          "predicted_propagates": false,
+          "predicted_merged": false,
+          "actual_propagates": true,
+          "actual_symbols": [
+            "example.com/orch/domain-ledger/ledger.Post"
+          ]
+        },
+        {
+          "from": "shared-sdk",
+          "to": "svc-invoice",
+          "predicted_propagates": false,
+          "predicted_merged": false,
+          "actual_propagates": true,
+          "actual_symbols": [
+            "example.com/orch/shared-sdk/client.Dispatch"
+          ]
+        }
+      ]
+    },
+    {
+      "task_id": "C04_thread_audit_region",
+      "category": "param_thread",
+      "task_title": "Thread required region parameter from leaf services through ledger \u0026 SDK to FormatAudit",
+      "arm": "multirepo_runtime_spec_graded",
+      "repeat": 3,
+      "overlay_passed": true,
+      "gowork_off_passed": true,
+      "all_passed": true,
+      "llm_calls": 42,
+      "input_tokens": 154724,
+      "output_tokens": 7860,
+      "total_tokens": 162584,
+      "cache_hit_tokens": 141440,
+      "cache_miss_tokens": 13284,
+      "cache_hit_rate": 0.9141438949354981,
+      "estimated_cost_usd": 0.010981040000000001,
+      "duration_seconds": 58.738341750000004,
+      "granularity": "per_module",
+      "agent_units": 4,
+      "speculation": "interface_first",
+      "spec_stats": {
+        "interfaces_published": 2,
+        "speculative_starts": 3,
+        "provisional": 3,
+        "confirmed": 3,
+        "mismatched": 0
+      },
+      "invalidation": "graded",
+      "timeline": {
+        "gate_runs": 7,
+        "gate_duration_seconds": 4.103,
+        "critical_path_seconds": 45.727702,
+        "node_active_seconds": {
+          "domain-ledger": 22.405668,
+          "shared-sdk": 19.932943,
+          "svc-checkout": 18.07327,
+          "svc-invoice": 16.331887
+        },
+        "downstream_start_delays_seconds": {
+          "domain-ledger": 14.774538,
+          "svc-checkout": 12.84671,
+          "svc-invoice": 12.850987
+        },
+        "avg_downstream_start_delay_seconds": 13.490744999999999,
+        "total_node_idle_seconds": 70.090862,
+        "repair_rounds_by_node": {
+          "domain-ledger": 1,
+          "shared-sdk": 1,
+          "svc-checkout": 1,
+          "svc-invoice": 1
+        },
+        "total_repair_rounds": 4,
+        "handoff_repair_rounds": 0
+      },
+      "edge_truth": [
+        {
+          "from": "shared-sdk",
+          "to": "domain-ledger",
+          "predicted_propagates": false,
+          "predicted_merged": false,
+          "actual_propagates": true,
+          "actual_symbols": [
+            "example.com/orch/shared-sdk/client.Dispatch"
+          ]
+        },
+        {
+          "from": "domain-ledger",
+          "to": "svc-checkout",
+          "predicted_propagates": false,
+          "predicted_merged": false,
+          "actual_propagates": true,
+          "actual_symbols": [
+            "example.com/orch/domain-ledger/ledger.Post"
+          ]
+        },
+        {
+          "from": "shared-sdk",
+          "to": "svc-checkout",
+          "predicted_propagates": false,
+          "predicted_merged": false,
+          "actual_propagates": true,
+          "actual_symbols": [
+            "example.com/orch/shared-sdk/client.Dispatch"
+          ]
+        },
+        {
+          "from": "domain-ledger",
+          "to": "svc-invoice",
+          "predicted_propagates": false,
+          "predicted_merged": false,
+          "actual_propagates": true,
+          "actual_symbols": [
+            "example.com/orch/domain-ledger/ledger.Post"
+          ]
+        },
+        {
+          "from": "shared-sdk",
+          "to": "svc-invoice",
+          "predicted_propagates": false,
+          "predicted_merged": false,
+          "actual_propagates": true,
+          "actual_symbols": [
+            "example.com/orch/shared-sdk/client.Dispatch"
+          ]
+        }
+      ]
+    },
+    {
+      "task_id": "C04_thread_audit_region",
+      "category": "param_thread",
+      "task_title": "Thread required region parameter from leaf services through ledger \u0026 SDK to FormatAudit",
+      "arm": "multirepo_runtime_spec",
+      "repeat": 4,
+      "overlay_passed": true,
+      "gowork_off_passed": true,
+      "all_passed": true,
+      "llm_calls": 41,
+      "input_tokens": 139297,
+      "output_tokens": 6491,
+      "total_tokens": 145788,
+      "cache_hit_tokens": 126976,
+      "cache_miss_tokens": 12321,
+      "cache_hit_rate": 0.9115487052843924,
+      "estimated_cost_usd": 0.009731428,
+      "duration_seconds": 57.631499417,
+      "granularity": "per_module",
+      "agent_units": 4,
+      "speculation": "interface_first",
+      "spec_stats": {
+        "interfaces_published": 2,
+        "speculative_starts": 3,
+        "provisional": 3,
+        "confirmed": 3,
+        "mismatched": 0
+      },
+      "invalidation": "conservative",
+      "timeline": {
+        "gate_runs": 7,
+        "gate_duration_seconds": 3.6630000000000003,
+        "critical_path_seconds": 44.950109,
+        "node_active_seconds": {
+          "domain-ledger": 16.632824,
+          "shared-sdk": 19.680983,
+          "svc-checkout": 18.237012,
+          "svc-invoice": 17.781195
+        },
+        "downstream_start_delays_seconds": {
+          "domain-ledger": 15.961256,
+          "svc-checkout": 10.729356,
+          "svc-invoice": 10.733196
+        },
+        "avg_downstream_start_delay_seconds": 12.474602666666668,
+        "total_node_idle_seconds": 69.399461,
+        "repair_rounds_by_node": {
+          "domain-ledger": 1,
+          "shared-sdk": 1,
+          "svc-checkout": 1,
+          "svc-invoice": 1
+        },
+        "total_repair_rounds": 4,
+        "handoff_repair_rounds": 0
+      },
+      "edge_truth": [
+        {
+          "from": "shared-sdk",
+          "to": "domain-ledger",
+          "predicted_propagates": false,
+          "predicted_merged": false,
+          "actual_propagates": true,
+          "actual_symbols": [
+            "example.com/orch/shared-sdk/client.Dispatch"
+          ]
+        },
+        {
+          "from": "domain-ledger",
+          "to": "svc-checkout",
+          "predicted_propagates": false,
+          "predicted_merged": false,
+          "actual_propagates": true,
+          "actual_symbols": [
+            "example.com/orch/domain-ledger/ledger.Post"
+          ]
+        },
+        {
+          "from": "shared-sdk",
+          "to": "svc-checkout",
+          "predicted_propagates": false,
+          "predicted_merged": false,
+          "actual_propagates": true,
+          "actual_symbols": [
+            "example.com/orch/shared-sdk/client.Dispatch"
+          ]
+        },
+        {
+          "from": "domain-ledger",
+          "to": "svc-invoice",
+          "predicted_propagates": false,
+          "predicted_merged": false,
+          "actual_propagates": true,
+          "actual_symbols": [
+            "example.com/orch/domain-ledger/ledger.Post"
+          ]
+        },
+        {
+          "from": "shared-sdk",
+          "to": "svc-invoice",
+          "predicted_propagates": false,
+          "predicted_merged": false,
+          "actual_propagates": true,
+          "actual_symbols": [
+            "example.com/orch/shared-sdk/client.Dispatch"
+          ]
+        }
+      ]
+    },
+    {
+      "task_id": "C04_thread_audit_region",
+      "category": "param_thread",
+      "task_title": "Thread required region parameter from leaf services through ledger \u0026 SDK to FormatAudit",
+      "arm": "multirepo_runtime_spec_graded",
+      "repeat": 4,
+      "overlay_passed": true,
+      "gowork_off_passed": true,
+      "all_passed": true,
+      "llm_calls": 45,
+      "input_tokens": 157619,
+      "output_tokens": 7466,
+      "total_tokens": 165085,
+      "cache_hit_tokens": 145280,
+      "cache_miss_tokens": 12339,
+      "cache_hit_rate": 0.9217162905487283,
+      "estimated_cost_usd": 0.01065848,
+      "duration_seconds": 56.952723209,
+      "granularity": "per_module",
+      "agent_units": 4,
+      "speculation": "interface_first",
+      "spec_stats": {
+        "interfaces_published": 2,
+        "speculative_starts": 3,
+        "provisional": 3,
+        "confirmed": 3,
+        "mismatched": 0
+      },
+      "invalidation": "graded",
+      "timeline": {
+        "gate_runs": 7,
+        "gate_duration_seconds": 3.7649999999999997,
+        "critical_path_seconds": 44.364845,
+        "node_active_seconds": {
+          "domain-ledger": 18.248308,
+          "shared-sdk": 17.972931,
+          "svc-checkout": 18.980426,
+          "svc-invoice": 19.119914
+        },
+        "downstream_start_delays_seconds": {
+          "domain-ledger": 12.446895,
+          "svc-checkout": 12.777345,
+          "svc-invoice": 12.781387
+        },
+        "avg_downstream_start_delay_seconds": 12.668542333333335,
+        "total_node_idle_seconds": 62.943508,
+        "repair_rounds_by_node": {
+          "domain-ledger": 1,
+          "shared-sdk": 1,
+          "svc-checkout": 1,
+          "svc-invoice": 1
+        },
+        "total_repair_rounds": 4,
+        "handoff_repair_rounds": 0
+      },
+      "edge_truth": [
+        {
+          "from": "shared-sdk",
+          "to": "domain-ledger",
+          "predicted_propagates": false,
+          "predicted_merged": false,
+          "actual_propagates": true,
+          "actual_symbols": [
+            "example.com/orch/shared-sdk/client.Dispatch"
+          ]
+        },
+        {
+          "from": "domain-ledger",
+          "to": "svc-checkout",
+          "predicted_propagates": false,
+          "predicted_merged": false,
+          "actual_propagates": true,
+          "actual_symbols": [
+            "example.com/orch/domain-ledger/ledger.Post"
+          ]
+        },
+        {
+          "from": "shared-sdk",
+          "to": "svc-checkout",
+          "predicted_propagates": false,
+          "predicted_merged": false,
+          "actual_propagates": true,
+          "actual_symbols": [
+            "example.com/orch/shared-sdk/client.Dispatch"
+          ]
+        },
+        {
+          "from": "domain-ledger",
+          "to": "svc-invoice",
+          "predicted_propagates": false,
+          "predicted_merged": false,
+          "actual_propagates": true,
+          "actual_symbols": [
+            "example.com/orch/domain-ledger/ledger.Post"
+          ]
+        },
+        {
+          "from": "shared-sdk",
+          "to": "svc-invoice",
+          "predicted_propagates": false,
+          "predicted_merged": false,
+          "actual_propagates": true,
+          "actual_symbols": [
+            "example.com/orch/shared-sdk/client.Dispatch"
+          ]
+        }
+      ]
+    },
+    {
+      "task_id": "C04_thread_audit_region",
+      "category": "param_thread",
+      "task_title": "Thread required region parameter from leaf services through ledger \u0026 SDK to FormatAudit",
+      "arm": "multirepo_runtime_spec",
+      "repeat": 5,
+      "overlay_passed": true,
+      "gowork_off_passed": true,
+      "all_passed": true,
+      "llm_calls": 36,
+      "input_tokens": 119111,
+      "output_tokens": 5445,
+      "total_tokens": 124556,
+      "cache_hit_tokens": 109312,
+      "cache_miss_tokens": 9799,
+      "cache_hit_rate": 0.9177321993770516,
+      "estimated_cost_usd": 0.008091356000000001,
+      "duration_seconds": 53.846454417,
+      "granularity": "per_module",
+      "agent_units": 4,
+      "speculation": "interface_first",
+      "spec_stats": {
+        "interfaces_published": 2,
+        "speculative_starts": 3,
+        "provisional": 3,
+        "confirmed": 3,
+        "mismatched": 0
+      },
+      "invalidation": "conservative",
+      "timeline": {
+        "gate_runs": 7,
+        "gate_duration_seconds": 3.955,
+        "critical_path_seconds": 40.698362,
+        "node_active_seconds": {
+          "domain-ledger": 19.750134,
+          "shared-sdk": 17.840072,
+          "svc-checkout": 15.292716,
+          "svc-invoice": 11.966773
+        },
+        "downstream_start_delays_seconds": {
+          "domain-ledger": 11.539928,
+          "svc-checkout": 13.85448,
+          "svc-invoice": 13.859385
+        },
+        "avg_downstream_start_delay_seconds": 13.084597666666667,
+        "total_node_idle_seconds": 62.362914,
+        "repair_rounds_by_node": {
+          "domain-ledger": 1,
+          "shared-sdk": 1,
+          "svc-checkout": 1,
+          "svc-invoice": 1
+        },
+        "total_repair_rounds": 4,
+        "handoff_repair_rounds": 0
+      },
+      "edge_truth": [
+        {
+          "from": "shared-sdk",
+          "to": "domain-ledger",
+          "predicted_propagates": false,
+          "predicted_merged": false,
+          "actual_propagates": true,
+          "actual_symbols": [
+            "example.com/orch/shared-sdk/client.Dispatch"
+          ]
+        },
+        {
+          "from": "domain-ledger",
+          "to": "svc-checkout",
+          "predicted_propagates": false,
+          "predicted_merged": false,
+          "actual_propagates": true,
+          "actual_symbols": [
+            "example.com/orch/domain-ledger/ledger.Post"
+          ]
+        },
+        {
+          "from": "shared-sdk",
+          "to": "svc-checkout",
+          "predicted_propagates": false,
+          "predicted_merged": false,
+          "actual_propagates": true,
+          "actual_symbols": [
+            "example.com/orch/shared-sdk/client.Dispatch"
+          ]
+        },
+        {
+          "from": "domain-ledger",
+          "to": "svc-invoice",
+          "predicted_propagates": false,
+          "predicted_merged": false,
+          "actual_propagates": true,
+          "actual_symbols": [
+            "example.com/orch/domain-ledger/ledger.Post"
+          ]
+        },
+        {
+          "from": "shared-sdk",
+          "to": "svc-invoice",
+          "predicted_propagates": false,
+          "predicted_merged": false,
+          "actual_propagates": true,
+          "actual_symbols": [
+            "example.com/orch/shared-sdk/client.Dispatch"
+          ]
+        }
+      ]
+    },
+    {
+      "task_id": "C04_thread_audit_region",
+      "category": "param_thread",
+      "task_title": "Thread required region parameter from leaf services through ledger \u0026 SDK to FormatAudit",
+      "arm": "multirepo_runtime_spec_graded",
+      "repeat": 5,
+      "overlay_passed": true,
+      "gowork_off_passed": true,
+      "all_passed": true,
+      "llm_calls": 36,
+      "input_tokens": 125106,
+      "output_tokens": 6954,
+      "total_tokens": 132060,
+      "cache_hit_tokens": 114560,
+      "cache_miss_tokens": 10546,
+      "cache_hit_rate": 0.9157034834460378,
+      "estimated_cost_usd": 0.00908124,
+      "duration_seconds": 57.168618542,
+      "granularity": "per_module",
+      "agent_units": 4,
+      "speculation": "interface_first",
+      "spec_stats": {
+        "interfaces_published": 2,
+        "speculative_starts": 3,
+        "provisional": 3,
+        "confirmed": 3,
+        "mismatched": 0
+      },
+      "invalidation": "graded",
+      "timeline": {
+        "gate_runs": 7,
+        "gate_duration_seconds": 3.9240000000000004,
+        "critical_path_seconds": 44.427168,
+        "node_active_seconds": {
+          "domain-ledger": 20.004414,
+          "shared-sdk": 17.099005,
+          "svc-checkout": 18.011355,
+          "svc-invoice": 12.953025
+        },
+        "downstream_start_delays_seconds": {
+          "domain-ledger": 12.706741,
+          "svc-checkout": 13.705323,
+          "svc-invoice": 13.709407
+        },
+        "avg_downstream_start_delay_seconds": 13.373823666666667,
+        "total_node_idle_seconds": 65.556995,
+        "repair_rounds_by_node": {
+          "domain-ledger": 1,
+          "shared-sdk": 1,
+          "svc-checkout": 1,
+          "svc-invoice": 1
+        },
+        "total_repair_rounds": 4,
+        "handoff_repair_rounds": 0
+      },
+      "edge_truth": [
+        {
+          "from": "shared-sdk",
+          "to": "domain-ledger",
+          "predicted_propagates": false,
+          "predicted_merged": false,
+          "actual_propagates": true,
+          "actual_symbols": [
+            "example.com/orch/shared-sdk/client.Dispatch"
+          ]
+        },
+        {
+          "from": "domain-ledger",
+          "to": "svc-checkout",
+          "predicted_propagates": false,
+          "predicted_merged": false,
+          "actual_propagates": true,
+          "actual_symbols": [
+            "example.com/orch/domain-ledger/ledger.Post"
+          ]
+        },
+        {
+          "from": "shared-sdk",
+          "to": "svc-checkout",
+          "predicted_propagates": false,
+          "predicted_merged": false,
+          "actual_propagates": true,
+          "actual_symbols": [
+            "example.com/orch/shared-sdk/client.Dispatch"
+          ]
+        },
+        {
+          "from": "domain-ledger",
+          "to": "svc-invoice",
+          "predicted_propagates": false,
+          "predicted_merged": false,
+          "actual_propagates": true,
+          "actual_symbols": [
+            "example.com/orch/domain-ledger/ledger.Post"
+          ]
+        },
+        {
+          "from": "shared-sdk",
+          "to": "svc-invoice",
+          "predicted_propagates": false,
+          "predicted_merged": false,
+          "actual_propagates": true,
+          "actual_symbols": [
+            "example.com/orch/shared-sdk/client.Dispatch"
+          ]
+        }
+      ]
+    },
+    {
+      "task_id": "C07_indep_error_retryable",
+      "category": "independent",
+      "task_title": "Add retryable bool to types.NewError without changing downstream exported APIs",
+      "arm": "multirepo_runtime_spec",
+      "repeat": 1,
+      "overlay_passed": true,
+      "gowork_off_passed": true,
+      "all_passed": true,
+      "llm_calls": 33,
+      "input_tokens": 96920,
+      "output_tokens": 4458,
+      "total_tokens": 101378,
+      "cache_hit_tokens": 86656,
+      "cache_miss_tokens": 10264,
+      "cache_hit_rate": 0.894098225340487,
+      "estimated_cost_usd": 0.007172648,
+      "duration_seconds": 50.126401208,
+      "granularity": "per_module",
+      "agent_units": 4,
+      "speculation": "interface_first",
+      "spec_stats": {
+        "interfaces_published": 2,
+        "speculative_starts": 3,
+        "provisional": 3,
+        "confirmed": 3,
+        "mismatched": 0
+      },
+      "invalidation": "conservative",
+      "timeline": {
+        "gate_runs": 7,
+        "gate_duration_seconds": 3.883,
+        "critical_path_seconds": 35.999847,
+        "node_active_seconds": {
+          "domain-ledger": 13.492674,
+          "shared-sdk": 15.149514,
+          "svc-checkout": 17.228054,
+          "svc-invoice": 16.007241
+        },
+        "downstream_start_delays_seconds": {
+          "domain-ledger": 10.231852,
+          "svc-checkout": 8.528591,
+          "svc-invoice": 8.532523
+        },
+        "avg_downstream_start_delay_seconds": 9.097655333333334,
+        "total_node_idle_seconds": 47.785404,
+        "repair_rounds_by_node": {
+          "domain-ledger": 1,
+          "shared-sdk": 1,
+          "svc-checkout": 1,
+          "svc-invoice": 1
+        },
+        "total_repair_rounds": 4,
+        "handoff_repair_rounds": 0
+      },
+      "edge_truth": [
+        {
+          "from": "shared-sdk",
+          "to": "domain-ledger",
+          "predicted_propagates": false,
+          "predicted_merged": false,
+          "actual_propagates": false
+        },
+        {
+          "from": "domain-ledger",
+          "to": "svc-checkout",
+          "predicted_propagates": false,
+          "predicted_merged": false,
+          "actual_propagates": false
+        },
+        {
+          "from": "shared-sdk",
+          "to": "svc-checkout",
+          "predicted_propagates": false,
+          "predicted_merged": false,
+          "actual_propagates": false
+        },
+        {
+          "from": "domain-ledger",
+          "to": "svc-invoice",
+          "predicted_propagates": false,
+          "predicted_merged": false,
+          "actual_propagates": false
+        },
+        {
+          "from": "shared-sdk",
+          "to": "svc-invoice",
+          "predicted_propagates": false,
+          "predicted_merged": false,
+          "actual_propagates": false
+        }
+      ]
+    },
+    {
+      "task_id": "C07_indep_error_retryable",
+      "category": "independent",
+      "task_title": "Add retryable bool to types.NewError without changing downstream exported APIs",
+      "arm": "multirepo_runtime_spec_graded",
+      "repeat": 1,
+      "overlay_passed": true,
+      "gowork_off_passed": true,
+      "all_passed": true,
+      "llm_calls": 40,
+      "input_tokens": 130551,
+      "output_tokens": 5752,
+      "total_tokens": 136303,
+      "cache_hit_tokens": 119424,
+      "cache_miss_tokens": 11127,
+      "cache_hit_rate": 0.9147689408736815,
+      "estimated_cost_usd": 0.008875272,
+      "duration_seconds": 53.749309458,
+      "granularity": "per_module",
+      "agent_units": 4,
+      "speculation": "interface_first",
+      "spec_stats": {
+        "interfaces_published": 2,
+        "speculative_starts": 3,
+        "provisional": 3,
+        "confirmed": 3,
+        "mismatched": 0
+      },
+      "invalidation": "graded",
+      "timeline": {
+        "gate_runs": 7,
+        "gate_duration_seconds": 3.8779999999999997,
+        "critical_path_seconds": 39.765032,
+        "node_active_seconds": {
+          "domain-ledger": 16.326778,
+          "shared-sdk": 13.433888,
+          "svc-checkout": 18.741257,
+          "svc-invoice": 19.333995
+        },
+        "downstream_start_delays_seconds": {
+          "domain-ledger": 9.393574,
+          "svc-checkout": 11.02217,
+          "svc-invoice": 11.025998
+        },
+        "avg_downstream_start_delay_seconds": 10.480580666666667,
+        "total_node_idle_seconds": 50.282647999999995,
+        "repair_rounds_by_node": {
+          "domain-ledger": 1,
+          "shared-sdk": 1,
+          "svc-checkout": 1,
+          "svc-invoice": 1
+        },
+        "total_repair_rounds": 4,
+        "handoff_repair_rounds": 0
+      },
+      "edge_truth": [
+        {
+          "from": "shared-sdk",
+          "to": "domain-ledger",
+          "predicted_propagates": false,
+          "predicted_merged": false,
+          "actual_propagates": false
+        },
+        {
+          "from": "domain-ledger",
+          "to": "svc-checkout",
+          "predicted_propagates": false,
+          "predicted_merged": false,
+          "actual_propagates": false
+        },
+        {
+          "from": "shared-sdk",
+          "to": "svc-checkout",
+          "predicted_propagates": false,
+          "predicted_merged": false,
+          "actual_propagates": false
+        },
+        {
+          "from": "domain-ledger",
+          "to": "svc-invoice",
+          "predicted_propagates": false,
+          "predicted_merged": false,
+          "actual_propagates": false
+        },
+        {
+          "from": "shared-sdk",
+          "to": "svc-invoice",
+          "predicted_propagates": false,
+          "predicted_merged": false,
+          "actual_propagates": false
+        }
+      ]
+    },
+    {
+      "task_id": "C07_indep_error_retryable",
+      "category": "independent",
+      "task_title": "Add retryable bool to types.NewError without changing downstream exported APIs",
+      "arm": "multirepo_runtime_spec",
+      "repeat": 2,
+      "overlay_passed": true,
+      "gowork_off_passed": true,
+      "all_passed": true,
+      "llm_calls": 38,
+      "input_tokens": 114280,
+      "output_tokens": 5065,
+      "total_tokens": 119345,
+      "cache_hit_tokens": 104320,
+      "cache_miss_tokens": 9960,
+      "cache_hit_rate": 0.9128456422821141,
+      "estimated_cost_usd": 0.00783706,
+      "duration_seconds": 55.021262417,
+      "granularity": "per_module",
+      "agent_units": 4,
+      "speculation": "interface_first",
+      "spec_stats": {
+        "interfaces_published": 2,
+        "speculative_starts": 3,
+        "provisional": 3,
+        "confirmed": 3,
+        "mismatched": 0
+      },
+      "invalidation": "conservative",
+      "timeline": {
+        "gate_runs": 7,
+        "gate_duration_seconds": 3.633,
+        "critical_path_seconds": 40.491161,
+        "node_active_seconds": {
+          "domain-ledger": 18.809036,
+          "shared-sdk": 14.067886,
+          "svc-checkout": 17.622123,
+          "svc-invoice": 13.007963
+        },
+        "downstream_start_delays_seconds": {
+          "domain-ledger": 9.881085,
+          "svc-checkout": 12.965976,
+          "svc-invoice": 12.969892
+        },
+        "avg_downstream_start_delay_seconds": 11.938984333333332,
+        "total_node_idle_seconds": 55.624913,
+        "repair_rounds_by_node": {
+          "domain-ledger": 1,
+          "shared-sdk": 1,
+          "svc-checkout": 1,
+          "svc-invoice": 1
+        },
+        "total_repair_rounds": 4,
+        "handoff_repair_rounds": 0
+      },
+      "edge_truth": [
+        {
+          "from": "shared-sdk",
+          "to": "domain-ledger",
+          "predicted_propagates": false,
+          "predicted_merged": false,
+          "actual_propagates": false
+        },
+        {
+          "from": "domain-ledger",
+          "to": "svc-checkout",
+          "predicted_propagates": false,
+          "predicted_merged": false,
+          "actual_propagates": false
+        },
+        {
+          "from": "shared-sdk",
+          "to": "svc-checkout",
+          "predicted_propagates": false,
+          "predicted_merged": false,
+          "actual_propagates": false
+        },
+        {
+          "from": "domain-ledger",
+          "to": "svc-invoice",
+          "predicted_propagates": false,
+          "predicted_merged": false,
+          "actual_propagates": false
+        },
+        {
+          "from": "shared-sdk",
+          "to": "svc-invoice",
+          "predicted_propagates": false,
+          "predicted_merged": false,
+          "actual_propagates": false
+        }
+      ]
+    },
+    {
+      "task_id": "C07_indep_error_retryable",
+      "category": "independent",
+      "task_title": "Add retryable bool to types.NewError without changing downstream exported APIs",
+      "arm": "multirepo_runtime_spec_graded",
+      "repeat": 2,
+      "overlay_passed": true,
+      "gowork_off_passed": true,
+      "all_passed": true,
+      "llm_calls": 37,
+      "input_tokens": 115587,
+      "output_tokens": 5073,
+      "total_tokens": 120660,
+      "cache_hit_tokens": 104320,
+      "cache_miss_tokens": 11267,
+      "cache_hit_rate": 0.9025236402017528,
+      "estimated_cost_usd": 0.008206380000000001,
+      "duration_seconds": 49.82334925,
+      "granularity": "per_module",
+      "agent_units": 4,
+      "speculation": "interface_first",
+      "spec_stats": {
+        "interfaces_published": 2,
+        "speculative_starts": 3,
+        "provisional": 3,
+        "confirmed": 3,
+        "mismatched": 0
+      },
+      "invalidation": "graded",
+      "timeline": {
+        "gate_runs": 7,
+        "gate_duration_seconds": 3.809,
+        "critical_path_seconds": 35.773348,
+        "node_active_seconds": {
+          "domain-ledger": 16.874732,
+          "shared-sdk": 13.353994,
+          "svc-checkout": 16.217959,
+          "svc-invoice": 13.616627
+        },
+        "downstream_start_delays_seconds": {
+          "domain-ledger": 9.229789,
+          "svc-checkout": 10.306839,
+          "svc-invoice": 10.310683
+        },
+        "avg_downstream_start_delay_seconds": 9.949103666666666,
+        "total_node_idle_seconds": 48.343175,
+        "repair_rounds_by_node": {
+          "domain-ledger": 1,
+          "shared-sdk": 1,
+          "svc-checkout": 1,
+          "svc-invoice": 1
+        },
+        "total_repair_rounds": 4,
+        "handoff_repair_rounds": 0
+      },
+      "edge_truth": [
+        {
+          "from": "shared-sdk",
+          "to": "domain-ledger",
+          "predicted_propagates": false,
+          "predicted_merged": false,
+          "actual_propagates": false
+        },
+        {
+          "from": "domain-ledger",
+          "to": "svc-checkout",
+          "predicted_propagates": false,
+          "predicted_merged": false,
+          "actual_propagates": false
+        },
+        {
+          "from": "shared-sdk",
+          "to": "svc-checkout",
+          "predicted_propagates": false,
+          "predicted_merged": false,
+          "actual_propagates": false
+        },
+        {
+          "from": "domain-ledger",
+          "to": "svc-invoice",
+          "predicted_propagates": false,
+          "predicted_merged": false,
+          "actual_propagates": false
+        },
+        {
+          "from": "shared-sdk",
+          "to": "svc-invoice",
+          "predicted_propagates": false,
+          "predicted_merged": false,
+          "actual_propagates": false
+        }
+      ]
+    },
+    {
+      "task_id": "C07_indep_error_retryable",
+      "category": "independent",
+      "task_title": "Add retryable bool to types.NewError without changing downstream exported APIs",
+      "arm": "multirepo_runtime_spec",
+      "repeat": 3,
+      "overlay_passed": true,
+      "gowork_off_passed": true,
+      "all_passed": true,
+      "llm_calls": 37,
+      "input_tokens": 111243,
+      "output_tokens": 4982,
+      "total_tokens": 116225,
+      "cache_hit_tokens": 100347,
+      "cache_miss_tokens": 10896,
+      "cache_hit_rate": 0.9020522639626763,
+      "estimated_cost_usd": 0.007953036,
+      "duration_seconds": 54.349091708,
+      "granularity": "per_module",
+      "agent_units": 4,
+      "speculation": "interface_first",
+      "spec_stats": {
+        "interfaces_published": 1,
+        "speculative_starts": 1,
+        "provisional": 1,
+        "confirmed": 1,
+        "mismatched": 0
+      },
+      "invalidation": "conservative",
+      "timeline": {
+        "gate_runs": 5,
+        "gate_duration_seconds": 2.585,
+        "critical_path_seconds": 40.253404,
+        "node_active_seconds": {
+          "domain-ledger": 15.40955,
+          "shared-sdk": 14.960726,
+          "svc-checkout": 15.337572,
+          "svc-invoice": 12.202258
+        },
+        "downstream_start_delays_seconds": {
+          "domain-ledger": 9.484478,
+          "svc-checkout": 15.431354,
+          "svc-invoice": 15.43536
+        },
+        "avg_downstream_start_delay_seconds": 13.450397333333333,
+        "total_node_idle_seconds": 59.335614,
+        "repair_rounds_by_node": {
+          "domain-ledger": 1,
+          "shared-sdk": 1,
+          "svc-checkout": 1,
+          "svc-invoice": 1
+        },
+        "total_repair_rounds": 4,
+        "handoff_repair_rounds": 0
+      },
+      "edge_truth": [
+        {
+          "from": "shared-sdk",
+          "to": "domain-ledger",
+          "predicted_propagates": false,
+          "predicted_merged": false,
+          "actual_propagates": false
+        },
+        {
+          "from": "domain-ledger",
+          "to": "svc-checkout",
+          "predicted_propagates": false,
+          "predicted_merged": false,
+          "actual_propagates": false
+        },
+        {
+          "from": "shared-sdk",
+          "to": "svc-checkout",
+          "predicted_propagates": false,
+          "predicted_merged": false,
+          "actual_propagates": false
+        },
+        {
+          "from": "domain-ledger",
+          "to": "svc-invoice",
+          "predicted_propagates": false,
+          "predicted_merged": false,
+          "actual_propagates": false
+        },
+        {
+          "from": "shared-sdk",
+          "to": "svc-invoice",
+          "predicted_propagates": false,
+          "predicted_merged": false,
+          "actual_propagates": false
+        }
+      ]
+    },
+    {
+      "task_id": "C07_indep_error_retryable",
+      "category": "independent",
+      "task_title": "Add retryable bool to types.NewError without changing downstream exported APIs",
+      "arm": "multirepo_runtime_spec_graded",
+      "repeat": 3,
+      "overlay_passed": true,
+      "gowork_off_passed": true,
+      "all_passed": true,
+      "llm_calls": 42,
+      "input_tokens": 131682,
+      "output_tokens": 5477,
+      "total_tokens": 137159,
+      "cache_hit_tokens": 120192,
+      "cache_miss_tokens": 11490,
+      "cache_hit_rate": 0.9127443386339819,
+      "estimated_cost_usd": 0.008882916000000001,
+      "duration_seconds": 55.807530084,
+      "granularity": "per_module",
+      "agent_units": 4,
+      "speculation": "interface_first",
+      "spec_stats": {
+        "interfaces_published": 2,
+        "speculative_starts": 1,
+        "provisional": 1,
+        "confirmed": 1,
+        "mismatched": 0
+      },
+      "invalidation": "graded",
+      "timeline": {
+        "gate_runs": 5,
+        "gate_duration_seconds": 2.6100000000000003,
+        "critical_path_seconds": 41.938604,
+        "node_active_seconds": {
+          "domain-ledger": 16.332243,
+          "shared-sdk": 13.938909,
+          "svc-checkout": 15.770835,
+          "svc-invoice": 17.908299
+        },
+        "downstream_start_delays_seconds": {
+          "domain-ledger": 7.673171,
+          "svc-checkout": 16.353067,
+          "svc-invoice": 16.357134
+        },
+        "avg_downstream_start_delay_seconds": 13.461123999999998,
+        "total_node_idle_seconds": 55.745020999999994,
+        "repair_rounds_by_node": {
+          "domain-ledger": 1,
+          "shared-sdk": 1,
+          "svc-checkout": 1,
+          "svc-invoice": 1
+        },
+        "total_repair_rounds": 4,
+        "handoff_repair_rounds": 0
+      },
+      "edge_truth": [
+        {
+          "from": "shared-sdk",
+          "to": "domain-ledger",
+          "predicted_propagates": false,
+          "predicted_merged": false,
+          "actual_propagates": false
+        },
+        {
+          "from": "domain-ledger",
+          "to": "svc-checkout",
+          "predicted_propagates": false,
+          "predicted_merged": false,
+          "actual_propagates": false
+        },
+        {
+          "from": "shared-sdk",
+          "to": "svc-checkout",
+          "predicted_propagates": false,
+          "predicted_merged": false,
+          "actual_propagates": false
+        },
+        {
+          "from": "domain-ledger",
+          "to": "svc-invoice",
+          "predicted_propagates": false,
+          "predicted_merged": false,
+          "actual_propagates": false
+        },
+        {
+          "from": "shared-sdk",
+          "to": "svc-invoice",
+          "predicted_propagates": false,
+          "predicted_merged": false,
+          "actual_propagates": false
+        }
+      ]
+    },
+    {
+      "task_id": "C07_indep_error_retryable",
+      "category": "independent",
+      "task_title": "Add retryable bool to types.NewError without changing downstream exported APIs",
+      "arm": "multirepo_runtime_spec",
+      "repeat": 4,
+      "overlay_passed": true,
+      "gowork_off_passed": true,
+      "all_passed": true,
+      "llm_calls": 39,
+      "input_tokens": 125794,
+      "output_tokens": 5819,
+      "total_tokens": 131613,
+      "cache_hit_tokens": 114555,
+      "cache_miss_tokens": 11239,
+      "cache_hit_rate": 0.9106555161613431,
+      "estimated_cost_usd": 0.008798440000000001,
+      "duration_seconds": 57.80152,
+      "granularity": "per_module",
+      "agent_units": 4,
+      "speculation": "interface_first",
+      "spec_stats": {
+        "interfaces_published": 2,
+        "speculative_starts": 1,
+        "provisional": 1,
+        "confirmed": 1,
+        "mismatched": 0
+      },
+      "invalidation": "conservative",
+      "timeline": {
+        "gate_runs": 5,
+        "gate_duration_seconds": 2.648,
+        "critical_path_seconds": 43.846143,
+        "node_active_seconds": {
+          "domain-ledger": 16.690633,
+          "shared-sdk": 17.778064,
+          "svc-checkout": 16.807527,
+          "svc-invoice": 14.086826
+        },
+        "downstream_start_delays_seconds": {
+          "domain-ledger": 10.329557,
+          "svc-checkout": 16.709059,
+          "svc-invoice": 16.713122
+        },
+        "avg_downstream_start_delay_seconds": 14.583912666666665,
+        "total_node_idle_seconds": 64.423968,
+        "repair_rounds_by_node": {
+          "domain-ledger": 1,
+          "shared-sdk": 1,
+          "svc-checkout": 1,
+          "svc-invoice": 1
+        },
+        "total_repair_rounds": 4,
+        "handoff_repair_rounds": 0
+      },
+      "edge_truth": [
+        {
+          "from": "shared-sdk",
+          "to": "domain-ledger",
+          "predicted_propagates": false,
+          "predicted_merged": false,
+          "actual_propagates": false
+        },
+        {
+          "from": "domain-ledger",
+          "to": "svc-checkout",
+          "predicted_propagates": false,
+          "predicted_merged": false,
+          "actual_propagates": false
+        },
+        {
+          "from": "shared-sdk",
+          "to": "svc-checkout",
+          "predicted_propagates": false,
+          "predicted_merged": false,
+          "actual_propagates": false
+        },
+        {
+          "from": "domain-ledger",
+          "to": "svc-invoice",
+          "predicted_propagates": false,
+          "predicted_merged": false,
+          "actual_propagates": false
+        },
+        {
+          "from": "shared-sdk",
+          "to": "svc-invoice",
+          "predicted_propagates": false,
+          "predicted_merged": false,
+          "actual_propagates": false
+        }
+      ]
+    },
+    {
+      "task_id": "C07_indep_error_retryable",
+      "category": "independent",
+      "task_title": "Add retryable bool to types.NewError without changing downstream exported APIs",
+      "arm": "multirepo_runtime_spec_graded",
+      "repeat": 4,
+      "overlay_passed": true,
+      "gowork_off_passed": true,
+      "all_passed": true,
+      "llm_calls": 43,
+      "input_tokens": 140394,
+      "output_tokens": 6198,
+      "total_tokens": 146592,
+      "cache_hit_tokens": 127488,
+      "cache_miss_tokens": 12906,
+      "cache_hit_rate": 0.9080729945724176,
+      "estimated_cost_usd": 0.009786504000000001,
+      "duration_seconds": 63.899531083,
+      "granularity": "per_module",
+      "agent_units": 4,
+      "speculation": "interface_first",
+      "spec_stats": {
+        "interfaces_published": 2,
+        "speculative_starts": 1,
+        "provisional": 1,
+        "confirmed": 1,
+        "mismatched": 0
+      },
+      "invalidation": "graded",
+      "timeline": {
+        "gate_runs": 5,
+        "gate_duration_seconds": 2.5909999999999997,
+        "critical_path_seconds": 49.905231,
+        "node_active_seconds": {
+          "domain-ledger": 18.244161,
+          "shared-sdk": 16.506843,
+          "svc-checkout": 21.051793,
+          "svc-invoice": 16.39731
+        },
+        "downstream_start_delays_seconds": {
+          "domain-ledger": 10.587043,
+          "svc-checkout": 18.266395,
+          "svc-invoice": 18.270392
+        },
+        "avg_downstream_start_delay_seconds": 15.707943333333333,
+        "total_node_idle_seconds": 68.314747,
+        "repair_rounds_by_node": {
+          "domain-ledger": 1,
+          "shared-sdk": 1,
+          "svc-checkout": 1,
+          "svc-invoice": 1
+        },
+        "total_repair_rounds": 4,
+        "handoff_repair_rounds": 0
+      },
+      "edge_truth": [
+        {
+          "from": "shared-sdk",
+          "to": "domain-ledger",
+          "predicted_propagates": false,
+          "predicted_merged": false,
+          "actual_propagates": false
+        },
+        {
+          "from": "domain-ledger",
+          "to": "svc-checkout",
+          "predicted_propagates": false,
+          "predicted_merged": false,
+          "actual_propagates": false
+        },
+        {
+          "from": "shared-sdk",
+          "to": "svc-checkout",
+          "predicted_propagates": false,
+          "predicted_merged": false,
+          "actual_propagates": false
+        },
+        {
+          "from": "domain-ledger",
+          "to": "svc-invoice",
+          "predicted_propagates": false,
+          "predicted_merged": false,
+          "actual_propagates": false
+        },
+        {
+          "from": "shared-sdk",
+          "to": "svc-invoice",
+          "predicted_propagates": false,
+          "predicted_merged": false,
+          "actual_propagates": false
+        }
+      ]
+    },
+    {
+      "task_id": "C07_indep_error_retryable",
+      "category": "independent",
+      "task_title": "Add retryable bool to types.NewError without changing downstream exported APIs",
+      "arm": "multirepo_runtime_spec",
+      "repeat": 5,
+      "overlay_passed": true,
+      "gowork_off_passed": true,
+      "all_passed": true,
+      "llm_calls": 37,
+      "input_tokens": 111168,
+      "output_tokens": 5427,
+      "total_tokens": 116595,
+      "cache_hit_tokens": 100987,
+      "cache_miss_tokens": 10181,
+      "cache_hit_rate": 0.9084178900402994,
+      "estimated_cost_usd": 0.007957656,
+      "duration_seconds": 54.447543459,
+      "granularity": "per_module",
+      "agent_units": 4,
+      "speculation": "interface_first",
+      "spec_stats": {
+        "interfaces_published": 2,
+        "speculative_starts": 1,
+        "provisional": 1,
+        "confirmed": 1,
+        "mismatched": 0
+      },
+      "invalidation": "conservative",
+      "timeline": {
+        "gate_runs": 5,
+        "gate_duration_seconds": 2.847,
+        "critical_path_seconds": 40.406341,
+        "node_active_seconds": {
+          "domain-ledger": 15.298228,
+          "shared-sdk": 18.096078,
+          "svc-checkout": 13.868782,
+          "svc-invoice": 13.915488
+        },
+        "downstream_start_delays_seconds": {
+          "domain-ledger": 11.165635,
+          "svc-checkout": 15.321248,
+          "svc-invoice": 15.325218
+        },
+        "avg_downstream_start_delay_seconds": 13.937367,
+        "total_node_idle_seconds": 64.16084599999999,
+        "repair_rounds_by_node": {
+          "domain-ledger": 1,
+          "shared-sdk": 1,
+          "svc-checkout": 1,
+          "svc-invoice": 1
+        },
+        "total_repair_rounds": 4,
+        "handoff_repair_rounds": 0
+      },
+      "edge_truth": [
+        {
+          "from": "shared-sdk",
+          "to": "domain-ledger",
+          "predicted_propagates": false,
+          "predicted_merged": false,
+          "actual_propagates": false
+        },
+        {
+          "from": "domain-ledger",
+          "to": "svc-checkout",
+          "predicted_propagates": false,
+          "predicted_merged": false,
+          "actual_propagates": false
+        },
+        {
+          "from": "shared-sdk",
+          "to": "svc-checkout",
+          "predicted_propagates": false,
+          "predicted_merged": false,
+          "actual_propagates": false
+        },
+        {
+          "from": "domain-ledger",
+          "to": "svc-invoice",
+          "predicted_propagates": false,
+          "predicted_merged": false,
+          "actual_propagates": false
+        },
+        {
+          "from": "shared-sdk",
+          "to": "svc-invoice",
+          "predicted_propagates": false,
+          "predicted_merged": false,
+          "actual_propagates": false
+        }
+      ]
+    },
+    {
+      "task_id": "C07_indep_error_retryable",
+      "category": "independent",
+      "task_title": "Add retryable bool to types.NewError without changing downstream exported APIs",
+      "arm": "multirepo_runtime_spec_graded",
+      "repeat": 5,
+      "overlay_passed": true,
+      "gowork_off_passed": true,
+      "all_passed": true,
+      "llm_calls": 41,
+      "input_tokens": 125315,
+      "output_tokens": 5732,
+      "total_tokens": 131047,
+      "cache_hit_tokens": 114688,
+      "cache_miss_tokens": 10627,
+      "cache_hit_rate": 0.9151977017914854,
+      "estimated_cost_usd": 0.008594264,
+      "duration_seconds": 59.683521167,
+      "granularity": "per_module",
+      "agent_units": 4,
+      "speculation": "interface_first",
+      "spec_stats": {
+        "interfaces_published": 2,
+        "speculative_starts": 1,
+        "provisional": 1,
+        "confirmed": 1,
+        "mismatched": 0
+      },
+      "invalidation": "graded",
+      "timeline": {
+        "gate_runs": 5,
+        "gate_duration_seconds": 2.724,
+        "critical_path_seconds": 45.687118,
+        "node_active_seconds": {
+          "domain-ledger": 17.147049,
+          "shared-sdk": 19.767865,
+          "svc-checkout": 14.492633,
+          "svc-invoice": 14.865042
+        },
+        "downstream_start_delays_seconds": {
+          "domain-ledger": 13.650413,
+          "svc-checkout": 17.167496,
+          "svc-invoice": 17.171663
+        },
+        "avg_downstream_start_delay_seconds": 15.996523999999999,
+        "total_node_idle_seconds": 75.30623299999999,
+        "repair_rounds_by_node": {
+          "domain-ledger": 1,
+          "shared-sdk": 1,
+          "svc-checkout": 1,
+          "svc-invoice": 1
+        },
+        "total_repair_rounds": 4,
+        "handoff_repair_rounds": 0
+      },
+      "edge_truth": [
+        {
+          "from": "shared-sdk",
+          "to": "domain-ledger",
+          "predicted_propagates": false,
+          "predicted_merged": false,
+          "actual_propagates": false
+        },
+        {
+          "from": "domain-ledger",
+          "to": "svc-checkout",
+          "predicted_propagates": false,
+          "predicted_merged": false,
+          "actual_propagates": false
+        },
+        {
+          "from": "shared-sdk",
+          "to": "svc-checkout",
+          "predicted_propagates": false,
+          "predicted_merged": false,
+          "actual_propagates": false
+        },
+        {
+          "from": "domain-ledger",
+          "to": "svc-invoice",
+          "predicted_propagates": false,
+          "predicted_merged": false,
+          "actual_propagates": false
+        },
+        {
+          "from": "shared-sdk",
+          "to": "svc-invoice",
+          "predicted_propagates": false,
+          "predicted_merged": false,
+          "actual_propagates": false
+        }
+      ]
+    }
+  ],
+  "summary": [
+    {
+      "category": "all",
+      "arm": "multirepo_runtime_spec",
+      "trials": 15,
+      "all_passes": 15,
+      "pass_rate": 1,
+      "pass_ci95_low": 0.7961166964035129,
+      "pass_ci95_high": 1,
+      "avg_calls": 40.266666666666666,
+      "std_calls": 3.788453636034227,
+      "avg_total_tokens": 145034.4,
+      "avg_cache_hit_rate": 0.9140259972076916,
+      "avg_cost_usd": 0.009457952,
+      "std_cost_usd": 0.0015054486084141166,
+      "avg_duration_seconds": 57.10067417786667,
+      "std_duration_seconds": 3.7369775764588202,
+      "avg_critical_seconds": 43.4492782,
+      "avg_downstream_delay_seconds": 13.581176555555556,
+      "avg_repair_rounds": 4,
+      "avg_handoff_rounds": 0,
+      "avg_agent_units": 4,
+      "total_spec_published": 29,
+      "total_spec_starts": 35,
+      "total_spec_confirmed": 35,
+      "total_spec_mismatched": 0
+    },
+    {
+      "category": "all",
+      "arm": "multirepo_runtime_spec_graded",
+      "trials": 15,
+      "all_passes": 15,
+      "pass_rate": 1,
+      "pass_ci95_low": 0.7961166964035129,
+      "pass_ci95_high": 1,
+      "avg_calls": 41.666666666666664,
+      "std_calls": 2.8949874578229835,
+      "avg_total_tokens": 153844.53333333333,
+      "avg_cache_hit_rate": 0.915675591675713,
+      "avg_cost_usd": 0.010078950933333332,
+      "std_cost_usd": 0.0010936106369129125,
+      "avg_duration_seconds": 57.93053553073332,
+      "std_duration_seconds": 3.8018079231650557,
+      "avg_critical_seconds": 44.360832333333335,
+      "avg_downstream_delay_seconds": 13.477433755555555,
+      "avg_repair_rounds": 4,
+      "avg_handoff_rounds": 0,
+      "avg_agent_units": 4,
+      "total_spec_published": 29,
+      "total_spec_starts": 35,
+      "total_spec_confirmed": 35,
+      "total_spec_mismatched": 0
+    },
+    {
+      "category": "type_leak",
+      "arm": "multirepo_runtime_spec",
+      "trials": 5,
+      "all_passes": 5,
+      "pass_rate": 1,
+      "pass_ci95_low": 0.5655175313406071,
+      "pass_ci95_high": 1,
+      "avg_calls": 43.6,
+      "std_calls": 2.9664793948382653,
+      "avg_total_tokens": 175023.8,
+      "avg_cache_hit_rate": 0.9196222354680618,
+      "avg_cost_usd": 0.011044689600000001,
+      "std_cost_usd": 0.0008121284353529312,
+      "avg_duration_seconds": 61.0108219166,
+      "std_duration_seconds": 2.5432035275044083,
+      "avg_critical_seconds": 46.9464448,
+      "avg_downstream_delay_seconds": 15.5857022,
+      "avg_repair_rounds": 4,
+      "avg_handoff_rounds": 0,
+      "avg_agent_units": 4,
+      "total_spec_published": 10,
+      "total_spec_starts": 11,
+      "total_spec_confirmed": 11,
+      "total_spec_mismatched": 0
+    },
+    {
+      "category": "type_leak",
+      "arm": "multirepo_runtime_spec_graded",
+      "trials": 5,
+      "all_passes": 5,
+      "pass_rate": 1,
+      "pass_ci95_low": 0.5655175313406071,
+      "pass_ci95_high": 1,
+      "avg_calls": 42,
+      "std_calls": 2.5495097567963922,
+      "avg_total_tokens": 169725.8,
+      "avg_cache_hit_rate": 0.9191734306718384,
+      "avg_cost_usd": 0.010933244,
+      "std_cost_usd": 0.0005338438967638383,
+      "avg_duration_seconds": 58.861811750200005,
+      "std_duration_seconds": 3.137051993381492,
+      "avg_critical_seconds": 44.8673936,
+      "avg_downstream_delay_seconds": 13.316568866666666,
+      "avg_repair_rounds": 4,
+      "avg_handoff_rounds": 0,
+      "avg_agent_units": 4,
+      "total_spec_published": 9,
+      "total_spec_starts": 13,
+      "total_spec_confirmed": 13,
+      "total_spec_mismatched": 0
+    },
+    {
+      "category": "param_thread",
+      "arm": "multirepo_runtime_spec",
+      "trials": 5,
+      "all_passes": 5,
+      "pass_rate": 1,
+      "pass_ci95_low": 0.5655175313406071,
+      "pass_ci95_high": 1,
+      "avg_calls": 40.4,
+      "std_calls": 2.701851217221259,
+      "avg_total_tokens": 143048.2,
+      "avg_cache_hit_rate": 0.9168418485976293,
+      "avg_cost_usd": 0.0093853984,
+      "std_cost_usd": 0.0009585828123458086,
+      "avg_duration_seconds": 55.9420368586,
+      "std_duration_seconds": 2.1455811445171507,
+      "avg_critical_seconds": 43.2020106,
+      "avg_downstream_delay_seconds": 12.556164133333334,
+      "avg_repair_rounds": 4,
+      "avg_handoff_rounds": 0,
+      "avg_agent_units": 4,
+      "total_spec_published": 10,
+      "total_spec_starts": 15,
+      "total_spec_confirmed": 15,
+      "total_spec_mismatched": 0
+    },
+    {
+      "category": "param_thread",
+      "arm": "multirepo_runtime_spec_graded",
+      "trials": 5,
+      "all_passes": 5,
+      "pass_rate": 1,
+      "pass_ci95_low": 0.5655175313406071,
+      "pass_ci95_high": 1,
+      "avg_calls": 42.4,
+      "std_calls": 3.9115214431215892,
+      "avg_total_tokens": 157455.6,
+      "avg_cache_hit_rate": 0.9171918211406362,
+      "avg_cost_usd": 0.0104345416,
+      "std_cost_usd": 0.0008134540802262902,
+      "avg_duration_seconds": 58.3371466336,
+      "std_duration_seconds": 2.8020906697521664,
+      "avg_critical_seconds": 45.601236799999995,
+      "avg_downstream_delay_seconds": 13.996677266666666,
+      "avg_repair_rounds": 4,
+      "avg_handoff_rounds": 0,
+      "avg_agent_units": 4,
+      "total_spec_published": 10,
+      "total_spec_starts": 13,
+      "total_spec_confirmed": 13,
+      "total_spec_mismatched": 0
+    },
+    {
+      "category": "independent",
+      "arm": "multirepo_runtime_spec",
+      "trials": 5,
+      "all_passes": 5,
+      "pass_rate": 1,
+      "pass_ci95_low": 0.5655175313406071,
+      "pass_ci95_high": 1,
+      "avg_calls": 36.8,
+      "std_calls": 2.280350850198276,
+      "avg_total_tokens": 117031.2,
+      "avg_cache_hit_rate": 0.905613907557384,
+      "avg_cost_usd": 0.007943768,
+      "std_cost_usd": 0.0005780907479833944,
+      "avg_duration_seconds": 54.3491637584,
+      "std_duration_seconds": 2.748266833549306,
+      "avg_critical_seconds": 40.199379199999996,
+      "avg_downstream_delay_seconds": 12.601663333333333,
+      "avg_repair_rounds": 4,
+      "avg_handoff_rounds": 0,
+      "avg_agent_units": 4,
+      "total_spec_published": 9,
+      "total_spec_starts": 9,
+      "total_spec_confirmed": 9,
+      "total_spec_mismatched": 0
+    },
+    {
+      "category": "independent",
+      "arm": "multirepo_runtime_spec_graded",
+      "trials": 5,
+      "all_passes": 5,
+      "pass_rate": 1,
+      "pass_ci95_low": 0.5655175313406071,
+      "pass_ci95_high": 1,
+      "avg_calls": 40.6,
+      "std_calls": 2.302172886644268,
+      "avg_total_tokens": 134352.2,
+      "avg_cache_hit_rate": 0.9106615232146638,
+      "avg_cost_usd": 0.008869067200000002,
+      "std_cost_usd": 0.0005823640816904836,
+      "avg_duration_seconds": 56.5926482084,
+      "std_duration_seconds": 5.419142623522434,
+      "avg_critical_seconds": 42.613866599999994,
+      "avg_downstream_delay_seconds": 13.119055133333333,
+      "avg_repair_rounds": 4,
+      "avg_handoff_rounds": 0,
+      "avg_agent_units": 4,
+      "total_spec_published": 10,
+      "total_spec_starts": 9,
+      "total_spec_confirmed": 9,
+      "total_spec_mismatched": 0
+    }
+  ],
+  "predictor_accuracy": [
+    {
+      "category": "all",
+      "edges": 15,
+      "tp": 5,
+      "fp": 0,
+      "fn": 5,
+      "tn": 5,
+      "precision": 1,
+      "recall": 0.5,
+      "f1": 0.6666666666666666
+    },
+    {
+      "category": "type_leak",
+      "edges": 5,
+      "tp": 5,
+      "fp": 0,
+      "fn": 0,
+      "tn": 0,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1
+    },
+    {
+      "category": "param_thread",
+      "edges": 5,
+      "tp": 0,
+      "fp": 0,
+      "fn": 5,
+      "tn": 0,
+      "precision": 0,
+      "recall": 0,
+      "f1": 0
+    },
+    {
+      "category": "independent",
+      "edges": 5,
+      "tp": 0,
+      "fp": 0,
+      "fn": 0,
+      "tn": 5,
+      "precision": 0,
+      "recall": 0,
+      "f1": 0
+    }
+  ]
+}

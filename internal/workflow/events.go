@@ -145,6 +145,7 @@ type NodeGateReportedPayload struct {
 	Feedback       string   `json:"feedback,omitempty"`
 	FailedGates    []string `json:"failed_gates,omitempty"`
 	GoWorkDisabled bool     `json:"gowork_disabled,omitempty"`
+	DurationMs     int64    `json:"duration_ms,omitempty"`
 }
 
 // NodeVerifiedPayload marks an attempt as verified with its resulting CAS artifact.

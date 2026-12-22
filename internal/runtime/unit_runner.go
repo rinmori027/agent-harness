@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/secacy/agent-harness/internal/agent"
 	"github.com/secacy/agent-harness/internal/budget"
@@ -206,7 +207,9 @@ func (c *Coordinator) executeUnitAttempt(ctx context.Context, u unitRunRequest) 
 			if vc != nil {
 				in.LeakLiterals = vc.LeakLiterals
 			}
+			gateStart := time.Now()
 			rep, err := gate.RunPipeline(ctx, in, gList)
+			gateDur := time.Since(gateStart)
 			if err != nil {
 				return false, "", nil, nil, fmt.Errorf("gates for %s: %w", m.RepoID, err)
 			}
@@ -222,6 +225,7 @@ func (c *Coordinator) executeUnitAttempt(ctx context.Context, u unitRunRequest) 
 				EvidenceRef: evRefs[m.RepoID],
 				Feedback:    rep.Feedback,
 				FailedGates: rep.FailedGates,
+				DurationMs:  gateDur.Milliseconds(),
 			})
 			// Leakage ledger: whenever a fixed frozen test fails and will be
 			// exposed to the agent (or logged as failure), record exposure.

@@ -9,7 +9,6 @@
 
 ### 0.1 代码基线
 
-- 仓库：`rinmori027/agent-harness`，**分支 `claude/inspiring-lovelace-r4rqi6`**（三项能力尚未合入 `main`；新会话默认检出 `main`，请切到此分支或从它拉新分支）。
 - 相关提交（按时间顺序）：
 
 | 提交 | 内容 |

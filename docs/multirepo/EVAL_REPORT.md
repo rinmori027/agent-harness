@@ -7,6 +7,7 @@
 >
 > **模型**：DeepSeek（`.env` 中 `DEEPSEEK_MODEL`，全部 84 次试次均基于真实 API 调用）
 > **沙箱镜像**：`golang:1.26.5-bookworm@sha256:53eeac89074db483fdf0ab3be1df32bf6e47562263d2d0d6baa7f26acb4957dd`（OrbStack Docker，`--network=none --read-only --cap-drop=ALL --user=65534:65534`）
+> **延伸实测报告**：针对工作单元粒度（`per_module`/`single`/`adaptive`）、接口先行推测并行（`spec`/`adaptive_spec`/`spec_graded`）与行为变更分级失效（`conservative` vs `graded`）的 74 修订差分 Oracle、24 格机制模拟与 259 次真模型实测报告见 [EVAL_REPORT_ORCHESTRATION.md](EVAL_REPORT_ORCHESTRATION.md)。
 
 ---
 

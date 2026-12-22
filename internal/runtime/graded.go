@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/secacy/agent-harness/internal/gate"
 	"github.com/secacy/agent-harness/internal/graph"
@@ -83,6 +84,8 @@ func (c *Coordinator) needsGradedImpacts(upstreamID string) bool {
 // computeGradedImpacts grades every downstream of upstreamID that was built
 // against an earlier artifact of it (see the file comment).
 func (c *Coordinator) computeGradedImpacts(ctx context.Context, upstreamID, newArtID, newDir string) map[string]*workflow.ImpactSummary {
+	start := time.Now()
+	defer func() { c.recordImpactAnalysisDuration(time.Since(start)) }()
 	cur := c.State()
 	bases := map[string][]string{} // basis artifact -> downstreams
 	for _, id := range c.transitiveAgentDownstreams(upstreamID) {
@@ -244,6 +247,8 @@ type evidenceCheck struct {
 // of its pending behavior impact (graded mode). An error means no evidence
 // could be produced (treated as missing by the caller).
 func (c *Coordinator) checkEvidence(ctx context.Context, m nodeRunRequest, candidateDir string, ups map[string]string) (evidenceCheck, error) {
+	start := time.Now()
+	defer func() { c.recordEvidenceCheckDuration(time.Since(start)) }()
 	imp := m.PendingImpact
 	specs := []graph.RepoSpec{{ID: m.RepoID, Dir: candidateDir}}
 	for _, id := range sortedKeys(ups) {

@@ -57,6 +57,15 @@ type NodeMetrics struct {
 	OffloadedOutputs int
 }
 
+// TimingStats aggregates wall-clock durations for static impact analysis and
+// graded coverage-evidence checks executed during this Coordinator session.
+type TimingStats struct {
+	ImpactAnalysisCount    int           `json:"impact_analysis_count"`
+	ImpactAnalysisDuration time.Duration `json:"impact_analysis_duration"`
+	EvidenceCheckCount     int           `json:"evidence_check_count"`
+	EvidenceCheckDuration  time.Duration `json:"evidence_check_duration"`
+}
+
 // Coordinator is the single-writer, event-sourced runtime for a multi-repo ChangeSet.
 // Delivery reconciliation lives in delivery.go, static impact analysis in impact.go,
 // predictive GOWORK=off release verification in release.go, and node execution in runner.go.
@@ -84,6 +93,7 @@ type Coordinator struct {
 	guides     map[string]string
 	metrics    map[string]NodeMetrics
 	changeSpec *changespec.Manifest
+	timing     TimingStats
 }
 
 // Open initializes a new ChangeSet or resumes an existing one from spec.StateDir.
@@ -320,6 +330,27 @@ func (c *Coordinator) Metrics() map[string]NodeMetrics {
 		out[k] = v
 	}
 	return out
+}
+
+// TimingStats returns accumulated impact-analysis and evidence-check durations.
+func (c *Coordinator) TimingStats() TimingStats {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.timing
+}
+
+func (c *Coordinator) recordImpactAnalysisDuration(d time.Duration) {
+	c.mu.Lock()
+	c.timing.ImpactAnalysisCount++
+	c.timing.ImpactAnalysisDuration += d
+	c.mu.Unlock()
+}
+
+func (c *Coordinator) recordEvidenceCheckDuration(d time.Duration) {
+	c.mu.Lock()
+	c.timing.EvidenceCheckCount++
+	c.timing.EvidenceCheckDuration += d
+	c.mu.Unlock()
 }
 
 // CAS exposes the unified content-addressed store for inspection or export.

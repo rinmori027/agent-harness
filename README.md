@@ -24,11 +24,15 @@
 - **4 层级联异构扩展（`N = 4 / 8 / 12 × 3`）**：受管仓从 3 增至 11（3.67×）时，`multirepo_runtime` 保持严格线性扩展（Token `3.53×`、真实缓存折后成本 `3.24×`），与单 Agent 在 `N ≈ 8` 交叉；到 `N = 12` 时即使单 Agent 前缀缓存命中 97%，运行时仍在**真实成本（−31.0%，`$0.0227` vs `$0.0329`）**、**总 Token（−61.0%）** 与 **墙钟耗时（−26.2%）** 上全部占优。
 - **4 仓小靶场（E1，10 任务 × 3 次 = 60 Trials）**：小仓单会话可装下时单 Agent 通过率略高（`29/30 = 96.7%` vs `27/30 = 90.0%`，95% CI 重叠）；`multirepo_runtime` 在 `T02–T10` 共 9 个任务上全部 **27/27 (100%)** 通过（含最复杂组合任务 `T10` 3/3），平均节省 **14.1% 真实成本**（`$0.0067` vs `$0.0078`）。
 - **模拟 32K 受限窗口溢窗对照（8 仓 85 文件 135.9 KiB × 3 次）**：在人为对称压低的 32K 窗口下，单 Agent 触发 2.3 次压缩后通过 `1/3 (33%)`，按仓隔离保持 `0` 次压缩（峰值 −44.1%）通过 `3/3 (100%)`、耗时 −46.3%、折后费用 −19.7%（注：`n=3`，Fisher `p≈0.4`，不具统计显著性，仅验证溢窗压缩退化机制；报告同时披露调参前 98 预算结果）。
+- **多仓编排能力实测（工作单元 / 推测并行 / 分级失效，259 次真模型试次 + 74 修订差分 Oracle + 24 格机制模拟，见 [docs/multirepo/EVAL_REPORT_ORCHESTRATION.md](docs/multirepo/EVAL_REPORT_ORCHESTRATION.md)）**：
+  - **分级失效（H1–H3）**：74 条 AST 修订（168 对）上 `graded` 实现 **0/48** 协议漏检（`conservative` 漏检 17/48 = 35.4%），在 24 对"受影响但测试全绿"样本上静默放行 0 对（`conservative` 静默放行 17/24 = 70.8%）；但门禁仅省 15.6%（<20%）、误报率 24.6%（>10%）、分析耗时 2.14s 高于预热单仓门禁 0.78s，报告如实定位了 `comment_inline` 空行哈希与保守方法边两项根因。
+  - **工作单元与推测并行（H4–H7）**：4 层 5 仓 9 任务 × 5 臂 × 5 重复（225/225 = 100% 通过）：`adaptive` 在 `type_leak` 上显著降调用 **−33.7%**（`p=0.00073`）与折后成本 **−17.0%**（`p=0.0024`），静态预测器召回符合 H5（`type_leak` 100% / `param_thread` 0% / `independent` 零误合）；`spec` 实现 **121/121 零失配**且显著缩短墙钟 **−3.8%**（`p=0.0046`），但成本增 +13.0%；`adaptive_spec` 未体现组合净增益（H7 推翻）。
 
 ## 文档与实测报告
 
 - 架构设计、安全边界、启发式盲区与不变量规格：[docs/multirepo/SPEC.md](docs/multirepo/SPEC.md)
-- 公平对照 Docker 真模型评测报告：[docs/multirepo/EVAL_REPORT.md](docs/multirepo/EVAL_REPORT.md)
+- 公平对照 Docker 真模型评测报告（E1 / 扩展曲线 / 溢窗）：[docs/multirepo/EVAL_REPORT.md](docs/multirepo/EVAL_REPORT.md)
+- 多仓编排三项能力实测报告（H1–H7，工作单元 / 推测并行 / 分级失效）：[docs/multirepo/EVAL_REPORT_ORCHESTRATION.md](docs/multirepo/EVAL_REPORT_ORCHESTRATION.md)
 - 工作单元 / 推测并行 / 分级失效的实验计划：[docs/multirepo/EXPERIMENT_PLAN.md](docs/multirepo/EXPERIMENT_PLAN.md)
 - 文档索引：[docs/README.md](docs/README.md)
 
@@ -84,4 +88,8 @@ go run ./cmd/harness eval --tasks all --arms runtime,spec,adaptive,adaptive_spec
 go run ./cmd/harness eval --tasks all --arms spec,spec_graded --repeats 3 --budget 36 --rounds 3 --concurrency 3
 go run ./cmd/harness eval --scaling --sizes 4,8,12 --repeats 3 --concurrency 3
 go run ./cmd/harness eval --overflow --repeats 3 --budget 140 --context-limit 32000 --concurrency 3
+# 多仓编排三项能力专项评测（修订分级失效 / 推测机制模拟 / 4 层 9 任务粒度与推测）
+go run ./cmd/harness eval --revisions --modes conservative,graded --timing-repeats 3 --concurrency 2
+go run ./cmd/harness eval --spec-sim
+go run ./cmd/harness eval --cascading --tasks all --arms runtime,single,adaptive,spec,adaptive_spec --repeats 5 --budget 60 --concurrency 3
 ```

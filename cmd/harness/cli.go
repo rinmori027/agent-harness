@@ -74,7 +74,10 @@ Usage:
   harness spec    (draft | check | render | approve) ...
   harness audit   (list | record) --spec <changeset.json> ...
   harness eval    [--tasks all|T01,T02] [--arms baseline,runtime,single,adaptive,spec,adaptive_spec,spec_graded] [--repeats 1] [--budget 24] [--rounds 3] [--out <dir>] [--unsafe-local]
-  harness eval    --scaling [--sizes 4,8,16] [--arms baseline,runtime] [--concurrency 3] [--out <dir>] [--unsafe-local]
+  harness eval    --scaling [--sizes 4,8,12] [--arms baseline,runtime,single,adaptive,spec,adaptive_spec,spec_graded] [--concurrency 3] [--out <dir>] [--unsafe-local]
+  harness eval    --revisions [--modes conservative,graded] [--timing-repeats 3] [--concurrency 2] [--out <dir>] [--unsafe-local]
+  harness eval    --spec-sim [--out <dir>] [--unsafe-local]
+  harness eval    --cascading [--tasks all|C01,C02] [--arms runtime,single,adaptive,spec,adaptive_spec,spec_graded] [--repeats 5] [--budget 44] [--concurrency 3] [--out <dir>] [--unsafe-local]
   harness eval    --faults [--tasks all|T01,T02,T06,T08,T10] [--checks purity,go_test,frozen_tests,contract,test_edit,leak_scan,spec] [--concurrency 4] [--out <dir>] [--unsafe-local]
   harness eval    --triage [--concurrency 4] [--out <dir>] [--unsafe-local]
 
@@ -457,6 +460,11 @@ func cmdEval(ctx context.Context, args []string) error {
 	checksFlag := fs.String("checks", "", "comma-separated checks for --faults (default: purity,go_test,frozen_tests,contract; also supports test_edit,leak_scan,spec)")
 	scalingMode := fs.Bool("scaling", false, "run cascading heterogeneous N-repository scaling experiment")
 	overflowMode := fs.Bool("overflow", false, "run large-repo context-window overflow experiment")
+	revisionsMode := fs.Bool("revisions", false, "run deterministic upstream revision invalidation benchmark (Experiment A)")
+	specSimMode := fs.Bool("spec-sim", false, "run deterministic interface-first speculation mechanism simulation (Experiment C1)")
+	cascadingMode := fs.Bool("cascading", false, "run 4-layer 9-task cascading granularity & speculation benchmark (Experiments B & C2)")
+	modesFlag := fs.String("modes", "conservative,graded", "comma-separated invalidation modes for --revisions")
+	timingRepeats := fs.Int("timing-repeats", 3, "timing repeats (median) per revision mode for --revisions")
 	sizesFlag := fs.String("sizes", "4,8,12", "comma-separated repo counts for --scaling (e.g. 4,8,12)")
 	contextLimit := fs.Int("context-limit", 32000, "symmetric context window token limit for --overflow")
 	tasksFlag := fs.String("tasks", "all", "comma-separated task IDs/prefixes (e.g. T01,T02) or 'all'")
@@ -503,6 +511,58 @@ func cmdEval(ctx context.Context, args []string) error {
 	backend, err := resolveBackend(ctx, *unsafeLocal)
 	if err != nil {
 		return err
+	}
+
+	if *revisionsMode {
+		var modes []string
+		for _, tok := range strings.Split(*modesFlag, ",") {
+			m := strings.ToLower(strings.TrimSpace(tok))
+			switch m {
+			case runtime.InvalidationConservative, runtime.InvalidationGraded:
+				modes = append(modes, m)
+			case "":
+			default:
+				return fmt.Errorf("unknown invalidation mode %q (want conservative or graded)", tok)
+			}
+		}
+		rep, err := eval.RunRevisionBenchmark(ctx, eval.RevisionBenchConfig{
+			Backend:       backend,
+			Modes:         modes,
+			TimingRepeats: max(1, *timingRepeats),
+			Concurrency:   max(1, *concurrency),
+			Progress: func(msg string) {
+				fmt.Fprintf(os.Stderr, "[%s] %s\n", time.Now().Format("15:04:05"), msg)
+			},
+		})
+		if err != nil {
+			return err
+		}
+		jsonPath, mdPath, err := eval.WriteRevisionReport(*outDir, rep)
+		if err != nil {
+			return err
+		}
+		fmt.Print(eval.FormatRevisionMarkdown(rep))
+		fmt.Fprintf(os.Stderr, "\nSaved revision benchmark reports:\n  JSON: %s\n  MD:   %s\n", jsonPath, mdPath)
+		return nil
+	}
+
+	if *specSimMode {
+		rep, err := eval.RunSpeculationSimulation(ctx, eval.SpecSimConfig{
+			Backend: backend,
+			Progress: func(msg string) {
+				fmt.Fprintf(os.Stderr, "[%s] %s\n", time.Now().Format("15:04:05"), msg)
+			},
+		})
+		if err != nil {
+			return err
+		}
+		jsonPath, mdPath, err := eval.WriteSpecSimReport(*outDir, rep)
+		if err != nil {
+			return err
+		}
+		fmt.Print(eval.FormatSpecSimMarkdown(rep))
+		fmt.Fprintf(os.Stderr, "\nSaved speculation simulation reports:\n  JSON: %s\n  MD:   %s\n", jsonPath, mdPath)
+		return nil
 	}
 
 	if *faultsMode {
@@ -634,6 +694,53 @@ func cmdEval(ctx context.Context, args []string) error {
 		return nil
 	}
 
+	if *cascadingMode {
+		var cTasks []eval.CascadingTaskSpec
+		if strings.EqualFold(strings.TrimSpace(*tasksFlag), "all") {
+			cTasks = eval.AllCascadingTasks()
+		} else {
+			for _, tok := range strings.Split(*tasksFlag, ",") {
+				tok = strings.TrimSpace(tok)
+				if tok == "" {
+					continue
+				}
+				t, ok := eval.FindCascadingTask(tok)
+				if !ok {
+					return fmt.Errorf("unknown cascading task %q", tok)
+				}
+				cTasks = append(cTasks, t)
+			}
+		}
+		cascBudget := *budgetCalls
+		if cascBudget == 24 {
+			cascBudget = 44 // default 11 calls * 4 managed repos
+		}
+		rep, err := eval.RunCascadingBenchmark(ctx, eval.CascadingRunConfig{
+			Backend:              backend,
+			ModelFactory:         modelFactory,
+			Tasks:                cTasks,
+			Arms:                 arms,
+			Repeats:              max(1, *repeats),
+			TotalModelCallBudget: cascBudget,
+			MaxRounds:            *maxRounds,
+			Concurrency:          max(1, *concurrency),
+			OutDir:               *outDir,
+			Progress: func(msg string) {
+				fmt.Fprintf(os.Stderr, "[%s] %s\n", time.Now().Format("15:04:05"), msg)
+			},
+		})
+		if err != nil {
+			return err
+		}
+		jsonPath, mdPath, err := eval.WriteCascadingReport(*outDir, rep)
+		if err != nil {
+			return err
+		}
+		fmt.Print(eval.FormatCascadingMarkdown(rep))
+		fmt.Fprintf(os.Stderr, "\nSaved cascading reports:\n  JSON: %s\n  MD:   %s\n", jsonPath, mdPath)
+		return nil
+	}
+
 	if *overflowMode {
 		overflowBudget := *budgetCalls
 		if overflowBudget == 24 {
@@ -683,6 +790,7 @@ func cmdEval(ctx context.Context, args []string) error {
 			Arms:         arms,
 			Repeats:      max(1, *repeats),
 			Concurrency:  max(2, *concurrency),
+			OutDir:       *outDir,
 			Progress: func(msg string) {
 				fmt.Fprintf(os.Stderr, "[%s] %s\n", time.Now().Format("15:04:05"), msg)
 			},

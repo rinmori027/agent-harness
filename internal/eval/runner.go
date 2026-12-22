@@ -165,6 +165,8 @@ type TrialResult struct {
 	PostSpecPassed      bool                      `json:"post_spec_passed,omitempty"`
 	PostSpecPassRate    float64                   `json:"post_spec_pass_rate,omitempty"`
 	GeneralizationGap   float64                   `json:"generalization_gap,omitempty"`
+	// Timeline & gate/repair metrics derived from the workflow event journal.
+	Timeline *TimelineMetrics `json:"timeline,omitempty"`
 }
 
 // ArmAggregate summarizes statistics for one arm across all trials.
@@ -650,6 +652,7 @@ func runRuntimeTrial(ctx context.Context, cfg RunConfig, task TaskSpec, repeat i
 	}
 	tr.SpecStats = st.Speculation
 	tr.InvalidationStats = st.Invalidation
+	tr.Timeline = ComputeTimelineFromStateDir(spec.StateDir, st, coord.TimingStats())
 	if cfg.Progress != nil {
 		m := coord.Metrics()
 		var parts []string

@@ -31,6 +31,7 @@ type ScalingConfig struct {
 	Repeats       int // repeats per (N, arm); defaults to 3
 	Concurrency   int
 	TimeoutPerRun time.Duration
+	OutDir        string // optional: enables incremental per-trial JSON checkpoint & resume
 	Progress      func(msg string)
 }
 
@@ -54,9 +55,17 @@ type ScalingPoint struct {
 	CacheMissTokens  int64   `json:"cache_miss_tokens"`
 	CacheHitRate     float64 `json:"cache_hit_rate"`
 	EstimatedCostUSD float64 `json:"estimated_cost_usd"`
-	InfraRetries     int     `json:"infra_retries,omitempty"`
-	DurationSeconds  float64 `json:"duration_seconds"`
-	Error            string  `json:"error,omitempty"`
+	InfraRetries      int                         `json:"infra_retries,omitempty"`
+	DurationSeconds   float64                     `json:"duration_seconds"`
+	Error             string                      `json:"error,omitempty"`
+	Granularity       string                      `json:"granularity,omitempty"`
+	AgentUnits        int                         `json:"agent_units,omitempty"`
+	Units             map[string][]string         `json:"units,omitempty"`
+	Speculation       string                      `json:"speculation,omitempty"`
+	SpecStats         *workflow.SpeculationStats  `json:"spec_stats,omitempty"`
+	Invalidation      string                      `json:"invalidation,omitempty"`
+	InvalidationStats *workflow.InvalidationStats `json:"invalidation_stats,omitempty"`
+	Timeline          *TimelineMetrics            `json:"timeline,omitempty"`
 }
 
 // ScalingCellSummary aggregates repeated trials for one (N, arm) cell with mean & std.
@@ -261,6 +270,27 @@ func RunScalingBenchmark(ctx context.Context, cfg ScalingConfig) (ScalingReport,
 		Concurrency:  cfg.Concurrency,
 	}
 
+	type scaleKey struct {
+		n      int
+		repeat int
+		arm    string
+	}
+	completed := map[scaleKey]bool{}
+	if cfg.OutDir != "" {
+		if raw, err := os.ReadFile(filepath.Join(cfg.OutDir, "scaling_report.json")); err == nil {
+			var prev ScalingReport
+			if json.Unmarshal(raw, &prev) == nil && len(prev.Points) > 0 {
+				rep.Points = prev.Points
+				for _, p := range prev.Points {
+					completed[scaleKey{n: p.RepoCount, repeat: p.Repeat, arm: p.Arm}] = true
+				}
+				if cfg.Progress != nil {
+					cfg.Progress(fmt.Sprintf("Resumed %d scaling point(s) from %s", len(prev.Points), cfg.OutDir))
+				}
+			}
+		}
+	}
+
 	for _, n := range counts {
 		if n < 2 {
 			continue
@@ -268,6 +298,9 @@ func RunScalingBenchmark(ctx context.Context, cfg ScalingConfig) (ScalingReport,
 		budgetCalls := 10 * (n - 1)
 		for repeat := 1; repeat <= cfg.Repeats; repeat++ {
 			for _, arm := range arms {
+				if completed[scaleKey{n: n, repeat: repeat, arm: arm}] {
+					continue
+				}
 				if cfg.Progress != nil {
 					cfg.Progress(fmt.Sprintf("[N=%d r%d/%d budget=%d] starting arm=%s", n, repeat, cfg.Repeats, budgetCalls, arm))
 				}
@@ -278,8 +311,8 @@ func RunScalingBenchmark(ctx context.Context, cfg ScalingConfig) (ScalingReport,
 					switch arm {
 					case ArmBaseline:
 						pt = runScalingBaseline(runCtx, cfg, n, repeat, budgetCalls, seedDir)
-					case ArmRuntime:
-						pt = runScalingRuntime(runCtx, cfg, n, repeat, budgetCalls, seedDir)
+					case ArmRuntime, ArmRuntimeSingle, ArmRuntimeAdaptive, ArmRuntimeSpec, ArmRuntimeAdaptiveSpec, ArmRuntimeSpecGraded:
+						pt = runScalingRuntime(runCtx, cfg, n, repeat, budgetCalls, seedDir, arm)
 					default:
 						cancel()
 						return ScalingReport{}, fmt.Errorf("unknown arm %q", arm)
@@ -296,6 +329,11 @@ func RunScalingBenchmark(ctx context.Context, cfg ScalingConfig) (ScalingReport,
 					time.Sleep(time.Duration(infraAttempt+1) * 2 * time.Second)
 				}
 				rep.Points = append(rep.Points, pt)
+				completed[scaleKey{n: n, repeat: repeat, arm: arm}] = true
+				if cfg.OutDir != "" {
+					rep.Summary = aggregateScalingCells(rep.Points)
+					_, _, _ = WriteScalingReport(cfg.OutDir, rep)
+				}
 				if cfg.Progress != nil {
 					cfg.Progress(fmt.Sprintf("[N=%d r%d] arm=%s passed=%d/%d all=%v calls=%d tokens=%d cacheHit=%.0f%% cost=$%.4f dur=%.1fs err=%s",
 						n, repeat, arm, pt.ReposPassed, pt.ManagedRepos, pt.AllPassed, pt.LLMCalls, pt.TotalTokens,
@@ -473,15 +511,19 @@ Rules:
 	return pt
 }
 
-func runScalingRuntime(ctx context.Context, cfg ScalingConfig, n, repeat, callBudget int, seedDir string) ScalingPoint {
+func runScalingRuntime(ctx context.Context, cfg ScalingConfig, n, repeat, callBudget int, seedDir, arm string) ScalingPoint {
 	start := time.Now()
+	granularity, _ := ArmGranularity(arm)
 	pt := ScalingPoint{
 		RepoCount:    n,
 		ManagedRepos: n - 1,
 		Topology:     "cascading_4layer_heterogeneous",
-		Arm:          ArmRuntime,
+		Arm:          arm,
 		Repeat:       repeat,
 		CallBudget:   callBudget,
+		Granularity:  granularity,
+		Speculation:  ArmSpeculation(arm),
+		Invalidation: ArmInvalidation(arm),
 	}
 
 	tmpRoot, err := os.MkdirTemp("", fmt.Sprintf("scale-rt-n%d-r%d-*", n, repeat))
@@ -506,7 +548,6 @@ func runScalingRuntime(ctx context.Context, cfg ScalingConfig, n, repeat, callBu
 		return pt
 	}
 	collector := &UsageCollector{}
-	capped := &callCappedModel{inner: collector.Wrap(rawModel), maxCalls: callBudget}
 
 	repos := make([]runtime.RepoSource, 0, len(topo))
 	repos = append(repos, runtime.RepoSource{
@@ -534,6 +575,10 @@ func runScalingRuntime(ctx context.Context, cfg ScalingConfig, n, repeat, callBu
 		MaxRoundsPerNode:      3,
 		MaxModelCallsPerRound: 10,
 		MaxToolCallsPerRound:  40,
+		MaxTotalModelCalls:    callBudget,
+		Granularity:           granularity,
+		Speculation:           ArmSpeculation(arm),
+		Invalidation:          ArmInvalidation(arm),
 		Repos:                 repos,
 	}
 
@@ -541,7 +586,7 @@ func runScalingRuntime(ctx context.Context, cfg ScalingConfig, n, repeat, callBu
 		Backend:        cfg.Backend,
 		GoCacheSeedDir: seedDir,
 		ModelFactory: func(_ string, _ int) (agent.Model, error) {
-			return capped, nil
+			return collector.Wrap(rawModel), nil
 		},
 	})
 	if err != nil {
@@ -551,10 +596,14 @@ func runScalingRuntime(ctx context.Context, cfg ScalingConfig, n, repeat, callBu
 	}
 	defer func() { _ = coord.Close() }()
 
+	pt.AgentUnits, pt.Units = summarizeUnits(coord.State())
 	st, err := coord.Run(ctx)
 	if err != nil {
 		pt.Error = fmt.Sprintf("runtime.Run: %v", err)
 	}
+	pt.SpecStats = st.Speculation
+	pt.InvalidationStats = st.Invalidation
+	pt.Timeline = ComputeTimelineFromStateDir(spec.StateDir, st, coord.TimingStats())
 	passed := 0
 	for _, r := range topo[1:] {
 		if node := st.Nodes[r.ID]; node != nil && (node.Status == workflow.StatusVerified || node.Status == workflow.StatusReadyToMerge) {

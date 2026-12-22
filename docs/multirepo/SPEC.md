@@ -116,7 +116,7 @@
 - **粒度策略** `spec.granularity`：`per_module`（默认，每仓一会话）、`single`（全部受管仓一会话）、`adaptive`（沿"预测会传播 API 变更"的边合并）。`adaptive` 的预测器为静态"类型泄漏"：外部仓 API diff 给出变更符号与变更类型；受管仓若引用了变更符号且其导出签名提到变更类型，则其这些导出符号被预测为将改形（并沿拓扑序继续传播）；下游引用了这些预测改形符号的边被判为传播边，按共享符号数从强到弱贪心合并，受 `max_unit_repos`（默认 3）与凸性约束。该预测器刻意保守：能识别"变更类型是我的 API 一部分"，识别不了"我必须把新参数穿透到我的 API"；预测失误正是后续"接口先行的推测并行"要吸收的部分。`harness analyze` 逐边打印 merge/split 理由。
 - **内核规则**：单元成员在创建时固定，且单元必须凸（单元外的受管仓不得位于两个成员之间的依赖路径上，从而单元级图无环）；成员通过 `unit_started` 以同一 attempt 原子启动、通过 `unit_completed` 原子结束（不允许逐个成员结束）；单元就绪条件为无成员运行或待人工、至少一个成员需要工作、且所有*单元外*依赖已验证；单元内依赖是共同编辑的，不作为就绪前置条件，在完成时重新钉到兄弟成员的新产物。对失败/阻塞单元的人工 reject/resolve-gap 会重新打开整个单元。
 - **执行**：单元工作区是一个父目录，每个成员一个子目录；单元外上游从 CAS 只读钉住，单元内上游在门禁与 `go_check` 中以*实时*工作区叠加；`go_check` 对每个成员在各自沙箱会话中构建测试；门禁对每个成员独立运行，全部通过才算单元通过；检查点（整个父目录快照）与模型调用准入记在 lead 成员上；每轮调用/工具上限按成员数线性放大，ChangeSet 总调用预算不变，公平份额按单元计算（k 个仓的单元预留 k 份保底）。单仓单元走与原先完全一致的布局、提示词与工具。
-- **评测**：`multirepo_runtime`（per_module）、`multirepo_runtime_single`、`multirepo_runtime_adaptive` 三个臂运行同一运行时，工具、注入的迁移契约与调用点、门禁、冻结测试、总调用预算与发布流水线完全一致，只有分解粒度不同；`baseline_single_agent` 是另一套 harness，仅作历史对照。
+- **评测**：`multirepo_runtime`（per_module）、`multirepo_runtime_single`、`multirepo_runtime_adaptive` 三个臂运行同一运行时，工具、注入的迁移契约与调用点、门禁、冻结测试、总调用预算与发布流水线完全一致，只有分解粒度不同；`baseline_single_agent` 是另一套 harness，仅作历史对照。实测数据（4 层 9 任务 × 5 重复与 H5 预测器精度）见 [EVAL_REPORT_ORCHESTRATION.md](EVAL_REPORT_ORCHESTRATION.md)。
 
 ### 3.8 接口先行的推测并行：时间上的编排（`internal/workflow/speculation.go` + `internal/runtime/speculation.go`）
 - **问题**：不做推测时，下游单元必须等所有上游*完全实现并验证*后才能启动，关键路径 = 每层"实现 + 验证"时间之和。但下游真正依赖的通常只是上游的*导出接口*（类型与签名），而接口往往在上游会话的早期就已确定。
@@ -126,7 +126,7 @@
 - **结算（内核确定性后置步骤）**：当一个 provisional 单元的所有单元外上游都已终态，`Apply` 在同一事件内把其 provisional 成员结算为 `reverify_required`：若每个推测基摘要都等于上游最终 API 摘要则计为 *confirmed*，否则（含摘要未知）计为 *mismatched* 并把变化的上游记入 `SpecMisses`。确认即一次 `reverify-only` attempt：对最终上游跑**完整**门禁，零模型调用；若失败转 `stale` 进入修复，修复提示中附带"你推测所基于的接口 → 上游最终 API"的符号级 diff。
 - **为什么安全**：推测从不放松验收——节点只能经由一次*非推测*的 attempt（其钉住全部是终态产物，I1）到达 `verified`；I8 禁止 `verified` 节点携带推测基。推测失败的代价被限定为：一次门禁复验 +（必要时）一次带精确 diff 的增量修复。
 - **与工作单元的关系**：合并（3.7）与推测是同一类耦合的两种解法——合并用"同一会话"消除交接，代价是丢失并行与上下文膨胀；推测保留并行，代价是接口变化时的返工。`adaptive` 粒度下预测器漏判的"参数穿透"边，正由推测启动 + 结算吸收。
-- **评测**：`multirepo_runtime_spec`（per_module + interface_first）、`multirepo_runtime_adaptive_spec`（adaptive + interface_first）与各自的基础臂仅调度方式不同；试验结果记录 `spec_stats`（发布/推测启动/确认/失配）。
+- **评测**：`multirepo_runtime_spec`（per_module + interface_first）、`multirepo_runtime_adaptive_spec`（adaptive + interface_first）与各自的基础臂仅调度方式不同；试验结果记录 `spec_stats`（发布/推测启动/确认/失配）与事件日志派生时间线指标，机制模拟与真模型实测见 [EVAL_REPORT_ORCHESTRATION.md](EVAL_REPORT_ORCHESTRATION.md)。
 
 ### 3.9 行为变更分级失效：上游改了，谁真的受影响（`internal/graph/behavior.go` + `internal/runtime/graded.go` + `internal/gate/coverage.go`）
 - **问题**：上游出新版本后，保守做法是"所有下游重新验证"，并用导出 API 交集提示风险。它在两个方向上都不对：（1）浪费——上游改了一个没人能到达的函数体，所有下游仍要重跑门禁；（2）不充分——**测试通过不等于没受影响**：函数体、常量值、未导出 helper、经中间仓透传的调用都可能改变下游行为，而下游测试若从未执行到变更处，"绿"不提供任何证据。
@@ -139,7 +139,7 @@
   - `unknown`（分析失败或可达变更没有任何可执行证据目标）：fail-closed，门禁通过后仍需人工审阅。
 - **合并而非覆盖**：同一节点在复验前累积的多次影响取最高等级、证据目标取并集；后到的较轻变化不能抹掉先前的证据义务。
 - **为什么安全**：截断只在"该影响针对的正是当前新产物、节点钉住正是旧产物、节点无未决影响、其余上游均终态且未变"时发生；所有不经门禁的改钉都必须留下记录，由 I9 校验。
-- **评测**：`multirepo_runtime_spec_graded` 与 `multirepo_runtime_spec` 仅失效模式不同；试验结果记录 `invalidation_stats`（各等级次数、提前截断、证据覆盖/缺失）。
+- **评测**：`multirepo_runtime_spec_graded` 与 `multirepo_runtime_spec` 仅失效模式不同；`harness eval --revisions` 通过程序化 AST 修订语料与独立差分 Oracle 对比 `conservative` 与 `graded`；试验结果记录 `invalidation_stats`（各等级次数、提前截断、证据覆盖/缺失）与影响分析/门禁耗时，实测见 [EVAL_REPORT_ORCHESTRATION.md](EVAL_REPORT_ORCHESTRATION.md)。
 
 ---
 

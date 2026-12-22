@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"time"
 
 	"github.com/secacy/agent-harness/internal/graph"
 	"github.com/secacy/agent-harness/internal/workflow"
@@ -22,6 +23,8 @@ import (
 //     marks affected downstreams with HasSemanticRisk=true so green re-verifies
 //     route to StatusNeedsAttention instead of silently passing.
 func (c *Coordinator) computeDownstreamImpacts(ctx context.Context, upstreamID, newArtID, newDir string) map[string]*workflow.ImpactSummary {
+	start := time.Now()
+	defer func() { c.recordImpactAnalysisDuration(time.Since(start)) }()
 	dn, ok := c.dag.Nodes[upstreamID]
 	if !ok || len(dn.Dependents) == 0 {
 		return nil

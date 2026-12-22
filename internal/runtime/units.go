@@ -41,9 +41,10 @@ type UnitPlanEdge struct {
 
 // UnitPlan maps agent-managed repos to work units.
 type UnitPlan struct {
-	Granularity string              `json:"granularity"`
-	Units       map[string][]string `json:"units,omitempty"` // multi-member units only: id -> members in topo order
-	Edges       []UnitPlanEdge      `json:"edges,omitempty"`
+	Estimates   map[string]ContextEstimate `json:"estimates,omitempty"`
+	Granularity string                     `json:"granularity"`
+	Units       map[string][]string        `json:"units,omitempty"` // multi-member units only: id -> members in topo order
+	Edges       []UnitPlanEdge             `json:"edges,omitempty"`
 	// PredictedChanges lists, per repo, the exported symbols predicted to change
 	// shape (adaptive only).
 	PredictedChanges map[string][]string `json:"predicted_changes,omitempty"`
@@ -62,11 +63,13 @@ func (p UnitPlan) UnitOf(repoID string) string {
 // planInput is everything the planner may look at: the baseline DAG, node kinds,
 // and the already-known target revisions of external upstreams.
 type planInput struct {
-	DAG          *graph.DAG
-	Kinds        map[string]workflow.NodeKind
-	TargetDirs   map[string]string
-	Granularity  string
-	MaxUnitRepos int
+	Sources           []RepoSource
+	UnitContextTokens int
+	DAG               *graph.DAG
+	Kinds             map[string]workflow.NodeKind
+	TargetDirs        map[string]string
+	Granularity       string
+	MaxUnitRepos      int
 }
 
 func planWorkUnits(ctx context.Context, in planInput) (UnitPlan, error) {
@@ -90,6 +93,20 @@ func planWorkUnits(ctx context.Context, in planInput) (UnitPlan, error) {
 		}
 		return plan, nil
 	case GranularityAdaptive:
+		if in.UnitContextTokens > 0 {
+			estimates, err := estimateContexts(in, agents)
+			if err != nil {
+				return UnitPlan{}, err
+			}
+			plan.Estimates = estimates
+			if unitTokens(estimates, agents) <= in.UnitContextTokens && (in.MaxUnitRepos == 0 || len(agents) <= in.MaxUnitRepos) {
+				plan.Granularity = GranularitySingle
+				if len(agents) > 1 {
+					plan.Units[unitIDFor(agents)] = agents
+				}
+				return plan, nil
+			}
+		}
 		return cachedAdaptive(ctx, in, agents, plan)
 	default:
 		return UnitPlan{}, fmt.Errorf("unknown granularity %q (want %s, %s or %s)", g, GranularityPerModule, GranularitySingle, GranularityAdaptive)
@@ -246,6 +263,10 @@ func planAdaptive(ctx context.Context, in planInput, agents []string, plan UnitP
 			continue
 		}
 		union := append(slices.Clone(members[gu]), members[gd]...)
+		if in.UnitContextTokens > 0 && unitTokens(plan.Estimates, union) > in.UnitContextTokens {
+			e.Reason = "combined source, migration contract and call sites exceed the context budget"
+			continue
+		}
 		if len(union) > maxRepos {
 			e.Reason = fmt.Sprintf("propagates %d symbol(s) but merging would exceed max_unit_repos=%d", len(e.Symbols), maxRepos)
 			continue
@@ -340,7 +361,7 @@ func PlanWorkUnits(ctx context.Context, spec ChangeSetSpec) (UnitPlan, *graph.DA
 		Kinds:        map[string]workflow.NodeKind{},
 		TargetDirs:   map[string]string{},
 		Granularity:  spec.Granularity,
-		MaxUnitRepos: spec.MaxUnitRepos,
+		MaxUnitRepos: spec.MaxUnitRepos, Sources: spec.Repos, UnitContextTokens: spec.UnitContextTokens,
 	}
 	var repoSpecs []graph.RepoSpec
 	for _, r := range spec.Repos {

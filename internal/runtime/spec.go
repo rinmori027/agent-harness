@@ -135,7 +135,8 @@ type ChangeSetSpec struct {
 	// "per_module" (default), "single" or "adaptive". See units.go.
 	Granularity string `json:"granularity,omitempty"`
 	// MaxUnitRepos caps adaptive work-unit size (default 3).
-	MaxUnitRepos int `json:"max_unit_repos,omitempty"`
+	MaxUnitRepos      int `json:"max_unit_repos,omitempty"`
+	UnitContextTokens int `json:"unit_context_tokens,omitempty"`
 	// Speculation selects how downstream work units are scheduled relative to
 	// their agent-managed upstreams: "off" (default: start when every upstream
 	// is verified) or "interface_first" (upstreams publish a compiling
@@ -244,6 +245,9 @@ func (s *ChangeSetSpec) Validate() error {
 	case "", GranularityPerModule, GranularitySingle, GranularityAdaptive:
 	default:
 		return fmt.Errorf("spec.granularity %q must be %s, %s or %s", s.Granularity, GranularityPerModule, GranularitySingle, GranularityAdaptive)
+	}
+	if s.UnitContextTokens < 0 || (s.ContextWindowTokens > 0 && s.UnitContextTokens > s.ContextWindowTokens) {
+		return errors.New("unit_context_tokens must fit the context window")
 	}
 	if s.MaxUnitRepos < 0 {
 		return errors.New("spec.max_unit_repos must be >= 0")

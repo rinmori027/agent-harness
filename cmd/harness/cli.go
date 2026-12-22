@@ -424,6 +424,11 @@ func cmdAnalyze(args []string) error {
 		fmt.Printf("  %-18s mode=%-13s compile_deps=%v runtime_deps=%v\n", id, n.Mode, n.CompileDeps, n.RuntimeDeps)
 	}
 	fmt.Printf("Work units (granularity=%s):\n", plan.Granularity)
+	for _, id := range dag.TopoOrder {
+		if e, ok := plan.Estimates[id]; ok {
+			fmt.Printf("  %s: %d files, ~%d tokens (source %d, contract %d, call sites %d)\n", id, e.Files, e.Tokens(), e.Source, e.Contract, e.CallSites)
+		}
+	}
 	if len(plan.Units) == 0 {
 		fmt.Println("  every agent-managed repo is its own unit")
 	}

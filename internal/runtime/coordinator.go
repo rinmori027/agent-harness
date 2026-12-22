@@ -732,7 +732,7 @@ func (c *Coordinator) planInput() planInput {
 		Kinds:        make(map[string]workflow.NodeKind, len(c.repos)),
 		TargetDirs:   make(map[string]string),
 		Granularity:  c.spec.Granularity,
-		MaxUnitRepos: c.spec.MaxUnitRepos,
+		MaxUnitRepos: c.spec.MaxUnitRepos, Sources: c.spec.Repos, UnitContextTokens: c.spec.UnitContextTokens,
 	}
 	for id, mr := range c.repos {
 		in.Kinds[id] = mr.Source.Kind

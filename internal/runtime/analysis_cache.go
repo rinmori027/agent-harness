@@ -103,7 +103,7 @@ func cachedAdaptive(ctx context.Context, in planInput, agents []string, plan Uni
 	if err != nil {
 		return UnitPlan{}, err
 	}
-	key, err := json.Marshal([]any{old, next, in.Kinds, in.DAG.TopoOrder, in.DAG.ServiceEdges, in.MaxUnitRepos})
+	key, err := json.Marshal([]any{old, next, in.Kinds, in.DAG.TopoOrder, in.DAG.ServiceEdges, in.MaxUnitRepos, in.UnitContextTokens, plan.Estimates})
 	if err != nil {
 		return UnitPlan{}, err
 	}

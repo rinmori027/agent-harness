@@ -283,3 +283,21 @@ func TestDifferentialEvidenceUsesPinnedUpstream(t *testing.T) {
 	}
 	t.Fatal("no review event")
 }
+
+func TestAdaptiveContextBudget(t *testing.T) {
+	dirs, _ := buildGradedFixture(t)
+	spec := runtime.ChangeSetSpec{ID: "plan", StateDir: t.TempDir(), Granularity: runtime.GranularityAdaptive, UnitContextTokens: 8000, Repos: []runtime.RepoSource{
+		{ID: "core-lib", Kind: workflow.KindExternal, Dir: dirs["core-lib"], MigrationGuide: "replace greeting"},
+		{ID: "helper-lib", Kind: workflow.KindAgentManaged, Dir: dirs["helper-lib"]},
+		{ID: "app-svc", Kind: workflow.KindAgentManaged, Dir: dirs["app-svc"]},
+	}}
+	plan, _, err := runtime.PlanWorkUnits(context.Background(), spec)
+	if err != nil || plan.Granularity != "single" || len(plan.Units) != 1 || plan.Estimates["app-svc"].CallSites == 0 {
+		t.Fatalf("%v %+v", err, plan)
+	}
+	spec.UnitContextTokens = 100
+	plan, _, err = runtime.PlanWorkUnits(context.Background(), spec)
+	if err != nil || plan.Granularity != "adaptive" || len(plan.Units) != 0 {
+		t.Fatalf("%v %+v", err, plan)
+	}
+}

@@ -77,6 +77,9 @@ func validateUnits(s State) error {
 	units := map[string][]string{}
 	for _, id := range s.TopoOrder {
 		n := s.Nodes[id]
+		if n == nil {
+			return fmt.Errorf("%w: missing work unit node %s", ErrInvalidTransition, id)
+		}
 		if n.Unit == "" {
 			continue
 		}
@@ -315,6 +318,9 @@ func applyUnitCompleted(next *State, p UnitCompletedPayload) error {
 				if in[dep] {
 					node.PinnedUpstreams[dep] = next.Nodes[dep].ActiveArtifactID
 				}
+			}
+			if err := recordConfirmationImpacts(next, node, o.ConfirmationImpacts); err != nil {
+				return err
 			}
 			if err := applyVerified(next, node, o.ArtifactID, o.APIDigest, o.DownstreamImpacts, o.FixedExamples, o.RiskTier, o.EvidenceBundleRef); err != nil {
 				return err

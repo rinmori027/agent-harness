@@ -388,7 +388,8 @@ func (c *Coordinator) executeUnitAttempt(ctx context.Context, u unitRunRequest) 
 				}
 			}
 			reason := attention[id]
-			if reason == "" && lead.ReverifyOnly && m.PendingImpact != nil && m.PendingImpact.HasSemanticRisk {
+			strict := c.spec.EvidenceMode == EvidenceStatement || c.spec.EvidenceMode == EvidenceDifferential
+			if reason == "" && m.PendingImpact != nil && m.PendingImpact.HasSemanticRisk && (lead.ReverifyOnly || (strict && m.PendingImpact.Grade == workflow.GradeUnknown && !m.Speculative)) {
 				reason = fmt.Sprintf("reverify passed but static analysis flagged semantic risk from %s (symbols: %s)", m.PendingImpact.UpstreamRepoID, strings.Join(m.PendingImpact.ReferencedSymbols, ", "))
 				if m.PendingImpact.Grade == workflow.GradeUnknown {
 					reason = fmt.Sprintf("reverify passed but the impact of %s could not be graded: %s", m.PendingImpact.UpstreamRepoID, m.PendingImpact.Summary)

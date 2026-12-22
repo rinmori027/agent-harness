@@ -70,11 +70,11 @@ type ImpactSummary struct {
 	// BehaviorReached lists upstream symbols whose DEFINITION changed and that
 	// the downstream's non-test code can reach (across repos).
 	BehaviorReached []string `json:"behavior_reached,omitempty"`
-	// EvidenceTargets are the functions the downstream's tests must execute for
-	// a green re-verification to count as evidence about the changed behavior.
-	ReplayBases     map[string]string `json:"replay_bases,omitempty"`
-	EvidenceKind    string            `json:"evidence_kind,omitempty"`
-	EvidenceTargets []string          `json:"evidence_targets,omitempty"`
+	// ReplayBases pins the old upstream artifacts for differential observations.
+	ReplayBases  map[string]string `json:"replay_bases,omitempty"`
+	EvidenceKind string            `json:"evidence_kind,omitempty"`
+	// EvidenceTargets identifies the functions or statements to exercise.
+	EvidenceTargets []string `json:"evidence_targets,omitempty"`
 	// Paths explain the reach (downstream symbol -> ... -> changed symbol).
 	Paths []string `json:"paths,omitempty"`
 	// Cutoff asks the kernel to re-pin a verified downstream WITHOUT
@@ -151,8 +151,6 @@ func mergeImpact(prev, next *ImpactSummary) *ImpactSummary {
 	m.HasSemanticRisk = prev.HasSemanticRisk || next.HasSemanticRisk
 	if gradeRank(prev.Grade) > gradeRank(next.Grade) {
 		m.Grade = prev.Grade
-	}
-	if gradeRank(prev.Grade) > gradeRank(next.Grade) {
 		m.EvidenceKind = prev.EvidenceKind
 	}
 	if len(prev.ReplayBases) > 0 {

@@ -3,7 +3,6 @@ package runtime_test
 import (
 	"context"
 	"fmt"
-	"github.com/secacy/agent-harness/internal/changespec"
 	"os"
 	"path/filepath"
 	"slices"
@@ -13,6 +12,7 @@ import (
 	"time"
 
 	"github.com/secacy/agent-harness/internal/agent"
+	"github.com/secacy/agent-harness/internal/changespec"
 	"github.com/secacy/agent-harness/internal/execution"
 	"github.com/secacy/agent-harness/internal/runtime"
 	"github.com/secacy/agent-harness/internal/workflow"
@@ -318,6 +318,10 @@ func TestStagedInterfacePublication(t *testing.T) {
 	ctx := context.Background()
 	spec := speculationSpec(t, "staged")
 	spec.InterfacePublication = runtime.PublicationStaged
+	spec.Invalidation = runtime.InvalidationGraded
+	spec.EvidenceMode = runtime.EvidenceStatement
+	const stub = `func Format(tenant, name string) string { return core.DefaultPrefix }`
+	var coord *runtime.Coordinator
 	started := make(chan struct{})
 	c, err := runtime.Open(ctx, spec, runtime.Options{Backend: execution.Local{}, ModelFactory: func(id string, attempt int) (agent.Model, error) {
 		if id == "app-svc" {
@@ -325,12 +329,21 @@ func TestStagedInterfacePublication(t *testing.T) {
 				close(started)
 			}
 			return &scriptedModel{profile: testBudgetProfile(), steps: []func([]agent.Message) (agent.Reply, error){
-				func([]agent.Message) (agent.Reply, error) { return reply(appSpeculativeEdits()...) },
+				func([]agent.Message) (agent.Reply, error) {
+					deadline := time.Now().Add(time.Minute)
+					for coord.State().Nodes["helper-lib"].Status != workflow.StatusVerified {
+						if time.Now().After(deadline) {
+							return agent.Reply{}, fmt.Errorf("publisher did not finish")
+						}
+						time.Sleep(10 * time.Millisecond)
+					}
+					return reply(appSpeculativeEdits()...)
+				},
 			}}, nil
 		}
 		return &scriptedModel{profile: testBudgetProfile(), steps: []func([]agent.Message) (agent.Reply, error){
 			func([]agent.Message) (agent.Reply, error) {
-				return reply(replaceCall("stub", "helper.go", helperV1, helperStub), replaceCall("test", "helper_test.go", helperTestV1, helperTestV2))
+				return reply(replaceCall("stub", "helper.go", helperV1, stub), replaceCall("test", "helper_test.go", helperTestV1, helperTestV2))
 			},
 			func([]agent.Message) (agent.Reply, error) {
 				return agent.Reply{Content: "API ready", Finish: agent.FinishStop}, nil
@@ -341,7 +354,7 @@ func TestStagedInterfacePublication(t *testing.T) {
 				case <-time.After(time.Minute):
 					return agent.Reply{}, fmt.Errorf("downstream did not start")
 				}
-				return reply(replaceCall("impl", "helper.go", helperStub, helperImpl))
+				return reply(replaceCall("impl", "helper.go", stub, helperImpl))
 			},
 		}}, nil
 	}})
@@ -349,8 +362,9 @@ func TestStagedInterfacePublication(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer c.Close()
+	coord = c
 	st, err := c.Run(ctx)
-	if err != nil || !workflow.AllReadyForRelease(st) || st.Speculation == nil || st.Speculation.Confirmed != 1 {
-		t.Fatalf("%v %+v %+v", err, st.Speculation, st.Nodes["helper-lib"])
+	if err != nil || !workflow.AllReadyForRelease(st) || st.Speculation == nil || st.Speculation.Confirmed != 1 || st.Invalidation == nil || st.Invalidation.EvidenceCovered != 1 {
+		t.Fatalf("%v %+v %+v %+v", err, st.Speculation, st.Invalidation, st.Nodes["app-svc"])
 	}
 }

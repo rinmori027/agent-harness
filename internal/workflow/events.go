@@ -153,6 +153,7 @@ type NodeGateReportedPayload struct {
 // If DownstreamImpacts are provided (e.g. an AgentManaged library produced a new
 // artifact), verified downstreams automatically transition to reverify_required.
 type NodeVerifiedPayload struct {
+	ConfirmationImpacts []*ImpactSummary          `json:"confirmation_impacts,omitempty"`
 	EvidenceKind        string                    `json:"evidence_kind,omitempty"`
 	BehaviorEvidenceRef string                    `json:"behavior_evidence_ref,omitempty"`
 	RepoID              string                    `json:"repo_id"`
@@ -344,6 +345,7 @@ type UnitStartedPayload struct {
 
 // UnitMemberOutcome is one member's terminal result inside UnitCompletedPayload.
 type UnitMemberOutcome struct {
+	ConfirmationImpacts []*ImpactSummary          `json:"confirmation_impacts,omitempty"`
 	EvidenceKind        string                    `json:"evidence_kind,omitempty"`
 	BehaviorEvidenceRef string                    `json:"behavior_evidence_ref,omitempty"`
 	RepoID              string                    `json:"repo_id"`

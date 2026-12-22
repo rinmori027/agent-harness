@@ -280,6 +280,9 @@ func Apply(prev State, ev Event) (State, []Effect, error) {
 		if err := checkNodeTerminal(node, p.Attempt, "verify"); err != nil {
 			return prev, nil, err
 		}
+		if err := recordConfirmationImpacts(&next, node, p.ConfirmationImpacts); err != nil {
+			return prev, nil, err
+		}
 		if err := applyVerified(&next, node, p.ArtifactID, p.APIDigest, p.DownstreamImpacts, p.FixedExamples, p.RiskTier, p.EvidenceBundleRef); err != nil {
 			return prev, nil, err
 		}
@@ -1223,4 +1226,21 @@ func abortInFlightRelease(s *State, reason string) {
 	}
 	maps.DeleteFunc(s.Release.PassedNodes, func(string, bool) bool { return true })
 	maps.DeleteFunc(s.Release.ReleasedArtifacts, func(string, string) bool { return true })
+}
+
+func recordConfirmationImpacts(s *State, n *NodeState, impacts []*ImpactSummary) error {
+	for _, imp := range impacts {
+		if imp == nil {
+			return fmt.Errorf("%w: missing confirmation impact", ErrInvalidTransition)
+		}
+		id := imp.UpstreamRepoID
+		pin, ok := n.SpecBasis[id]
+		up := s.Nodes[id]
+		if !ok || !isFinal(up) || pin.ArtifactID == up.ActiveArtifactID || imp.UpstreamArtifactID != up.ActiveArtifactID {
+			return fmt.Errorf("%w: invalid confirmation impact for %s", ErrInvalidTransition, id)
+		}
+		countGrade(s, imp.Grade)
+		n.PendingImpact = mergeImpact(n.PendingImpact, imp)
+	}
+	return nil
 }

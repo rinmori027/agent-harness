@@ -32,9 +32,7 @@ import (
 //
 //	none     -> nothing reachable changed: early cutoff (re-pin, no gates)
 //	api      -> only reachable TYPE declarations changed: gates
-//	behavior -> reachable executable behavior changed: gates + evidence that
-//	            D's tests executed every changed function (or, for a changed
-//	            value, one function that uses it): coverage, not just green
+//	behavior -> reachable executable behavior changed: gates + configured coverage or replay evidence
 //	unknown  -> analysis failed: gates + human review (fail-closed)
 //
 // U_old is what D was built against: its pin (verified D) or the interface it
@@ -88,11 +86,42 @@ func (c *Coordinator) needsGradedImpacts(upstreamID string) bool {
 // computeGradedImpacts grades every downstream of upstreamID that was built
 // against an earlier artifact of it (see the file comment).
 func (c *Coordinator) computeGradedImpacts(ctx context.Context, upstreamID, newArtID, newDir string) map[string]*workflow.ImpactSummary {
+	return c.gradeSnapshot(ctx, c.State(), upstreamID, newArtID, newDir, "")
+}
+
+// A publisher may finish while a speculative downstream is still editing.
+// Grade that revision once the downstream has a concrete candidate in CAS.
+func (c *Coordinator) confirmationImpacts(ctx context.Context, id, art string) []*workflow.ImpactSummary {
+	if !c.gradedEnabled() {
+		return nil
+	}
+	cur := c.State()
+	n := cur.Nodes[id]
+	if len(n.SpecBasis) == 0 {
+		return nil
+	}
+	n.ActiveArtifactID, n.Status = art, workflow.StatusProvisional
+	var out []*workflow.ImpactSummary
+	for _, up := range sortedKeys(n.SpecBasis) {
+		u := cur.Nodes[up]
+		if u.Status != workflow.StatusVerified && u.Status != workflow.StatusReadyToMerge || n.SpecBasis[up].ArtifactID == u.ActiveArtifactID {
+			continue
+		}
+		if imp := c.gradeSnapshot(ctx, cur, up, u.ActiveArtifactID, "", id)[id]; imp != nil {
+			out = append(out, imp)
+		}
+	}
+	return out
+}
+
+func (c *Coordinator) gradeSnapshot(ctx context.Context, cur workflow.State, upstreamID, newArtID, newDir, only string) map[string]*workflow.ImpactSummary {
 	start := time.Now()
 	defer func() { c.recordImpactAnalysisDuration(time.Since(start)) }()
-	cur := c.State()
 	bases := map[string][]string{} // basis artifact -> downstreams
 	for _, id := range c.transitiveAgentDownstreams(upstreamID) {
+		if only != "" && id != only {
+			continue
+		}
 		if b := gradedBasis(cur.Nodes[id], upstreamID); b != "" && b != newArtID {
 			bases[b] = append(bases[b], id)
 		}
@@ -146,6 +175,10 @@ func (c *Coordinator) computeGradedImpacts(ctx context.Context, upstreamID, newA
 			specs = append(specs, graph.RepoSpec{ID: id, Dir: d})
 		}
 		return specs
+	}
+	if only != "" {
+		// Late confirmations use the final artifact restored from the snapshot.
+		newDir = dirs[upstreamID]
 	}
 	newSpecs := specsWith(newDir)
 	upModule, err := graph.ModulePath(newDir)

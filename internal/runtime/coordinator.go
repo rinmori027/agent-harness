@@ -944,6 +944,7 @@ func (c *Coordinator) commitUnitOutcome(ctx context.Context, unitID string, atte
 			FixedExamples: o.FixedExamples, RiskTier: o.RiskTier, EvidenceBundleRef: o.EvidenceBundleRef,
 		}
 		if o.Status == workflow.StatusVerified {
+			mo.ConfirmationImpacts = c.confirmationImpacts(ctx, id, o.ArtifactID)
 			mo.DownstreamImpacts = c.downstreamImpactsFor(ctx, id, o.ArtifactID)
 		}
 		members = append(members, mo)
@@ -955,7 +956,8 @@ func (c *Coordinator) commitNodeOutcome(ctx context.Context, repoID string, atte
 	switch out.Status {
 	case workflow.StatusVerified:
 		return c.appendEvent(ctx, workflow.EventNodeVerified, workflow.NodeVerifiedPayload{
-			EvidenceKind: out.EvidenceKind, BehaviorEvidenceRef: out.BehaviorEvidenceRef,
+			ConfirmationImpacts: c.confirmationImpacts(ctx, repoID, out.ArtifactID),
+			EvidenceKind:        out.EvidenceKind, BehaviorEvidenceRef: out.BehaviorEvidenceRef,
 			RepoID:            repoID,
 			Attempt:           attempt,
 			ArtifactID:        out.ArtifactID,

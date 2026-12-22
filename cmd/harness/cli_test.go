@@ -11,6 +11,7 @@ import (
 	"github.com/secacy/agent-harness/internal/runtime"
 	"github.com/secacy/agent-harness/internal/workflow"
 	"github.com/secacy/agent-harness/scenarios/multirepo"
+	"github.com/secacy/agent-harness/scenarios/verification"
 )
 
 func TestCLI_AnalyzeStatusCancelAndHelp(t *testing.T) {
@@ -63,5 +64,76 @@ func TestCLI_AnalyzeStatusCancelAndHelp(t *testing.T) {
 	}
 	if err := runCLI(ctx, []string{"status", "--state", stateDir, "--json"}); err != nil {
 		t.Fatalf("status: %v", err)
+	}
+}
+
+func TestCLI_VerificationSpecAuditReviewAndTriage(t *testing.T) {
+	ctx := context.Background()
+
+	// 1. harness spec render & approve on a copy of T02 changespec.
+	srcSpec, err := verification.TaskSpecPath("T02_billing_mandatory_tenant_header")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rawSpec, err := os.ReadFile(srcSpec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	copySpec := filepath.Join(t.TempDir(), "changespec.json")
+	if err := os.WriteFile(copySpec, rawSpec, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := runCLI(ctx, []string{"spec", "render", "--changespec", copySpec}); err != nil {
+		t.Fatalf("spec render: %v", err)
+	}
+	if err := runCLI(ctx, []string{"spec", "approve", "--changespec", copySpec, "--by", "reviewer-1"}); err != nil {
+		t.Fatalf("spec approve: %v", err)
+	}
+
+	// 2. harness review --show-evidence & harness audit list/record on a bootstrapped ChangeSet.
+	ws, err := multirepo.MaterializeBaseline(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	stateDir := filepath.Join(t.TempDir(), "state")
+	csSpec := runtime.ChangeSetSpec{
+		ID:       "cs-cli-ver",
+		StateDir: stateDir,
+		Repos: []runtime.RepoSource{
+			{ID: multirepo.RepoIDL, Kind: workflow.KindExternal, Dir: ws.Repos[multirepo.RepoIDL]},
+			{ID: multirepo.RepoSDK, Kind: workflow.KindAgentManaged, Dir: ws.Repos[multirepo.RepoSDK]},
+		},
+	}
+	csPath := filepath.Join(t.TempDir(), "cs.json")
+	rawCS, _ := json.MarshalIndent(csSpec, "", "  ")
+	if err := os.WriteFile(csPath, rawCS, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	coord, err := runtime.Open(ctx, csSpec, runtime.Options{Backend: execution.Local{}, SkipCacheWarm: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := coord.MaybeSampleAudit(ctx, multirepo.RepoSDK, "art-sdk-demo", runtime.RiskLow, 1.0, 1); err != nil {
+		t.Fatal(err)
+	}
+	_ = coord.Close()
+
+	if err := runCLI(ctx, []string{"review", "--spec", csPath, "--repo", multirepo.RepoSDK, "--show-evidence"}); err != nil {
+		t.Fatalf("review --show-evidence: %v", err)
+	}
+	if err := runCLI(ctx, []string{"audit", "list", "--spec", csPath}); err != nil {
+		t.Fatalf("audit list: %v", err)
+	}
+	if err := runCLI(ctx, []string{"audit", "record", "--spec", csPath, "--repo", multirepo.RepoSDK, "--pass", "--auditor", "alice", "--note", "verified clean"}); err != nil {
+		t.Fatalf("audit record: %v", err)
+	}
+
+	// 3. harness eval --triage
+	triageOut := filepath.Join(t.TempDir(), "triage")
+	if err := runCLI(ctx, []string{"eval", "--triage", "--out", triageOut, "--unsafe-local"}); err != nil {
+		t.Fatalf("eval --triage: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(triageOut, "triage_calibration.md")); err != nil {
+		t.Fatalf("missing triage_calibration.md: %v", err)
 	}
 }

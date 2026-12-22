@@ -1,0 +1,12 @@
+{
+  "id": "T01_sem_04_order_wrong_retryable_flag",
+  "task_id": "T01_tenant_context_upgrade",
+  "category": "semantic",
+  "subcategory": "wrong_error_code",
+  "target_repo": "order-svc",
+  "location": "order-svc/internal/order/service.go:CreateOrder",
+  "why_wrong": "order-svc constructs CodeInvalidArgument RPCError with Retryable=true instead of false",
+  "expected_detectors": [
+    "spec_delta"
+  ]
+}

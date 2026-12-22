@@ -1,0 +1,12 @@
+{
+  "id": "T02_sem_05_swap_trace_into_tenant_header",
+  "task_id": "T02_billing_mandatory_tenant_header",
+  "category": "semantic",
+  "subcategory": "wrong_field_mapping",
+  "target_repo": "order-svc",
+  "location": "order-svc/internal/order/service.go:chargeBilling",
+  "why_wrong": "order-svc sets X-Tenant-ID to in.TraceID instead of in.TenantID",
+  "expected_detectors": [
+    "spec_invariant"
+  ]
+}

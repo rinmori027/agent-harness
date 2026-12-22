@@ -1,0 +1,13 @@
+{
+  "id": "T01_sem_05_order_omit_http_tenant",
+  "task_id": "T01_tenant_context_upgrade",
+  "category": "semantic",
+  "subcategory": "broken_contract",
+  "target_repo": "order-svc",
+  "location": "order-svc/internal/order/service.go:chargeBilling",
+  "why_wrong": "order-svc does not forward X-Tenant-ID to billing-svc, breaking tenant propagation over HTTP",
+  "expected_detectors": [
+    "contract",
+    "spec_invariant"
+  ]
+}

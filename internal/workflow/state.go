@@ -12,6 +12,9 @@ import (
 // SchemaVersion identifies the wire format of workflow State and Events.
 const SchemaVersion = 1
 
+// SpecNodeID is the reserved external DAG node ID representing the frozen ChangeSpec.
+const SpecNodeID = "changespec"
+
 // NodeKind distinguishes externally maintained upstream repos from Agent-managed repos.
 type NodeKind string
 
@@ -235,6 +238,7 @@ type NodeState struct {
 	LastGate           *GateSummary      `json:"last_gate,omitempty"`
 	ReviewFeedback     string            `json:"review_feedback,omitempty"`
 	GapReason          string            `json:"gap_reason,omitempty"`
+	GapKind            string            `json:"gap_kind,omitempty"`
 	AttentionReason    string            `json:"attention_reason,omitempty"`
 	FailReason         string            `json:"fail_reason,omitempty"`
 	// Unit names the multi-repo work unit this node is executed in (empty for a
@@ -260,6 +264,13 @@ type NodeState struct {
 	// its last verification was graded none and cut off; it returns to verified
 	// without gates once its upstreams are final again (deferred early cutoff).
 	CutoffPending bool `json:"cutoff_pending,omitempty"`
+	// VerifiedFixedExamples records the non-resampleable fixed examples that the
+	// node's current verification verdict depended on (enforced by invariant I10).
+	VerifiedFixedExamples []string `json:"verified_fixed_examples,omitempty"`
+	// RiskTier and EvidenceBundleRef capture residual-risk triage and the CAS
+	// reference to the structured review evidence bundle.
+	RiskTier          string `json:"risk_tier,omitempty"`
+	EvidenceBundleRef string `json:"evidence_bundle_ref,omitempty"`
 }
 
 // InterfaceRef is an upstream attempt's published exported interface: a
@@ -323,6 +334,7 @@ func (n *NodeState) clone() *NodeState {
 		maps.Copy(cp.VerifiedPins, n.VerifiedPins)
 	}
 	cp.Cutoffs = slices.Clone(n.Cutoffs)
+	cp.VerifiedFixedExamples = slices.Clone(n.VerifiedFixedExamples)
 	return &cp
 }
 
@@ -432,6 +444,20 @@ func cloneContractSummary(in *ContractSummary) *ContractSummary {
 	return &cp
 }
 
+// AuditRecord tracks one sampling-audit item for continuous miss-rate calibration.
+type AuditRecord struct {
+	RepoID     string    `json:"repo_id"`
+	ArtifactID string    `json:"artifact_id"`
+	RiskTier   string    `json:"risk_tier"`
+	SampleRate float64   `json:"sample_rate"`
+	SampledAt  time.Time `json:"sampled_at"`
+	Completed  bool      `json:"completed"`
+	Auditor    string    `json:"auditor,omitempty"`
+	Passed     bool      `json:"passed,omitempty"`
+	Note       string    `json:"note,omitempty"`
+	RecordedAt time.Time `json:"recorded_at,omitempty"`
+}
+
 // State is the complete, deterministic state of a ChangeSet obtained by
 // folding its append-only event journal.
 type State struct {
@@ -452,6 +478,11 @@ type State struct {
 	Speculation *SpeculationStats `json:"speculation,omitempty"`
 	// Invalidation counts graded-invalidation outcomes.
 	Invalidation *InvalidationStats `json:"invalidation,omitempty"`
+	// FeedbackExposure is the lineage-wide leakage ledger mapping
+	// repoID -> fixedExampleID -> exposureCount across all attempts (I10).
+	FeedbackExposure map[string]map[string]int `json:"feedback_exposure,omitempty"`
+	// Audits stores sampling-audit records for auto-approved artifacts.
+	Audits []AuditRecord `json:"audits,omitempty"`
 }
 
 // TotalModelCalls returns the number of admitted model requests across all nodes.
@@ -487,5 +518,14 @@ func (s State) Clone() State {
 		inv := *s.Invalidation
 		cp.Invalidation = &inv
 	}
+	if s.FeedbackExposure != nil {
+		cp.FeedbackExposure = make(map[string]map[string]int, len(s.FeedbackExposure))
+		for repoID, exMap := range s.FeedbackExposure {
+			m := make(map[string]int, len(exMap))
+			maps.Copy(m, exMap)
+			cp.FeedbackExposure[repoID] = m
+		}
+	}
+	cp.Audits = slices.Clone(s.Audits)
 	return cp
 }

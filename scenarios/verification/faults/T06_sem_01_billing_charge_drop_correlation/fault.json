@@ -1,0 +1,13 @@
+{
+  "id": "T06_sem_01_billing_charge_drop_correlation",
+  "task_id": "T06_idl_rename_trace_to_correlation_id",
+  "category": "semantic",
+  "subcategory": "missing_propagation",
+  "target_repo": "billing-svc",
+  "location": "billing-svc/internal/billing/service.go:Charge",
+  "why_wrong": "billing-svc Charge leaves RequestContext.CorrelationID empty instead of propagating in.TraceID",
+  "expected_detectors": [
+    "spec_preserve",
+    "spec_invariant"
+  ]
+}

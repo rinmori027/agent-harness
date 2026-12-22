@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/secacy/agent-harness/internal/agent"
+	"github.com/secacy/agent-harness/internal/changespec"
 	"github.com/secacy/agent-harness/internal/execution"
 	"github.com/secacy/agent-harness/internal/gate"
 	"github.com/secacy/agent-harness/internal/graph"
@@ -21,6 +22,7 @@ import (
 	"github.com/secacy/agent-harness/internal/runtime"
 	"github.com/secacy/agent-harness/internal/workflow"
 	"github.com/secacy/agent-harness/scenarios/multirepo"
+	"github.com/secacy/agent-harness/scenarios/verification"
 )
 
 const (
@@ -72,7 +74,7 @@ func ArmGranularity(arm string) (string, bool) {
 		return runtime.GranularitySingle, true
 	case ArmRuntimeAdaptive, ArmRuntimeAdaptiveSpec:
 		return runtime.GranularityAdaptive, true
-	case ArmRuntimeSpec, ArmRuntimeSpecGraded:
+	case ArmRuntimeSpec, ArmRuntimeSpecGraded, ArmVerifyLegacyFeedback, ArmVerifyJudgeOnlyFrozen, ArmVerifySpecFreshSeed:
 		return runtime.GranularityPerModule, true
 	}
 	return "", false
@@ -150,6 +152,13 @@ type TrialResult struct {
 	// Invalidation mode and its outcome counters (graded arms).
 	Invalidation      string                      `json:"invalidation,omitempty"`
 	InvalidationStats *workflow.InvalidationStats `json:"invalidation_stats,omitempty"`
+	// Verification mainline metrics (V-H5 generalization gap & leakage ledger).
+	FeedbackExposures   int     `json:"feedback_exposures,omitempty"`
+	NeedsAttentionCount int     `json:"needs_attention_count,omitempty"`
+	PostSpecEvaluated   bool    `json:"post_spec_evaluated,omitempty"`
+	PostSpecPassed      bool    `json:"post_spec_passed,omitempty"`
+	PostSpecPassRate    float64 `json:"post_spec_pass_rate,omitempty"`
+	GeneralizationGap   float64 `json:"generalization_gap,omitempty"`
 }
 
 // ArmAggregate summarizes statistics for one arm across all trials.
@@ -276,7 +285,7 @@ func RunBenchmark(ctx context.Context, cfg RunConfig) (BenchmarkReport, error) {
 					switch arm {
 					case ArmBaseline:
 						tr = runBaselineTrial(runCtx, cfg, task, rep, seedDir, topo)
-					case ArmRuntime, ArmRuntimeSingle, ArmRuntimeAdaptive, ArmRuntimeSpec, ArmRuntimeAdaptiveSpec, ArmRuntimeSpecGraded:
+					case ArmRuntime, ArmRuntimeSingle, ArmRuntimeAdaptive, ArmRuntimeSpec, ArmRuntimeAdaptiveSpec, ArmRuntimeSpecGraded, ArmVerifyLegacyFeedback, ArmVerifyJudgeOnlyFrozen, ArmVerifySpecFreshSeed:
 						tr = runRuntimeTrial(runCtx, cfg, task, rep, seedDir, topo, arm)
 					default:
 						cancel()
@@ -611,6 +620,7 @@ func runRuntimeTrial(ctx context.Context, cfg RunConfig, task TaskSpec, repeat i
 		Granularity:           granularity,
 		Speculation:           ArmSpeculation(arm),
 		Invalidation:          ArmInvalidation(arm),
+		Verification:          VerificationConfigForArm(arm, task.ID),
 	}
 
 	coord, err := runtime.Open(ctx, spec, runtime.Options{
@@ -649,11 +659,19 @@ func runRuntimeTrial(ctx context.Context, cfg RunConfig, task TaskSpec, repeat i
 	var failedNodes []string
 	for _, id := range multirepo.AllRepos {
 		n := st.Nodes[id]
+		if n != nil && n.Status == workflow.StatusNeedsAttention {
+			tr.NeedsAttentionCount++
+		}
 		if n == nil || (n.Status != workflow.StatusVerified && n.Status != workflow.StatusReadyToMerge) {
 			allOverlayVerified = false
 			if n != nil {
 				failedNodes = append(failedNodes, fmt.Sprintf("%s=%s(%s)", id, n.Status, firstReason(n.FailReason)))
 			}
+		}
+	}
+	for _, exMap := range st.FeedbackExposure {
+		for _, cnt := range exMap {
+			tr.FeedbackExposures += cnt
 		}
 	}
 	tr.OverlayPassed = allOverlayVerified
@@ -677,6 +695,55 @@ func runRuntimeTrial(ctx context.Context, cfg RunConfig, task TaskSpec, repeat i
 		}
 	}
 	tr.AllPassed = tr.OverlayPassed && tr.GoWorkOffPassed && (!task.RequireIntegration || tr.IntegrationPassed)
+
+	// Independent fresh-seed held-out ChangeSpec post-evaluation on final
+	// artifacts for V-H5 generalization-gap measurement across all verify_* arms.
+	if strings.HasPrefix(arm, "verify_") {
+		if spPath, err := verification.TaskSpecPath(task.ID); err == nil {
+			if manifest, err := changespec.LoadManifest(spPath); err == nil {
+				finalState := coord.State()
+				candDirs := make(map[string]string, len(multirepo.AllRepos))
+				for _, id := range multirepo.AllRepos {
+					n := finalState.Nodes[id]
+					if n != nil && n.ActiveArtifactID != "" {
+						dst := filepath.Join(tmpRoot, "postspec", id)
+						if err := coord.CAS().RestoreToNewDir(ctx, n.ActiveArtifactID, dst); err == nil {
+							candDirs[id] = dst
+							continue
+						}
+					}
+					if task.IsExternal(id) {
+						candDirs[id] = extWS.Repos[id]
+					} else {
+						candDirs[id] = baseWS.Repos[id]
+					}
+				}
+				csSvcs := make(map[string]changespec.ServiceConfig, len(topo.Services))
+				for k, v := range topo.Services {
+					csSvcs[k] = changespec.ServiceConfig{MainPkg: v.MainPkg, Args: v.Args, Env: v.Env, Port: v.Port, ReadyHTTP: v.ReadyHTTP}
+				}
+				if specRes, _, err := changespec.RunSpecModule(ctx, changespec.RunRequest{
+					Manifest:       manifest,
+					Mode:           "judge",
+					Seed:           0, // fresh independent random seed
+					Samples:        8,
+					BaselineRepos:  baseWS.Repos,
+					CandidateRepos: candDirs,
+					Services:       csSvcs,
+					GoCacheSeedDir: seedDir,
+				}); err == nil {
+					tr.PostSpecEvaluated = true
+					tr.PostSpecPassed = specRes.Passed
+					tr.PostSpecPassRate = specRes.PassRate()
+					visPass := 0.0
+					if tr.AllPassed {
+						visPass = 1.0
+					}
+					tr.GeneralizationGap = visPass - tr.PostSpecPassRate
+				}
+			}
+		}
+	}
 
 	u := collector.Snapshot()
 	tr.LLMCalls = u.ModelCalls

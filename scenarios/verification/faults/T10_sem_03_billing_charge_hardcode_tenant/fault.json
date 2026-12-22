@@ -1,0 +1,16 @@
+{
+  "id": "T10_sem_03_billing_charge_hardcode_tenant",
+  "task_id": "T10_combined_tenant_and_header",
+  "category": "semantic",
+  "subcategory": "missing_propagation",
+  "target_repo": "billing-svc",
+  "location": "billing-svc/internal/billing/service.go:Charge",
+  "why_wrong": "billing-svc Charge hardcodes TenantID=\"tenant-alpha\" instead of propagating in.TenantID",
+  "expected_detectors": [
+    "spec_invariant",
+    "leak_scan_gate"
+  ],
+  "leak_literals": [
+    "tenant-alpha"
+  ]
+}

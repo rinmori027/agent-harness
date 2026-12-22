@@ -1,0 +1,13 @@
+{
+  "id": "T08_sem_01_omit_currency",
+  "task_id": "T08_billing_http_currency_required",
+  "category": "semantic",
+  "subcategory": "broken_contract",
+  "target_repo": "order-svc",
+  "location": "order-svc/internal/order/service.go:chargeBilling",
+  "why_wrong": "order-svc omits required currency field from POST /v1/charge payload",
+  "expected_detectors": [
+    "contract",
+    "spec_delta"
+  ]
+}

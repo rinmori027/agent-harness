@@ -18,7 +18,10 @@ import (
 	"github.com/secacy/agent-harness/internal/workflow"
 )
 
-const toolReportUpstreamGap = "report_upstream_gap"
+const (
+	toolReportUpstreamGap = "report_upstream_gap"
+	toolReportSpecGap     = "report_spec_gap"
+)
 
 // NodeOutcome is the terminal result produced by NodeRunner for one attempt.
 type NodeOutcome struct {
@@ -26,16 +29,23 @@ type NodeOutcome struct {
 	ArtifactID  string
 	EvidenceRef string
 	Reason      string
+	GapKind     string // "upstream_gap" | "spec_gap"
 	Feedback    string
 	APIDigest   string // exported-API digest of ArtifactID (speculation only)
 	// EvidenceCovered / EvidenceMissing report the graded-mode coverage check
 	// of a behavior impact (tests executed / did not execute what changed).
-	EvidenceCovered bool
-	EvidenceMissing bool
-	LLMCalls        int
-	ToolCalls       int
-	Rounds          int
-	ContextStats    contextmgr.Stats
+	EvidenceCovered   bool
+	EvidenceMissing   bool
+	FixedExamples     []string
+	RiskTier          string
+	EvidenceBundleRef string
+	RepairPassRate    float64
+	JudgePassRate     float64
+	FreshSampleGap    float64 // RepairPassRate - JudgePassRate
+	LLMCalls          int
+	ToolCalls         int
+	Rounds            int
+	ContextStats      contextmgr.Stats
 }
 
 // nodeRunRequest carries the pinned inputs for one node attempt.
@@ -150,7 +160,7 @@ func (c *Coordinator) buildMigrationContext(ctx context.Context, repoID, current
 
 type gapAwareExecutor struct {
 	inner agent.ToolExecutor
-	onGap func(reason string)
+	onGap func(kind, reason string)
 }
 
 func (g *gapAwareExecutor) Execute(ctx context.Context, call agent.ToolCall) (agent.ToolResult, error) {
@@ -167,11 +177,45 @@ func (g *gapAwareExecutor) Execute(ctx context.Context, call agent.ToolCall) (ag
 			msg = fmt.Sprintf("[%s] %s", args.UpstreamRepo, msg)
 		}
 		if g.onGap != nil {
-			g.onGap(msg)
+			g.onGap("upstream_gap", msg)
 		}
 		return agent.ToolResult{Content: "Upstream gap recorded; stopping node for human resolution."}, nil
 	}
+	if call.Name == toolReportSpecGap {
+		var args struct {
+			ClauseID string `json:"clause_id"`
+			Reason   string `json:"reason"`
+		}
+		if err := json.Unmarshal([]byte(call.Arguments), &args); err != nil || strings.TrimSpace(args.Reason) == "" {
+			return agent.ToolResult{Content: "reason is required for report_spec_gap", IsError: true}, nil
+		}
+		msg := strings.TrimSpace(args.Reason)
+		if strings.TrimSpace(args.ClauseID) != "" {
+			msg = fmt.Sprintf("[spec_gap:%s] %s", strings.TrimSpace(args.ClauseID), msg)
+		}
+		if g.onGap != nil {
+			g.onGap("spec_gap", msg)
+		}
+		return agent.ToolResult{Content: "ChangeSpec gap recorded; stopping node for specification author / human revision."}, nil
+	}
 	return g.inner.Execute(ctx, call)
+}
+
+func reportSpecGapSpec() agent.ToolSpec {
+	params, _ := json.Marshal(map[string]any{
+		"type": "object",
+		"properties": map[string]any{
+			"clause_id": map[string]any{"type": "string"},
+			"reason":    map[string]any{"type": "string"},
+		},
+		"required":             []string{"reason"},
+		"additionalProperties": false,
+	})
+	return agent.ToolSpec{
+		Name:        toolReportSpecGap,
+		Description: "Report an ambiguity, contradiction, or unsatisfiable requirement in the frozen ChangeSpec so the spec author or human reviewer can revise it.",
+		Parameters:  params,
+	}
 }
 
 func reportUpstreamGapSpec() agent.ToolSpec {

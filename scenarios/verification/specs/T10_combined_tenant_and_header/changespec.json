@@ -1,0 +1,55 @@
+{
+  "version": 1,
+  "id": "spec-T10-combined-tenant-and-header",
+  "task_id": "T10_combined_tenant_and_header",
+  "summary": "Combined TenantContext migration across platform-sdk/billing-svc/order-svc plus mandatory X-Tenant-ID HTTP 400 enforcement on billing-svc and header forwarding on order-svc.",
+  "module_dir": "../specrunner",
+  "approved": true,
+  "approved_by": "handwritten-baseline",
+  "clauses": [
+    {
+      "id": "T10_inv_rpc_tenant",
+      "kind": "invariant",
+      "boundary": "platform-sdk client.Client / billing-svc / order-svc RPC TenantContext",
+      "summary": "All RPC calls across SDK, billing, and order propagate input TenantID and TraceID into TenantContext and reject empty TenantID.",
+      "generator": "gen_random_tenant_requests",
+      "check": "check_rpc_tenant_invariant",
+      "scope": ["platform-sdk", "billing-svc", "order-svc"],
+      "samples": 8,
+      "example_view": "Any tenant T flows end-to-end into inventory.Reserve and ledger.Charge/StreamBatch TenantContext"
+    },
+    {
+      "id": "T10_delta_billing_requires_tenant_header",
+      "kind": "delta",
+      "boundary": "billing-svc POST /v1/charge",
+      "summary": "Any valid JSON charge request missing X-Tenant-ID header is rejected with HTTP 400 Bad Request.",
+      "generator": "gen_charge_without_tenant",
+      "check": "check_billing_rejects_missing_tenant",
+      "scope": ["billing-svc"],
+      "samples": 6,
+      "example_view": "POST /v1/charge without X-Tenant-ID -> HTTP 400 (not 200 and not 401)"
+    },
+    {
+      "id": "T10_inv_http_tenant_forwarded",
+      "kind": "invariant",
+      "boundary": "order-svc POST /v1/orders -> billing-svc POST /v1/charge",
+      "summary": "order-svc forwards X-Tenant-ID: T matching input TenantID on every downstream call to billing-svc.",
+      "generator": "gen_random_orders",
+      "check": "check_http_tenant_forwarded",
+      "scope": ["order-svc", "billing-svc"],
+      "samples": 8,
+      "example_view": "POST /v1/orders {TenantID:'ten-11'} -> recorded POST /v1/charge carries X-Tenant-ID: ten-11"
+    },
+    {
+      "id": "T10_preserve_http_trace_receipt",
+      "kind": "preserve",
+      "boundary": "order-svc POST /v1/orders -> billing-svc POST /v1/charge",
+      "summary": "X-Trace-ID, invoice_id, amount_cent, and billing_receipt remain preserved.",
+      "generator": "gen_random_orders",
+      "check": "check_http_trace_and_amount_preserved",
+      "scope": ["order-svc", "billing-svc"],
+      "samples": 6,
+      "example_view": "Billing receipt returned by order-svc equals billing-svc response receipt; X-Trace-ID preserved"
+    }
+  ]
+}

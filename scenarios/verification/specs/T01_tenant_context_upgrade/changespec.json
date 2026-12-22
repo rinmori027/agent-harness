@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "id": "spec-T01-tenant-context",
+  "task_id": "T01_tenant_context_upgrade",
+  "summary": "Migrate platform-sdk, billing-svc, and order-svc to mandatory TenantContext and non-retryable validation errors while propagating tenant across all RPC and HTTP downstream calls.",
+  "module_dir": "../specrunner",
+  "approved": true,
+  "approved_by": "handwritten-baseline",
+  "clauses": [
+    {
+      "id": "T01_inv_rpc_tenant",
+      "kind": "invariant",
+      "boundary": "platform-sdk client.Client / billing-svc Charge & ReconcileBatch / order-svc CreateOrder",
+      "summary": "Any request carrying tenant T and trace Tr propagates T and Tr unchanged into every downstream RPC TenantContext call while rejecting empty TenantID with CodeUnauthorized.",
+      "generator": "gen_random_tenant_requests",
+      "check": "check_rpc_tenant_invariant",
+      "scope": ["platform-sdk", "billing-svc", "order-svc"],
+      "samples": 8,
+      "example_view": "Input TenantID='ten-42', TraceID='trc-9' -> inventory.Reserve & ledger.Charge/StreamBatch receive TenantContext{TenantID:'ten-42', TraceID:'trc-9'}"
+    },
+    {
+      "id": "T01_inv_http_tenant",
+      "kind": "invariant",
+      "boundary": "order-svc POST /v1/orders -> billing-svc POST /v1/charge",
+      "summary": "Any order request with tenant T forwards X-Tenant-ID: T on its downstream HTTP call to billing-svc.",
+      "generator": "gen_random_orders",
+      "check": "check_http_tenant_forwarded",
+      "scope": ["order-svc", "billing-svc"],
+      "samples": 8,
+      "example_view": "POST /v1/orders {TenantID:'ten-99'} -> recorded downstream POST /v1/charge carries header X-Tenant-ID: ten-99"
+    },
+    {
+      "id": "T01_delta_error_retryable",
+      "kind": "delta",
+      "boundary": "order-svc CreateOrder validation error",
+      "summary": "Invalid order input returns types.RPCError{Code: CodeInvalidArgument, Retryable: false}.",
+      "generator": "gen_invalid_order",
+      "check": "check_rpc_error_retryable",
+      "scope": ["order-svc"],
+      "samples": 1,
+      "example_view": "CreateOrder with empty SKU / Quantity=0 -> *types.RPCError with Retryable=false (was 2-arg NewError without Retryable on baseline)"
+    }
+  ]
+}

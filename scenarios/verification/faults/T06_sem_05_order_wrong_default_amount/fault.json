@@ -1,0 +1,12 @@
+{
+  "id": "T06_sem_05_order_wrong_default_amount",
+  "task_id": "T06_idl_rename_trace_to_correlation_id",
+  "category": "semantic",
+  "subcategory": "wrong_default",
+  "target_repo": "order-svc",
+  "location": "order-svc/internal/order/service.go:CreateOrder",
+  "why_wrong": "order-svc alters default amount calculation from Quantity*100 to Quantity*10 during pure rename migration",
+  "expected_detectors": [
+    "spec_preserve"
+  ]
+}

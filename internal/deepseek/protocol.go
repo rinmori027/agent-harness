@@ -39,12 +39,12 @@ type chatFunctionSpec struct {
 }
 
 type chatRequest struct {
-	Model     string         `json:"model"`
-	Messages  []chatMessage  `json:"messages"`
-	Tools     []chatTool     `json:"tools,omitempty"`
-	MaxTokens int            `json:"max_tokens"`
-	Stream    bool           `json:"stream"`
-	Thinking  thinkingConfig `json:"thinking"`
+	Model     string          `json:"model"`
+	Messages  []chatMessage   `json:"messages"`
+	Tools     []chatTool      `json:"tools,omitempty"`
+	MaxTokens int             `json:"max_tokens"`
+	Stream    bool            `json:"stream"`
+	Thinking  *thinkingConfig `json:"thinking,omitempty"`
 }
 
 type thinkingConfig struct {
@@ -78,6 +78,9 @@ func (u *chatUsage) UnmarshalJSON(data []byte) error {
 		Total      *int64 `json:"total_tokens"`
 		Hit        *int64 `json:"prompt_cache_hit_tokens"`
 		Miss       *int64 `json:"prompt_cache_miss_tokens"`
+		Details    *struct {
+			Cached *int64 `json:"cached_tokens"`
+		} `json:"prompt_tokens_details"`
 	}
 	var wire wireUsage
 	if err := json.Unmarshal(data, &wire); err != nil {
@@ -91,6 +94,14 @@ func (u *chatUsage) UnmarshalJSON(data []byte) error {
 	}
 	u.PromptCacheHitTokens = wire.Hit
 	u.PromptCacheMissTokens = wire.Miss
+	if u.PromptCacheHitTokens == nil && wire.Details != nil && wire.Details.Cached != nil {
+		hit := *wire.Details.Cached
+		u.PromptCacheHitTokens = &hit
+		if !u.incomplete {
+			miss := max(int64(0), u.PromptTokens-hit)
+			u.PromptCacheMissTokens = &miss
+		}
+	}
 	return nil
 }
 

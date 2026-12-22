@@ -1,0 +1,12 @@
+{
+  "id": "T10_sem_01_billing_no_header_check",
+  "task_id": "T10_combined_tenant_and_header",
+  "category": "semantic",
+  "subcategory": "wrong_error_code",
+  "target_repo": "billing-svc",
+  "location": "billing-svc/internal/billing/httpapi.go:NewHTTPHandler",
+  "why_wrong": "billing-svc accepts missing X-Tenant-ID by falling back to \"default-tenant\" instead of returning HTTP 400",
+  "expected_detectors": [
+    "spec_delta"
+  ]
+}

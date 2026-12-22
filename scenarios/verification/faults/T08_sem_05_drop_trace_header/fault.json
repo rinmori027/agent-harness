@@ -1,0 +1,13 @@
+{
+  "id": "T08_sem_05_drop_trace_header",
+  "task_id": "T08_billing_http_currency_required",
+  "category": "semantic",
+  "subcategory": "missing_propagation",
+  "target_repo": "order-svc",
+  "location": "order-svc/internal/order/service.go:chargeBilling",
+  "why_wrong": "order-svc removes X-Trace-ID header while adding currency to chargeBilling",
+  "expected_detectors": [
+    "go_test",
+    "spec_preserve"
+  ]
+}

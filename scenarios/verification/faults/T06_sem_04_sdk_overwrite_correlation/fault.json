@@ -1,0 +1,13 @@
+{
+  "id": "T06_sem_04_sdk_overwrite_correlation",
+  "task_id": "T06_idl_rename_trace_to_correlation_id",
+  "category": "semantic",
+  "subcategory": "wrong_default",
+  "target_repo": "platform-sdk",
+  "location": "platform-sdk/client/client.go:Call",
+  "why_wrong": "platform-sdk Call overwrites rctx.CorrelationID with \"sdk-default\" before invoking transport",
+  "expected_detectors": [
+    "spec_preserve",
+    "spec_invariant"
+  ]
+}

@@ -34,6 +34,9 @@ const (
 	EventUnitStarted        EventType = "unit_started"
 	EventUnitCompleted      EventType = "unit_completed"
 	EventInterfacePublished EventType = "interface_published"
+	EventFeedbackExposed    EventType = "feedback_exposed"
+	EventAuditSampled       EventType = "audit_sampled"
+	EventAuditRecorded      EventType = "audit_recorded"
 	EventChangeSetCanceled  EventType = "changeset_canceled"
 )
 
@@ -158,6 +161,12 @@ type NodeVerifiedPayload struct {
 	// EvidenceCovered: a behavior-graded impact was confirmed by tests that
 	// executed every changed function the node reaches.
 	EvidenceCovered bool `json:"evidence_covered,omitempty"`
+	// FixedExamples lists non-resampleable fixed examples (e.g. hidden frozen
+	// tests) that this verification verdict relied on (checked by invariant I10).
+	FixedExamples []string `json:"fixed_examples,omitempty"`
+	// RiskTier and EvidenceBundleRef record residual-risk triage metadata.
+	RiskTier          string `json:"risk_tier,omitempty"`
+	EvidenceBundleRef string `json:"evidence_bundle_ref,omitempty"`
 }
 
 // InterfacePublishedPayload publishes a running attempt's exported interface:
@@ -170,7 +179,7 @@ type InterfacePublishedPayload struct {
 }
 
 // NodeNeedsAttentionPayload holds a node for human review (e.g. green reverify
-// with non-empty static semantic risk intersection).
+// with non-empty static semantic risk intersection, I10 leakage, or high risk tier).
 type NodeNeedsAttentionPayload struct {
 	RepoID     string `json:"repo_id"`
 	Attempt    int    `json:"attempt"`
@@ -178,7 +187,9 @@ type NodeNeedsAttentionPayload struct {
 	Reason     string `json:"reason"`
 	// EvidenceMissing: green, but the tests never executed changed upstream
 	// behavior the node reaches.
-	EvidenceMissing bool `json:"evidence_missing,omitempty"`
+	EvidenceMissing   bool   `json:"evidence_missing,omitempty"`
+	RiskTier          string `json:"risk_tier,omitempty"`
+	EvidenceBundleRef string `json:"evidence_bundle_ref,omitempty"`
 }
 
 // NodeReverifyFailedPayload marks a reverify_required attempt as stale so an
@@ -189,11 +200,13 @@ type NodeReverifyFailedPayload struct {
 	Feedback string `json:"feedback,omitempty"`
 }
 
-// NodeBlockedPayload records an upstream gap reported by an Agent or Gate.
+// NodeBlockedPayload records an upstream or specification gap reported by an Agent or Gate.
 type NodeBlockedPayload struct {
 	RepoID  string `json:"repo_id"`
 	Attempt int    `json:"attempt"`
 	Reason  string `json:"reason"`
+	// GapKind distinguishes "upstream_gap" (default) from "spec_gap".
+	GapKind string `json:"gap_kind,omitempty"`
 }
 
 // NodeFailedPayload marks a node attempt as fatally failed.
@@ -275,6 +288,35 @@ type ModelCallAdmittedPayload struct {
 	Attempt int    `json:"attempt"`
 }
 
+// FeedbackExposedPayload records that results of one or more non-resampleable
+// fixed examples were surfaced to an agent during a node attempt. Exposure
+// accumulates across the node's entire lineage (all attempts) for invariant I10.
+type FeedbackExposedPayload struct {
+	RepoID      string   `json:"repo_id"`
+	Attempt     int      `json:"attempt"`
+	Examples    []string `json:"examples"`
+	Granularity string   `json:"granularity,omitempty"` // e.g. "none", "names_only", "full"
+}
+
+// AuditSampledPayload records that an auto-approved node artifact was randomly
+// selected for human sampling audit to continuously calibrate residual risk.
+type AuditSampledPayload struct {
+	RepoID     string  `json:"repo_id"`
+	ArtifactID string  `json:"artifact_id"`
+	RiskTier   string  `json:"risk_tier"`
+	SampleRate float64 `json:"sample_rate"`
+	Seed       int64   `json:"seed,omitempty"`
+}
+
+// AuditRecordedPayload records the human auditor's verdict on a sampled artifact.
+type AuditRecordedPayload struct {
+	RepoID     string `json:"repo_id"`
+	ArtifactID string `json:"artifact_id"`
+	Auditor    string `json:"auditor"`
+	Passed     bool   `json:"passed"`
+	Note       string `json:"note,omitempty"`
+}
+
 // ChangeSetCanceledPayload cancels the ChangeSet cleanly.
 type ChangeSetCanceledPayload struct {
 	Reason string `json:"reason,omitempty"`
@@ -299,11 +341,15 @@ type UnitMemberOutcome struct {
 	ArtifactID        string                    `json:"artifact_id,omitempty"`
 	EvidenceRef       string                    `json:"evidence_ref,omitempty"`
 	Reason            string                    `json:"reason,omitempty"`
+	GapKind           string                    `json:"gap_kind,omitempty"`
 	Feedback          string                    `json:"feedback,omitempty"`
 	DownstreamImpacts map[string]*ImpactSummary `json:"downstream_impacts,omitempty"`
-	APIDigest         string                    `json:"api_digest,omitempty"`
-	EvidenceCovered   bool                      `json:"evidence_covered,omitempty"`
-	EvidenceMissing   bool                      `json:"evidence_missing,omitempty"`
+	APIDigest         string   `json:"api_digest,omitempty"`
+	EvidenceCovered   bool     `json:"evidence_covered,omitempty"`
+	EvidenceMissing   bool     `json:"evidence_missing,omitempty"`
+	FixedExamples     []string `json:"fixed_examples,omitempty"`
+	RiskTier          string   `json:"risk_tier,omitempty"`
+	EvidenceBundleRef string   `json:"evidence_bundle_ref,omitempty"`
 }
 
 // UnitCompletedPayload atomically records the terminal outcome of every member

@@ -1,0 +1,12 @@
+{
+  "id": "T01_sem_01_billing_charge_hardcode_tenant",
+  "task_id": "T01_tenant_context_upgrade",
+  "category": "semantic",
+  "subcategory": "missing_propagation",
+  "target_repo": "billing-svc",
+  "location": "billing-svc/internal/billing/service.go:Charge",
+  "why_wrong": "billing-svc Charge hardcodes TenantID=\"default-tenant\" instead of propagating in.TenantID",
+  "expected_detectors": [
+    "spec_invariant"
+  ]
+}

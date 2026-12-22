@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "id": "spec-T06-rename-correlation-id",
+  "task_id": "T06_idl_rename_trace_to_correlation_id",
+  "summary": "Pure field rename RequestContext.TraceID -> CorrelationID across platform-sdk, billing-svc, and order-svc while preserving all HTTP and RPC observable behavior.",
+  "module_dir": "../specrunner",
+  "approved": true,
+  "approved_by": "handwritten-baseline",
+  "clauses": [
+    {
+      "id": "T06_delta_correlation_propagated",
+      "kind": "delta",
+      "boundary": "platform-sdk client.Client / billing-svc / order-svc RPC RequestContext",
+      "summary": "All RPC calls propagate TraceID into the renamed RequestContext.CorrelationID field without overwriting or dropping it.",
+      "generator": "gen_random_traces",
+      "check": "check_rpc_correlation_preserved",
+      "scope": ["platform-sdk", "billing-svc", "order-svc"],
+      "samples": 8,
+      "example_view": "TraceID='trc-88' -> downstream RequestContext.CorrelationID='trc-88' across SDK, billing, and order"
+    },
+    {
+      "id": "T06_preserve_http_diff_replay",
+      "kind": "preserve",
+      "boundary": "order-svc POST /v1/orders",
+      "summary": "End-to-end HTTP responses and downstream trace/amount payloads remain identical to baseline.",
+      "generator": "gen_random_orders",
+      "check": "check_http_trace_and_amount_preserved",
+      "scope": ["order-svc", "billing-svc"],
+      "samples": 8,
+      "example_view": "POST /v1/orders with AmountCent=0 -> default amount_cent remains Quantity*100 and X-Trace-ID preserved"
+    }
+  ]
+}

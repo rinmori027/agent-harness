@@ -1,0 +1,13 @@
+{
+  "id": "T10_sem_04_order_omit_http_tenant",
+  "task_id": "T10_combined_tenant_and_header",
+  "category": "semantic",
+  "subcategory": "broken_contract",
+  "target_repo": "order-svc",
+  "location": "order-svc/internal/order/service.go:chargeBilling",
+  "why_wrong": "order-svc fails to forward X-Tenant-ID to billing-svc POST /v1/charge",
+  "expected_detectors": [
+    "contract",
+    "spec_invariant"
+  ]
+}

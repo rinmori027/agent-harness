@@ -316,21 +316,21 @@ func applyUnitCompleted(next *State, p UnitCompletedPayload) error {
 					node.PinnedUpstreams[dep] = next.Nodes[dep].ActiveArtifactID
 				}
 			}
-			if err := applyVerified(next, node, o.ArtifactID, o.APIDigest, o.DownstreamImpacts); err != nil {
+			if err := applyVerified(next, node, o.ArtifactID, o.APIDigest, o.DownstreamImpacts, o.FixedExamples, o.RiskTier, o.EvidenceBundleRef); err != nil {
 				return err
 			}
 			if o.EvidenceCovered {
 				invalidationStats(next).EvidenceCovered++
 			}
 		case StatusNeedsAttention:
-			applyNeedsAttention(node, o.ArtifactID, o.Reason)
+			applyNeedsAttention(node, o.ArtifactID, o.Reason, o.RiskTier, o.EvidenceBundleRef)
 			if o.EvidenceMissing {
 				invalidationStats(next).EvidenceMissing++
 			}
 		case StatusStale:
 			applyReverifyFailed(node, o.Feedback)
 		case StatusBlocked:
-			applyBlocked(node, o.Reason)
+			applyBlocked(node, o.Reason, o.GapKind)
 		case StatusFailed:
 			applyFailed(node, o.Reason)
 		default:
@@ -380,9 +380,14 @@ func checkNodeTerminal(node *NodeState, attempt int, what string) error {
 	return nil
 }
 
-func applyVerified(next *State, node *NodeState, artifactID, apiDigest string, impacts map[string]*ImpactSummary) error {
+func applyVerified(next *State, node *NodeState, artifactID, apiDigest string, impacts map[string]*ImpactSummary, fixedExamples []string, riskTier, evidenceBundleRef string) error {
 	if artifactID == "" {
 		return fmt.Errorf("%w: verified event requires non-empty artifact_id", ErrInvalidTransition)
+	}
+	// Invariant I10: a verdict cannot count as verified evidence if any fixed
+	// example it relies on was previously exposed in this node's lineage.
+	if exposed, has := HasExposedFixedExample(*next, node.RepoID, fixedExamples); has {
+		return fmt.Errorf("%w: I10: node %s cannot verify using exposed fixed example(s) %v; route to needs_attention", ErrInvalidTransition, node.RepoID, exposed)
 	}
 	if artifactID != node.ActiveArtifactID || apiDigest != "" {
 		node.APIDigest = apiDigest
@@ -397,6 +402,7 @@ func applyVerified(next *State, node *NodeState, artifactID, apiDigest string, i
 		node.GapReason = ""
 		node.FailReason = ""
 		node.AttentionReason = ""
+		node.VerifiedFixedExamples = nil
 		speculationStats(next).Provisional++
 		return nil
 	}
@@ -404,6 +410,7 @@ func applyVerified(next *State, node *NodeState, artifactID, apiDigest string, i
 		node.ActiveArtifactID = artifactID
 		node.Status = StatusReverifyRequired
 		node.ReverifyOnly = false
+		node.VerifiedFixedExamples = nil
 		return nil
 	}
 	prevArt := node.ActiveArtifactID
@@ -419,6 +426,11 @@ func applyVerified(next *State, node *NodeState, artifactID, apiDigest string, i
 	node.SpecMisses = nil
 	node.VerifiedPins = maps.Clone(node.PinnedUpstreams)
 	node.Cutoffs = nil
+	node.VerifiedFixedExamples = cloneSortedUnique(fixedExamples)
+	node.RiskTier = riskTier
+	if evidenceBundleRef != "" {
+		node.EvidenceBundleRef = evidenceBundleRef
+	}
 	if prevArt != "" && prevArt != artifactID {
 		abortInFlightRelease(next, fmt.Sprintf("node %s produced new artifact %s", node.RepoID, artifactID))
 		propagateUpstreamChange(next, node.RepoID, prevArt, artifactID, impacts)
@@ -428,7 +440,7 @@ func applyVerified(next *State, node *NodeState, artifactID, apiDigest string, i
 	return nil
 }
 
-func applyNeedsAttention(node *NodeState, artifactID, reason string) {
+func applyNeedsAttention(node *NodeState, artifactID, reason, riskTier, evidenceBundleRef string) {
 	if artifactID != "" {
 		node.ActiveArtifactID = artifactID
 	}
@@ -436,6 +448,68 @@ func applyNeedsAttention(node *NodeState, artifactID, reason string) {
 	node.ReverifyOnly = false
 	node.SpecBasis = nil
 	node.AttentionReason = reason
+	if riskTier != "" {
+		node.RiskTier = riskTier
+	}
+	if evidenceBundleRef != "" {
+		node.EvidenceBundleRef = evidenceBundleRef
+	}
+}
+
+// HasExposedFixedExample reports which of examples have non-zero exposure in
+// repoID's lineage leakage ledger.
+func HasExposedFixedExample(s State, repoID string, examples []string) ([]string, bool) {
+	ledger := s.FeedbackExposure[repoID]
+	if len(ledger) == 0 || len(examples) == 0 {
+		return nil, false
+	}
+	var exposed []string
+	seen := make(map[string]bool)
+	for _, ex := range examples {
+		if ex == "" || seen[ex] {
+			continue
+		}
+		seen[ex] = true
+		if ledger[ex] > 0 {
+			exposed = append(exposed, ex)
+		}
+	}
+	return exposed, len(exposed) > 0
+}
+
+// checkLeakageLedgerInvariants enforces I10: every fixed example relied upon by
+// a verified or ready_to_merge node must have 0 exposures in that node's lineage.
+func checkLeakageLedgerInvariants(s State) []string {
+	var violations []string
+	for _, id := range s.TopoOrder {
+		n := s.Nodes[id]
+		if n == nil || n.Kind != KindAgentManaged {
+			continue
+		}
+		if n.Status != StatusVerified && n.Status != StatusReadyToMerge {
+			continue
+		}
+		if exposed, has := HasExposedFixedExample(s, id, n.VerifiedFixedExamples); has {
+			violations = append(violations, fmt.Sprintf("I10: %s node %s relies on exposed fixed example(s) %v", n.Status, id, exposed))
+		}
+	}
+	return violations
+}
+
+func cloneSortedUnique(in []string) []string {
+	if len(in) == 0 {
+		return nil
+	}
+	seen := make(map[string]bool, len(in))
+	out := make([]string, 0, len(in))
+	for _, s := range in {
+		if s == "" || seen[s] {
+			continue
+		}
+		seen[s] = true
+		out = append(out, s)
+	}
+	return out
 }
 
 func applyReverifyFailed(node *NodeState, feedback string) {
@@ -446,10 +520,11 @@ func applyReverifyFailed(node *NodeState, feedback string) {
 	}
 }
 
-func applyBlocked(node *NodeState, reason string) {
+func applyBlocked(node *NodeState, reason, gapKind string) {
 	node.Status = StatusBlocked
 	node.ReverifyOnly = false
 	node.GapReason = reason
+	node.GapKind = gapKind
 	if node.LastCheckpoint != nil && node.LastCheckpoint.WorkspaceCAS != "" {
 		node.ResumeWorkspaceCAS = node.LastCheckpoint.WorkspaceCAS
 	}

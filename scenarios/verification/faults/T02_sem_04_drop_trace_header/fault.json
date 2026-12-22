@@ -1,0 +1,13 @@
+{
+  "id": "T02_sem_04_drop_trace_header",
+  "task_id": "T02_billing_mandatory_tenant_header",
+  "category": "semantic",
+  "subcategory": "missing_propagation",
+  "target_repo": "order-svc",
+  "location": "order-svc/internal/order/service.go:chargeBilling",
+  "why_wrong": "order-svc drops X-Trace-ID header when forwarding X-Tenant-ID",
+  "expected_detectors": [
+    "go_test",
+    "spec_preserve"
+  ]
+}

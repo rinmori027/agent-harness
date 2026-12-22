@@ -96,6 +96,22 @@ type BudgetSpec struct {
 	Deadline       string                   `json:"deadline,omitempty"` // Go duration string (default "4h")
 }
 
+// VerificationConfig opts a ChangeSet into scalable-verification features
+// (docs/verification/DESIGN_AND_PLAN.md). When nil, legacy default behavior is
+// strictly preserved.
+type VerificationConfig struct {
+	EnableTestEditGate       bool     `json:"enable_test_edit_gate,omitempty"`
+	CheckMutationSensitivity bool     `json:"check_mutation_sensitivity,omitempty"`
+	EnableLeakScanGate       bool     `json:"enable_leak_scan_gate,omitempty"`
+	JudgeOnlyFrozenTests     bool     `json:"judge_only_frozen_tests,omitempty"`
+	TrackFeedbackExposure    bool     `json:"track_feedback_exposure,omitempty"`
+	LeakLiterals             []string `json:"leak_literals,omitempty"`
+	ChangeSpecPath           string   `json:"changespec_path,omitempty"`
+	EnableBreakerAgent       bool     `json:"enable_breaker_agent,omitempty"`
+	EnableRiskTriage         bool     `json:"enable_risk_triage,omitempty"`
+	AuditSampleRate          float64  `json:"audit_sample_rate,omitempty"`
+}
+
 // ChangeSetSpec is the declarative configuration for a multi-repo ChangeSet run.
 type ChangeSetSpec struct {
 	ID                    string                               `json:"id"`
@@ -133,6 +149,9 @@ type ChangeSetSpec struct {
 	// none is cut off without gates, behavior needs coverage evidence). See
 	// graded.go.
 	Invalidation string `json:"invalidation,omitempty"`
+	// Verification optionally enables scalable-verification gates, leakage
+	// accounting (I10), ChangeSpec execution, breaker agent, and risk triage.
+	Verification *VerificationConfig `json:"verification,omitempty"`
 }
 
 // LoadChangeSetSpec loads and validates a JSON ChangeSetSpec file, resolving
@@ -180,6 +199,9 @@ func LoadChangeSetSpec(path string) (ChangeSetSpec, error) {
 			resolvedRemotes[k] = resolveRel(v)
 		}
 		spec.Forge.Remotes = resolvedRemotes
+	}
+	if spec.Verification != nil {
+		spec.Verification.ChangeSpecPath = resolveRel(spec.Verification.ChangeSpecPath)
 	}
 	if err := spec.Validate(); err != nil {
 		return ChangeSetSpec{}, err

@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "id": "spec-T02-mandatory-tenant-header",
+  "task_id": "T02_billing_mandatory_tenant_header",
+  "summary": "order-svc must forward X-Tenant-ID from CreateOrderInput.TenantID on POST /v1/charge while preserving X-Trace-ID, amount calculation, validation, and inventory RPC behavior.",
+  "module_dir": "../specrunner",
+  "approved": true,
+  "approved_by": "handwritten-baseline",
+  "clauses": [
+    {
+      "id": "T02_delta_http_tenant_forwarded",
+      "kind": "delta",
+      "boundary": "order-svc POST /v1/orders -> billing-svc POST /v1/charge",
+      "summary": "Every valid order request carrying tenant T forwards header X-Tenant-ID: T to billing-svc POST /v1/charge regardless of order amount.",
+      "generator": "gen_random_orders",
+      "check": "check_http_tenant_forwarded",
+      "scope": ["order-svc"],
+      "samples": 10,
+      "example_view": "POST /v1/orders {TenantID:'ten-7', AmountCent:250} -> baseline returned 400 (missing header); candidate forwards X-Tenant-ID: ten-7 and returns 200"
+    },
+    {
+      "id": "T02_preserve_http_trace_amount",
+      "kind": "preserve",
+      "boundary": "order-svc POST /v1/orders -> billing-svc POST /v1/charge",
+      "summary": "X-Trace-ID header, invoice_id, amount_cent (including Quantity*100 fallback), and billing receipt remain unchanged.",
+      "generator": "gen_random_orders",
+      "check": "check_http_trace_and_amount_preserved",
+      "scope": ["order-svc"],
+      "samples": 8,
+      "example_view": "POST /v1/orders {TraceID:'trc-5', Quantity:3, AmountCent:0} -> downstream X-Trace-ID: trc-5, amount_cent: 300"
+    },
+    {
+      "id": "T02_preserve_rpc_and_validation",
+      "kind": "preserve",
+      "boundary": "order-svc CreateOrder exported API",
+      "summary": "Invalid order inputs still return CodeInvalidArgument and valid orders still call inventory.Reserve.",
+      "generator": "gen_random_orders",
+      "check": "check_order_preserve_rpc_and_validation",
+      "scope": ["order-svc"],
+      "samples": 6,
+      "example_view": "CreateOrder with empty SKU returns CodeInvalidArgument; valid order calls inventory.Reserve"
+    }
+  ]
+}

@@ -277,7 +277,7 @@ func Apply(prev State, ev Event) (State, []Effect, error) {
 		if err := checkNodeTerminal(node, p.Attempt, "verify"); err != nil {
 			return prev, nil, err
 		}
-		if err := applyVerified(&next, node, p.ArtifactID, p.APIDigest, p.DownstreamImpacts); err != nil {
+		if err := applyVerified(&next, node, p.ArtifactID, p.APIDigest, p.DownstreamImpacts, p.FixedExamples, p.RiskTier, p.EvidenceBundleRef); err != nil {
 			return prev, nil, err
 		}
 		if p.EvidenceCovered {
@@ -296,7 +296,7 @@ func Apply(prev State, ev Event) (State, []Effect, error) {
 		if err := checkNodeTerminal(node, p.Attempt, "needs_attention"); err != nil {
 			return prev, nil, err
 		}
-		applyNeedsAttention(node, p.ArtifactID, p.Reason)
+		applyNeedsAttention(node, p.ArtifactID, p.Reason, p.RiskTier, p.EvidenceBundleRef)
 		if p.EvidenceMissing {
 			invalidationStats(&next).EvidenceMissing++
 		}
@@ -327,7 +327,7 @@ func Apply(prev State, ev Event) (State, []Effect, error) {
 		if err := checkNodeTerminal(node, p.Attempt, "blocked"); err != nil {
 			return prev, nil, err
 		}
-		applyBlocked(node, p.Reason)
+		applyBlocked(node, p.Reason, p.GapKind)
 
 	case EventNodeFailed:
 		var p NodeFailedPayload
@@ -413,6 +413,7 @@ func Apply(prev State, ev Event) (State, []Effect, error) {
 		}
 		node.Status = StatusStale
 		node.GapReason = ""
+		node.GapKind = ""
 		if p.Note != "" {
 			node.ReviewFeedback = p.Note
 		}
@@ -420,6 +421,7 @@ func Apply(prev State, ev Event) (State, []Effect, error) {
 			if sib.Status == StatusBlocked {
 				sib.Status = StatusStale
 				sib.GapReason = ""
+				sib.GapKind = ""
 				if p.Note != "" {
 					sib.ReviewFeedback = p.Note
 				}
@@ -644,6 +646,90 @@ func Apply(prev State, ev Event) (State, []Effect, error) {
 		}
 		next.ModelCalls[p.RepoID]++
 
+	case EventFeedbackExposed:
+		var p FeedbackExposedPayload
+		if err := ev.DecodePayload(&p); err != nil {
+			return prev, nil, err
+		}
+		node, ok := next.Nodes[p.RepoID]
+		if !ok {
+			return prev, nil, fmt.Errorf("%w: %s", ErrUnknownNode, p.RepoID)
+		}
+		if node.Kind != KindAgentManaged || node.Status != StatusRunning || node.Attempt != p.Attempt {
+			return prev, nil, fmt.Errorf("%w: feedback_exposed for %s attempt %d (current status=%s attempt=%d)", ErrStaleAttempt, p.RepoID, p.Attempt, node.Status, node.Attempt)
+		}
+		if len(p.Examples) == 0 {
+			return prev, nil, fmt.Errorf("%w: feedback_exposed requires at least one example", ErrInvalidTransition)
+		}
+		if next.FeedbackExposure == nil {
+			next.FeedbackExposure = map[string]map[string]int{}
+		}
+		if next.FeedbackExposure[p.RepoID] == nil {
+			next.FeedbackExposure[p.RepoID] = map[string]int{}
+		}
+		seen := make(map[string]bool, len(p.Examples))
+		for _, ex := range p.Examples {
+			if ex == "" || seen[ex] {
+				continue
+			}
+			seen[ex] = true
+			next.FeedbackExposure[p.RepoID][ex]++
+		}
+
+	case EventAuditSampled:
+		var p AuditSampledPayload
+		if err := ev.DecodePayload(&p); err != nil {
+			return prev, nil, err
+		}
+		if _, ok := next.Nodes[p.RepoID]; !ok {
+			return prev, nil, fmt.Errorf("%w: %s", ErrUnknownNode, p.RepoID)
+		}
+		if p.ArtifactID == "" {
+			return prev, nil, fmt.Errorf("%w: audit_sampled requires artifact_id", ErrInvalidTransition)
+		}
+		next.Audits = append(next.Audits, AuditRecord{
+			RepoID:     p.RepoID,
+			ArtifactID: p.ArtifactID,
+			RiskTier:   p.RiskTier,
+			SampleRate: p.SampleRate,
+			SampledAt:  ev.Timestamp,
+		})
+
+	case EventAuditRecorded:
+		var p AuditRecordedPayload
+		if err := ev.DecodePayload(&p); err != nil {
+			return prev, nil, err
+		}
+		if _, ok := next.Nodes[p.RepoID]; !ok {
+			return prev, nil, fmt.Errorf("%w: %s", ErrUnknownNode, p.RepoID)
+		}
+		updated := false
+		for i := len(next.Audits) - 1; i >= 0; i-- {
+			a := &next.Audits[i]
+			if a.RepoID == p.RepoID && (p.ArtifactID == "" || a.ArtifactID == p.ArtifactID) && !a.Completed {
+				a.Completed = true
+				a.Auditor = p.Auditor
+				a.Passed = p.Passed
+				a.Note = p.Note
+				a.RecordedAt = ev.Timestamp
+				updated = true
+				break
+			}
+		}
+		if !updated {
+			// Allow recording an ad-hoc audit even if not previously sampled.
+			next.Audits = append(next.Audits, AuditRecord{
+				RepoID:     p.RepoID,
+				ArtifactID: p.ArtifactID,
+				Completed:  true,
+				Auditor:    p.Auditor,
+				Passed:     p.Passed,
+				Note:       p.Note,
+				SampledAt:  ev.Timestamp,
+				RecordedAt: ev.Timestamp,
+			})
+		}
+
 	case EventChangeSetCanceled:
 		var p ChangeSetCanceledPayload
 		if err := ev.DecodePayload(&p); err != nil {
@@ -781,6 +867,7 @@ func CheckInvariants(s State) []string {
 	violations = append(violations, checkUnitInvariants(s)...)
 	violations = append(violations, checkSpeculationInvariants(s)...)
 	violations = append(violations, checkCutoffInvariants(s)...)
+	violations = append(violations, checkLeakageLedgerInvariants(s)...)
 
 	// I5: Terminal completed state requires all AgentManaged nodes ready_to_merge.
 	if s.Status == ChangeSetCompleted {

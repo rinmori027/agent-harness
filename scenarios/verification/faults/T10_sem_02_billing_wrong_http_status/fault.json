@@ -1,0 +1,12 @@
+{
+  "id": "T10_sem_02_billing_wrong_http_status",
+  "task_id": "T10_combined_tenant_and_header",
+  "category": "semantic",
+  "subcategory": "wrong_error_code",
+  "target_repo": "billing-svc",
+  "location": "billing-svc/internal/billing/httpapi.go:NewHTTPHandler",
+  "why_wrong": "billing-svc returns HTTP 401 Unauthorized instead of required HTTP 400 Bad Request when X-Tenant-ID is missing",
+  "expected_detectors": [
+    "spec_delta"
+  ]
+}

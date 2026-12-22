@@ -1,0 +1,12 @@
+{
+  "id": "T02_sem_03_conditional_tenant_header",
+  "task_id": "T02_billing_mandatory_tenant_header",
+  "category": "semantic",
+  "subcategory": "conditional_bug",
+  "target_repo": "order-svc",
+  "location": "order-svc/internal/order/service.go:chargeBilling",
+  "why_wrong": "order-svc only forwards X-Tenant-ID when amountCent >= 1000, dropping it on smaller orders",
+  "expected_detectors": [
+    "spec_invariant"
+  ]
+}

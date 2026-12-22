@@ -1,0 +1,13 @@
+{
+  "id": "T01_sem_03_order_rpc_hardcode_tenant",
+  "task_id": "T01_tenant_context_upgrade",
+  "category": "semantic",
+  "subcategory": "missing_propagation",
+  "target_repo": "order-svc",
+  "location": "order-svc/internal/order/service.go:CreateOrder",
+  "why_wrong": "order-svc passes hardcoded TenantID=\"default-tenant\" to inventory RPC instead of in.TenantID",
+  "expected_detectors": [
+    "frozen_tests",
+    "spec_invariant"
+  ]
+}

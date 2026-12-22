@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net"
 	"os"
 	"path/filepath"
 	"slices"
@@ -165,6 +166,8 @@ func RunContractProbe(ctx context.Context, spec ContractRunSpec) ContractRunResu
 		return res
 	}
 
+	isDocker := spec.Backend.Info().Kind == execution.KindDocker
+
 	calleePort := spec.CalleeService.Port
 	if calleePort <= 0 {
 		calleePort = 18081
@@ -173,11 +176,19 @@ func RunContractProbe(ctx context.Context, spec ContractRunSpec) ContractRunResu
 	if callerPort <= 0 {
 		callerPort = 18082
 	}
+	if !isDocker {
+		// On host loopback (Local backend), pick ephemeral free ports so concurrent
+		// contract probes do not collide on fixed ports.
+		if p, err := allocateFreeLoopbackPort(); err == nil {
+			calleePort = p
+		}
+		if p, err := allocateFreeLoopbackPort(); err == nil {
+			callerPort = p
+		}
+	}
 	if callerPort == calleePort {
 		callerPort = calleePort + 1
 	}
-
-	isDocker := spec.Backend.Info().Kind == execution.KindDocker
 
 	// Build read-only mounts for caller, callee, probe, and their upstreams.
 	mounts := []execution.ReadOnlyMount{
@@ -397,9 +408,9 @@ type contractScriptParams struct {
 func buildContractRunnerScript(p contractScriptParams) string {
 	var b strings.Builder
 	b.WriteString("#!/bin/sh\nset -eu\n")
-	b.WriteString("BIN_DIR=/tmp/contract-bins\nmkdir -p \"$BIN_DIR\"\n")
+	b.WriteString("BIN_DIR=$(mktemp -d /tmp/contract-bins.XXXXXX)\n")
 	b.WriteString("CALLEE_PID=\"\"\nCALLER_PID=\"\"\n")
-	b.WriteString("cleanup() {\n  [ -n \"$CALLER_PID\" ] && kill \"$CALLER_PID\" 2>/dev/null || true\n  [ -n \"$CALLEE_PID\" ] && kill \"$CALLEE_PID\" 2>/dev/null || true\n}\ntrap cleanup EXIT\n\n")
+	b.WriteString("cleanup() {\n  [ -n \"$CALLER_PID\" ] && kill \"$CALLER_PID\" 2>/dev/null || true\n  [ -n \"$CALLEE_PID\" ] && kill \"$CALLEE_PID\" 2>/dev/null || true\n  rm -rf \"$BIN_DIR\" 2>/dev/null || true\n}\ntrap cleanup EXIT\n\n")
 
 	fmt.Fprintf(&b, "(cd %q && GOWORK=%q go build -o \"$BIN_DIR/callee\" %q)\n", p.CalleeRoot, p.CalleeWork, p.CalleeMain)
 	fmt.Fprintf(&b, "(cd %q && GOWORK=%q go build -o \"$BIN_DIR/caller\" %q)\n", p.CallerRoot, p.CallerWork, p.CallerMain)
@@ -411,7 +422,7 @@ func buildContractRunnerScript(p contractScriptParams) string {
 	for _, a := range p.CalleeArgs {
 		fmt.Fprintf(&b, " %q", a)
 	}
-	b.WriteString(" >/tmp/callee.log 2>&1 &\nCALLEE_PID=$!\n")
+	b.WriteString(" >\"$BIN_DIR/callee.log\" 2>&1 &\nCALLEE_PID=$!\n")
 
 	// Launch caller
 	b.WriteString(formatEnvAssignments(p.CallerEnv))
@@ -419,12 +430,25 @@ func buildContractRunnerScript(p contractScriptParams) string {
 	for _, a := range p.CallerArgs {
 		fmt.Fprintf(&b, " %q", a)
 	}
-	b.WriteString(" >/tmp/caller.log 2>&1 &\nCALLER_PID=$!\n\n")
+	b.WriteString(" >\"$BIN_DIR/caller.log\" 2>&1 &\nCALLER_PID=$!\n\n")
 
 	// Execute probe binary (probe handles readiness polling or receives CALLER_URL/CALLEE_URL).
 	fmt.Fprintf(&b, "CALLER_URL=%q CALLEE_URL=%q CALLER_READY=%q CALLEE_READY=%q \"$BIN_DIR/probe\"\n",
 		p.CallerURL, p.CalleeURL, p.CallerReady, p.CalleeReady)
 	return b.String()
+}
+
+func allocateFreeLoopbackPort() (int, error) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		return 0, err
+	}
+	defer func() { _ = ln.Close() }()
+	addr, ok := ln.Addr().(*net.TCPAddr)
+	if !ok {
+		return 0, errors.New("unexpected listener addr type")
+	}
+	return addr.Port, nil
 }
 
 func expandServiceEnv(raw map[string]string, callerAddr, calleeAddr, callerURL, calleeURL string) map[string]string {

@@ -43,6 +43,15 @@ type Gate interface {
 	Run(ctx context.Context, in Input) (Outcome, error)
 }
 
+// EvalPhase distinguishes in-loop repair feedback runs from final judgment runs.
+type EvalPhase string
+
+const (
+	PhaseDefault EvalPhase = ""
+	PhaseRepair  EvalPhase = "repair"
+	PhaseJudge   EvalPhase = "judge"
+)
+
 // Input configures a gate pipeline run for a single repository candidate.
 type Input struct {
 	Backend               execution.Executor
@@ -62,6 +71,9 @@ type Input struct {
 	PersistentGoCacheDir  string
 	PersistentGoCacheRO   bool
 	MaxOutputBytes        int
+	// Verification mainline extensions (all opt-in; empty preserves legacy defaults).
+	Phase        EvalPhase
+	LeakLiterals []string
 }
 
 // Outcome is the structured result returned by one Gate.
@@ -83,6 +95,36 @@ type PipelineReport struct {
 	EvidenceRefs   map[string]string `json:"evidence_refs,omitempty"`
 	FailedGates    []string          `json:"failed_gates,omitempty"`
 	BaselinePassed []TestKey         `json:"baseline_passed,omitempty"`
+}
+
+// PipelineGateOptions controls opt-in verification gates for a phase.
+type PipelineGateOptions struct {
+	IncludeFrozen            bool
+	JudgeOnlyFrozen          bool
+	Phase                    EvalPhase
+	EnableTestEditGate       bool
+	CheckMutationSensitivity bool
+	EnableLeakScanGate       bool
+}
+
+// GatesForOptions constructs the gate slice for the requested phase and options.
+func GatesForOptions(opts PipelineGateOptions) []Gate {
+	gates := []Gate{
+		PurityGate{},
+		GoTestGate{},
+	}
+	if opts.EnableTestEditGate {
+		gates = append(gates, TestEditGate{CheckMutationSensitivity: opts.CheckMutationSensitivity})
+	}
+	if opts.EnableLeakScanGate {
+		gates = append(gates, LeakScanGate{})
+	}
+	if opts.IncludeFrozen {
+		if !opts.JudgeOnlyFrozen || opts.Phase == PhaseJudge {
+			gates = append(gates, FrozenTestGate{})
+		}
+	}
+	return gates
 }
 
 // DefaultGates returns the standard verification pipeline for a candidate node.

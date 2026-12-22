@@ -28,8 +28,9 @@ type Config struct {
 	APIKey     string
 	Model      string
 	Endpoint   string
-	MaxTokens  int
-	HTTPClient *http.Client
+	MaxTokens    int
+	OmitThinking bool // set true for OpenAI-compatible providers (e.g. Qwen/DashScope) that do not accept DeepSeek's `thinking` field
+	HTTPClient   *http.Client
 	// BudgetProfile 由可信宿主核实；为空时只能运行原有无批次预算的单仓库流程。
 	BudgetProfile *budget.Profile
 }
@@ -39,6 +40,7 @@ type Client struct {
 	model         string
 	endpoint      string
 	maxTokens     int
+	omitThinking  bool
 	httpClient    *http.Client
 	budgetProfile *budget.Profile
 }
@@ -121,6 +123,7 @@ func New(config Config) (*Client, error) {
 		model:         model,
 		endpoint:      endpoint,
 		maxTokens:     maxTokens,
+		omitThinking:  config.OmitThinking,
 		httpClient:    &client,
 		budgetProfile: profile,
 	}, nil
@@ -133,14 +136,17 @@ func (c *Client) Complete(ctx context.Context, messages []agent.Message, tools [
 	if len(messages) == 0 {
 		return agent.Reply{}, errors.New("messages are required")
 	}
-	payload, err := json.Marshal(chatRequest{
+	reqPayload := chatRequest{
 		Model:     c.model,
 		Messages:  encodeMessages(messages),
 		Tools:     encodeTools(tools),
 		MaxTokens: c.maxTokens,
 		Stream:    false,
-		Thinking:  thinkingConfig{Type: "disabled"},
-	})
+	}
+	if !c.omitThinking {
+		reqPayload.Thinking = &thinkingConfig{Type: "disabled"}
+	}
+	payload, err := json.Marshal(reqPayload)
 	if err != nil {
 		return agent.Reply{}, fmt.Errorf("encode completion request: %w", err)
 	}

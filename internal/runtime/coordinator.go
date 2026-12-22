@@ -16,6 +16,7 @@ import (
 	"github.com/secacy/agent-harness/internal/agent"
 	"github.com/secacy/agent-harness/internal/budget"
 	"github.com/secacy/agent-harness/internal/cas"
+	"github.com/secacy/agent-harness/internal/changespec"
 	"github.com/secacy/agent-harness/internal/delivery"
 	"github.com/secacy/agent-harness/internal/execution"
 	"github.com/secacy/agent-harness/internal/gate"
@@ -78,10 +79,11 @@ type Coordinator struct {
 	// unit completion (an interface publication).
 	wake chan struct{}
 
-	mu      sync.Mutex
-	state   workflow.State
-	guides  map[string]string
-	metrics map[string]NodeMetrics
+	mu         sync.Mutex
+	state      workflow.State
+	guides     map[string]string
+	metrics    map[string]NodeMetrics
+	changeSpec *changespec.Manifest
 }
 
 // Open initializes a new ChangeSet or resumes an existing one from spec.StateDir.
@@ -170,18 +172,29 @@ func Open(ctx context.Context, spec ChangeSetSpec, opts Options) (*Coordinator, 
 		}
 	}
 
+	var loadedChangeSpec *changespec.Manifest
+	if spec.Verification != nil && strings.TrimSpace(spec.Verification.ChangeSpecPath) != "" {
+		m, err := changespec.LoadManifest(spec.Verification.ChangeSpecPath)
+		if err != nil {
+			_ = journal.Close()
+			return nil, fmt.Errorf("load verification changespec: %w", err)
+		}
+		loadedChangeSpec = &m
+	}
+
 	c := &Coordinator{
-		spec:    spec,
-		opts:    opts,
-		backend: opts.Backend,
-		forge:   forge,
-		journal: journal,
-		cas:     blobStore,
-		dag:     dag,
-		repos:   repos,
-		guides:  guides,
-		metrics: make(map[string]NodeMetrics),
-		wake:    make(chan struct{}, 1),
+		spec:       spec,
+		opts:       opts,
+		backend:    opts.Backend,
+		forge:      forge,
+		journal:    journal,
+		cas:        blobStore,
+		dag:        dag,
+		repos:      repos,
+		guides:     guides,
+		metrics:    make(map[string]NodeMetrics),
+		wake:       make(chan struct{}, 1),
+		changeSpec: loadedChangeSpec,
 	}
 
 	// Replay existing journal or bootstrap a brand new ChangeSet.
@@ -267,7 +280,11 @@ func checkSpecMatchesState(spec ChangeSetSpec, st workflow.State) error {
 	if st.ChangeSetID != "" && spec.ID != "" && st.ChangeSetID != spec.ID {
 		return fmt.Errorf("spec id %q does not match ChangeSet %q in %s", spec.ID, st.ChangeSetID, spec.StateDir)
 	}
-	if len(spec.Repos) != len(st.Nodes) {
+	expectedNodes := len(spec.Repos)
+	if _, hasSpecNode := st.Nodes[workflow.SpecNodeID]; hasSpecNode {
+		expectedNodes++
+	}
+	if expectedNodes != len(st.Nodes) {
 		return fmt.Errorf("spec declares %d repos but ChangeSet %s has %d nodes", len(spec.Repos), st.ChangeSetID, len(st.Nodes))
 	}
 	for _, r := range spec.Repos {
@@ -587,7 +604,26 @@ func (c *Coordinator) bootstrapNewChangeSet(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("plan work units: %w", err)
 	}
-	nodes := make([]workflow.NodeInitSpec, 0, len(c.dag.TopoOrder))
+	topoOrder := slices.Clone(c.dag.TopoOrder)
+	nodes := make([]workflow.NodeInitSpec, 0, len(c.dag.TopoOrder)+1)
+	hasChangeSpec := c.changeSpec != nil
+	if hasChangeSpec {
+		rawSpec, err := json.MarshalIndent(c.changeSpec, "", "  ")
+		if err != nil {
+			return fmt.Errorf("marshal changespec: %w", err)
+		}
+		specArt, err := c.cas.PutBlob(ctx, rawSpec)
+		if err != nil {
+			return fmt.Errorf("store changespec in CAS: %w", err)
+		}
+		topoOrder = append([]string{workflow.SpecNodeID}, topoOrder...)
+		nodes = append(nodes, workflow.NodeInitSpec{
+			RepoID:           workflow.SpecNodeID,
+			Kind:             workflow.KindExternal,
+			InitialArtifact:  specArt,
+			BaselineArtifact: specArt,
+		})
+	}
 	for _, id := range c.dag.TopoOrder {
 		dn := c.dag.Nodes[id]
 		mr := c.repos[id]
@@ -600,11 +636,17 @@ func (c *Coordinator) bootstrapNewChangeSet(ctx context.Context) error {
 		if kind == workflow.KindExternal {
 			initArt = baseArt
 		}
+		deps := slices.Clone(dn.Deps)
+		tDeps := c.dag.TransitiveDeps(id)
+		if hasChangeSpec && kind == workflow.KindAgentManaged {
+			deps = append([]string{workflow.SpecNodeID}, deps...)
+			tDeps = append([]string{workflow.SpecNodeID}, tDeps...)
+		}
 		nodes = append(nodes, workflow.NodeInitSpec{
 			RepoID:           id,
 			Kind:             kind,
-			Deps:             dn.Deps,
-			TransitiveDeps:   c.dag.TransitiveDeps(id),
+			Deps:             deps,
+			TransitiveDeps:   tDeps,
 			RuntimeDeps:      dn.RuntimeDeps,
 			InitialArtifact:  initArt,
 			BaselineCommit:   mr.BaseCommit,
@@ -615,7 +657,7 @@ func (c *Coordinator) bootstrapNewChangeSet(ctx context.Context) error {
 	return c.appendEvent(ctx, workflow.EventChangeSetCreated, workflow.ChangeSetCreatedPayload{
 		ChangeSetID: c.spec.ID,
 		SpecDigest:  c.spec.Digest(),
-		TopoOrder:   c.dag.TopoOrder,
+		TopoOrder:   topoOrder,
 		Nodes:       nodes,
 	})
 }
@@ -823,8 +865,9 @@ func (c *Coordinator) commitUnitOutcome(ctx context.Context, unitID string, atte
 		}
 		mo := workflow.UnitMemberOutcome{
 			RepoID: id, Status: o.Status, ArtifactID: o.ArtifactID, EvidenceRef: o.EvidenceRef,
-			Reason: o.Reason, Feedback: o.Feedback, APIDigest: o.APIDigest,
+			Reason: o.Reason, GapKind: o.GapKind, Feedback: o.Feedback, APIDigest: o.APIDigest,
 			EvidenceCovered: o.EvidenceCovered, EvidenceMissing: o.EvidenceMissing,
+			FixedExamples: o.FixedExamples, RiskTier: o.RiskTier, EvidenceBundleRef: o.EvidenceBundleRef,
 		}
 		if o.Status == workflow.StatusVerified {
 			mo.DownstreamImpacts = c.downstreamImpactsFor(ctx, id, o.ArtifactID)
@@ -845,14 +888,19 @@ func (c *Coordinator) commitNodeOutcome(ctx context.Context, repoID string, atte
 			DownstreamImpacts: c.downstreamImpactsFor(ctx, repoID, out.ArtifactID),
 			APIDigest:         out.APIDigest,
 			EvidenceCovered:   out.EvidenceCovered,
+			FixedExamples:     out.FixedExamples,
+			RiskTier:          out.RiskTier,
+			EvidenceBundleRef: out.EvidenceBundleRef,
 		})
 	case workflow.StatusNeedsAttention:
 		return c.appendEvent(ctx, workflow.EventNodeNeedsAttention, workflow.NodeNeedsAttentionPayload{
-			RepoID:          repoID,
-			Attempt:         attempt,
-			ArtifactID:      out.ArtifactID,
-			Reason:          out.Reason,
-			EvidenceMissing: out.EvidenceMissing,
+			RepoID:            repoID,
+			Attempt:           attempt,
+			ArtifactID:        out.ArtifactID,
+			Reason:            out.Reason,
+			EvidenceMissing:   out.EvidenceMissing,
+			RiskTier:          out.RiskTier,
+			EvidenceBundleRef: out.EvidenceBundleRef,
 		})
 	case workflow.StatusStale:
 		return c.appendEvent(ctx, workflow.EventNodeReverifyFailed, workflow.NodeReverifyFailedPayload{
@@ -865,6 +913,7 @@ func (c *Coordinator) commitNodeOutcome(ctx context.Context, repoID string, atte
 			RepoID:  repoID,
 			Attempt: attempt,
 			Reason:  out.Reason,
+			GapKind: out.GapKind,
 		})
 	default:
 		return c.appendEvent(ctx, workflow.EventNodeFailed, workflow.NodeFailedPayload{

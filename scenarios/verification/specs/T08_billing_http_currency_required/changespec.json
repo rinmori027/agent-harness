@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "id": "spec-T08-http-currency-usd",
+  "task_id": "T08_billing_http_currency_required",
+  "summary": "order-svc must include currency='USD' in POST /v1/charge payload for all orders while preserving trace forwarding, amount calculation, receipt, and inventory RPC behavior.",
+  "module_dir": "../specrunner",
+  "approved": true,
+  "approved_by": "handwritten-baseline",
+  "clauses": [
+    {
+      "id": "T08_delta_currency_usd",
+      "kind": "delta",
+      "boundary": "order-svc POST /v1/orders -> billing-svc POST /v1/charge",
+      "summary": "Every downstream POST /v1/charge JSON body includes \"currency\": \"USD\" regardless of order ID or amount.",
+      "generator": "gen_random_orders",
+      "check": "check_http_currency_usd",
+      "scope": ["order-svc"],
+      "samples": 10,
+      "example_view": "POST /v1/orders {AmountCent:250} -> baseline returned 400 (missing currency); candidate sends currency='USD' and returns 200"
+    },
+    {
+      "id": "T08_preserve_http_trace_amount",
+      "kind": "preserve",
+      "boundary": "order-svc POST /v1/orders -> billing-svc POST /v1/charge",
+      "summary": "X-Trace-ID, invoice_id, exact amount_cent, and returned billing_receipt are preserved across all orders.",
+      "generator": "gen_random_orders",
+      "check": "check_http_trace_and_amount_preserved",
+      "scope": ["order-svc"],
+      "samples": 8,
+      "example_view": "POST /v1/orders {AmountCent:750, TraceID:'trc-3'} -> downstream amount_cent=750, X-Trace-ID='trc-3'"
+    },
+    {
+      "id": "T08_preserve_rpc_and_validation",
+      "kind": "preserve",
+      "boundary": "order-svc CreateOrder exported API",
+      "summary": "Inventory RPC method stays inventory.Reserve and input validation remains unchanged.",
+      "generator": "gen_random_orders",
+      "check": "check_order_preserve_rpc_and_validation",
+      "scope": ["order-svc"],
+      "samples": 6,
+      "example_view": "Valid order calls inventory.Reserve; invalid order returns CodeInvalidArgument"
+    }
+  ]
+}

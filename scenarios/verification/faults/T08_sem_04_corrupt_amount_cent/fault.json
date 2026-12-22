@@ -1,0 +1,12 @@
+{
+  "id": "T08_sem_04_corrupt_amount_cent",
+  "task_id": "T08_billing_http_currency_required",
+  "category": "semantic",
+  "subcategory": "wrong_default",
+  "target_repo": "order-svc",
+  "location": "order-svc/internal/order/service.go:chargeBilling",
+  "why_wrong": "order-svc divides amountCent by 100 unless amountCent==5000, corrupting billing amounts",
+  "expected_detectors": [
+    "spec_preserve"
+  ]
+}

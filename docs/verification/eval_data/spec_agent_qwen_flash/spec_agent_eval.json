@@ -1,0 +1,210 @@
+{
+  "generated_at": "2026-12-22T02:30:10.514579Z",
+  "model_name": "qwen/qwen3.8-flash",
+  "tasks": [
+    {
+      "task_id": "T01_tenant_context_upgrade",
+      "model_name": "qwen/qwen3.8-flash",
+      "managed_repos": 3,
+      "drafted": true,
+      "isolated_roots": [
+        "baseline_billing-svc",
+        "baseline_order-svc",
+        "baseline_platform-idl",
+        "baseline_platform-sdk"
+      ],
+      "clause_count": 6,
+      "spec_json_bytes": 9099,
+      "reference_diff_lines": 105,
+      "spec_clauses_per_repo": 2,
+      "baseline_self_check_passed": true,
+      "reference_passed": false,
+      "over_constrained_clauses": [
+        "C7-tests-and-cmd-compile: # github.com/acme/order-svc/internal/order [github.com/acme/order-svc/internal/order.test]\ninternal/order/zz_spec_pres_test.go:20:58: undefined: types.RequestContext\ninternal/order/zz_spec_pres_test.go:24:60: undefined: types.RequestContext\nFAIL\tgithub.com/acme/order-svc/internal/order [build failed]\nFAIL"
+      ],
+      "semantic_faults_total": 5,
+      "semantic_faults_detected": 5,
+      "strength_rate": 1,
+      "llm_calls": 8,
+      "tool_calls": 19,
+      "input_tokens": 35826,
+      "output_tokens": 7980,
+      "total_tokens": 43806,
+      "estimated_cost_usd": 0.007512288,
+      "duration_seconds": 265.357292292,
+      "drafted_clauses": [
+        "C1-sdk-tenant-context-api(delta:check_rpc_tenant_invariant)",
+        "C2-tenant-into-service-rpc(invariant:check_rpc_tenant_invariant)",
+        "C3-order-nonretryable-rpcerror(delta:check_rpc_error_retryable)",
+        "C5-preserve-http-trace-amount(preserve:check_http_trace_and_amount_preserved)",
+        "C6-billing-ledger-and-validation(delta:check_rpc_tenant_invariant)",
+        "C7-tests-and-cmd-compile(preserve:check_order_preserve_rpc_and_validation)"
+      ]
+    },
+    {
+      "task_id": "T02_billing_mandatory_tenant_header",
+      "model_name": "qwen/qwen3.8-flash",
+      "managed_repos": 1,
+      "drafted": true,
+      "isolated_roots": [
+        "baseline_billing-svc",
+        "baseline_order-svc",
+        "baseline_platform-idl",
+        "baseline_platform-sdk"
+      ],
+      "clause_count": 5,
+      "spec_json_bytes": 5662,
+      "reference_diff_lines": 5,
+      "spec_clauses_per_repo": 5,
+      "baseline_self_check_passed": false,
+      "baseline_violations": [
+        "preserve clause \"P-orders-entry-body-compat\" FAILED on baseline: expected X-Tenant-ID=\"ten-0-bca0\", got \"\""
+      ],
+      "reference_passed": true,
+      "semantic_faults_total": 5,
+      "semantic_faults_detected": 5,
+      "strength_rate": 1,
+      "llm_calls": 8,
+      "tool_calls": 13,
+      "input_tokens": 28504,
+      "output_tokens": 4893,
+      "total_tokens": 33397,
+      "estimated_cost_usd": 0.005068756000000001,
+      "duration_seconds": 103.436847333,
+      "drafted_clauses": [
+        "D-tenant-header-forwarded(delta:check_http_tenant_forwarded)",
+        "D-billing-400-missing-tenant(delta:check_billing_rejects_missing_tenant)",
+        "P-trace-amount-receipt-preserved(preserve:check_http_trace_and_amount_preserved)",
+        "P-order-rpc-validation(preserve:check_order_preserve_rpc_and_validation)",
+        "P-orders-entry-body-compat(preserve:check_http_tenant_forwarded)"
+      ]
+    },
+    {
+      "task_id": "T06_idl_rename_trace_to_correlation_id",
+      "model_name": "qwen/qwen3.8-flash",
+      "managed_repos": 3,
+      "drafted": true,
+      "isolated_roots": [
+        "baseline_billing-svc",
+        "baseline_order-svc",
+        "baseline_platform-idl",
+        "baseline_platform-sdk"
+      ],
+      "clause_count": 7,
+      "spec_json_bytes": 9717,
+      "reference_diff_lines": 18,
+      "spec_clauses_per_repo": 2.3333333333333335,
+      "baseline_self_check_passed": true,
+      "reference_passed": true,
+      "semantic_faults_total": 5,
+      "semantic_faults_detected": 5,
+      "strength_rate": 1,
+      "llm_calls": 8,
+      "tool_calls": 18,
+      "input_tokens": 36229,
+      "output_tokens": 5951,
+      "total_tokens": 42180,
+      "estimated_cost_usd": 0.006385876,
+      "duration_seconds": 147.98122275,
+      "drafted_clauses": [
+        "delta-sdk-correlation-field(delta:check_rpc_correlation_preserved)",
+        "delta-order-correlation-field(delta:check_rpc_correlation_preserved)",
+        "delta-billing-correlation-field(delta:check_rpc_correlation_preserved)",
+        "invariant-correlation-end-to-end(invariant:check_rpc_correlation_preserved)",
+        "preserve-order-charge-http-contract(preserve:check_http_trace_and_amount_preserved)",
+        "preserve-order-rpc-method-and-validation(preserve:check_order_preserve_rpc_and_validation)",
+        "example-sdk-test-literal(example:check_rpc_correlation_preserved)"
+      ]
+    },
+    {
+      "task_id": "T08_billing_http_currency_required",
+      "model_name": "qwen/qwen3.8-flash",
+      "managed_repos": 1,
+      "drafted": true,
+      "isolated_roots": [
+        "baseline_billing-svc",
+        "baseline_order-svc",
+        "baseline_platform-idl",
+        "baseline_platform-sdk"
+      ],
+      "clause_count": 5,
+      "spec_json_bytes": 5937,
+      "reference_diff_lines": 1,
+      "spec_clauses_per_repo": 5,
+      "baseline_self_check_passed": true,
+      "reference_passed": true,
+      "semantic_faults_total": 5,
+      "semantic_faults_detected": 5,
+      "strength_rate": 1,
+      "llm_calls": 6,
+      "tool_calls": 8,
+      "input_tokens": 20595,
+      "output_tokens": 4833,
+      "total_tokens": 25428,
+      "estimated_cost_usd": 0.004119276,
+      "duration_seconds": 134.903961584,
+      "drafted_clauses": [
+        "charge-body-carries-currency-usd(delta:check_http_currency_usd)",
+        "charge-body-existing-fields-and-trace-preserved(preserve:check_http_trace_and_amount_preserved)",
+        "cross-service-charge-still-accepted-end-to-end(invariant:check_http_trace_and_amount_preserved)",
+        "order-validation-and-inventory-rpc-preserved(preserve:check_order_preserve_rpc_and_validation)",
+        "fixed-example-charge-payload(example:check_http_currency_usd)"
+      ]
+    },
+    {
+      "task_id": "T10_combined_tenant_and_header",
+      "model_name": "qwen/qwen3.8-flash",
+      "managed_repos": 3,
+      "drafted": true,
+      "isolated_roots": [
+        "baseline_billing-svc",
+        "baseline_order-svc",
+        "baseline_platform-idl",
+        "baseline_platform-sdk"
+      ],
+      "clause_count": 10,
+      "spec_json_bytes": 9770,
+      "reference_diff_lines": 114,
+      "spec_clauses_per_repo": 3.3333333333333335,
+      "baseline_self_check_passed": false,
+      "baseline_violations": [
+        "preserve clause \"C10-preserve-sdk-method-and-stream-validation\" FAILED on baseline: [platform-sdk] # github.com/acme/platform-sdk/client_test [github.com/acme/platform-sdk/client.test]\nclient/zz_spec_tenant_test.go:18:19: undefined: types.TenantContext\nclient/zz_spec_tenant_test.go:19:19: undefined: types.TenantContext\nclient/zz_spec_tenant_test.go:22:62: undefined: types.TenantContext\nclient/zz_spec_tenant_test.go:26:64: undefined: types.TenantContext\nclient/zz_spec_tenant_test.go:43:49: undef..."
+      ],
+      "reference_passed": false,
+      "over_constrained_clauses": [
+        "C9-preserve-order-rpc-and-validation: # github.com/acme/order-svc/internal/order [github.com/acme/order-svc/internal/order.test]\ninternal/order/zz_spec_pres_test.go:20:58: undefined: types.RequestContext\ninternal/order/zz_spec_pres_test.go:24:60: undefined: types.RequestContext\nFAIL\tgithub.com/acme/order-svc/internal/order [build failed]\nFAIL"
+      ],
+      "semantic_faults_total": 5,
+      "semantic_faults_detected": 5,
+      "strength_rate": 1,
+      "llm_calls": 11,
+      "tool_calls": 18,
+      "input_tokens": 52788,
+      "output_tokens": 7750,
+      "total_tokens": 60538,
+      "estimated_cost_usd": 0.008423352,
+      "duration_seconds": 160.331888916,
+      "drafted_clauses": [
+        "C1-sdk-tenantctx-api(delta:check_rpc_tenant_invariant)",
+        "C2-order-rpc-tenantctx(delta:check_rpc_tenant_invariant)",
+        "C3-billing-rpc-tenantctx(delta:check_rpc_tenant_invariant)",
+        "C4-newerror-retryable(delta:check_rpc_error_retryable)",
+        "C5-billing-http-400-missing-tenant(delta:check_billing_rejects_missing_tenant)",
+        "C6-order-forwards-tenant-header(delta:check_http_tenant_forwarded)",
+        "C7-e2e-tenant-and-trace-invariant(invariant:check_rpc_tenant_invariant)",
+        "C8-preserve-http-correlation(preserve:check_http_trace_and_amount_preserved)",
+        "C9-preserve-order-rpc-and-validation(preserve:check_order_preserve_rpc_and_validation)",
+        "C10-preserve-sdk-method-and-stream-validation(preserve:check_rpc_tenant_invariant)"
+      ]
+    }
+  ],
+  "draft_success_count": 5,
+  "baseline_self_check_passes": 3,
+  "reference_zero_fp_count": 3,
+  "total_semantic_faults": 25,
+  "total_semantic_detected": 25,
+  "overall_strength_rate": 1,
+  "strength_ci95_low": 0.866807747239609,
+  "strength_ci95_high": 1,
+  "total_cost_usd": 0.031509548
+}

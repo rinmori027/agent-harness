@@ -46,6 +46,10 @@ func runCLI(ctx context.Context, args []string) error {
 		return cmdCancel(ctx, rest)
 	case "analyze":
 		return cmdAnalyze(rest)
+	case "spec":
+		return cmdSpec(ctx, rest)
+	case "audit":
+		return cmdAudit(ctx, rest)
 	case "eval":
 		return cmdEval(ctx, rest)
 	default:
@@ -61,19 +65,26 @@ Usage:
   harness run     --spec <changeset.json> [--unsafe-local] [--auto-release]
   harness resume  --spec <changeset.json> [--unsafe-local] [--auto-release]
   harness status  --state <state_dir> [--json]
-  harness review  --spec <changeset.json> --repo <id> (--approve | --reject --feedback <msg> | --resolve-gap) [--reviewer <name>] [--note <msg>]
+  harness review  --spec <changeset.json> --repo <id> (--show-evidence | --approve | --reject --feedback <msg> | --resolve-gap) [--reviewer <name>] [--note <msg>]
   harness release --spec <changeset.json> [--unsafe-local] [--strict-baseline-tags] [--override-rolling-edges <from->to,...> --approved-by <name> --override-reason <msg>]
   harness export  --spec <changeset.json> --out <dir>
   harness publish --spec <changeset.json>
   harness cancel  --spec <changeset.json> [--reason <msg>]
   harness analyze --spec <changeset.json>
+  harness spec    (draft | check | render | approve) ...
+  harness audit   (list | record) --spec <changeset.json> ...
   harness eval    [--tasks all|T01,T02] [--arms baseline,runtime,single,adaptive,spec,adaptive_spec,spec_graded] [--repeats 1] [--budget 24] [--rounds 3] [--out <dir>] [--unsafe-local]
   harness eval    --scaling [--sizes 4,8,16] [--arms baseline,runtime] [--concurrency 3] [--out <dir>] [--unsafe-local]
+  harness eval    --faults [--tasks all|T01,T02,T06,T08,T10] [--checks purity,go_test,frozen_tests,contract,test_edit,leak_scan,spec] [--concurrency 4] [--out <dir>] [--unsafe-local]
+  harness eval    --triage [--concurrency 4] [--out <dir>] [--unsafe-local]
 
 Environment (.env supported automatically):
-  DEEPSEEK_API_KEY   DeepSeek API key (required for run/resume/eval)
+  DEEPSEEK_API_KEY   DeepSeek API key (required for provider=deepseek)
   DEEPSEEK_MODEL     Model name (default: deepseek-chat)
   DEEPSEEK_BASE_URL  Optional custom endpoint
+  QWEN_API_KEY       Qwen / DashScope API key (for provider=qwen; DASHSCOPE_API_KEY also accepted)
+  QWEN_MODEL         Qwen model name (default: qwen-plus)
+  QWEN_BASE_URL      Optional custom endpoint (default: DashScope compatible-mode)
 `)
 }
 
@@ -82,6 +93,7 @@ func cmdRun(ctx context.Context, isResume bool, args []string) error {
 	specPath := fs.String("spec", "", "path to ChangeSet JSON spec")
 	unsafeLocal := fs.Bool("unsafe-local", false, "run commands on host instead of Docker sandbox (UNSAFE for untrusted code)")
 	autoRelease := fs.Bool("auto-release", false, "automatically run GOWORK=off release + contract matrix after all nodes verify")
+	providerFlag := fs.String("provider", "deepseek", "model provider (deepseek|qwen)")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -105,7 +117,7 @@ func cmdRun(ctx context.Context, isResume bool, args []string) error {
 	if err != nil {
 		return err
 	}
-	modelFactory, err := buildDeepSeekFactory()
+	modelFactory, err := buildProviderModelFactory(*providerFlag)
 	if err != nil {
 		return err
 	}
@@ -165,6 +177,7 @@ func cmdReview(ctx context.Context, args []string) error {
 	fs := flag.NewFlagSet("review", flag.ContinueOnError)
 	specPath := fs.String("spec", "", "path to ChangeSet JSON spec")
 	repoID := fs.String("repo", "", "target repository ID")
+	showEvidence := fs.Bool("show-evidence", false, "display structured verification evidence bundle for --repo")
 	approve := fs.Bool("approve", false, "approve a needs_attention node")
 	reject := fs.Bool("reject", false, "reject a node back to stale")
 	resolveGap := fs.Bool("resolve-gap", false, "mark an upstream gap resolved on a blocked node")
@@ -178,6 +191,9 @@ func cmdReview(ctx context.Context, args []string) error {
 		return errors.New("--spec and --repo are required")
 	}
 	actions := 0
+	if *showEvidence {
+		actions++
+	}
 	if *approve {
 		actions++
 	}
@@ -188,7 +204,7 @@ func cmdReview(ctx context.Context, args []string) error {
 		actions++
 	}
 	if actions != 1 {
-		return errors.New("specify exactly one of --approve, --reject, or --resolve-gap")
+		return errors.New("specify exactly one of --show-evidence, --approve, --reject, or --resolve-gap")
 	}
 
 	spec, err := runtime.LoadChangeSetSpec(*specPath)
@@ -200,6 +216,27 @@ func cmdReview(ctx context.Context, args []string) error {
 		return err
 	}
 	defer func() { _ = coord.Close() }()
+
+	if *showEvidence {
+		st := coord.State()
+		n := st.Nodes[*repoID]
+		if n == nil {
+			return fmt.Errorf("unknown repo %q", *repoID)
+		}
+		if n.EvidenceBundleRef == "" {
+			fmt.Printf("Repo %s (status=%s, risk_tier=%q): no structured evidence bundle stored.\n", *repoID, n.Status, n.RiskTier)
+			if n.AttentionReason != "" {
+				fmt.Printf("Attention reason: %s\n", n.AttentionReason)
+			}
+			return nil
+		}
+		bundle, err := runtime.LoadEvidenceBundle(ctx, coord.CAS(), n.EvidenceBundleRef)
+		if err != nil {
+			return fmt.Errorf("load evidence bundle %s: %w", n.EvidenceBundleRef, err)
+		}
+		fmt.Print(runtime.FormatEvidenceBundleMarkdown(bundle))
+		return nil
+	}
 
 	switch {
 	case *approve:
@@ -411,6 +448,13 @@ func sortedStringKeys[V any](m map[string]V) []string {
 
 func cmdEval(ctx context.Context, args []string) error {
 	fs := flag.NewFlagSet("eval", flag.ContinueOnError)
+	faultsMode := fs.Bool("faults", false, "run deterministic verification fault-corpus detection matrix")
+	triageMode := fs.Bool("triage", false, "run deterministic residual-risk triage calibration & tradeoff curve")
+	verifySpecMode := fs.Bool("verify-spec", false, "run real-model information-isolated Spec Agent eval (V-H3/V-H4)")
+	verifyBreakerMode := fs.Bool("verify-breaker", false, "run real-model Breaker Agent eval on references & escaped faults (V-H6)")
+	providerFlag := fs.String("provider", "deepseek", "model provider for LLM evals (deepseek|qwen)")
+	modelOverride := fs.String("model", "", "optional model name override (e.g. qwen-plus, qwen3.8-flash)")
+	checksFlag := fs.String("checks", "", "comma-separated checks for --faults (default: purity,go_test,frozen_tests,contract; also supports test_edit,leak_scan,spec)")
 	scalingMode := fs.Bool("scaling", false, "run cascading heterogeneous N-repository scaling experiment")
 	overflowMode := fs.Bool("overflow", false, "run large-repo context-window overflow experiment")
 	sizesFlag := fs.String("sizes", "4,8,12", "comma-separated repo counts for --scaling (e.g. 4,8,12)")
@@ -444,9 +488,15 @@ func cmdEval(ctx context.Context, args []string) error {
 			arms = append(arms, eval.ArmRuntimeAdaptiveSpec)
 		case "spec_graded", eval.ArmRuntimeSpecGraded:
 			arms = append(arms, eval.ArmRuntimeSpecGraded)
+		case eval.ArmVerifyLegacyFeedback:
+			arms = append(arms, eval.ArmVerifyLegacyFeedback)
+		case eval.ArmVerifyJudgeOnlyFrozen:
+			arms = append(arms, eval.ArmVerifyJudgeOnlyFrozen)
+		case eval.ArmVerifySpecFreshSeed:
+			arms = append(arms, eval.ArmVerifySpecFreshSeed)
 		case "":
 		default:
-			return fmt.Errorf("unknown arm %q (want baseline, runtime|per_module, single, adaptive, spec, adaptive_spec or spec_graded)", tok)
+			return fmt.Errorf("unknown arm %q (want baseline, runtime|per_module, single, adaptive, spec, adaptive_spec, spec_graded, or verify_*)", tok)
 		}
 	}
 
@@ -454,9 +504,134 @@ func cmdEval(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	modelFactory, err := buildDeepSeekFactory()
+
+	if *faultsMode {
+		var taskFilter []string
+		if !strings.EqualFold(strings.TrimSpace(*tasksFlag), "all") {
+			for _, tok := range strings.Split(*tasksFlag, ",") {
+				if t := strings.TrimSpace(tok); t != "" {
+					taskFilter = append(taskFilter, t)
+				}
+			}
+		}
+		var checks []string
+		for _, tok := range strings.Split(*checksFlag, ",") {
+			if c := strings.TrimSpace(tok); c != "" {
+				checks = append(checks, c)
+			}
+		}
+		rep, err := eval.RunFaultEvaluation(ctx, eval.FaultEvalConfig{
+			Backend:     backend,
+			TaskFilter:  taskFilter,
+			Checks:      checks,
+			Concurrency: max(1, *concurrency),
+			Progress: func(msg string) {
+				fmt.Fprintf(os.Stderr, "[%s] %s\n", time.Now().Format("15:04:05"), msg)
+			},
+		})
+		if err != nil {
+			return err
+		}
+		jsonPath, mdPath, err := eval.WriteFaultMatrixReport(*outDir, rep)
+		if err != nil {
+			return err
+		}
+		fmt.Print(eval.FormatFaultMatrixMarkdown(rep))
+		fmt.Fprintf(os.Stderr, "\nSaved fault detection matrix reports:\n  JSON: %s\n  MD:   %s\n", jsonPath, mdPath)
+		return nil
+	}
+
+	if *triageMode {
+		cal, err := eval.RunCorpusTriageCalibration(ctx, backend, max(1, *concurrency))
+		if err != nil {
+			return err
+		}
+		jsonPath, mdPath, err := eval.WriteCalibrationReport(*outDir, cal)
+		if err != nil {
+			return err
+		}
+		fmt.Print(runtime.FormatCalibrationMarkdown(cal))
+		fmt.Fprintf(os.Stderr, "\nSaved risk triage calibration reports:\n  JSON: %s\n  MD:   %s\n", jsonPath, mdPath)
+		return nil
+	}
+
+	if strings.TrimSpace(*modelOverride) != "" {
+		if strings.EqualFold(strings.TrimSpace(*providerFlag), "qwen") || strings.EqualFold(strings.TrimSpace(*providerFlag), "dashscope") {
+			_ = os.Setenv("QWEN_MODEL", strings.TrimSpace(*modelOverride))
+		} else {
+			_ = os.Setenv("DEEPSEEK_MODEL", strings.TrimSpace(*modelOverride))
+		}
+	}
+	modelFactory, err := buildProviderModelFactory(*providerFlag)
 	if err != nil {
 		return err
+	}
+	effectiveModelName := strings.TrimSpace(*modelOverride)
+	if effectiveModelName == "" {
+		if strings.EqualFold(strings.TrimSpace(*providerFlag), "qwen") || strings.EqualFold(strings.TrimSpace(*providerFlag), "dashscope") {
+			effectiveModelName = strings.TrimSpace(os.Getenv("QWEN_MODEL"))
+			if effectiveModelName == "" {
+				effectiveModelName = strings.TrimSpace(os.Getenv("DASHSCOPE_MODEL"))
+			}
+			if effectiveModelName == "" {
+				effectiveModelName = "qwen-plus"
+			}
+		} else {
+			effectiveModelName = strings.TrimSpace(os.Getenv("DEEPSEEK_MODEL"))
+			if effectiveModelName == "" {
+				effectiveModelName = "deepseek-chat"
+			}
+		}
+	}
+
+	if *verifySpecMode {
+		var taskIDs []string
+		if !strings.EqualFold(strings.TrimSpace(*tasksFlag), "all") {
+			for _, tok := range strings.Split(*tasksFlag, ",") {
+				if t := strings.TrimSpace(tok); t != "" {
+					taskIDs = append(taskIDs, t)
+				}
+			}
+		}
+		rep, err := eval.RunSpecAgentEval(ctx, eval.SpecEvalConfig{
+			Backend:      backend,
+			ModelFactory: modelFactory,
+			ModelName:    *providerFlag + "/" + effectiveModelName,
+			Tasks:        taskIDs,
+			Progress: func(msg string) {
+				fmt.Fprintf(os.Stderr, "[%s] %s\n", time.Now().Format("15:04:05"), msg)
+			},
+		})
+		if err != nil {
+			return err
+		}
+		jsonPath, mdPath, err := eval.WriteSpecEvalReport(*outDir, rep)
+		if err != nil {
+			return err
+		}
+		fmt.Print(eval.FormatSpecEvalMarkdown(rep))
+		fmt.Fprintf(os.Stderr, "\nSaved Spec Agent eval reports:\n  JSON: %s\n  MD:   %s\n", jsonPath, mdPath)
+		return nil
+	}
+
+	if *verifyBreakerMode {
+		rep, err := eval.RunBreakerAgentEval(ctx, eval.BreakerEvalConfig{
+			ModelFactory: modelFactory,
+			ModelName:    *providerFlag + "/" + effectiveModelName,
+			Progress: func(msg string) {
+				fmt.Fprintf(os.Stderr, "[%s] %s\n", time.Now().Format("15:04:05"), msg)
+			},
+		})
+		if err != nil {
+			return err
+		}
+		jsonPath, mdPath, err := eval.WriteBreakerEvalReport(*outDir, rep)
+		if err != nil {
+			return err
+		}
+		fmt.Print(eval.FormatBreakerEvalMarkdown(rep))
+		fmt.Fprintf(os.Stderr, "\nSaved Breaker Agent eval reports:\n  JSON: %s\n  MD:   %s\n", jsonPath, mdPath)
+		return nil
 	}
 
 	if *overflowMode {

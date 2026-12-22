@@ -8,6 +8,7 @@
 - [公平对照评测报告](multirepo/EVAL_REPORT.md)：等预算、等门禁回喂、等发布流水线条件下的 Docker + DeepSeek 真实对照评测数据与 95% 置信区间。
 - [多仓编排实验计划](multirepo/EXPERIMENT_PLAN.md)：工作单元、推测并行与分级失效三项能力的待验证假设、实验设计、现有评测设施缺口与分工（交接文档）。
 - [可规模化验证：设计与改造计划](verification/DESIGN_AND_PLAN.md)：可规模化验证主线设计，涵盖变更规格、判据使用与泄露账本、故障语料与检出矩阵、破坏者 Agent、剩余风险分流与抽样审计。
+- [可规模化验证实测报告](verification/EVAL_REPORT.md) 汇总七项假设、三臂 Docker 实验、规格与破坏者跨模型对照、分流曲线及原始数据。
 
 ## 架构决策记录（ADR）
 

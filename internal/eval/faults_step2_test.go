@@ -7,14 +7,13 @@ import (
 	"github.com/secacy/agent-harness/internal/execution"
 )
 
-// TestFaultEvaluation_Step2TestEditAndLeakScan verifies V-H2 on all 5 reference
-// solutions and all 50 faults in ~1 second (pure static AST checks).
+// The matrix now replays tests on production mutants. Use the same warmed
+// baseline cache as the other full-corpus evaluations.
 func TestFaultEvaluation_Step2TestEditAndLeakScan(t *testing.T) {
 	rep, err := RunFaultEvaluation(context.Background(), FaultEvalConfig{
-		Backend:      execution.Local{},
-		Checks:       []string{FaultCheckPurity, FaultCheckTestEdit, FaultCheckLeakScan},
-		Concurrency:  4,
-		SkipWarmSeed: true,
+		Backend:     execution.Local{},
+		Checks:      []string{FaultCheckPurity, FaultCheckTestEdit, FaultCheckLeakScan},
+		Concurrency: 4,
 	})
 	if err != nil {
 		t.Fatalf("RunFaultEvaluation(Step 2): %v", err)

@@ -3,6 +3,9 @@ package runtime
 import (
 	"bytes"
 	"fmt"
+	"go/ast"
+	"go/parser"
+	"go/token"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -45,7 +48,18 @@ func estimateContexts(in planInput, agents []string) (map[string]ContextEstimate
 			e.Files++
 			e.Source += tokens(len(data)+len(d.Name())) + 16
 			// Reserve space for injected file, line and symbol per selector.
-			e.CallSites += 24 * bytes.Count(data, []byte("."))
+			file, parseErr := parser.ParseFile(token.NewFileSet(), path, data, parser.SkipObjectResolution)
+			if parseErr != nil {
+				// Incomplete migrations may still contain invalid syntax.
+				e.CallSites += 24 * bytes.Count(data, []byte("."))
+				return nil
+			}
+			ast.Inspect(file, func(node ast.Node) bool {
+				if _, ok := node.(*ast.SelectorExpr); ok {
+					e.CallSites += 24
+				}
+				return true
+			})
 			return nil
 		})
 		return e, err

@@ -70,6 +70,12 @@ func RunCorpusTriageCalibration(ctx context.Context, backend execution.Executor,
 		return runtime.CalibrationReport{}, err
 	}
 
+	return runtime.CalibrateRiskTriage(CorpusTriageCandidates(rep)), nil
+}
+
+// CorpusTriageCandidates reconstructs the labeled corpus from a saved matrix
+// so offline analyses can add other cohorts without rerunning the gates.
+func CorpusTriageCandidates(rep FaultMatrixReport) []runtime.LabeledCandidate {
 	var dataset []runtime.LabeledCandidate
 	// Include clean reference candidates (replicated per task with realistic low-risk signals).
 	for _, ref := range rep.References {
@@ -116,7 +122,7 @@ func RunCorpusTriageCalibration(ctx context.Context, backend execution.Executor,
 			Signals: sig,
 		})
 	}
-	return runtime.CalibrateRiskTriage(dataset), nil
+	return dataset
 }
 
 // WriteCalibrationReport saves JSON and Markdown calibration & tradeoff curve reports.

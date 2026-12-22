@@ -13,7 +13,7 @@ import (
 // only the agent's editing scope and the scheduling granularity change.
 //
 // Kernel rules for a multi-member unit U:
-//   - membership is fixed at ChangeSet creation; every member is agent-managed
+//   - membership is fixed between explicit idle-unit merges; every member is agent-managed
 //     and U is convex (no agent-managed node outside U lies on a dependency path
 //     between two members), so the unit-level graph stays acyclic;
 //   - members start together (unit_started) under one shared attempt number and
@@ -344,6 +344,9 @@ func applyUnitCompleted(next *State, p UnitCompletedPayload) error {
 // unit always share one attempt number, and are either all running or none.
 func checkUnitInvariants(s State) []string {
 	var violations []string
+	if err := validateUnits(s); err != nil {
+		violations = append(violations, "I7: "+err.Error())
+	}
 	seen := map[string]bool{}
 	for _, id := range s.TopoOrder {
 		n := s.Nodes[id]

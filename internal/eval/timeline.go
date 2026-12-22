@@ -84,7 +84,14 @@ func ComputeTimelineMetrics(events []workflow.Event, st workflow.State, timing r
 		case workflow.EventUnitStarted:
 			var p workflow.UnitStartedPayload
 			if ev.DecodePayload(&p) == nil {
-				for _, id := range workflow.UnitMembers(st, p.UnitID) {
+				members := workflow.UnitMembers(st, p.UnitID)
+				if len(p.PinnedUpstreams) > 0 {
+					members = nil
+					for id := range p.PinnedUpstreams {
+						members = append(members, id)
+					}
+				}
+				for _, id := range members {
 					recordStart(id, ev.Timestamp)
 				}
 			}

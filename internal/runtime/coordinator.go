@@ -473,6 +473,15 @@ func (c *Coordinator) Run(ctx context.Context) (workflow.State, error) {
 		if cur.Status == workflow.ChangeSetCanceled {
 			break
 		}
+		if c.spec.OnlineMerge {
+			merged, err := c.mergeCoupledUnits(runCtx, cur)
+			if err != nil {
+				return cur, err
+			}
+			if merged {
+				continue
+			}
+		}
 		for _, uid := range workflow.ReadyUnits(cur) {
 			if inFlight[uid] {
 				continue

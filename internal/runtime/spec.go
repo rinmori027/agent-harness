@@ -114,6 +114,7 @@ type VerificationConfig struct {
 
 // ChangeSetSpec is the declarative configuration for a multi-repo ChangeSet run.
 type ChangeSetSpec struct {
+	OnlineMerge           bool                                 `json:"online_merge,omitempty"`
 	ID                    string                               `json:"id"`
 	StateDir              string                               `json:"state_dir"`
 	ReleaseVersion        string                               `json:"release_version,omitempty"` // default target version when RepoSource.TargetVersion is omitted
@@ -251,6 +252,12 @@ func (s *ChangeSetSpec) Validate() error {
 	}
 	if s.MaxUnitRepos < 0 {
 		return errors.New("spec.max_unit_repos must be >= 0")
+	}
+	if s.OnlineMerge && s.Speculation == "" {
+		s.Speculation = SpeculationInterfaceFirst
+	}
+	if s.OnlineMerge && s.Speculation == SpeculationInterfaceFirst && s.InterfacePublication == "" {
+		s.InterfacePublication = PublicationStaged
 	}
 	switch s.InterfacePublication {
 	case "", "manual":

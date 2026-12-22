@@ -224,3 +224,59 @@ func TestUnits_RandomizedInvariantsAndFoldDeterminism(t *testing.T) {
 	}
 	t.Logf("applied events: %v", applied)
 }
+
+func TestUnits_RandomizedMergeBoundaries(t *testing.T) {
+	for seed := int64(0); seed < 40; seed++ {
+		rng := rand.New(rand.NewSource(seed))
+		var st workflow.State
+		var log []workflow.Event
+		apply := func(typ workflow.EventType, p any) {
+			ev := mustEvent(t, typ, p)
+			next, _, err := workflow.Apply(st, ev)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if v := workflow.CheckInvariants(next); len(v) > 0 {
+				t.Fatal(v)
+			}
+			log = append(log, ev)
+			st = next
+		}
+		apply(workflow.EventChangeSetCreated, sampleCreatePayload())
+		apply(workflow.EventNodeStarted, workflow.NodeStartedPayload{RepoID: "sdk", Attempt: 1})
+		apply(workflow.EventNodeVerified, workflow.NodeVerifiedPayload{RepoID: "sdk", Attempt: 1, ArtifactID: "api"})
+		down, other := "billing", "worker"
+		if rng.Intn(2) == 1 {
+			down, other = other, down
+		}
+		apply(workflow.EventNodeStarted, workflow.NodeStartedPayload{RepoID: other, Attempt: 1})
+		apply(workflow.EventNodeVerified, workflow.NodeVerifiedPayload{RepoID: other, Attempt: 1, ArtifactID: "other"})
+		apply(workflow.EventNodeStarted, workflow.NodeStartedPayload{RepoID: down, Attempt: 1})
+		p := workflow.UnitsMergedPayload{Upstream: "sdk", Downstream: down, PriorUp: "sdk", PriorDown: down, UnitID: "merged", Reason: "upstream_gap"}
+		reject := func() {
+			if _, _, err := workflow.Apply(st, mustEvent(t, workflow.EventUnitsMerged, p)); err == nil {
+				t.Fatal("accepted invalid merge")
+			}
+		}
+		reject()
+		apply(workflow.EventNodeBlocked, workflow.NodeBlockedPayload{RepoID: down, Attempt: 1, Reason: "[sdk] missing API", GapKind: "upstream_gap"})
+		apply(workflow.EventUnitsMerged, p)
+		if st.Nodes[other].Status != workflow.StatusReverifyRequired {
+			t.Fatal("verified dependent not invalidated")
+		}
+		reject()
+		apply(workflow.EventUnitStarted, workflow.UnitStartedPayload{UnitID: "merged", Attempt: 2})
+		apply(workflow.EventUnitCompleted, workflow.UnitCompletedPayload{UnitID: "merged", Attempt: 2, Members: []workflow.UnitMemberOutcome{{RepoID: "sdk", Status: workflow.StatusVerified, ArtifactID: "api2"}, {RepoID: down, Status: workflow.StatusVerified, ArtifactID: "new"}}})
+		var replay workflow.State
+		for _, ev := range log {
+			var err error
+			replay, _, err = workflow.Apply(replay, ev)
+			if err != nil {
+				t.Fatal(err)
+			}
+		}
+		if !reflect.DeepEqual(replay, st) {
+			t.Fatalf("seed %d replay differs", seed)
+		}
+	}
+}

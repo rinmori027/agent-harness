@@ -390,3 +390,43 @@ func PlanWorkUnits(ctx context.Context, spec ChangeSetSpec) (UnitPlan, *graph.DA
 	plan, err := planWorkUnits(ctx, in)
 	return plan, dag, err
 }
+
+// mergeCoupledUnits submits at most one merge before refreshing the ready set.
+func (c *Coordinator) mergeCoupledUnits(ctx context.Context, st workflow.State) (bool, error) {
+	for _, down := range st.TopoOrder {
+		for _, up := range st.Nodes[down].Deps {
+			reason := workflow.MergeSignal(st, up, down)
+			if reason == "" {
+				continue
+			}
+			a, b := workflow.UnitOf(st.Nodes[up]), workflow.UnitOf(st.Nodes[down])
+			members := append(workflow.UnitMembers(st, a), workflow.UnitMembers(st, b)...)
+			limit := c.spec.MaxUnitRepos
+			if limit == 0 {
+				limit = defaultMaxUnitRepos
+			}
+			if len(members) > limit {
+				continue
+			}
+			if c.spec.UnitContextTokens > 0 {
+				estimates, err := estimateContexts(c.planInput(), members)
+				if err != nil {
+					return false, err
+				}
+				if unitTokens(estimates, members) > c.spec.UnitContextTokens {
+					continue
+				}
+			}
+			p := workflow.UnitsMergedPayload{UnitID: fmt.Sprintf("merged:%d", st.LastSeq+1), Upstream: up, Downstream: down, PriorUp: a, PriorDown: b, Reason: reason}
+			ev, err := workflow.NewEvent(workflow.EventUnitsMerged, p)
+			if err != nil {
+				return false, err
+			}
+			if _, _, err := workflow.Apply(st, ev); err != nil {
+				continue
+			}
+			return true, c.appendEvent(ctx, ev.Type, p)
+		}
+	}
+	return false, nil
+}

@@ -619,6 +619,14 @@ func Apply(prev State, ev Event) (State, []Effect, error) {
 			next.Status = ChangeSetActive
 		}
 
+	case EventUnitsMerged:
+		var p UnitsMergedPayload
+		if err := ev.DecodePayload(&p); err != nil {
+			return prev, nil, err
+		}
+		if err := applyUnitsMerged(&next, p); err != nil {
+			return prev, nil, err
+		}
 	case EventUnitStarted:
 		var p UnitStartedPayload
 		if err := ev.DecodePayload(&p); err != nil {

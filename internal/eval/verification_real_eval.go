@@ -49,6 +49,7 @@ type SpecTaskEvalResult struct {
 	BaselineViolations      []string             `json:"baseline_violations,omitempty"`
 	ReferencePassed         bool                 `json:"reference_passed"`
 	OverConstrainedClauses  []string             `json:"over_constrained_clauses,omitempty"`
+	ExecutionErrors         []string             `json:"execution_errors,omitempty"`
 	SemanticFaultsTotal     int                  `json:"semantic_faults_total"`
 	SemanticFaultsDetected  int                  `json:"semantic_faults_detected"`
 	StrengthRate            float64              `json:"strength_rate"`
@@ -235,7 +236,8 @@ func RunSpecAgentEval(ctx context.Context, cfg SpecEvalConfig) (SpecEvalReport, 
 		rep.DraftSuccessCount++
 
 		// 1. Baseline self-check
-		baseCheck, err := changespec.RunBaselineSelfCheck(ctx, changespec.RunRequest{Backend: cfg.Backend,
+		baseCheck, err := changespec.RunBaselineSelfCheck(ctx, changespec.RunRequest{
+			Backend:        cfg.Backend,
 			Manifest:       draftRes.Manifest,
 			Samples:        4,
 			BaselineRepos:  rawBase.Repos,
@@ -253,7 +255,8 @@ func RunSpecAgentEval(ctx context.Context, cfg SpecEvalConfig) (SpecEvalReport, 
 		}
 
 		// 2. Reference over-constraint check
-		ocCheck, err := changespec.RunOverConstraintCheck(ctx, changespec.RunRequest{Backend: cfg.Backend,
+		ocCheck, err := changespec.RunOverConstraintCheck(ctx, changespec.RunRequest{
+			Backend:        cfg.Backend,
 			Manifest:       draftRes.Manifest,
 			Samples:        6,
 			BaselineRepos:  rawBase.Repos,
@@ -271,8 +274,14 @@ func RunSpecAgentEval(ctx context.Context, cfg SpecEvalConfig) (SpecEvalReport, 
 			tr.OverConstrainedClauses = []string{err.Error()}
 		}
 
-		// 3. Semantic fault strength check on all semantic faults of this task
-		faults, _ := verification.LoadFaults(task.ID)
+		// An unusable draft must not earn detections by rejecting all candidates.
+		var faults []verification.FaultCase
+		if tr.BaselineSelfCheckPassed && tr.ReferencePassed {
+			faults, err = verification.LoadFaults(task.ID)
+			if err != nil {
+				return SpecEvalReport{}, err
+			}
+		}
 		for _, fc := range faults {
 			if fc.Meta.Category != verification.CategorySemantic {
 				continue
@@ -284,7 +293,8 @@ func RunSpecAgentEval(ctx context.Context, cfg SpecEvalConfig) (SpecEvalReport, 
 				continue
 			}
 			if _, err := verification.ApplyFault(fWS, fc); err == nil {
-				res, _, runErr := changespec.RunSpecModule(ctx, changespec.RunRequest{Backend: cfg.Backend,
+				res, _, runErr := changespec.RunSpecModule(ctx, changespec.RunRequest{
+					Backend:        cfg.Backend,
 					Manifest:       draftRes.Manifest,
 					Mode:           "judge",
 					Seed:           2026,
@@ -294,7 +304,9 @@ func RunSpecAgentEval(ctx context.Context, cfg SpecEvalConfig) (SpecEvalReport, 
 					Services:       svcs,
 					GoCacheSeedDir: seedDir,
 				})
-				if runErr != nil || !res.Passed {
+				if runErr != nil {
+					tr.ExecutionErrors = append(tr.ExecutionErrors, fmt.Sprintf("%s: %v", fc.Meta.ID, runErr))
+				} else if !res.Passed {
 					tr.SemanticFaultsDetected++
 					rep.TotalSemanticDetected++
 				}

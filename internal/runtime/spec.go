@@ -263,7 +263,7 @@ func (s *ChangeSetSpec) Validate() error {
 		return fmt.Errorf("spec.speculation %q must be %s or %s", s.Speculation, SpeculationOff, SpeculationInterfaceFirst)
 	}
 	switch s.EvidenceMode {
-	case "", EvidenceFunction, EvidenceStatement:
+	case "", EvidenceFunction, EvidenceStatement, EvidenceDifferential:
 	default:
 		return fmt.Errorf("invalid evidence_mode %q", s.EvidenceMode)
 	}

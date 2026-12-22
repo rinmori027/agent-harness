@@ -44,9 +44,10 @@ const (
 	InvalidationConservative = "conservative"
 	InvalidationGraded       = "graded"
 
-	EvidenceFunction  = "function"
-	EvidenceStatement = "statement"
-	maxImpactPaths    = 5
+	EvidenceDifferential = "differential"
+	EvidenceFunction     = "function"
+	EvidenceStatement    = "statement"
+	maxImpactPaths       = 5
 	// evidenceAltSep joins the alternative functions of one evidence target.
 	evidenceAltSep = "|"
 )
@@ -214,7 +215,16 @@ func (c *Coordinator) computeGradedImpacts(ctx context.Context, upstreamID, newA
 					reach[i].Alternatives = graph.ChangedStatements(before.Symbols[r.Changed], after.Symbols[r.Changed])
 				}
 			}
+			if c.spec.EvidenceMode == EvidenceDifferential {
+				imp.EvidenceKind = EvidenceDifferential
+				for i, r := range reach {
+					reach[i].Alternatives = []string{r.Changed}
+				}
+			}
 			gradeReach(imp, dg, reach, id)
+			if imp.Grade == workflow.GradeBehavior && imp.EvidenceKind == EvidenceDifferential {
+				imp.ReplayBases = map[string]string{upstreamID: basis}
+			}
 		}
 	}
 	return out
@@ -270,6 +280,8 @@ func sortedKeys[V any](m map[string]V) []string {
 
 // evidenceCheck is the outcome of a coverage-evidence check of one member.
 type evidenceCheck struct {
+	Review      string
+	Failed      bool
 	Missing     []string // evidence targets (alternatives joined) no test executed
 	EvidenceRef string
 }
@@ -281,6 +293,9 @@ func (c *Coordinator) checkEvidence(ctx context.Context, m nodeRunRequest, candi
 	start := time.Now()
 	defer func() { c.recordEvidenceCheckDuration(time.Since(start)) }()
 	imp := m.PendingImpact
+	if imp.EvidenceKind == EvidenceDifferential {
+		return c.replayEvidence(ctx, m, candidateDir, ups)
+	}
 	specs := []graph.RepoSpec{{ID: m.RepoID, Dir: candidateDir}}
 	for _, id := range sortedKeys(ups) {
 		specs = append(specs, graph.RepoSpec{ID: id, Dir: ups[id]})
@@ -366,7 +381,16 @@ func (c *Coordinator) applyEvidence(ctx context.Context, u unitRunRequest, out u
 				continue
 			}
 			chk, err := c.checkEvidence(ctx, m, dirs[m.RepoID], memberUp(m.RepoID))
+			o.EvidenceKind = m.PendingImpact.EvidenceKind
+			o.BehaviorEvidenceRef = chk.EvidenceRef
 			switch {
+			case chk.Failed && m.ReverifyOnly:
+				o.Status = workflow.StatusStale
+				o.Feedback = "Downstream tests failed during differential replay. Recheck the new upstream."
+			case chk.Review != "":
+				o.Status = workflow.StatusNeedsAttention
+				o.EvidenceMissing = true
+				o.Reason = chk.Review
 			case err != nil:
 				o.Status = workflow.StatusNeedsAttention
 				o.EvidenceMissing = true

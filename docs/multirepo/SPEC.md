@@ -139,6 +139,8 @@
   - `behavior`（可达可执行行为变化）：完整门禁 + **覆盖证据**：以 `-coverpkg=<目标包>` 运行下游测试，要求每个变更函数被执行（变更的是常量/变量时，任一直接使用它的函数被执行即可）。全部覆盖 → `verified`（记 `evidence_covered`）；否则即使测试全绿也转 `needs_attention`，原因中列出未执行的目标与可达路径（"补一个测试，或审阅后批准"），同单元内依赖它的成员一并挂起；
   - `unknown`（分析失败或可达变更没有任何可执行证据目标）：fail-closed，门禁通过后仍需人工审阅。
 - `evidence_mode` 默认 `function`。选择 `statement` 后逐一比对新旧 AST 语句，要求每个变化目标的起始行列落在执行过的覆盖块内。常量、删除或没有可定位语句的变更转人工。覆盖只证明执行，无法证明断言质量。
+- `evidence_mode: "differential"` 在完整门禁后保留下游候选和其他依赖，恢复每个待查上游最早的旧钉住，基线两次、候选一次执行测试和已批准的可重采样节点级 ChangeSpec 探针。模块负责启动服务，可在条款结果的 `exchanges` 中返回录制代理的调用。逐调用过滤基线噪声，再比较状态、响应及请求。无可用探针时只比较测试。新测试失败进入修复，测试通过但行为有差异、变化可达却未观测到、无法产生证据时均转人工。差异与原始证据保存在 CAS。固定样例仍仅用于独立裁判。
+- 缓存按模块内容、上游产物集合和分析范围区分，静态计划还包含拓扑、目标版本和规划约束。缓存只存在进程内，事件记录分析结果，重放无需缓存。
 - **合并而非覆盖**：同一节点在复验前累积的多次影响取最高等级、证据目标取并集；后到的较轻变化不能抹掉先前的证据义务。
 - **为什么安全**：截断只在"该影响针对的正是当前新产物、节点钉住正是旧产物、节点无未决影响、其余上游均终态且未变"时发生；所有不经门禁的改钉都必须留下记录，由 I9 校验。
 - **评测**：`multirepo_runtime_spec_graded` 与 `multirepo_runtime_spec` 仅失效模式不同；`harness eval --revisions` 通过程序化 AST 修订语料与独立差分 Oracle 对比 `conservative` 与 `graded`；试验结果记录 `invalidation_stats`（各等级次数、提前截断、证据覆盖/缺失）与影响分析/门禁耗时，实测见 [EVAL_REPORT_ORCHESTRATION.md](EVAL_REPORT_ORCHESTRATION.md)。
@@ -156,4 +158,4 @@
 - **I6（预算与隔离）**：启用 `budget.Ledger` 时 `Known + Reserved + Unknown <= Limit` 跨崩溃守恒；启用 `MaxTotalModelCalls` 时全局（已落盘准入的）调用不超过上限且未完成节点保底不被抢占；验收禁止直接挂载可写 `GOCACHE`。
 - **I7（工作单元原子性）**：多仓工作单元的全部成员始终共享同一 attempt，且要么全部 `running`、要么全部不在 `running`。
 - **I8（推测不外泄）**：接口只由发布它的、仍在运行的 attempt 持有；`provisional` 节点必有产物与非空推测基，且一旦其单元的上游全部终态就必已结算；`verified` / `ready_to_merge` / `needs_attention` 节点不携带推测基；运行中推测节点的推测基与其钉住一致。
-- **I9（不静默改钉）**：任何 `verified` 节点的每个钉住，必须等于其上次经门禁验证时的钉住（`VerifiedPins`）沿截断记录（`Cutoffs`）链式推进的结果；即每一次未经门禁的改钉都有一条 `none` 分级的截断记录作为依据。
+- **I9（不静默改钉）**：任何 `verified` 节点的每个钉住，必须等于其上次经门禁验证时的钉住（`VerifiedPins`）沿截断记录（`Cutoffs`）链式推进的结果；即每一次未经门禁的改钉都有一条 `none` 分级的截断记录作为依据。新截断记录标记 `reachability`，经过门禁的证据事件另记 `function`、`statement` 或 `differential` 和 CAS 引用。

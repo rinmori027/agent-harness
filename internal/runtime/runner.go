@@ -25,13 +25,14 @@ const (
 
 // NodeOutcome is the terminal result produced by NodeRunner for one attempt.
 type NodeOutcome struct {
-	Status      workflow.NodeStatus
-	ArtifactID  string
-	EvidenceRef string
-	Reason      string
-	GapKind     string // "upstream_gap" | "spec_gap"
-	Feedback    string
-	APIDigest   string // exported-API digest of ArtifactID (speculation only)
+	EvidenceKind, BehaviorEvidenceRef string
+	Status                            workflow.NodeStatus
+	ArtifactID                        string
+	EvidenceRef                       string
+	Reason                            string
+	GapKind                           string // "upstream_gap" | "spec_gap"
+	Feedback                          string
+	APIDigest                         string // exported-API digest of ArtifactID (speculation only)
 	// EvidenceCovered / EvidenceMissing report the graded-mode coverage check
 	// of a behavior impact (tests executed / did not execute what changed).
 	EvidenceCovered   bool

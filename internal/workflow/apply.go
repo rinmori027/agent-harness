@@ -1084,7 +1084,7 @@ func propagateUpstreamChange(s *State, upstreamID, prevArt, newArtID string, imp
 		}
 		if cutoffEligible(n, upstreamID, prevArt, newArtID, imp) {
 			n.PinnedUpstreams[upstreamID] = newArtID
-			n.Cutoffs = append(n.Cutoffs, CutoffRecord{Upstream: upstreamID, From: prevArt, To: newArtID})
+			n.Cutoffs = append(n.Cutoffs, CutoffRecord{EvidenceKind: "reachability", Upstream: upstreamID, From: prevArt, To: newArtID})
 			if pinsCurrent(s, n) {
 				if n.Status != StatusVerified {
 					n.Status = StatusVerified
@@ -1152,6 +1152,9 @@ func checkCutoffInvariants(s State) []string {
 			for _, rec := range n.Cutoffs {
 				if rec.Upstream != dep {
 					continue
+				}
+				if rec.EvidenceKind != "" && rec.EvidenceKind != "reachability" {
+					violations = append(violations, fmt.Sprintf("I9: node %s cutoff requires reachability evidence", id))
 				}
 				if rec.From != cur {
 					violations = append(violations, fmt.Sprintf("I9: node %s cutoff on %s from %q breaks the chain at %q", id, dep, rec.From, cur))

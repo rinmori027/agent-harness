@@ -240,3 +240,46 @@ func TestStatementEvidenceRejectsUntestedBranch(t *testing.T) {
 		t.Fatalf("%v %+v", err, n)
 	}
 }
+
+func TestDifferentialEvidenceUsesPinnedUpstream(t *testing.T) {
+	ctx := context.Background()
+	dirs, rev := buildGradedFixture(t)
+	spec := runtime.ChangeSetSpec{ID: "replay", StateDir: filepath.Join(t.TempDir(), "state"), Invalidation: runtime.InvalidationGraded, EvidenceMode: runtime.EvidenceDifferential, Repos: []runtime.RepoSource{
+		{ID: "core-lib", Kind: workflow.KindExternal, Dir: dirs["core-lib"], TargetDir: rev(gradedCoreGreet + "\n// pinned\n")},
+		{ID: "helper-lib", Kind: workflow.KindAgentManaged, Dir: dirs["helper-lib"]},
+	}}
+	c, err := runtime.Open(ctx, spec, runtime.Options{Backend: execution.Local{}, ModelFactory: func(string, int) (agent.Model, error) { return &scriptedModel{profile: testBudgetProfile()}, nil }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	st, err := c.Run(ctx)
+	if err != nil || !workflow.AllReadyForRelease(st) {
+		t.Fatalf("%v %+v", err, st.Nodes["helper-lib"])
+	}
+	pin := st.Nodes["core-lib"].ActiveArtifactID
+	if err := c.IngestUpstreamRevision(ctx, "core-lib", rev(strings.Replace(gradedCoreGreet, "bye:", "later:", 1)), ""); err != nil {
+		t.Fatal(err)
+	}
+	if imp := c.State().Nodes["helper-lib"].PendingImpact; imp == nil || imp.ReplayBases["core-lib"] != pin {
+		t.Fatalf("basis: %+v", imp)
+	}
+	st, err = c.Run(ctx)
+	if n := st.Nodes["helper-lib"]; err != nil || n.Status != workflow.StatusNeedsAttention || !strings.Contains(n.AttentionReason, "unobserved") {
+		t.Fatalf("%v %+v", err, n)
+	}
+	for _, ev := range journalTypes(t, spec.StateDir) {
+		if ev.Type != workflow.EventNodeNeedsAttention {
+			continue
+		}
+		var p workflow.NodeNeedsAttentionPayload
+		if ev.DecodePayload(&p) != nil || p.EvidenceKind != "differential" || p.BehaviorEvidenceRef == "" {
+			t.Fatalf("missing evidence: %+v", p)
+		}
+		if _, err := c.CAS().GetBlob(ctx, p.BehaviorEvidenceRef); err != nil {
+			t.Fatal(err)
+		}
+		return
+	}
+	t.Fatal("no review event")
+}

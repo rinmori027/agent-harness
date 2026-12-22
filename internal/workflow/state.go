@@ -72,8 +72,9 @@ type ImpactSummary struct {
 	BehaviorReached []string `json:"behavior_reached,omitempty"`
 	// EvidenceTargets are the functions the downstream's tests must execute for
 	// a green re-verification to count as evidence about the changed behavior.
-	EvidenceKind    string   `json:"evidence_kind,omitempty"`
-	EvidenceTargets []string `json:"evidence_targets,omitempty"`
+	ReplayBases     map[string]string `json:"replay_bases,omitempty"`
+	EvidenceKind    string            `json:"evidence_kind,omitempty"`
+	EvidenceTargets []string          `json:"evidence_targets,omitempty"`
 	// Paths explain the reach (downstream symbol -> ... -> changed symbol).
 	Paths []string `json:"paths,omitempty"`
 	// Cutoff asks the kernel to re-pin a verified downstream WITHOUT
@@ -119,6 +120,7 @@ func cloneImpact(in *ImpactSummary) *ImpactSummary {
 	cp.ChangedSymbols = slices.Clone(in.ChangedSymbols)
 	cp.ReferencedSymbols = slices.Clone(in.ReferencedSymbols)
 	cp.BehaviorReached = slices.Clone(in.BehaviorReached)
+	cp.ReplayBases = maps.Clone(in.ReplayBases)
 	cp.EvidenceTargets = slices.Clone(in.EvidenceTargets)
 	cp.Paths = slices.Clone(in.Paths)
 	return &cp
@@ -153,6 +155,13 @@ func mergeImpact(prev, next *ImpactSummary) *ImpactSummary {
 	if gradeRank(prev.Grade) > gradeRank(next.Grade) {
 		m.EvidenceKind = prev.EvidenceKind
 	}
+	if len(prev.ReplayBases) > 0 {
+		if m.ReplayBases == nil {
+			m.ReplayBases = map[string]string{}
+		}
+		maps.Copy(m.ReplayBases, prev.ReplayBases)
+		m.EvidenceKind = "differential"
+	}
 	m.Cutoff = false
 	if prev.Summary != "" && prev.Summary != next.Summary {
 		m.Summary = prev.Summary + "; " + next.Summary
@@ -164,9 +173,10 @@ func mergeImpact(prev, next *ImpactSummary) *ImpactSummary {
 // upstream artifact to another without re-verification, because nothing it
 // can reach changed.
 type CutoffRecord struct {
-	Upstream string `json:"upstream"`
-	From     string `json:"from"`
-	To       string `json:"to"`
+	EvidenceKind string `json:"evidence_kind,omitempty"`
+	Upstream     string `json:"upstream"`
+	From         string `json:"from"`
+	To           string `json:"to"`
 }
 
 // InvalidationStats counts graded-invalidation outcomes.

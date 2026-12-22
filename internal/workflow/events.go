@@ -153,11 +153,13 @@ type NodeGateReportedPayload struct {
 // If DownstreamImpacts are provided (e.g. an AgentManaged library produced a new
 // artifact), verified downstreams automatically transition to reverify_required.
 type NodeVerifiedPayload struct {
-	RepoID            string                    `json:"repo_id"`
-	Attempt           int                       `json:"attempt"`
-	ArtifactID        string                    `json:"artifact_id"`
-	EvidenceRef       string                    `json:"evidence_ref,omitempty"`
-	DownstreamImpacts map[string]*ImpactSummary `json:"downstream_impacts,omitempty"`
+	EvidenceKind        string                    `json:"evidence_kind,omitempty"`
+	BehaviorEvidenceRef string                    `json:"behavior_evidence_ref,omitempty"`
+	RepoID              string                    `json:"repo_id"`
+	Attempt             int                       `json:"attempt"`
+	ArtifactID          string                    `json:"artifact_id"`
+	EvidenceRef         string                    `json:"evidence_ref,omitempty"`
+	DownstreamImpacts   map[string]*ImpactSummary `json:"downstream_impacts,omitempty"`
 	// APIDigest is the exported-API digest of ArtifactID (optional).
 	APIDigest string `json:"api_digest,omitempty"`
 	// EvidenceCovered: a behavior-graded impact was confirmed by tests that
@@ -183,10 +185,12 @@ type InterfacePublishedPayload struct {
 // NodeNeedsAttentionPayload holds a node for human review (e.g. green reverify
 // with non-empty static semantic risk intersection, I10 leakage, or high risk tier).
 type NodeNeedsAttentionPayload struct {
-	RepoID     string `json:"repo_id"`
-	Attempt    int    `json:"attempt"`
-	ArtifactID string `json:"artifact_id"`
-	Reason     string `json:"reason"`
+	EvidenceKind        string `json:"evidence_kind,omitempty"`
+	BehaviorEvidenceRef string `json:"behavior_evidence_ref,omitempty"`
+	RepoID              string `json:"repo_id"`
+	Attempt             int    `json:"attempt"`
+	ArtifactID          string `json:"artifact_id"`
+	Reason              string `json:"reason"`
 	// EvidenceMissing: green, but the tests never executed changed upstream
 	// behavior the node reaches.
 	EvidenceMissing   bool   `json:"evidence_missing,omitempty"`
@@ -340,20 +344,22 @@ type UnitStartedPayload struct {
 
 // UnitMemberOutcome is one member's terminal result inside UnitCompletedPayload.
 type UnitMemberOutcome struct {
-	RepoID            string                    `json:"repo_id"`
-	Status            NodeStatus                `json:"status"`
-	ArtifactID        string                    `json:"artifact_id,omitempty"`
-	EvidenceRef       string                    `json:"evidence_ref,omitempty"`
-	Reason            string                    `json:"reason,omitempty"`
-	GapKind           string                    `json:"gap_kind,omitempty"`
-	Feedback          string                    `json:"feedback,omitempty"`
-	DownstreamImpacts map[string]*ImpactSummary `json:"downstream_impacts,omitempty"`
-	APIDigest         string                    `json:"api_digest,omitempty"`
-	EvidenceCovered   bool                      `json:"evidence_covered,omitempty"`
-	EvidenceMissing   bool                      `json:"evidence_missing,omitempty"`
-	FixedExamples     []string                  `json:"fixed_examples,omitempty"`
-	RiskTier          string                    `json:"risk_tier,omitempty"`
-	EvidenceBundleRef string                    `json:"evidence_bundle_ref,omitempty"`
+	EvidenceKind        string                    `json:"evidence_kind,omitempty"`
+	BehaviorEvidenceRef string                    `json:"behavior_evidence_ref,omitempty"`
+	RepoID              string                    `json:"repo_id"`
+	Status              NodeStatus                `json:"status"`
+	ArtifactID          string                    `json:"artifact_id,omitempty"`
+	EvidenceRef         string                    `json:"evidence_ref,omitempty"`
+	Reason              string                    `json:"reason,omitempty"`
+	GapKind             string                    `json:"gap_kind,omitempty"`
+	Feedback            string                    `json:"feedback,omitempty"`
+	DownstreamImpacts   map[string]*ImpactSummary `json:"downstream_impacts,omitempty"`
+	APIDigest           string                    `json:"api_digest,omitempty"`
+	EvidenceCovered     bool                      `json:"evidence_covered,omitempty"`
+	EvidenceMissing     bool                      `json:"evidence_missing,omitempty"`
+	FixedExamples       []string                  `json:"fixed_examples,omitempty"`
+	RiskTier            string                    `json:"risk_tier,omitempty"`
+	EvidenceBundleRef   string                    `json:"evidence_bundle_ref,omitempty"`
 }
 
 // UnitCompletedPayload atomically records the terminal outcome of every member

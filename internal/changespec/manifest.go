@@ -102,17 +102,18 @@ type Counterexample struct {
 
 // ClauseResult records the outcome of running one ChangeSpec clause.
 type ClauseResult struct {
-	ResponsibleRepo string          `json:"responsible_repo,omitempty"`
-	ClauseID        string          `json:"clause_id"`
-	Kind            ClauseKind      `json:"kind"`
-	Passed          bool            `json:"passed"`
-	SamplesRun      int             `json:"samples_run"`
-	SamplesPassed   int             `json:"samples_passed"`
-	Seed            int64           `json:"seed"`
-	Counterexample  *Counterexample `json:"counterexample,omitempty"`
-	Detail          string          `json:"detail,omitempty"`
-	NoiseFields     []string        `json:"noise_fields,omitempty"`
-	CoveredFuncs    []string        `json:"covered_funcs,omitempty"`
+	Exchanges       []RecordedHTTPExchange `json:"exchanges,omitempty"`
+	ResponsibleRepo string                 `json:"responsible_repo,omitempty"`
+	ClauseID        string                 `json:"clause_id"`
+	Kind            ClauseKind             `json:"kind"`
+	Passed          bool                   `json:"passed"`
+	SamplesRun      int                    `json:"samples_run"`
+	SamplesPassed   int                    `json:"samples_passed"`
+	Seed            int64                  `json:"seed"`
+	Counterexample  *Counterexample        `json:"counterexample,omitempty"`
+	Detail          string                 `json:"detail,omitempty"`
+	NoiseFields     []string               `json:"noise_fields,omitempty"`
+	CoveredFuncs    []string               `json:"covered_funcs,omitempty"`
 }
 
 // SpecRunResult is the structured JSON emitted by an executable Go spec module.

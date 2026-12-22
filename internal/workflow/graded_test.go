@@ -67,7 +67,7 @@ func TestGraded_CutoffChainsThroughAReverifiedUpstreamAndKeepsI9(t *testing.T) {
 		if n.Status != workflow.StatusVerified || n.CutoffPending || n.PinnedUpstreams["sdk"] != "art-sdk-2" {
 			t.Fatalf("%s must be cut off (verified, re-pinned): %s pin=%s", id, n.Status, n.PinnedUpstreams["sdk"])
 		}
-		want := []workflow.CutoffRecord{{Upstream: "idl", From: "art-idl-v1", To: "art-idl-2"}, {Upstream: "sdk", From: "art-sdk-1", To: "art-sdk-2"}}
+		want := []workflow.CutoffRecord{{EvidenceKind: "reachability", Upstream: "idl", From: "art-idl-v1", To: "art-idl-2"}, {EvidenceKind: "reachability", Upstream: "sdk", From: "art-sdk-1", To: "art-sdk-2"}}
 		if !reflect.DeepEqual(n.Cutoffs, want) {
 			t.Fatalf("%s cutoff records = %+v", id, n.Cutoffs)
 		}
@@ -217,6 +217,10 @@ func TestGraded_RandomizedInvariantsAndFoldDeterminism(t *testing.T) {
 				imp := &workflow.ImpactSummary{UpstreamRepoID: up, UpstreamArtifactID: art, Grade: g, Cutoff: g == workflow.GradeNone,
 					HasSemanticRisk: g == workflow.GradeUnknown}
 				if g == workflow.GradeBehavior {
+					imp.EvidenceKind = []string{"function", "statement", "differential"}[rng.Intn(3)]
+					if imp.EvidenceKind == "differential" {
+						imp.ReplayBases = map[string]string{up: "previous"}
+					}
 					imp.EvidenceTargets = []string{up + ".f" + fmt.Sprint(rng.Intn(3))}
 				}
 				if rng.Intn(10) == 0 {

@@ -928,6 +928,7 @@ func (c *Coordinator) commitUnitOutcome(ctx context.Context, unitID string, atte
 			o = NodeOutcome{Status: workflow.StatusFailed, Reason: "unit attempt produced no outcome for this member"}
 		}
 		mo := workflow.UnitMemberOutcome{
+			EvidenceKind: o.EvidenceKind, BehaviorEvidenceRef: o.BehaviorEvidenceRef,
 			RepoID: id, Status: o.Status, ArtifactID: o.ArtifactID, EvidenceRef: o.EvidenceRef,
 			Reason: o.Reason, GapKind: o.GapKind, Feedback: o.Feedback, APIDigest: o.APIDigest,
 			EvidenceCovered: o.EvidenceCovered, EvidenceMissing: o.EvidenceMissing,
@@ -945,6 +946,7 @@ func (c *Coordinator) commitNodeOutcome(ctx context.Context, repoID string, atte
 	switch out.Status {
 	case workflow.StatusVerified:
 		return c.appendEvent(ctx, workflow.EventNodeVerified, workflow.NodeVerifiedPayload{
+			EvidenceKind: out.EvidenceKind, BehaviorEvidenceRef: out.BehaviorEvidenceRef,
 			RepoID:            repoID,
 			Attempt:           attempt,
 			ArtifactID:        out.ArtifactID,
@@ -958,6 +960,7 @@ func (c *Coordinator) commitNodeOutcome(ctx context.Context, repoID string, atte
 		})
 	case workflow.StatusNeedsAttention:
 		return c.appendEvent(ctx, workflow.EventNodeNeedsAttention, workflow.NodeNeedsAttentionPayload{
+			EvidenceKind: out.EvidenceKind, BehaviorEvidenceRef: out.BehaviorEvidenceRef,
 			RepoID:            repoID,
 			Attempt:           attempt,
 			ArtifactID:        out.ArtifactID,

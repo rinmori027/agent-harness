@@ -190,6 +190,9 @@ func RunSpecModule(ctx context.Context, req RunRequest) (SpecRunResult, []byte, 
 		Services:       req.Services,
 		GoCacheDir:     cacheDir,
 	}
+	if req.Backend != nil && req.Backend.Info().Kind == execution.KindDocker {
+		return runDockerSpec(ctx, req, runCfg, absModDir, tmpDir)
+	}
 	cfgPath := filepath.Join(tmpDir, "spec_config.json")
 	cfgBytes, err := json.MarshalIndent(runCfg, "", "  ")
 	if err != nil {
@@ -217,29 +220,69 @@ func RunSpecModule(ctx context.Context, req RunRequest) (SpecRunResult, []byte, 
 	runCmd.Stderr = &stderr
 	runErr := runCmd.Run()
 
-	combined := append([]byte(nil), stdout.Bytes()...)
-	if stderr.Len() > 0 {
+	return parseSpecResult(runCfg, stdout.Bytes(), stderr.Bytes(), runErr)
+}
+
+// Keep the module, inputs and trusted seed read-only. The spec runner builds
+// and executes candidate code, so it must use the same sandbox as other gates.
+func runDockerSpec(ctx context.Context, req RunRequest, cfg RunConfig, module, tmp string) (SpecRunResult, []byte, error) {
+	cfgDir := filepath.Join(tmp, "config")
+	if err := os.Mkdir(cfgDir, 0755); err != nil {
+		return SpecRunResult{}, nil, err
+	}
+	mounts := []execution.ReadOnlyMount{{Name: "spec", HostDir: module}, {Name: "config", HostDir: cfgDir}}
+	for _, repos := range []map[string]string{cfg.BaselineRepos, cfg.CandidateRepos} {
+		for id, dir := range repos {
+			name := fmt.Sprintf("repo-%d", len(mounts))
+			mounts = append(mounts, execution.ReadOnlyMount{Name: name, HostDir: dir})
+			repos[id] = "/workspace/" + name
+		}
+	}
+	cfg.GoCacheDir = "/tmp/go-cache"
+	raw, err := json.Marshal(cfg)
+	if err != nil {
+		return SpecRunResult{}, nil, err
+	}
+	if err := os.WriteFile(filepath.Join(cfgDir, "spec.json"), raw, 0644); err != nil {
+		return SpecRunResult{}, nil, err
+	}
+	result, err := req.Backend.Run(ctx, execution.Request{
+		Args:      []string{"env", "SPEC_CONFIG_PATH=/workspace/config/spec.json", "go", "run", "."},
+		Directory: module, ReadOnlyMounts: mounts, GoCacheSeedDir: req.GoCacheSeedDir,
+	})
+	if err != nil {
+		return SpecRunResult{}, result.Stderr, err
+	}
+	if result.ExitCode != 0 {
+		err = fmt.Errorf("spec container exit %d", result.ExitCode)
+	}
+	return parseSpecResult(cfg, result.Stdout, result.Stderr, err)
+}
+
+func parseSpecResult(cfg RunConfig, stdout, stderr []byte, runErr error) (SpecRunResult, []byte, error) {
+	combined := append([]byte(nil), stdout...)
+	if len(stderr) > 0 {
 		if len(combined) > 0 && combined[len(combined)-1] != '\n' {
 			combined = append(combined, '\n')
 		}
-		combined = append(combined, stderr.Bytes()...)
+		combined = append(combined, stderr...)
 	}
 
 	var result SpecRunResult
-	if err := json.Unmarshal(bytes.TrimSpace(stdout.Bytes()), &result); err != nil {
+	if err := json.Unmarshal(bytes.TrimSpace(stdout), &result); err != nil {
 		if runErr != nil {
 			return SpecRunResult{}, combined, fmt.Errorf("spec runner failed (%v): %s", runErr, strings.TrimSpace(string(combined)))
 		}
 		return SpecRunResult{}, combined, fmt.Errorf("parse spec runner JSON output: %w (%s)", err, strings.TrimSpace(string(combined)))
 	}
 	if result.SpecID == "" {
-		result.SpecID = req.Manifest.ID
+		result.SpecID = cfg.SpecID
 	}
 	if result.Seed == 0 {
-		result.Seed = seed
+		result.Seed = cfg.Seed
 	}
 	if result.Mode == "" {
-		result.Mode = mode
+		result.Mode = cfg.Mode
 	}
 	if runErr != nil {
 		result.Passed = false

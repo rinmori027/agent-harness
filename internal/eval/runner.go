@@ -153,12 +153,17 @@ type TrialResult struct {
 	Invalidation      string                      `json:"invalidation,omitempty"`
 	InvalidationStats *workflow.InvalidationStats `json:"invalidation_stats,omitempty"`
 	// Verification mainline metrics (V-H5 generalization gap & leakage ledger).
-	FeedbackExposures   int     `json:"feedback_exposures,omitempty"`
-	NeedsAttentionCount int     `json:"needs_attention_count,omitempty"`
-	PostSpecEvaluated   bool    `json:"post_spec_evaluated,omitempty"`
-	PostSpecPassed      bool    `json:"post_spec_passed,omitempty"`
-	PostSpecPassRate    float64 `json:"post_spec_pass_rate,omitempty"`
-	GeneralizationGap   float64 `json:"generalization_gap,omitempty"`
+	FeedbackExposures   int                       `json:"feedback_exposures,omitempty"`
+	NeedsAttentionCount int                       `json:"needs_attention_count,omitempty"`
+	PostSpecClauses     []changespec.ClauseResult `json:"post_spec_clauses,omitempty"`
+	PostSpecFallback    []string                  `json:"post_spec_fallback,omitempty"`
+	PostSpecSeed        int64                     `json:"post_spec_seed,omitempty"`
+	PostSpecSamples     int                       `json:"post_spec_samples,omitempty"`
+	PostSpecError       string                    `json:"post_spec_error,omitempty"`
+	PostSpecEvaluated   bool                      `json:"post_spec_evaluated,omitempty"`
+	PostSpecPassed      bool                      `json:"post_spec_passed,omitempty"`
+	PostSpecPassRate    float64                   `json:"post_spec_pass_rate,omitempty"`
+	GeneralizationGap   float64                   `json:"generalization_gap,omitempty"`
 }
 
 // ArmAggregate summarizes statistics for one arm across all trials.
@@ -665,7 +670,11 @@ func runRuntimeTrial(ctx context.Context, cfg RunConfig, task TaskSpec, repeat i
 		if n == nil || (n.Status != workflow.StatusVerified && n.Status != workflow.StatusReadyToMerge) {
 			allOverlayVerified = false
 			if n != nil {
-				failedNodes = append(failedNodes, fmt.Sprintf("%s=%s(%s)", id, n.Status, firstReason(n.FailReason)))
+				reason := n.FailReason
+				if strings.HasPrefix(arm, "verify_") && reason == "" {
+					reason = n.GapReason
+				}
+				failedNodes = append(failedNodes, fmt.Sprintf("%s=%s(%s)", id, n.Status, firstReason(reason)))
 			}
 		}
 	}
@@ -712,6 +721,7 @@ func runRuntimeTrial(ctx context.Context, cfg RunConfig, task TaskSpec, repeat i
 							continue
 						}
 					}
+					tr.PostSpecFallback = append(tr.PostSpecFallback, id)
 					if task.IsExternal(id) {
 						candDirs[id] = extWS.Repos[id]
 					} else {
@@ -723,6 +733,7 @@ func runRuntimeTrial(ctx context.Context, cfg RunConfig, task TaskSpec, repeat i
 					csSvcs[k] = changespec.ServiceConfig{MainPkg: v.MainPkg, Args: v.Args, Env: v.Env, Port: v.Port, ReadyHTTP: v.ReadyHTTP}
 				}
 				if specRes, _, err := changespec.RunSpecModule(ctx, changespec.RunRequest{
+					Backend:        cfg.Backend,
 					Manifest:       manifest,
 					Mode:           "judge",
 					Seed:           0, // fresh independent random seed
@@ -732,6 +743,9 @@ func runRuntimeTrial(ctx context.Context, cfg RunConfig, task TaskSpec, repeat i
 					Services:       csSvcs,
 					GoCacheSeedDir: seedDir,
 				}); err == nil {
+					tr.PostSpecClauses = specRes.Clauses
+					tr.PostSpecSeed = specRes.Seed
+					tr.PostSpecSamples = specRes.SamplesRun
 					tr.PostSpecEvaluated = true
 					tr.PostSpecPassed = specRes.Passed
 					tr.PostSpecPassRate = specRes.PassRate()
@@ -740,6 +754,8 @@ func runRuntimeTrial(ctx context.Context, cfg RunConfig, task TaskSpec, repeat i
 						visPass = 1.0
 					}
 					tr.GeneralizationGap = visPass - tr.PostSpecPassRate
+				} else {
+					tr.PostSpecError = err.Error()
 				}
 			}
 		}

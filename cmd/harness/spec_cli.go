@@ -13,6 +13,7 @@ import (
 	"github.com/secacy/agent-harness/internal/changespec"
 	"github.com/secacy/agent-harness/internal/deepseek"
 	"github.com/secacy/agent-harness/internal/eval"
+	"github.com/secacy/agent-harness/internal/execution"
 	"github.com/secacy/agent-harness/internal/runtime"
 	"github.com/secacy/agent-harness/scenarios/multirepo"
 	"github.com/secacy/agent-harness/scenarios/verification"
@@ -77,7 +78,7 @@ func cmdSpec(ctx context.Context, args []string) error {
 	case "render":
 		return cmdSpecRender(rest)
 	case "approve":
-		return cmdSpecApprove(rest)
+		return cmdSpecApprove(ctx, rest)
 	default:
 		printSpecUsage()
 		return fmt.Errorf("unknown spec subcommand %q", sub)
@@ -142,7 +143,7 @@ func cmdSpecDraft(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	jsonPath, mdPath, err := runtime.WriteDraftSpec(*outDir, res.Manifest)
+	jsonPath, mdPath, err := runtime.WriteDraftSpec(*outDir, res)
 	if err != nil {
 		return err
 	}
@@ -153,6 +154,9 @@ func cmdSpecDraft(ctx context.Context, args []string) error {
 
 func cmdSpecCheck(ctx context.Context, args []string) error {
 	fs := flag.NewFlagSet("spec check", flag.ContinueOnError)
+	basePath := fs.String("baseline", "", "baseline ChangeSet JSON with local repository directories")
+	refPath := fs.String("reference", "", "reference ChangeSet JSON with local repository directories")
+	local := fs.Bool("unsafe-local", false, "run trusted specifications and fixtures directly on host")
 	csPath := fs.String("changespec", "", "path to changespec.json")
 	taskFlag := fs.String("task", "", "optional benchmark task ID (e.g. T01) for baseline + reference + fault strength self-check")
 	if err := fs.Parse(args); err != nil {
@@ -168,12 +172,59 @@ func cmdSpecCheck(ctx context.Context, args []string) error {
 	fmt.Printf("Schema & observable-boundary check PASSED: %s (%d clauses, digest=%s)\n",
 		manifest.ID, len(manifest.Clauses), manifest.Digest()[:16])
 
-	taskID := strings.TrimSpace(*taskFlag)
+	return checkSpecFixtures(ctx, manifest, *taskFlag, *basePath, *refPath, *local)
+}
+
+func checkSpecFixtures(ctx context.Context, manifest changespec.Manifest, taskFlag, basePath, refPath string, local bool) error {
+	var backend execution.Executor = execution.Local{}
+	if !local {
+		d, err := execution.NewDocker(ctx, execution.DockerConfig{})
+		if err != nil {
+			return err
+		}
+		backend = d
+	}
+	if basePath != "" || refPath != "" {
+		load := func(path string) (map[string]string, error) {
+			cs, err := runtime.LoadChangeSetSpec(path)
+			if err != nil {
+				return nil, err
+			}
+			dirs := map[string]string{}
+			for _, r := range cs.Repos {
+				if r.Dir == "" {
+					return nil, fmt.Errorf("missing directory for %s", r.ID)
+				}
+				dirs[r.ID] = r.Dir
+			}
+			if len(dirs) == 0 {
+				return nil, errors.New("empty fixture")
+			}
+			return dirs, nil
+		}
+		base, err := load(basePath)
+		if err != nil {
+			return err
+		}
+		ref, err := load(refPath)
+		if err != nil {
+			return err
+		}
+		for _, cl := range manifest.Clauses {
+			for _, id := range cl.Scope {
+				if base[id] == "" || ref[id] == "" {
+					return fmt.Errorf("missing baseline/reference repo %s", id)
+				}
+			}
+		}
+		return checkSpecPair(ctx, manifest, backend, base, ref, nil)
+	}
+	taskID := strings.TrimSpace(taskFlag)
 	if taskID == "" {
 		taskID = manifest.TaskID
 	}
 	if taskID == "" {
-		return nil
+		return errors.New("self-check requires a task or both --baseline and --reference")
 	}
 	task, ok := eval.FindTask(taskID)
 	if !ok {
@@ -198,21 +249,6 @@ func cmdSpecCheck(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	baseRes, err := changespec.RunBaselineSelfCheck(ctx, changespec.RunRequest{
-		Manifest:      manifest,
-		Samples:       4,
-		BaselineRepos: rawBase.Repos,
-		Services:      svcs,
-	})
-	if err != nil {
-		return err
-	}
-	fmt.Printf("Baseline self-check: passed=%v (delta_failed=%d/%d, preserve_passed=%d/%d)\n",
-		baseRes.Passed, baseRes.DeltaFailed, baseRes.DeltaChecked, baseRes.PreservePass, baseRes.PreserveCount)
-	for _, v := range baseRes.Violations {
-		fmt.Printf("  VIOLATION: %s\n", v)
-	}
-
 	refWS, err := multirepo.MaterializeBaseline(filepath.Join(tmpDir, "ref"))
 	if err != nil {
 		return err
@@ -225,11 +261,29 @@ func cmdSpecCheck(ctx context.Context, args []string) error {
 	if _, err := verification.ApplyReference(refWS, task.ID); err != nil {
 		return err
 	}
-	ocRes, err := changespec.RunOverConstraintCheck(ctx, changespec.RunRequest{
+	return checkSpecPair(ctx, manifest, backend, rawBase.Repos, refWS.Repos, svcs)
+}
+func checkSpecPair(ctx context.Context, manifest changespec.Manifest, backend execution.Executor, base, ref map[string]string, svcs map[string]changespec.ServiceConfig) error {
+	baseRes, err := changespec.RunBaselineSelfCheck(ctx, changespec.RunRequest{Backend: backend,
+		Manifest:      manifest,
+		Samples:       4,
+		BaselineRepos: base,
+		Services:      svcs,
+	})
+	if err != nil {
+		return err
+	}
+	fmt.Printf("Baseline self-check: passed=%v (delta_failed=%d/%d, preserve_passed=%d/%d)\n",
+		baseRes.Passed, baseRes.DeltaFailed, baseRes.DeltaChecked, baseRes.PreservePass, baseRes.PreserveCount)
+	for _, v := range baseRes.Violations {
+		fmt.Printf("  VIOLATION: %s\n", v)
+	}
+
+	ocRes, err := changespec.RunOverConstraintCheck(ctx, changespec.RunRequest{Backend: backend,
 		Manifest:       manifest,
 		Samples:        6,
-		BaselineRepos:  rawBase.Repos,
-		CandidateRepos: refWS.Repos,
+		BaselineRepos:  base,
+		CandidateRepos: ref,
 		Services:       svcs,
 	})
 	if err != nil {
@@ -263,8 +317,11 @@ func cmdSpecRender(args []string) error {
 	return nil
 }
 
-func cmdSpecApprove(args []string) error {
+func cmdSpecApprove(ctx context.Context, args []string) error {
 	fs := flag.NewFlagSet("spec approve", flag.ContinueOnError)
+	basePath := fs.String("baseline", "", "baseline ChangeSet JSON with local repository directories")
+	refPath := fs.String("reference", "", "reference ChangeSet JSON with local repository directories")
+	local := fs.Bool("unsafe-local", false, "run trusted specifications and fixtures directly on host")
 	csPath := fs.String("changespec", "", "path to changespec.json")
 	by := fs.String("by", "operator", "approver identity")
 	if err := fs.Parse(args); err != nil {
@@ -275,6 +332,9 @@ func cmdSpecApprove(args []string) error {
 	}
 	m, err := changespec.LoadManifest(*csPath)
 	if err != nil {
+		return err
+	}
+	if err := checkSpecFixtures(ctx, m, "", *basePath, *refPath, *local); err != nil {
 		return err
 	}
 	m.Approved = true

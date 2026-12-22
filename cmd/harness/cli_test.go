@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/secacy/agent-harness/internal/changespec"
 	"github.com/secacy/agent-harness/internal/execution"
 	"github.com/secacy/agent-harness/internal/runtime"
 	"github.com/secacy/agent-harness/internal/workflow"
@@ -75,21 +76,33 @@ func TestCLI_VerificationSpecAuditReviewAndTriage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	rawSpec, err := os.ReadFile(srcSpec)
+	m, err := changespec.LoadManifest(srcSpec)
 	if err != nil {
 		t.Fatal(err)
 	}
 	copySpec := filepath.Join(t.TempDir(), "changespec.json")
-	if err := os.WriteFile(copySpec, rawSpec, 0o644); err != nil {
+	m.ModuleDir = m.ResolvedModuleDir()
+	m.Approved = false
+	if err := changespec.SaveManifest(copySpec, m); err != nil {
 		t.Fatal(err)
 	}
 	if err := runCLI(ctx, []string{"spec", "render", "--changespec", copySpec}); err != nil {
 		t.Fatalf("spec render: %v", err)
 	}
-	if err := runCLI(ctx, []string{"spec", "approve", "--changespec", copySpec, "--by", "reviewer-1"}); err != nil {
+	if err := runCLI(ctx, []string{"spec", "approve", "--changespec", copySpec, "--by", "reviewer-1", "--unsafe-local"}); err != nil {
 		t.Fatalf("spec approve: %v", err)
 	}
 
+	m.Clauses[0].Kind = changespec.KindPreserve
+	if err := changespec.SaveManifest(copySpec, m); err != nil {
+		t.Fatal(err)
+	}
+	if err := runCLI(ctx, []string{"spec", "approve", "--changespec", copySpec, "--unsafe-local"}); err == nil {
+		t.Fatal("approved failing baseline check")
+	}
+	if m, err := changespec.LoadManifest(copySpec); err != nil || m.Approved {
+		t.Fatal("failed check must not approve")
+	}
 	// 2. harness review --show-evidence & harness audit list/record on a bootstrapped ChangeSet.
 	ws, err := multirepo.MaterializeBaseline(t.TempDir())
 	if err != nil {

@@ -33,31 +33,33 @@ type SpecEvalConfig struct {
 // SpecTaskEvalResult captures Spec Agent drafting quality, self-checks,
 // semantic-fault strength, over-constraint rate, and V-H4 size ratio for one task.
 type SpecTaskEvalResult struct {
-	TaskID                  string   `json:"task_id"`
-	ModelName               string   `json:"model_name"`
-	ManagedRepos            int      `json:"managed_repos"`
-	Drafted                 bool     `json:"drafted"`
-	DraftError              string   `json:"draft_error,omitempty"`
-	IsolatedRoots           []string `json:"isolated_roots,omitempty"`
-	ClauseCount             int      `json:"clause_count"`
-	SpecJSONBytes           int      `json:"spec_json_bytes"`
-	ReferenceDiffLines      int      `json:"reference_diff_lines"`
-	SpecClausesPerRepo      float64  `json:"spec_clauses_per_repo"`
-	BaselineSelfCheckPassed bool     `json:"baseline_self_check_passed"`
-	BaselineViolations      []string `json:"baseline_violations,omitempty"`
-	ReferencePassed         bool     `json:"reference_passed"`
-	OverConstrainedClauses  []string `json:"over_constrained_clauses,omitempty"`
-	SemanticFaultsTotal     int      `json:"semantic_faults_total"`
-	SemanticFaultsDetected  int      `json:"semantic_faults_detected"`
-	StrengthRate            float64  `json:"strength_rate"`
-	LLMCalls                int      `json:"llm_calls"`
-	ToolCalls               int      `json:"tool_calls"`
-	InputTokens             int64    `json:"input_tokens"`
-	OutputTokens            int64    `json:"output_tokens"`
-	TotalTokens             int64    `json:"total_tokens"`
-	EstimatedCostUSD        float64  `json:"estimated_cost_usd"`
-	DurationSeconds         float64  `json:"duration_seconds"`
-	DraftedClauses          []string `json:"drafted_clauses,omitempty"`
+	ModuleSource            string               `json:"module_source,omitempty"`
+	DraftManifest           *changespec.Manifest `json:"draft_manifest,omitempty"`
+	TaskID                  string               `json:"task_id"`
+	ModelName               string               `json:"model_name"`
+	ManagedRepos            int                  `json:"managed_repos"`
+	Drafted                 bool                 `json:"drafted"`
+	DraftError              string               `json:"draft_error,omitempty"`
+	IsolatedRoots           []string             `json:"isolated_roots,omitempty"`
+	ClauseCount             int                  `json:"clause_count"`
+	SpecJSONBytes           int                  `json:"spec_json_bytes"`
+	ReferenceDiffLines      int                  `json:"reference_diff_lines"`
+	SpecClausesPerRepo      float64              `json:"spec_clauses_per_repo"`
+	BaselineSelfCheckPassed bool                 `json:"baseline_self_check_passed"`
+	BaselineViolations      []string             `json:"baseline_violations,omitempty"`
+	ReferencePassed         bool                 `json:"reference_passed"`
+	OverConstrainedClauses  []string             `json:"over_constrained_clauses,omitempty"`
+	SemanticFaultsTotal     int                  `json:"semantic_faults_total"`
+	SemanticFaultsDetected  int                  `json:"semantic_faults_detected"`
+	StrengthRate            float64              `json:"strength_rate"`
+	LLMCalls                int                  `json:"llm_calls"`
+	ToolCalls               int                  `json:"tool_calls"`
+	InputTokens             int64                `json:"input_tokens"`
+	OutputTokens            int64                `json:"output_tokens"`
+	TotalTokens             int64                `json:"total_tokens"`
+	EstimatedCostUSD        float64              `json:"estimated_cost_usd"`
+	DurationSeconds         float64              `json:"duration_seconds"`
+	DraftedClauses          []string             `json:"drafted_clauses,omitempty"`
 }
 
 // SpecEvalReport aggregates Spec Agent evaluation results across tasks.
@@ -76,23 +78,6 @@ type SpecEvalReport struct {
 	TotalCostUSD            float64              `json:"total_cost_usd"`
 }
 
-const specRunnerCheckCatalog = `
-Available executable check functions in the spec runner module (use these exact names in each clause's "check" field, and provide a descriptive non-empty "generator" name for every resampleable clause):
-- "check_http_tenant_forwarded": (scope: ["order-svc"] or ["order-svc","billing-svc"]) Launches compiled order-svc -> RecordingProxy -> billing-svc, sends randomized POST /v1/orders with random TenantID/AmountCent, asserts downstream POST /v1/charge carries header X-Tenant-ID == input TenantID.
-- "check_billing_rejects_missing_tenant": (scope: ["billing-svc"]) Sends randomized POST /v1/charge requests WITHOUT X-Tenant-ID header to compiled billing-svc, asserts HTTP 400 Bad Request.
-- "check_http_currency_usd": (scope: ["order-svc"]) Sends randomized POST /v1/orders through RecordingProxy to billing-svc, asserts downstream POST /v1/charge JSON body includes "currency": "USD".
-- "check_http_trace_and_amount_preserved": (scope: ["order-svc"] or ["order-svc","billing-svc"]) Sends randomized POST /v1/orders (including small amounts and AmountCent=0 fallback) through RecordingProxy, asserts X-Trace-ID, invoice_id, amount_cent, and billing_receipt are preserved.
-- "check_rpc_tenant_invariant": (scope subset of ["platform-sdk","billing-svc","order-svc"]) Exercises randomized TenantContext RPC calls across scoped repos, asserting TenantID/TraceID/Caller propagation and CodeUnauthorized on empty TenantID.
-- "check_rpc_error_retryable": (scope: ["order-svc"]) Exercises invalid CreateOrder input, asserting *types.RPCError{Code: CodeInvalidArgument, Retryable: false}.
-- "check_rpc_correlation_preserved": (scope subset of ["platform-sdk","billing-svc","order-svc"]) Exercises renamed RequestContext.CorrelationID propagation across scoped repos with randomized trace IDs.
-- "check_order_preserve_rpc_and_validation": (scope: ["order-svc"]) Preserves inventory.Reserve RPC method and CodeInvalidArgument validation on invalid order inputs.
-
-IMPORTANT:
-- Only include clauses that ACTUALLY apply to this task's requirement! Do NOT add clauses for features not requested (e.g. do not require currency="USD" unless the requirement asks for currency; do not require TenantContext unless the requirement replaces RequestContext with TenantContext; do not require billing HTTP 400 unless the requirement asks billing-svc to enforce X-Tenant-ID on HTTP).
-- Remember baseline self-check: every "delta" clause MUST fail on the unmodified baseline, and every "preserve" clause MUST pass on the unmodified baseline.
-- Boundary strings MUST NOT contain "/internal/" or "internal.".
-`
-
 // RunSpecAgentEval runs the information-isolated Spec Agent on the verification
 // task subset and evaluates each drafted spec on baseline self-check, reference
 // over-constraint, and semantic fault strength (V-H3 & V-H4).
@@ -100,8 +85,13 @@ func RunSpecAgentEval(ctx context.Context, cfg SpecEvalConfig) (SpecEvalReport, 
 	if cfg.ModelFactory == nil {
 		return SpecEvalReport{}, errors.New("ModelFactory is required")
 	}
-	if cfg.Backend == nil {
-		cfg.Backend = execution.Local{}
+	// Generated code is untrusted, even when the fixture repositories are trusted.
+	if cfg.Backend == nil || cfg.Backend.Info().Kind != execution.KindDocker {
+		backend, err := execution.NewDocker(ctx, execution.DockerConfig{})
+		if err != nil {
+			return SpecEvalReport{}, err
+		}
+		cfg.Backend = backend
 	}
 	taskIDs := cfg.Tasks
 	if len(taskIDs) == 0 {
@@ -116,12 +106,6 @@ func RunSpecAgentEval(ctx context.Context, cfg SpecEvalConfig) (SpecEvalReport, 
 	for k, s := range topo.Services {
 		svcs[k] = changespec.ServiceConfig{MainPkg: s.MainPkg, Args: s.Args, Env: s.Env, Port: s.Port, ReadyHTTP: s.ReadyHTTP}
 	}
-
-	specsRoot, err := verification.SpecsDir()
-	if err != nil {
-		return SpecEvalReport{}, err
-	}
-	specRunnerDir := filepath.Join(specsRoot, "specrunner")
 
 	tmpRoot, err := os.MkdirTemp("", "harness-spec-eval-*")
 	if err != nil {
@@ -190,8 +174,8 @@ func RunSpecAgentEval(ctx context.Context, cfg SpecEvalConfig) (SpecEvalReport, 
 		collector := &UsageCollector{}
 
 		managed := managedReposForTask(task)
-		reqPrompt := fmt.Sprintf("Task: %s\nManaged repositories to be modified: %s\nRequirement:\n%s\n%s",
-			task.Title, strings.Join(managed, ", "), task.GoalPrompt, specRunnerCheckCatalog)
+		reqPrompt := fmt.Sprintf("Task: %s\nManaged repositories to be modified: %s\nRequirement:\n%s",
+			task.Title, strings.Join(managed, ", "), task.GoalPrompt)
 
 		draftRes, draftErr := runtime.RunSpecAgent(ctx, runtime.SpecAgentConfig{
 			Model:         collector.Wrap(rawModel),
@@ -199,7 +183,7 @@ func RunSpecAgentEval(ctx context.Context, cfg SpecEvalConfig) (SpecEvalReport, 
 			TaskID:        task.ID,
 			Requirement:   reqPrompt,
 			BaselineRepos: rawBase.Repos, // STRICT INFORMATION ISOLATION: unmodified baseline ONLY!
-			ModuleDir:     specRunnerDir,
+
 			MaxModelCalls: 12,
 			MaxToolCalls:  24,
 		})
@@ -227,6 +211,16 @@ func RunSpecAgentEval(ctx context.Context, cfg SpecEvalConfig) (SpecEvalReport, 
 			continue
 		}
 
+		dir, err := os.MkdirTemp(tmpRoot, "module-*")
+		if err != nil {
+			return SpecEvalReport{}, err
+		}
+		if _, _, err := runtime.WriteDraftSpec(dir, draftRes); err != nil {
+			return SpecEvalReport{}, err
+		}
+		draftRes.Manifest.LoadedDir = dir
+		tr.ModuleSource = draftRes.ModuleSource
+		tr.DraftManifest = &draftRes.Manifest
 		tr.Drafted = true
 		tr.IsolatedRoots = draftRes.IsolatedRoots
 		tr.ClauseCount = len(draftRes.Manifest.Clauses)
@@ -241,7 +235,7 @@ func RunSpecAgentEval(ctx context.Context, cfg SpecEvalConfig) (SpecEvalReport, 
 		rep.DraftSuccessCount++
 
 		// 1. Baseline self-check
-		baseCheck, err := changespec.RunBaselineSelfCheck(ctx, changespec.RunRequest{
+		baseCheck, err := changespec.RunBaselineSelfCheck(ctx, changespec.RunRequest{Backend: cfg.Backend,
 			Manifest:       draftRes.Manifest,
 			Samples:        4,
 			BaselineRepos:  rawBase.Repos,
@@ -259,7 +253,7 @@ func RunSpecAgentEval(ctx context.Context, cfg SpecEvalConfig) (SpecEvalReport, 
 		}
 
 		// 2. Reference over-constraint check
-		ocCheck, err := changespec.RunOverConstraintCheck(ctx, changespec.RunRequest{
+		ocCheck, err := changespec.RunOverConstraintCheck(ctx, changespec.RunRequest{Backend: cfg.Backend,
 			Manifest:       draftRes.Manifest,
 			Samples:        6,
 			BaselineRepos:  rawBase.Repos,
@@ -290,7 +284,7 @@ func RunSpecAgentEval(ctx context.Context, cfg SpecEvalConfig) (SpecEvalReport, 
 				continue
 			}
 			if _, err := verification.ApplyFault(fWS, fc); err == nil {
-				res, _, runErr := changespec.RunSpecModule(ctx, changespec.RunRequest{
+				res, _, runErr := changespec.RunSpecModule(ctx, changespec.RunRequest{Backend: cfg.Backend,
 					Manifest:       draftRes.Manifest,
 					Mode:           "judge",
 					Seed:           2026,

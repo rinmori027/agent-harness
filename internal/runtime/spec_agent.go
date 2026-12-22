@@ -5,6 +5,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"go/format"
+	"go/parser"
+	"go/token"
 	"os"
 	"path/filepath"
 	"slices"
@@ -27,7 +30,7 @@ type SpecAgentConfig struct {
 	TaskID        string
 	Requirement   string
 	BaselineRepos map[string]string // repoID -> baseline dir (NO candidate dirs!)
-	ModuleDir     string            // executable module dir referenced in drafted manifest
+
 	MaxModelCalls int
 	MaxToolCalls  int
 }
@@ -35,6 +38,7 @@ type SpecAgentConfig struct {
 // SpecDraftResult captures the drafted ChangeSpec manifest and isolation audit info.
 type SpecDraftResult struct {
 	Manifest         changespec.Manifest
+	ModuleSource     string
 	IsolatedRoots    []string // exact read-only roots exposed to the Spec Agent (for isolation audit)
 	HasCandidateData bool     // always false; verified during session setup
 	LLMCalls         int
@@ -51,7 +55,8 @@ Rules:
    - "invariant": end-to-end cross-repo property (e.g. tenant/trace propagation)
    - "example": non-resampleable fixed example (avoid unless input space is tiny)
 4. Provide a concrete business-language summary and example_view for cheap human review.
-5. Call submit_changespec once you have inspected the baseline interfaces and drafted the complete specification.`
+5. Include module_source, a complete standard-library-only Go main package implementing the named generators and check functions. Use os.ReadFile(os.Getenv("SPEC_CONFIG_PATH")). Input JSON contains spec_id, mode, seed (int64), samples, clauses [{id, kind, generator, check, scope, samples}], baseline_repos and candidate_repos (repo id to directory). Test candidate_repos, using a temporary go.work to resolve dependencies. Generate inputs from seed. Emit only JSON on stdout: {spec_id, mode, seed, passed, clauses:[{clause_id,kind,seed,passed,samples_run,samples_passed,detail,counterexample:{input,expected,actual,observed_downstream}}]}. Return all requested clauses and no others. A delta must fail on baseline, a preserve clause must pass. Set level=changeset for checks requiring multiple candidate repositories.
+6. Call submit_changespec once you have inspected the baseline interfaces and drafted the complete specification.`
 
 // RunSpecAgent runs an information-isolated agent session that inspects ONLY
 // baseline repositories and drafts a validated changespec.Manifest.
@@ -106,12 +111,13 @@ func RunSpecAgent(ctx context.Context, cfg SpecAgentConfig) (SpecDraftResult, er
 	allowedTools = append(allowedTools, submitChangeSpecToolSpec())
 
 	var drafted *changespec.Manifest
+	var source string
 	exec := &specAgentExecutor{
-		inner:   fileTools,
-		specID:  cfg.SpecID,
-		taskID:  cfg.TaskID,
-		modDir:  cfg.ModuleDir,
-		onDraft: func(m changespec.Manifest) { drafted = &m },
+		inner:  fileTools,
+		specID: cfg.SpecID,
+		taskID: cfg.TaskID,
+
+		onDraft: func(m changespec.Manifest, src string) { drafted = &m; source = src },
 	}
 
 	maxModel := cfg.MaxModelCalls
@@ -147,7 +153,7 @@ func RunSpecAgent(ctx context.Context, cfg SpecAgentConfig) (SpecDraftResult, er
 		return SpecDraftResult{}, errors.New("spec agent finished without calling submit_changespec")
 	}
 	return SpecDraftResult{
-		Manifest:         *drafted,
+		Manifest: *drafted, ModuleSource: source,
 		IsolatedRoots:    isolatedNames,
 		HasCandidateData: false,
 		LLMCalls:         res.ModelCalls,
@@ -156,11 +162,11 @@ func RunSpecAgent(ctx context.Context, cfg SpecAgentConfig) (SpecDraftResult, er
 }
 
 type specAgentExecutor struct {
-	inner   *repotools.Executor
-	specID  string
-	taskID  string
-	modDir  string
-	onDraft func(changespec.Manifest)
+	inner  *repotools.Executor
+	specID string
+	taskID string
+
+	onDraft func(changespec.Manifest, string)
 }
 
 func (e *specAgentExecutor) Execute(ctx context.Context, call agent.ToolCall) (agent.ToolResult, error) {
@@ -168,9 +174,18 @@ func (e *specAgentExecutor) Execute(ctx context.Context, call agent.ToolCall) (a
 	case "list_files", "read_file", "search":
 		return e.inner.Execute(ctx, call)
 	case toolSubmitChangeSpec:
-		var m changespec.Manifest
-		if err := json.Unmarshal([]byte(call.Arguments), &m); err != nil {
+		var submission struct {
+			changespec.Manifest
+			Source string `json:"module_source"`
+		}
+		if err := json.Unmarshal([]byte(call.Arguments), &submission); err != nil {
 			return agent.ToolResult{Content: fmt.Sprintf("invalid ChangeSpec JSON: %v", err), IsError: true}, nil
+		}
+		m := submission.Manifest
+		source, err := format.Source([]byte(submission.Source))
+		file, parseErr := parser.ParseFile(token.NewFileSet(), "main.go", source, parser.PackageClauseOnly)
+		if err != nil || parseErr != nil || file.Name.Name != "main" {
+			return agent.ToolResult{IsError: true, Content: "module_source must contain a complete Go main package"}, nil
 		}
 		if m.Version == 0 {
 			m.Version = 1
@@ -178,12 +193,8 @@ func (e *specAgentExecutor) Execute(ctx context.Context, call agent.ToolCall) (a
 		if strings.TrimSpace(m.ID) == "" && e.specID != "" {
 			m.ID = e.specID
 		}
-		if strings.TrimSpace(m.TaskID) == "" && e.taskID != "" {
-			m.TaskID = e.taskID
-		}
-		if strings.TrimSpace(m.ModuleDir) == "" && e.modDir != "" {
-			m.ModuleDir = e.modDir
-		}
+		m.TaskID = e.taskID
+		m.ModuleDir = "."
 		// Never trust agent-claimed approval!
 		m.Approved = false
 		m.ApprovedBy = ""
@@ -191,7 +202,7 @@ func (e *specAgentExecutor) Execute(ctx context.Context, call agent.ToolCall) (a
 			return agent.ToolResult{Content: fmt.Sprintf("ChangeSpec validation failed: %v. Fix the manifest and call submit_changespec again.", err), IsError: true}, nil
 		}
 		if e.onDraft != nil {
-			e.onDraft(m)
+			e.onDraft(m, string(source))
 		}
 		return agent.ToolResult{Content: fmt.Sprintf("ChangeSpec %q validated and accepted (%d clauses). You may now conclude.", m.ID, len(m.Clauses))}, nil
 	default:
@@ -203,8 +214,9 @@ func submitChangeSpecToolSpec() agent.ToolSpec {
 	params, _ := json.Marshal(map[string]any{
 		"type": "object",
 		"properties": map[string]any{
-			"id":      map[string]any{"type": "string"},
-			"summary": map[string]any{"type": "string"},
+			"id":            map[string]any{"type": "string"},
+			"summary":       map[string]any{"type": "string"},
+			"module_source": map[string]any{"type": "string"},
 			"clauses": map[string]any{
 				"type": "array",
 				"items": map[string]any{
@@ -216,6 +228,7 @@ func submitChangeSpecToolSpec() agent.ToolSpec {
 						"summary":      map[string]any{"type": "string"},
 						"generator":    map[string]any{"type": "string"},
 						"check":        map[string]any{"type": "string"},
+						"level":        map[string]any{"type": "string", "enum": []string{"node", "changeset"}},
 						"scope":        map[string]any{"type": "array", "items": map[string]any{"type": "string"}},
 						"samples":      map[string]any{"type": "integer"},
 						"example_view": map[string]any{"type": "string"},
@@ -224,7 +237,7 @@ func submitChangeSpecToolSpec() agent.ToolSpec {
 				},
 			},
 		},
-		"required": []string{"summary", "clauses"},
+		"required": []string{"summary", "clauses", "module_source"},
 	})
 	return agent.ToolSpec{
 		Name:        toolSubmitChangeSpec,
@@ -235,9 +248,24 @@ func submitChangeSpecToolSpec() agent.ToolSpec {
 
 // WriteDraftSpec writes the drafted manifest JSON and rendered Markdown review
 // sheet into outDir.
-func WriteDraftSpec(outDir string, m changespec.Manifest) (jsonPath, mdPath string, err error) {
+func WriteDraftSpec(outDir string, draft SpecDraftResult) (jsonPath, mdPath string, err error) {
 	if err := os.MkdirAll(outDir, 0o755); err != nil {
 		return "", "", err
+	}
+	m := draft.Manifest
+	for name, data := range map[string]string{"go.mod": "module example.org/changespec\n\ngo 1.25.0\n", "main.go": draft.ModuleSource} {
+		path := filepath.Join(outDir, name)
+		f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0644)
+		if err != nil {
+			return "", "", err
+		}
+		_, writeErr := f.WriteString(data)
+		if err := f.Close(); err != nil {
+			return "", "", err
+		}
+		if writeErr != nil {
+			return "", "", writeErr
+		}
 	}
 	jsonPath = filepath.Join(outDir, "changespec.json")
 	mdPath = filepath.Join(outDir, "changespec_review.md")

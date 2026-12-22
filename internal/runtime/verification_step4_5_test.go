@@ -28,7 +28,8 @@ func TestStep4_SpecAgentInformationIsolationAndDrafting(t *testing.T) {
 	_ = os.WriteFile(filepath.Join(candSentinelDir, "CANDIDATE_SECRET.go"), []byte("package secret\n"), 0o644)
 
 	draftJSON, _ := json.Marshal(map[string]any{
-		"id":      "spec-draft-t02",
+		"id":            "spec-draft-t02",
+		"module_source": "package main\nfunc main(){}", "module_dir": "/untrusted",
 		"summary": "order-svc must forward X-Tenant-ID on POST /v1/charge",
 		"clauses": []map[string]any{
 			{
@@ -73,6 +74,12 @@ func TestStep4_SpecAgentInformationIsolationAndDrafting(t *testing.T) {
 	}
 	if len(res.IsolatedRoots) != 2 || res.IsolatedRoots[0] != "baseline_billing-svc" || res.IsolatedRoots[1] != "baseline_order-svc" {
 		t.Fatalf("unexpected isolated roots: %v", res.IsolatedRoots)
+	}
+	if res.Manifest.ModuleDir != "." || res.ModuleSource == "" {
+		t.Fatal("draft module not isolated")
+	}
+	if _, _, err := runtime.WriteDraftSpec(t.TempDir(), res); err != nil {
+		t.Fatal(err)
 	}
 	if res.Manifest.Approved {
 		t.Fatal("SpecAgent draft must never be pre-approved")
